@@ -318,3 +318,47 @@ func TestSecretsFlagsDefaultToStatus(t *testing.T) {
 		t.Fatalf("secrets --bogus: exit %d, want 2", code)
 	}
 }
+
+// A schedule-only change says the schedule changed, not that the Run skill
+// step "now maps" the secrets it already mapped.
+func TestSecretsWorkflowNamesOnlyWhatChanged(t *testing.T) {
+	cfg := secretsWorkspace(t, "")
+	var out bytes.Buffer
+	secretsWorkflow(cfg, nil, &out)
+	toml := filepath.Join(cfg.WorkspaceDir, "aeon.toml")
+	raw := readFile(t, toml)
+	if err := os.WriteFile(toml, []byte(strings.Replace(raw, "[skills.mailer]\nenabled = true\n", "[skills.mailer]\nenabled = true\nschedule = \"17 9 * * *\"\n", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(toml)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := secretsWorkflow(cfg, []string{"--check"}, &out); code != 1 || !strings.Contains(out.String(), "the schedule should tick") || strings.Contains(out.String(), "should map exactly") {
+		t.Fatalf("--check: exit %d\n%s", code, out.String())
+	}
+	out.Reset()
+	secretsWorkflow(cfg, nil, &out)
+	if !strings.Contains(out.String(), "the schedule now follows aeon.toml; commit and push it") || strings.Contains(out.String(), "now maps") {
+		t.Fatalf("schedule-only change:\n%s", out.String())
+	}
+}
+
+// verify with no local value for any name has nothing to compare: it says so
+// and never dispatches a run.
+func TestSecretsVerifyRefusesWithNothingLocal(t *testing.T) {
+	cfg := secretsWorkspace(t, "")
+	fakePass(t, nil)
+	gh := fakeGH(t)
+	var out bytes.Buffer
+	code, stderr := captureStderr(t, func() int {
+		return secretsVerify(cfg, []string{"POSTHOG_KEY", "--repo", "acme/inst"}, &out)
+	})
+	if code != 1 || !strings.Contains(stderr, "nothing to compare: no value here for POSTHOG_KEY") {
+		t.Fatalf("exit %d\nstdout: %s\nstderr: %s", code, out.String(), stderr)
+	}
+	if b, _ := os.ReadFile(filepath.Join(gh, "argv")); strings.Contains(string(b), "workflow run") {
+		t.Fatalf("dispatched a verify run: %q", b)
+	}
+}

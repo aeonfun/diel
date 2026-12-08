@@ -6,6 +6,9 @@ The only required file is `.codex-plugin/plugin.json`. Skills teach Codex to she
 
 Needs `aeon` on your PATH first:
 `curl -fsSL https://raw.githubusercontent.com/aeonfun/aeon-next/main/install.sh | sh`.
+While the repo is private (for now) that URL returns 404: with a `gh auth login`
+that can read it, run `gh api repos/aeonfun/aeon-next/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh`
+([details](../../docs/install.md#while-the-repo-is-private)).
 
 Install from GitHub:
 

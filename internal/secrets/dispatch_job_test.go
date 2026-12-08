@@ -138,7 +138,7 @@ func TestWorkflowReadsEngineAndModeFromThePin(t *testing.T) {
 	if strings.Contains(wf, "awk") || strings.Contains(stepBody(t, engine, "Fetch engine source"), `SRC_REPO="$(sed`) {
 		t.Fatal("a job still reads the mode or the engine source from aeon.toml")
 	}
-	for _, job := range []string{stepBody(t, engine, "Fetch engine source"), stepBody(t, dispatch, "Build dispatch engine")} {
+	for _, job := range []string{stepBody(t, engine, "Fetch engine source"), stepBody(t, dispatch, "Fetch dispatch engine source")} {
 		if !strings.Contains(job, `SRC_REPO="${ENGINE_PIN%%@*}"`) {
 			t.Fatal("an engine build does not take its source from ENGINE_PIN")
 		}

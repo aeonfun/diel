@@ -27,8 +27,9 @@
 </p>
 
 > **▶ Install:** `curl -fsSL https://raw.githubusercontent.com/aeonfun/aeon-next/main/install.sh | sh`, then `aeon init`.
+> While the repo is private (for now) that URL returns 404; with a `gh auth login` that can read `aeonfun/aeon-next`, run `gh api repos/aeonfun/aeon-next/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh` instead ([why](docs/install.md#while-the-repo-is-private)).
 >
-> **🤖 Using a coding agent?** Paste this into Claude Code or Codex: `read https://raw.githubusercontent.com/aeonfun/aeon-next/main/docs/install.md and set up an Aeon Next instance for me`. To drive an instance from the chat, add the [Claude plugin](plugins/claude/README.md) or the [Codex plugin](plugins/codex/README.md).
+> **🤖 Using a coding agent?** Paste this into Claude Code or Codex: `read docs/install.md in the GitHub repo aeonfun/aeon-next (it is private for now, so fetch it with gh: gh api repos/aeonfun/aeon-next/contents/docs/install.md -H 'Accept: application/vnd.github.raw') and set up an Aeon Next instance for me`. To drive an instance from the chat, add the [Claude plugin](plugins/claude/README.md) or the [Codex plugin](plugins/codex/README.md).
 
 Aeon Next drives [omp](https://github.com/can1357/oh-my-pi), an open-source coding-agent CLI the installer fetches for you, and adds what an unattended agent needs around it: a record of every run, limits on which files a run may change, git commits of the results and messages to your phone. New words are explained in the [glossary](docs/glossary.md).
 
@@ -57,6 +58,9 @@ macOS and Linux, amd64 and arm64. The installer puts `aeon` in `~/.local/bin` an
 ```bash
 curl -fsSL https://raw.githubusercontent.com/aeonfun/aeon-next/main/install.sh | sh
 curl -fsSL https://raw.githubusercontent.com/aeonfun/aeon-next/main/install.sh | sh -s -- v0.7.1   # pin a version (do this in CI)
+
+# while the repo is private (for now): the same script through a gh login
+gh api repos/aeonfun/aeon-next/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh
 ```
 
 You need git (2.40 or later recommended) and `sqlite3`; on Debian or Ubuntu run `sudo apt install -y git sqlite3 curl` first. Per-OS details: [Install and first run](docs/install.md#what-you-need).
@@ -154,9 +158,10 @@ You schedule it in `aeon.toml`, hand it a `var`, let it delegate to other skills
 
 | Group | Skills |
 | --- | --- |
-| Daily | `digest`, `changelog`, `github-monitor`, `followup-patrol` |
+| Daily | `digest`, `github-monitor`, `followup-patrol` |
+| Weekly | `changelog` |
 | Memory | `memory-flush`, `preference-profile`, `learning-loop` |
-| Self-improvement | `evolve`, `improve`, `skill-health`, `skill-writer`, `search-skill`, `history-miner`, `propose-work`, `monolith` |
+| Self-improvement ([how the loop works](docs/self-improvement.md)) | `evolve`, `improve`, `skill-health`, `skill-writer`, `search-skill`, `history-miner`, `propose-work`, `monolith` |
 | Checks | `heartbeat`, `verify`, `proof` |
 
 More skills install as packs from [`examples/`](examples) with `aeon pack install <name>`:

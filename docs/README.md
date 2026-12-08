@@ -25,6 +25,7 @@ know? [Glossary](glossary.md).
 | [What a run is](runs.md) | run states, budgets, write scope, secrets allowlist, sandbox, outbound switch |
 | [Secrets](secrets.md) | what an instance needs, `pass`, `secrets push` |
 | [Configuration](configuration.md) | every `aeon.toml` section and `skill.toml` field |
+| [Self-improvement skills](self-improvement.md) | the improve, evolve loop, skill health, finding new skills, the learning loop |
 | [Packs](packs.md) | optional skill packs, install and lock, audit-prompt experiments |
 | [Operating an instance](operating.md) | status, logs, usage, daemon, recall, approvals, RISE ranking, history mining |
 | [Updating](updating.md) | engine pins, `aeon update`, releases |
