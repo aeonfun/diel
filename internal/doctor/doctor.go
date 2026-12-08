@@ -549,8 +549,20 @@ func readRef(line string, start, end int) bool {
 	if m := readNearRe.FindStringSubmatchIndex(before); m != nil && !writeVerbRe.MatchString(before[m[3]:]) {
 		return true
 	}
-	return false
+	clause := before
+	if b := clauseEndRe.FindAllStringIndex(before, -1); len(b) > 0 {
+		clause = before[b[len(b)-1][1]:]
+	}
+	return dedupCueRe.MatchString(clause) && !writeVerbRe.MatchString(clause)
 }
+
+// clauseEndRe ends a clause ("Dedup before writing: skip ..."); dedupCueRe marks
+// a clause that only checks a path before a write ("skip a site already
+// present in memory/x"), so the write verb of the earlier clause is not its.
+var (
+	clauseEndRe = regexp.MustCompile(`[.:;!?]\s`)
+	dedupCueRe  = regexp.MustCompile(`(?i)\b(skip|skips|dedup|dedupe|already)\b`)
+)
 
 // underOtherRoot reports whether the path at line[start:] is only the tail of
 // a longer path ($SUBWS/memory/x, /tmp/run/output/y): another workspace's

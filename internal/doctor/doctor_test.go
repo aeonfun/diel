@@ -680,6 +680,7 @@ func TestScopeRefFindings(t *testing.T) {
 			"`next` skips a confirmed row in `memory/submission-queue.json`. Nothing writes `memory/submission-queue.json` yet: an instance that tracks submissions keeps it by hand.\n",
 			"- Read the rows in `$SUBWS/memory/findings-ledger.json` (the nested run wrote them in its own sub-workspace).\n",
 			"`memory/web-pentest-targets.json` is an array the OPERATOR maintains by hand; this skill never writes it. Add hosts there.\n",
+			"6. **Write leads and dedup.** Append a row to `memory/reporter/candidates.json`. Dedup before writing: skip a site already present, already a `confirmed` row in `memory/findings-ledger.json`, or scanned within 30 days in `memory/vuln-scanned.json`.\n",
 		} {
 			if f := scopeRefFindings(&config.File{}, sk(body)); has(f, "warn", wantMsg) {
 				t.Errorf("a read-only reference warned:\n%s\n%s", body, msgs(f))
