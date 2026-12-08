@@ -969,6 +969,9 @@ func cmdRun(args []string) int {
 	rec, err := runOne(ctx, cfg, opts, deps)
 	if rec != nil {
 		writeRunResult(os.Stdout, cfg.WorkspaceDir, rec, asJSON, stdoutIsTerminal())
+		if name == "monolith" && !asJSON {
+			fmt.Fprintln(os.Stderr, monolithByHandNote)
+		}
 	}
 	code, msg := runExitCode(rec, ctx.Err(), err)
 	// The summary already gave the reason of a run that never started.
@@ -3941,6 +3944,11 @@ func printLoginCatalog(w io.Writer, cat []auth.Provider) {
 		fmt.Fprintf(w, "  %-22s %s\n", p.ID, p.Name)
 	}
 }
+
+// monolithByHandNote follows aeon run monolith: only the heartbeat loop acts on
+// the decision (queues a share, delegates an act), so a run by hand records it
+// and nothing else.
+const monolithByHandNote = "note: aeon run monolith only records its decision in output/monolith/latest.md; nothing acts on it (no share is queued, no worker is delegated). Use aeon heartbeat tick to run one step that acts on it."
 
 // varSkills are the built-in skills that take a var, with what it is.
 var varSkills = map[string]string{

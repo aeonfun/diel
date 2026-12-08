@@ -125,7 +125,10 @@ takes `--no-score` and `--no-notify`.
   `aeon wake` shows the next self-scheduled wake (`wake now` clears it so
   the next tick runs instead of waiting; `wake set <duration|HH:MM> [reason]`
   schedules one), and `aeon heartbeat tick` (or bare
-  `aeon heartbeat`) runs one step by hand.
+  `aeon heartbeat`) runs one step by hand. Only a tick acts on the monolith's
+  decision: `aeon run monolith` records the decision in
+  `output/monolith/latest.md` and stops there (no share is queued, nothing is
+  delegated), and says so.
 - `aeon daemon install` (macOS) runs `run-due` on `tick_seconds` from a
   LaunchAgent with its own checkout; `uninstall` and `status` manage it. The
   checkout pulls whatever origin has, so the agent runs nothing from it: it
