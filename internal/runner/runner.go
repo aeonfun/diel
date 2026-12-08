@@ -3363,7 +3363,7 @@ func invokeOMP(ctx context.Context, cfg *config.File, sk *skill.Skill, rec *ledg
 		if result.ActualModel != "" {
 			priced = result.ActualModel
 		}
-		att.Usage = attemptUsage(priced, result, err)
+		att.Usage = stoppedUsage(priced, result, err, ctx.Err() != nil)
 		if result.CatalogRefresh != "" {
 			att.CatalogRefresh = result.CatalogRefresh
 			fmt.Fprintf(os.Stderr, "warning: %s: %s\n", rec.ID, result.CatalogRefresh)
