@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/aeonfun/aeon-next/internal/auth"
 	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/gitpub"
 	"github.com/aeonfun/aeon-next/internal/omp"
@@ -247,9 +248,32 @@ func (m model) execToken(fields []string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 	}
+	if err := tuiCheckToken(m.cfg, fields[1]); err != nil {
+		m.logErr(err.Error())
+		m.refreshChatVP()
+		return m, nil
+	}
 	m.refreshChatVP()
 	return m.startToken(fields[1], repo)
 }
+
+// tuiCheckAuth and tuiCheckToken are the CLI's provider checks (shared in
+// auth), vars so tests skip the omp catalog and vault.
+var (
+	tuiCheckAuth = func(cfg *config.File, action, provider string) error {
+		if err := auth.CheckLoginProvider(cfg, provider); err != nil {
+			return err
+		}
+		p := auth.CanonicalProvider(provider)
+		if action == "logout" && p != "auto" {
+			if stored, known := auth.StoredLogin(cfg, p); known && !stored {
+				return fmt.Errorf("%w: no %s login in profile %q", auth.ErrNothingToLogout, p, auth.Profile(cfg))
+			}
+		}
+		return nil
+	}
+	tuiCheckToken = auth.CheckTokenProvider
+)
 
 // authArgs is the argv for a re-exec of `aeon auth <action> [provider]`, with
 // `--repo owner/name` appended when a repo is given (token only takes one).

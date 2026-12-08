@@ -63,6 +63,10 @@ type Inputs struct {
 	Packs    []PackRef
 	LookPath func(string) (string, error)
 	HasCred  func(provider string) bool
+	// AutoProvider is the provider [omp] provider = "auto" resolves to on this
+	// machine (auth.AutoProvider), gathered by the caller. Empty leaves an
+	// unset tier under auto unresolved.
+	AutoProvider string
 	// RetrievalDocs is the number of documents the memory-search provider has
 	// indexed, gathered by the caller (Build does no I/O). Zero leaves the
 	// provider verification-pending; a populated index makes it available.
@@ -114,11 +118,15 @@ func Build(in Inputs) []Resource {
 			{"small", in.Cfg.Models.Small}, {"scorer", in.Cfg.Models.Scorer},
 		} {
 			h, detail := VerificationPending, "auto (unresolved)"
+			provider := in.Cfg.OMP.Provider
+			if p := strings.TrimSpace(strings.ToLower(provider)); (p == "" || p == "auto") && in.AutoProvider != "" {
+				provider = in.AutoProvider
+			}
 			if m.id != "" {
 				h, detail = Available, m.id
-			} else if d := config.DefaultModel(in.Cfg.OMP.Provider, m.tier); d != "" {
+			} else if d := config.DefaultModel(provider, m.tier); d != "" {
 				// An unset tier runs on the provider's default model.
-				h, detail = Available, d+" ("+in.Cfg.OMP.Provider+" default)"
+				h, detail = Available, d+" ("+provider+" default)"
 			}
 			out = append(out, Resource{Kind: "model", Name: m.tier, Health: h, Detail: detail})
 		}

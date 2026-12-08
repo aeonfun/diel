@@ -40,6 +40,12 @@ func TestResolveRunIDs(t *testing.T) {
 		{in: "run_20261008T213550Z_followup-patrol_", err: `run "run_20261008T213550Z_followup-patrol_" matches 2 runs`},
 		{in: "run_20261008T999999Z", err: `no run "run_20261008T999999Z" (list runs: aeon status)`},
 		{in: "../cron-state", err: "invalid run id"},
+		// The short id the TUI shows: the hash tail, whole or a prefix of it.
+		{in: "6d3e6e", want: ids[2]},
+		{in: "9a1b", want: ids[3]},
+		// A whole tail wins over a longer tail it is a prefix of.
+		{in: "00474", want: ids[1]},
+		{in: "6d3e6f", err: `no run "6d3e6f"`},
 	} {
 		r, err := s.Resolve(tc.in)
 		if tc.err != "" {

@@ -187,6 +187,25 @@ func TestInitPinsEngineAndPrintsIt(t *testing.T) {
 	if !strings.Contains(out, "Next, to a first run:\n  1. cd "+dir+"\n  2. aeon auth login") {
 		t.Fatalf("next steps do not start with the login:\n%s", out)
 	}
+	if !strings.Contains(out, "aeon auth token anthropic --repo owner/name") || !strings.Contains(out, "aeon secrets push AEON_SOURCE_TOKEN") {
+		t.Fatalf("next steps miss the Actions login or the source token:\n%s", out)
+	}
+}
+
+// The Actions step names the configured provider's own credential, not always
+// the Claude setup-token.
+func TestActionsLoginStep(t *testing.T) {
+	for provider, want := range map[string]string{
+		"":             "aeon auth token anthropic --repo owner/name",
+		"auto":         "aeon auth token anthropic --repo owner/name",
+		"claude":       "aeon auth token anthropic --repo owner/name",
+		"openai-codex": "aeon auth token openai-codex --repo owner/name",
+		"openrouter":   "gh secret set OPENROUTER_API_KEY --repo owner/name (or aeon secrets push OPENROUTER_API_KEY)",
+	} {
+		if got := actionsLoginStep(provider); got != want {
+			t.Errorf("actionsLoginStep(%q) = %q, want %q", provider, got, want)
+		}
+	}
 }
 
 // Without a terminal, auth login used to hand omp's picker a pipe and dump a

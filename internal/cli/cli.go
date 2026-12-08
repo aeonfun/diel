@@ -35,6 +35,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/heartbeat"
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/mcpproxy"
+	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/outbound"
 	"github.com/aeonfun/aeon-next/internal/pack"
 	"github.com/aeonfun/aeon-next/internal/profile"
@@ -288,7 +289,8 @@ and the built-in skills. On a terminal it asks a few questions first.
 
   --var value         the input a skill takes (digest: the topic to brief on)
   --model p/model     use this model for this run only
-  --timeout 90m       stop the run after this long (at most 120m)
+  --timeout 90m       stop the run after this long (no cap; a skill's own
+                      timeout_minutes is capped at 120m)
   --confirm           allow a critical-risk skill to run
   --no-git            do not pull before or commit and push after
   --no-score          skip grading the result
@@ -457,7 +459,7 @@ Everyday:
   aeon init [--force] [--provider name] [--heartbeat] [--interactive|--no-interactive] [dir]
   aeon run <skill> [--model provider/model] [--var value] [--timeout 90m] [--confirm] [--no-git] [--no-score] [--no-notify] [--json]
   aeon status [run-id]
-  aeon logs [run-id] [--follow]                    # record, result and omp.jsonl tail; --follow streams the trace until the run ends
+  aeon logs [run-id] [-f|--follow] [--full] [--json]   # record, result and omp.jsonl tail; --full keeps long lines, --json prints the record, --follow streams the trace until the run ends
   aeon skills
   aeon auth login [provider] [--profile name]
   aeon auth list|status
@@ -486,7 +488,7 @@ Scheduling:
   aeon run-due [--no-git]
   aeon due [--names]
   aeon wake [now|set <duration|HH:MM> [reason]]     # show, clear, or set the next heartbeat wake
-  aeon heartbeat tick                              # run one self-directed loop iteration if due
+  aeon heartbeat [tick]                            # run one self-directed loop iteration if due
   aeon watchdog
   aeon daemon install [--no-load] [--force] | uninstall [--legacy] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
   aeon reconcile [--no-git]
@@ -504,7 +506,7 @@ Review and approvals:
   aeon rank [--top N]                              # rank pending candidate work by RISE (impact points, then total)
   aeon profile [--json] [--limit N]                # operator reaction/approval history, the signal preference-profile learns from
   aeon evidence claim|add|list|show   # claims and the evidence for and against them; a claim's status is derived from its entries
-  aeon campaign create|list|show|next|link|reconcile|pause|resume|cancel   # durable objectives: dependent tasks linked to the runs that executed them
+  aeon campaign create|list|show|next|link|retry|reconcile|pause|resume|cancel   # durable objectives: dependent tasks linked to the runs that executed them
   aeon selfcheck [--json]                          # check the success criteria (pass/fail/needs-live/no-data) against this workspace
 
 Providers and auth:
@@ -545,9 +547,9 @@ Operator and CI plumbing:
   aeon computer-use proxy --workspace DIR [--run ID] [--log FILE] [--interactive] [--catalog FILE] [--server NAME] [--allow-tool NAME]... [--confirm-dir DIR] [--confirm-timeout 10m] [--config-dir DIR] [--key-file FILE] -- <cmd> [args...]   # omp launches this, not you
   aeon mcp proxy [--catalog FILE] [--server NAME] [--allow-tool NAME]... -- <cmd> [args...]   # omp launches this, not you
   aeon tool <name> [args...]                       # helpers skills call from a run's shell; bare "aeon tool" lists them
-  aeon format --channel telegram|slack [--title T] [--severity info|warn|error] [--json] <file|->   # preview a result as Telegram HTML parts or the Slack payload
+  aeon format --channel telegram|slack [--title T] [--severity info|warn|error] [--json] [--rich] [--footer TEXT] <file|->   # preview a result as Telegram HTML parts (--rich: rich message blocks) or the Slack payload
   aeon langfuse [status] | check | send <run-id> [--force] | sync   # trace export to Langfuse: on/off, test the keys, send one run, send recent unsent runs
-  aeon update check [--json] [--quiet]             # what the channel offers; scheduled ticks check on their own
+  aeon update check [--json] [--quiet] [--auto]    # what the channel offers; --auto is the workflow's scheduled check (off when [update] check = false)
   aeon update continue|abort|rollback              # finish an update stopped on conflicts, drop it, or undo the last one
   aeon outbox list|retry [run-id]
   aeon version
@@ -639,13 +641,18 @@ func cmdInit(args []string) int {
 	// A typo here used to scaffold a workspace whose first heartbeat failed
 	// with "no model for requested tier".
 	if provider != "" && !auth.KnownProvider(provider) {
-		fmt.Fprintf(os.Stderr, "unknown provider %q; one of: %s\n", provider, strings.Join(auth.KnownProviders(), ", "))
+		// aeon auth providers lists omp's sign-in catalog, which differs:
+		// a login there without a default model table here would fail the
+		// first heartbeat the same way, so say how the two lists relate.
+		fmt.Fprintf(os.Stderr, "unknown provider %q; init takes the ids Aeon Next can run on: %s\n(aeon auth providers lists every login omp offers; for one not here, init without --provider, then set [omp] provider and the tier models in aeon.toml)\n", provider, strings.Join(auth.KnownProviders(), ", "))
 		return 2
 	}
 	if provider != "" {
 		// aeon.toml takes the id: "claude" is written as "anthropic".
 		provider = auth.CanonicalProvider(provider)
 	}
+	_, statErr := os.Stat(filepath.Join(dir, "aeon.toml"))
+	existed := statErr == nil && !force
 	if err := scaffold.MustInit(dir, force); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -669,7 +676,13 @@ func cmdInit(args []string) int {
 	if err := initUpdateLock(dir, force); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: %s not written (%v); the first `aeon update` merges without a base\n", update.LockFile, err)
 	}
-	fmt.Printf("initialized Aeon Next in %s\n", dir)
+	if existed {
+		// Init never overwrites without --force: say so instead of the
+		// banner of a fresh workspace.
+		fmt.Printf("Aeon Next is already in %s: kept your files, only added missing ones (--force rewrites them)\n", dir)
+	} else {
+		fmt.Printf("initialized Aeon Next in %s\n", dir)
+	}
 
 	if interactive {
 		return interactiveInit(dir, in)
@@ -751,13 +764,36 @@ func printInitNext(w io.Writer, dir string, cfg *config.File, loggedIn bool) {
 	fmt.Fprintln(w, "Then: write what it should work on in STRATEGY.md, turn on more skills with aeon pack enable <skill> (aeon skills lists them), and run aeon doctor if something looks wrong.")
 	fmt.Fprintln(w, "Optional: aeon secrets init keeps your keys in pass (an encrypted store) and in step with GitHub.")
 	engine := "this repo's own source"
-	if repo := strings.TrimSpace(cfg.Actions.SourceRepo); repo != "" {
+	repo := strings.TrimSpace(cfg.Actions.SourceRepo)
+	if repo != "" {
 		engine = repo
 		if ref := strings.TrimSpace(cfg.Actions.SourceRef); ref != "" {
 			engine += "@" + ref
 		}
 	}
-	fmt.Fprintf(w, "To run on GitHub Actions: push this folder to a repo, then aeon auth token anthropic --repo owner/name. Actions builds engine %s (change it with aeon source set).\n", engine)
+	fmt.Fprintf(w, "To run on GitHub Actions: push this folder to a repo, then %s. Actions builds engine %s (change it with aeon source set).\n", actionsLoginStep(cfg.OMP.Provider), engine)
+	if repo != "" {
+		fmt.Fprintf(w, "Any private source repo needs %s (%s is private for now): store a token that can READ %s with aeon secrets push %s.\n", secrets.SourceToken, update.DefaultRepo, repo, secrets.SourceToken)
+	}
+}
+
+// actionsLoginStep is how the model login reaches Actions for provider: a
+// durable token for a subscription, else the provider's API key as a repo
+// secret. auto and anthropic keep the Claude setup-token.
+func actionsLoginStep(provider string) string {
+	p := auth.CanonicalProvider(provider)
+	if p == "" || p == "auto" || auth.DurableTokenEnv(p) != "" {
+		if p == "" || p == "auto" {
+			p = "anthropic"
+		}
+		return "aeon auth token " + p + " --repo owner/name"
+	}
+	for _, k := range omp.ProviderEnvKeys(p) {
+		if strings.HasSuffix(k, "_API_KEY") {
+			return "gh secret set " + k + " --repo owner/name (or aeon secrets push " + k + ")"
+		}
+	}
+	return "aeon auth token " + p + " --repo owner/name"
 }
 
 // interactiveInit runs the onboarding interview against the freshly
@@ -929,6 +965,10 @@ func cmdRun(args []string) int {
 			}
 			opts.Timeout = d
 		default:
+			if !strings.HasPrefix(args[i], "-") {
+				fmt.Fprintf(os.Stderr, "unexpected argument %s\n", args[i])
+				return 2
+			}
 			fmt.Fprintf(os.Stderr, "unknown flag %s\n", args[i])
 			return 2
 		}
@@ -1056,6 +1096,12 @@ func runExitCode(rec *ledger.Record, ctxErr, err error) (int, string) {
 		return 1, ""
 	}
 	if rec != nil && strings.HasPrefix(rec.Error, "runtime:") {
+		return 1, rec.Error
+	}
+	// A missing or rejected credential is a policy skip for the scheduler (it
+	// must not trip every skill's circuit), but a hand run that could not
+	// authenticate did not run: exit 1 so a script notices.
+	if rec != nil && strings.HasPrefix(rec.Error, "provider auth: ") {
 		return 1, rec.Error
 	}
 	if rec != nil && ledger.IsPolicySkip(rec.Error) {
@@ -1902,6 +1948,10 @@ func cmdResume(args []string) int {
 			}
 			opts.Timeout = d
 		default:
+			if !strings.HasPrefix(args[i], "-") {
+				fmt.Fprintf(os.Stderr, "unexpected argument %s\n", args[i])
+				return 2
+			}
 			fmt.Fprintf(os.Stderr, "unknown flag %s\n", args[i])
 			return 2
 		}
@@ -2833,6 +2883,10 @@ func cmdResources() int {
 	if idx, err := retrieval.Index(retrieval.DefaultRoots(cfg.WorkspaceDir)...); err == nil {
 		retrievalDocs = idx.Len()
 	}
+	autoProvider := ""
+	if p := auth.CanonicalProvider(cfg.OMP.Provider); p == "auto" {
+		autoProvider = auth.AutoProvider(cfg)
+	}
 	rs := registry.Build(registry.Inputs{
 		Cfg:           cfg,
 		Skills:        skills,
@@ -2841,6 +2895,7 @@ func cmdResources() int {
 		Packs:         packs,
 		LookPath:      exec.LookPath,
 		HasCred:       providerCredentialed(cfg),
+		AutoProvider:  autoProvider,
 		RetrievalDocs: retrievalDocs,
 	})
 	fmt.Print(registry.Table(rs))
@@ -4044,6 +4099,11 @@ func cmdAuth(args []string) int {
 			fmt.Fprintln(os.Stderr, "auth login needs a terminal (it opens a browser sign-in). On a server or in CI, pipe a durable token instead: aeon auth token <provider> (see aeon auth providers), or set a provider API key.")
 			return 1
 		}
+		// An unknown id crashed omp with its bundled source and a stack trace.
+		if err := auth.CheckLoginProvider(cfg, provider); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
 		fmt.Fprintf(os.Stderr, "signing in for Aeon Next (kept in its own omp profile %q, apart from your ~/.omp/agent)\n", auth.Profile(cfg))
 		if err := auth.Login(cfg, provider); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -4052,22 +4112,29 @@ func cmdAuth(args []string) int {
 		return 0
 	case "logout":
 		provider := authProfileFlag(args[1:], cfg)
+		if err := auth.CheckLoginProvider(cfg, provider); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
 		if err := auth.Logout(cfg, provider); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
 		return 0
 	case "list", "status":
+		authProfileFlag(args[1:], cfg)
 		subs, err := auth.List(cfg)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
+		subs = withEnvKeys(subs, os.Getenv)
 		if len(subs) == 0 {
-			fmt.Println("Not signed in to an AI yet. Run: aeon auth login (Claude, ChatGPT, Grok, ...)")
+			fmt.Println("Not signed in to an AI yet. Run: aeon auth login (Claude, ChatGPT, Grok, ...), or set a provider API key such as OPENROUTER_API_KEY")
 			fmt.Printf("(Aeon Next keeps its sign-ins apart from your own omp setup, in the omp profile %q.)\n", auth.Profile(cfg))
 			return 0
 		}
+		fmt.Printf("profile %s\n", auth.Profile(cfg))
 		fmt.Printf("%-22s %-44s %-12s %s\n", "PROVIDER", "NAME", "PLAN", "ACCOUNT")
 		for _, s := range subs {
 			fmt.Printf("%-22s %-44s %-12s %s\n", s.Provider, empty(s.Name), empty(s.Plan), empty(s.Account))
@@ -4146,6 +4213,10 @@ func cmdAuth(args []string) int {
 		provider, repo := parseProviderRepoProfile(args[1:], cfg)
 		if provider == "" {
 			provider = "anthropic"
+		}
+		if err := auth.CheckTokenProvider(cfg, provider); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
 		}
 		if repo == "" {
 			repo = gitpub.OriginRepo(cfg.WorkspaceDir)

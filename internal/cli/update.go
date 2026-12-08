@@ -64,10 +64,16 @@ func cmdUpdate(args []string) int {
 			}
 			i++
 			to = args[i]
-		case "--pr":
-			mode = update.ModePR
-		case "--here":
-			mode = update.ModeHere
+		case "--pr", "--here":
+			m := update.ModePR
+			if a == "--here" {
+				m = update.ModeHere
+			}
+			if mode != "" && mode != m {
+				fmt.Fprintf(os.Stderr, "--pr and --here conflict\n%s\n", updateUsage)
+				return 2
+			}
+			mode = m
 		case "--dry-run":
 			dry = true
 		case "--yes", "-y":

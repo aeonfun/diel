@@ -65,6 +65,10 @@ func TestCircuitStatusAndReset(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "digest has no failure streak") {
 		t.Fatalf("second reset: exit %d, %q", code, out)
 	}
+	code, stderr = captureStderr(t, func() int { return cmdCircuit([]string{"reset", "nosuch", "--no-git"}) })
+	if code == 0 || !strings.Contains(stderr, `unknown skill "nosuch"`) {
+		t.Fatalf("unknown skill: exit %d, %q", code, stderr)
+	}
 	if _, err := os.Stat(filepath.Join(dir, ".aeon", "run.lock")); !os.IsNotExist(err) {
 		t.Fatalf("the run lock was left held: %v", err)
 	}

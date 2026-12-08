@@ -8,6 +8,7 @@ import (
 
 	"github.com/aeonfun/aeon-next/internal/auth"
 	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/providerpause"
 	"github.com/aeonfun/aeon-next/internal/remedy"
 )
@@ -88,4 +89,32 @@ func cmdProvider(args []string) int {
 		}
 		return 0
 	})
+}
+
+// withEnvKeys adds a row for each provider whose API key is in the
+// environment and that subs does not list yet: a run uses that key (doctor
+// counts it as a login), so auth status must not say "Not signed in".
+func withEnvKeys(subs []auth.Subscription, getenv func(string) string) []auth.Subscription {
+	have := map[string]bool{}
+	for _, s := range subs {
+		have[auth.CanonicalProvider(s.Provider)] = true
+	}
+	ids := omp.ProviderIDs()
+	sort.Strings(ids)
+	for _, id := range omp.ProvidersWithCreds(ids, getenv) {
+		p := auth.CanonicalProvider(id)
+		if have[p] {
+			continue
+		}
+		have[p] = true
+		key := ""
+		for _, k := range omp.ProviderEnvKeys(id) {
+			if getenv(k) != "" {
+				key = k
+				break
+			}
+		}
+		subs = append(subs, auth.Subscription{Provider: p, Name: key + " (environment)"})
+	}
+	return subs
 }
