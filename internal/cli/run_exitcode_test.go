@@ -25,6 +25,7 @@ func TestRunExitCode(t *testing.T) {
 	}{
 		{"cyber refusal", skip("provider refused: omp exit 1: Refusal (cyber): violative"), nil, errors.New("omp exit 1: Refusal (cyber): violative"), 0, "provider refused: omp exit 1: Refusal (cyber): violative"},
 		{"provider limited", skip("provider limited: 429"), nil, errors.New("429"), 0, "provider limited: 429"},
+		{"no credential fails a hand run", skip("provider auth: No API key found for openrouter"), nil, errors.New("No API key found for openrouter"), 1, "provider auth: No API key found for openrouter"},
 		{"usage gate", skip("usage gate: over budget"), nil, nil, 0, "usage gate: over budget"},
 		{"runtime skip still fails a hand run", skip("runtime: pinned to local"), nil, nil, 1, "runtime: pinned to local"},
 		{"real failure", skip("omp exit 1: boom"), nil, errors.New("omp exit 1: boom"), 1, ""},

@@ -687,6 +687,11 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		if auth.IsTierKeyword(runModel) {
 			baseline := runModel == "" || runModel == "standard" || runModel == "auto"
 			if !baseline && !sk.AllowDowngrade {
+				// No model usually means no login: omp lists no models for a
+				// provider it has no key for. Say that, not the tier rule.
+				if provider != "" && provider != "auto" && !hasLogin(cfg, deps, provider) {
+					return finishSkip(store, rec, now, sk.Name, noLoginMessage(provider), true)
+				}
 				return finishSkip(store, rec, now, sk.Name, "allow_downgrade=false and no model for requested tier "+runModel, true)
 			}
 			runModel = "" // let omp auto-select rather than pass a bare tier keyword
@@ -4960,6 +4965,15 @@ func stagingFailed(store *ledger.Store, rec *ledger.Record, stageErr error, prop
 	rec.Error = appendErr(rec.Error, "stage mutations: "+stageErr.Error())
 	_ = store.Save(rec)
 	return errors.Join(append(causes, stageErr)...)
+}
+
+// noLoginMessage is the error for a run whose provider has no credential.
+func noLoginMessage(provider string) string {
+	msg := "no " + provider + " login: "
+	if keys := omp.ProviderEnvKeys(provider); len(keys) > 0 {
+		msg += "set " + keys[0] + " or "
+	}
+	return msg + "run `aeon auth login " + provider + "`"
 }
 
 // providerLimitedPrefix marks a run that failed on a provider rate limit, an

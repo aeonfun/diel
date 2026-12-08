@@ -1055,6 +1055,12 @@ func runExitCode(rec *ledger.Record, ctxErr, err error) (int, string) {
 	if rec != nil && strings.HasPrefix(rec.Error, "runtime:") {
 		return 1, rec.Error
 	}
+	// A missing or rejected credential is a policy skip for the scheduler (it
+	// must not trip every skill's circuit), but a hand run that could not
+	// authenticate did not run: exit 1 so a script notices.
+	if rec != nil && strings.HasPrefix(rec.Error, "provider auth: ") {
+		return 1, rec.Error
+	}
 	if rec != nil && ledger.IsPolicySkip(rec.Error) {
 		return 0, rec.Error
 	}
