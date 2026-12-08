@@ -20,6 +20,7 @@ set -euo pipefail
 targets=(
 	'README.md|sh -s -- v|   # pin|new'
 	'install.sh|sh install.sh v||new'
+	'docs/install.md|sh -s -- v|   # pin|new'
 	'internal/pack/pack.go|aeonfun/aeon-next@v|#examples/|new'
 	'internal/tui/auth_extra.go|("| (a1b2c3d)")|new'
 	'internal/version/version.go|var Semver = "|"|new'
