@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -142,12 +143,20 @@ func readNotes(workspace, skillName string, changes []scope.Change, redactVals [
 // worth fixing, or nil. A provider limit, an operator's stop, a refusal the
 // cascade allows and a skill's declared skip are not: they clear on their own
 // or are already the intended outcome. A provider auth failure is something
-// only the operator can fix.
+// only the operator can fix. A failed run with no error text (a scope
+// violation, or a skill that reported failure on its own) still gets a note
+// naming what went wrong, so improve sees every failure.
 func engineNote(rec *ledger.Record) *RunNote {
-	if rec == nil || rec.Error == "" || (rec.SkillSuccess != nil && *rec.SkillSuccess) {
+	if rec == nil || (rec.SkillSuccess != nil && *rec.SkillSuccess) {
 		return nil
 	}
 	e := rec.Error
+	if e == "" {
+		e = silentFailure(rec)
+		if e == "" {
+			return nil
+		}
+	}
 	for _, p := range []string{providerLimitedPrefix, ledger.InterruptedPrefix, refusalSkipPrefix, skillSkipPrefix} {
 		if strings.HasPrefix(e, p) {
 			return nil
@@ -158,6 +167,24 @@ func engineNote(rec *ledger.Record) *RunNote {
 		n.Kind = NoteNeedsOperator
 	}
 	return n
+}
+
+// silentFailure describes a failed run whose record carries no error text,
+// or returns "" when the run did not fail.
+func silentFailure(rec *ledger.Record) string {
+	if rec.ScopeOK != nil && !*rec.ScopeOK {
+		v := rec.ScopeViolations
+		more := ""
+		if len(v) > 3 {
+			more = fmt.Sprintf(" (+%d more)", len(v)-3)
+			v = v[:3]
+		}
+		return "scope violation: " + strings.Join(v, ", ") + more
+	}
+	if rec.SkillSuccess != nil && !*rec.SkillSuccess {
+		return "skill reported failure with no error text"
+	}
+	return ""
 }
 
 // writeRunNotes files this run's notes in the improve inbox and returns the
