@@ -111,7 +111,7 @@ func TestEngineCacheKeyNeedsTheSourceToken(t *testing.T) {
 		dir := t.TempDir()
 		out := filepath.Join(dir, "out")
 		cmd := exec.Command("bash", "-c", script)
-		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GITHUB_OUTPUT=" + out, "RUNNER_OS=Linux", "SHA=" + sha, "AEON_SOURCE_TOKEN=" + token}
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GITHUB_OUTPUT=" + out, "RUNNER_OS=Linux", "GO_VERSION=1.26.11", "SHA=" + sha, "AEON_SOURCE_TOKEN=" + token}
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%v\n%s", err, b)
 		}
@@ -119,7 +119,7 @@ func TestEngineCacheKeyNeedsTheSourceToken(t *testing.T) {
 		return strings.TrimPrefix(strings.TrimSpace(string(b)), "key=")
 	}
 	a, b := key("placeholder-token-a", sha), key("placeholder-token-b", sha)
-	if !strings.HasPrefix(a, "aeon-bin-Linux-go1.24-"+sha+"-") || len(a) != len("aeon-bin-Linux-go1.24-"+sha+"-")+32 {
+	if !strings.HasPrefix(a, "aeon-bin-Linux-go1.26.11-"+sha+"-") || len(a) != len("aeon-bin-Linux-go1.26.11-"+sha+"-")+32 {
 		t.Fatalf("key = %q", a)
 	}
 	if a == b || strings.Contains(a, "placeholder") {

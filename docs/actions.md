@@ -47,7 +47,8 @@ for the next catch-up tick. `aeon doctor` warns when the two disagree.
 
 A release build of `aeon init` already pins the source to
 `aeonfun/aeon-next` at its own tag, so `source set` is only needed for a fork
-or a source build (a private fork also needs `AEON_SOURCE_TOKEN`).
+or a source build. Any private source repo needs `AEON_SOURCE_TOKEN`, and
+that includes `aeonfun/aeon-next` for now (see the note below).
 `init` on a TTY asks for the source repo. The scaffolded workflow already maps
 a Claude setup-token (`CLAUDE_CODE_OAUTH_TOKEN` → `ANTHROPIC_OAUTH_TOKEN`) and
 provider API keys; it skips when neither is set. Skill secrets (PostHog,
@@ -55,6 +56,17 @@ Neon, email keys and so on) are mapped by name too, by `aeon secrets
 workflow` (see [Secrets](secrets.md)), never by hand. `github.token` is enough
 for this repo; a skill that needs org/user APIs needs its own PAT as a named
 secret, not as the Aeon Next default.
+
+> **Engine repo visibility (for now).** `aeonfun/aeon-next` is private for
+> now, so the engine job cannot clone it with `github.token`: without
+> `AEON_SOURCE_TOKEN` it fails with "Repository not found". Make a
+> fine-grained token (GitHub, Settings, Developer settings, Fine-grained
+> tokens) with Repository access set to only `aeonfun/aeon-next` and
+> Contents: Read-only, nothing else, then store it with
+> `aeon secrets push AEON_SOURCE_TOKEN` (it checks the token can read the
+> repo first). `aeon secrets status` already lists it as required. When the
+> repo goes public this note goes away and no token is needed; the workflow
+> keeps the same wording in one `AEON_SOURCE_HINT` line.
 
 ## Secrets the workflow reads
 
@@ -66,8 +78,8 @@ Named secrets only, never the whole store:
   `AEON_TOKEN_ZAI`, `AEON_TOKEN_QWEN_PORTAL`
 - Provider API keys (cascade fallback): `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`,
   `OPENAI_API_KEY`, `XAI_API_KEY`, `GEMINI_API_KEY`
-- Engine source (only a private fork as `source_repo`; `aeonfun/aeon-next` is
-  public and needs none): `AEON_SOURCE_TOKEN` (else
+- Engine source (required while `source_repo` is a private repo, which
+  `aeonfun/aeon-next` is for now, see the note below): `AEON_SOURCE_TOKEN` (else
   `GH_OPERATOR_TOKEN`; never `GH_GLOBAL`), a token that can READ that engine
   source repo, not the instance repo. Make it a fine-grained token that selects only that engine repo with
   Contents: Read and nothing else; `secrets push` checks it can read it

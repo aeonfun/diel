@@ -37,6 +37,23 @@ SHA-256 does not match the release's `checksums.txt`:
 curl -fsSL https://raw.githubusercontent.com/aeonfun/aeon-next/main/install.sh | sh
 ```
 
+### While the repo is private
+
+`aeonfun/aeon-next` is private for now, so the `raw.githubusercontent.com`
+URL above returns 404. Log in with `gh` as an account that can read the repo
+(`gh auth login`), then fetch the same script through the GitHub API:
+
+```bash
+gh api repos/aeonfun/aeon-next/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh
+gh api repos/aeonfun/aeon-next/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh -s -- v0.7.1   # pin a version
+```
+
+The installer sees the logged-in `gh` and downloads the release with
+`gh release download`, checking the same `checksums.txt`. On GitHub Actions
+the engine needs a read token too: see
+[Actions](actions.md#secrets-the-workflow-reads). Once the repo is public
+the `curl` line works and this section goes away.
+
 It also fetches the pinned `omp` (the agent loop, a ~270 MB download) into a
 cache, not into `~/.local/bin`: `~/.cache/aeon/omp/<version>/omp` on Linux
 (`$XDG_CACHE_HOME/aeon/omp` when that is set) and
@@ -129,7 +146,7 @@ for other providers pipe a token in (`aeon auth providers` lists them).
 Paste this into Claude Code, Codex or another coding agent:
 
 ```
-Read https://raw.githubusercontent.com/aeonfun/aeon-next/main/docs/install.md and set up an Aeon Next instance for me.
+Read docs/install.md in the GitHub repo aeonfun/aeon-next and set up an Aeon Next instance for me. The repo is private for now, so fetch it with gh: gh api repos/aeonfun/aeon-next/contents/docs/install.md -H 'Accept: application/vnd.github.raw'
 ```
 
 To drive an instance from the chat afterwards, install the

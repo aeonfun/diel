@@ -73,6 +73,12 @@ env:
   # aeon:outbound-mode begin
   OUTBOUND_MODE: "off"
   # aeon:outbound-mode end
+  # ENGINE REPO VISIBILITY NOTE. aeonfun/aeon-next is private for now, so
+  # cloning it needs an AEON_SOURCE_TOKEN secret: a fine-grained, read-only
+  # token with Contents: Read on aeonfun/aeon-next only. When the engine repo
+  # goes public, github.token is enough: change this one line (every
+  # "Engine source not readable" error and alert below prints it).
+  AEON_SOURCE_HINT: "aeonfun/aeon-next is private for now, so building it needs an AEON_SOURCE_TOKEN secret (a fine-grained token with only Contents: Read on aeonfun/aeon-next): aeon secrets push AEON_SOURCE_TOKEN"
 
 jobs:
   engine:
@@ -95,6 +101,8 @@ jobs:
     outputs:
       sha256: ${{ steps.handoff.outputs.sha256 }}
       check_sha256: ${{ steps.handoff.outputs.check_sha256 }}
+      # The Go version the engine's go.mod names, for the later jobs' setup-go.
+      go: ${{ steps.engine.outputs.go }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -109,11 +117,12 @@ jobs:
         id: engine
         env:
           GH_TOKEN: ${{ github.token }}
-          # The engine repo (aeonfun/aeon-next) is public: github.token clones it
-          # and no secret is needed. Only a private fork as the source needs
-          # AEON_SOURCE_TOKEN, a fine-grained token with Contents: Read on
-          # that repo only (or an operator token that owns it). Only this job,
-          # the update job and the dispatch job name it, never the run job.
+          # A private engine source repo (aeonfun/aeon-next for now, see the
+          # ENGINE REPO VISIBILITY NOTE at the top) needs AEON_SOURCE_TOKEN, a
+          # fine-grained token with Contents: Read on that repo only (or an
+          # operator token that owns it); github.token reads public repos and
+          # this one. Only this job, the update job and the dispatch job name
+          # it, never the run job.
           AEON_SOURCE_TOKEN: ${{ secrets.AEON_SOURCE_TOKEN || secrets.GH_OPERATOR_TOKEN }}
         run: |
           set -euo pipefail
@@ -151,14 +160,15 @@ jobs:
             echo "::add-mask::$AUTH"
             SRC="$RUNNER_TEMP/aeon-src"
             # git only says "Repository not found" for a source it cannot read
-            # (a wrong repo or ref, or a private fork); say what to check.
+            # (a private repo without a token that reads it, or a wrong repo
+            # or ref); say what to check.
             fetch_failed() {
               if [ -n "${AEON_SOURCE_TOKEN:-}" ]; then
-                why="the source token is set but cannot read it (wrong repository selected, missing Contents: Read, or expired)"
+                why="the source token is set but cannot read it (wrong repository selected, missing Contents: Read, or expired), or the repository or ref does not exist"
               else
-                why="the repository or ref may not exist; github.token reads public repos and this one, so a private fork as the source also needs AEON_SOURCE_TOKEN"
+                why="no AEON_SOURCE_TOKEN is set, and github.token reads only public repos and this one"
               fi
-              echo "::error title=Engine source not readable::could not fetch $SRC_REPO${SRC_REF:+@$SRC_REF}: $why. Fix: check [actions] source_repo and source_ref (aeon source set); for a private fork, aeon secrets push AEON_SOURCE_TOKEN"
+              echo "::error title=Engine source not readable::could not fetch $SRC_REPO${SRC_REF:+@$SRC_REF}: $why. ${AEON_SOURCE_HINT:-} Also check [actions] source_repo and source_ref (aeon source set)."
               exit 1
             }
             if printf '%s' "$SRC_REF" | grep -Eq '^[0-9a-f]{40}$'; then
@@ -178,11 +188,23 @@ jobs:
                 "https://github.com/${SRC_REPO}.git" "$SRC" || fetch_failed
             fi
             SHA="$(git -C "$SRC" rev-parse HEAD)"
+            GOMOD="$SRC/go.mod"
           else
             SHA="self-$(git rev-parse HEAD)"
+            GOMOD="go.mod"
           fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "ref=$SRC_REF" >> "$GITHUB_OUTPUT"
+          # The Go the engine's go.mod asks for (its toolchain line, else its
+          # go line), so setup-go installs that one instead of an older Go
+          # that then downloads it. Empty (setup-go takes stable) if unreadable.
+          GOVER=""
+          if [ -f "$GOMOD" ]; then
+            GOVER="$(sed -n 's/^toolchain[[:space:]][[:space:]]*go\([0-9][0-9.]*\)[[:space:]]*$/\1/p' "$GOMOD" | head -n1)"
+            [ -n "$GOVER" ] || GOVER="$(sed -n 's/^go[[:space:]][[:space:]]*\([0-9][0-9.]*\)[[:space:]]*$/\1/p' "$GOMOD" | head -n1)"
+          fi
+          case "$GOVER" in *[!0-9.]*) GOVER="" ;; esac
+          echo "go=$GOVER" >> "$GITHUB_OUTPUT"
 
       - name: Engine cache key
         id: key
@@ -191,12 +213,13 @@ jobs:
         env:
           AEON_SOURCE_TOKEN: ${{ secrets.AEON_SOURCE_TOKEN || secrets.GH_OPERATOR_TOKEN }}
           SHA: ${{ steps.engine.outputs.sha }}
+          GO_VERSION: ${{ steps.engine.outputs.go }}
         run: |
           set -euo pipefail
           case "$SHA" in self-*) exit 0 ;; esac
           if [ -n "${AEON_SOURCE_TOKEN:-}" ]; then
             MAC="$(printf '%s' "$SHA" | openssl dgst -sha256 -hmac "$AEON_SOURCE_TOKEN" -r | cut -c1-32)"
-            echo "key=aeon-bin-$RUNNER_OS-go1.24-$SHA-$MAC" >> "$GITHUB_OUTPUT"
+            echo "key=aeon-bin-$RUNNER_OS-go${GO_VERSION:-stable}-$SHA-$MAC" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Restore aeon binary
@@ -211,7 +234,8 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         if: steps.bin-cache.outputs.cache-hit != 'true'
         with:
-          go-version: "1.24"
+          # The version the engine's go.mod names (read by "Fetch engine source").
+          go-version: ${{ steps.engine.outputs.go || 'stable' }}
           # No Go cache of any kind: a skill in the run job can write any
           # cache entry it can name, and the build cache is not verified.
           cache: false
@@ -219,8 +243,8 @@ jobs:
       - name: Build aeon
         if: steps.bin-cache.outputs.cache-hit != 'true'
         env:
-          # The engine go.mod may require a newer Go than the pin above; auto lets
-          # the toolchain fetch the required version instead of failing on local.
+          # setup-go installs the go.mod version; auto stays as a fallback for a
+          # go.mod it could not read, fetching the required Go instead of failing.
           GOTOOLCHAIN: auto
           # As releases build it. With cgo off, building a "self" engine (this
           # repo's code, which a skill run can change) runs no C toolchain on it.
@@ -378,7 +402,7 @@ jobs:
           if [ "$NO_PIN" = "true" ]; then
             MSG="$MSG The workflow has no engine pin: run aeon secrets workflow and push the workflow."
           elif [ "$SOURCE_FAILED" = "true" ]; then
-            MSG="$MSG The engine source could not be fetched: check [actions] source_repo and source_ref; a private fork also needs AEON_SOURCE_TOKEN (aeon secrets push AEON_SOURCE_TOKEN)."
+            MSG="$MSG The engine source could not be fetched. ${AEON_SOURCE_HINT:-} Also check [actions] source_repo and source_ref."
           fi
           MSG="$MSG $RUN_URL"
           if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
@@ -423,7 +447,7 @@ jobs:
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: "1.24"
+          go-version: ${{ needs.engine.outputs.go || 'stable' }}
           # `update` builds the new engine; no cache, as in the engine job.
           cache: false
 
@@ -519,10 +543,10 @@ jobs:
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: "1.24"
-          # Go for skills that build or test Go code; the engine comes from the
-          # engine job. No cache: the engine job must never find one this job
-          # wrote.
+          go-version: ${{ needs.engine.outputs.go || 'stable' }}
+          # Go for skills that build or test Go code (the version the engine's
+          # go.mod names); the engine comes from the engine job. No cache: the
+          # engine job must never find one this job wrote.
           cache: false
 
       - name: Download engine
@@ -957,21 +981,15 @@ jobs:
             echo "nothing awaiting a send or a decision"
           fi
 
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        if: steps.work.outputs.any == 'true'
-        with:
-          go-version: "1.24"
-          # No cache of any kind: a cache entry can be written by the run job,
-          # where a skill ran.
-          cache: false
-
-      - name: Build dispatch engine
+      - name: Fetch dispatch engine source
+        id: dsrc
         if: steps.work.outputs.any == 'true'
         env:
-          GOTOOLCHAIN: auto
-          # github.token reads the public engine repo; a private fork needs
-          # AEON_SOURCE_TOKEN. An empty token in the auth header makes
-          # GitHub refuse even a public clone, so it falls back, never blank.
+          # github.token reads public repos and this one; a private engine
+          # source (aeonfun/aeon-next for now, see the ENGINE REPO VISIBILITY
+          # NOTE at the top) needs AEON_SOURCE_TOKEN. An empty token in the
+          # auth header makes GitHub refuse even a public clone, so it falls
+          # back, never blank.
           GH_TOKEN: ${{ github.token }}
           AEON_SOURCE_TOKEN: ${{ secrets.AEON_SOURCE_TOKEN || secrets.GH_OPERATOR_TOKEN }}
           # The engine is ENGINE_PIN from the workflow env above, never
@@ -991,7 +1009,7 @@ jobs:
           echo "::add-mask::$AUTH"
           SRC="$RUNNER_TEMP/dispatch-src"
           fetch_failed() {
-            echo "::error title=Engine source not readable::could not fetch $ENGINE_PIN for the dispatch job. Fix: check [actions] source_repo and source_ref (aeon source set); for a private fork, aeon secrets push AEON_SOURCE_TOKEN"
+            echo "::error title=Engine source not readable::could not fetch $ENGINE_PIN for the dispatch job. ${AEON_SOURCE_HINT:-} Also check [actions] source_repo and source_ref (aeon source set)."
             exit 1
           }
           if printf '%s' "$SRC_REF" | grep -Eq '^[0-9a-f]{40}$'; then
@@ -1008,6 +1026,29 @@ jobs:
               git clone --depth 1 ${SRC_REF:+--branch "$SRC_REF"} \
               "https://github.com/${SRC_REPO}.git" "$SRC" || fetch_failed
           fi
+          echo "ref=$SRC_REF" >> "$GITHUB_OUTPUT"
+          # The Go its go.mod asks for, as in the engine job.
+          GOVER="$(sed -n 's/^toolchain[[:space:]][[:space:]]*go\([0-9][0-9.]*\)[[:space:]]*$/\1/p' "$SRC/go.mod" 2>/dev/null | head -n1 || true)"
+          [ -n "$GOVER" ] || GOVER="$(sed -n 's/^go[[:space:]][[:space:]]*\([0-9][0-9.]*\)[[:space:]]*$/\1/p' "$SRC/go.mod" 2>/dev/null | head -n1 || true)"
+          case "$GOVER" in *[!0-9.]*) GOVER="" ;; esac
+          echo "go=$GOVER" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: steps.work.outputs.any == 'true'
+        with:
+          go-version: ${{ steps.dsrc.outputs.go || 'stable' }}
+          # No cache of any kind: a cache entry can be written by the run job,
+          # where a skill ran.
+          cache: false
+
+      - name: Build dispatch engine
+        if: steps.work.outputs.any == 'true'
+        env:
+          GOTOOLCHAIN: auto
+          SRC_REF: ${{ steps.dsrc.outputs.ref }}
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/dispatch-src"
           LDFLAGS=""
           case "$SRC_REF" in
             v[0-9]*) LDFLAGS="-X github.com/aeonfun/aeon-next/internal/version.Semver=${SRC_REF#v}" ;;

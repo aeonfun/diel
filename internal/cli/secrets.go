@@ -587,19 +587,41 @@ func findItem(items []secrets.Item, name string) (secrets.Item, bool) {
 // outbound mode and the schedule; never the engine pin) and says so. It is quiet when there is no
 // workflow or nothing changed.
 func syncSkillSecretsWorkflow(cfg *config.File, items []secrets.Item, out io.Writer) {
-	names, changed, err := secrets.SyncFile(cfg, items)
+	names, ch, err := secrets.SyncFileParts(cfg, items)
 	if err != nil {
 		fmt.Fprintf(out, "workflow not updated: %v\n", err)
 		return
 	}
-	if !changed {
+	if !ch.Any() {
 		return
 	}
-	list := "no skill secrets"
-	if len(names) > 0 {
-		list = strings.Join(names, ", ")
+	fmt.Fprintf(out, "updated %s: %s; commit and push it\n", secrets.WorkflowPath(cfg.WorkspaceDir), workflowChanges(ch, names, cfg.Outbound()))
+}
+
+// workflowChanges says in words what a workflow sync changed, naming only
+// the parts that did.
+func workflowChanges(ch secrets.SyncChanges, names []string, mode string) string {
+	var parts []string
+	if ch.Secrets {
+		list := "no skill secrets"
+		if len(names) > 0 {
+			list = strings.Join(names, ", ")
+		}
+		parts = append(parts, "the Run skill step now maps "+list)
 	}
-	fmt.Fprintf(out, "updated %s: the Run skill step now maps %s and the schedule follows aeon.toml; commit and push it\n", secrets.WorkflowPath(cfg.WorkspaceDir), list)
+	if ch.Mode {
+		parts = append(parts, fmt.Sprintf("the outbound mode is now %q", mode))
+	}
+	if ch.Schedule {
+		parts = append(parts, "the schedule now follows aeon.toml")
+	}
+	switch len(parts) {
+	case 0:
+		return "nothing changed"
+	case 1:
+		return parts[0]
+	}
+	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
 }
 
 func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
@@ -625,11 +647,12 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 	if !check {
 		ownerHint(cfg, out)
 	}
-	next, names, changed, err := secrets.Sync(raw, cfg, items)
+	next, names, ch, err := secrets.SyncParts(raw, cfg, items)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	changed := ch.Any()
 	// The engine pin: Actions builds what the workflow names, never what
 	// aeon.toml says at run time. This command only fills an empty pin; it
 	// never moves one, since aeon.toml is what a skill run can push. Moving it
@@ -646,7 +669,17 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 	switch {
 	case check && (changed || fill || differs):
 		if changed {
-			fmt.Fprintf(out, "workflow is stale: the Run skill step should map exactly [%s], the outbound mode be %q and the schedule tick for the enabled skills; run aeon secrets workflow\n", strings.Join(names, ", "), cfg.Outbound())
+			var stale []string
+			if ch.Secrets {
+				stale = append(stale, fmt.Sprintf("the Run skill step should map exactly [%s]", strings.Join(names, ", ")))
+			}
+			if ch.Mode {
+				stale = append(stale, fmt.Sprintf("the outbound mode should be %q", cfg.Outbound()))
+			}
+			if ch.Schedule {
+				stale = append(stale, "the schedule should tick for the enabled skills")
+			}
+			fmt.Fprintf(out, "workflow is stale: %s; run aeon secrets workflow\n", strings.Join(stale, ", "))
 		}
 		if fill {
 			fmt.Fprintf(out, "workflow is stale: it has no engine pin; run aeon secrets workflow\n")

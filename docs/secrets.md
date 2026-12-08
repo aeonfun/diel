@@ -5,7 +5,8 @@ skill lists in `skill.toml` `secrets = []`, the keys of each enabled channel,
 the model login an Actions run uses, `GH_GLOBAL` when a skill with a repository
 grant asks for a GitHub token (on Actions `github.token` reaches only this
 repo), and the engine's keys (`AEON_SOURCE_TOKEN`, required when
-`source_repo` is a private repo other than this one, `AEON_UPDATE_TOKEN`,
+`source_repo` is a private repo other than this one, as `aeonfun/aeon-next`
+is for now, see [Actions](actions.md#secrets-the-workflow-reads), `AEON_UPDATE_TOKEN`,
 `AEON_LANGFUSE_*`). A skill cannot claim a reserved env name in `secrets`
 (`PATH`, `HOME`, `BASH_ENV`, `NODE_OPTIONS`, `GITHUB_*`, `RUNNER_*`,
 `ACTIONS_*`, `AEON_*`, `GIT_*`, `INPUT_*`, `LD_*`, `DYLD_*`, ...): the
@@ -58,8 +59,9 @@ aeon secrets status                    # NAME | NEEDED BY | LOCAL | REPO | WORKF
   value under 16 bytes so a short one cannot be guessed from it. The CLI
   computes the same from the value here (pass, then the environment, then
   `daemon.env`) and prints `match`, `DIFFERENT`, `missing on GitHub` or
-  `missing here`; it exits 1 on a difference. `--fix` pushes this machine's
-  value over each difference. The workflow ships with `init` and `aeon
+  `missing here`; it exits 1 on a difference. When none of the names has a
+  value here there is nothing to compare: it exits 1 before dispatching a
+  run. `--fix` pushes this machine's value over each difference. The workflow ships with `init` and `aeon
   update`; commit and push it before the first `verify`.
 
 The commands below still work with values outside pass:
