@@ -12,6 +12,7 @@ type launcherCase struct {
 	workflowPin string // ENGINE_PIN in the workspace's workflow
 	pinFile     string // the daemon's accepted pin; "" runs as a hand run
 	selfSource  bool   // the checkout carries cmd/aeon
+	inRun       bool   // started from a skill's shell inside an engine run
 }
 
 // launcherProbe runs the shipped launcher from a copy outside the workspace,
@@ -102,6 +103,9 @@ chmod +x "$out"
 		}
 		env = append(env, "AEON_ENGINE_PIN_FILE="+pinPath, "AEON_ENGINE_DIR="+engineDir, "AEON_ENV_FILE="+envFile)
 	}
+	if c.inRun {
+		env = append(env, "AEON_RUN_ID=run_x")
+	}
 	cmd := exec.Command("bash", copyPath, "run-due")
 	cmd.Dir = tmp
 	cmd.Env = env
@@ -157,5 +161,17 @@ func TestDaemonLauncherKeepsTheAcceptedPin(t *testing.T) {
 	log, out, err, _, _ = launcherProbe(t, launcherCase{workflowPin: "self", pinFile: "self", selfSource: true})
 	if err != nil || strings.Contains(log, "go GOWORK") || !strings.Contains(log, "installed run-due") {
 		t.Fatalf("a self pin built the checkout or did not run the installed engine: %v\n%s\n%s", err, out, log)
+	}
+}
+
+// Inside an engine run the launcher runs the engine on PATH and never builds
+// into the workspace: a build there is a scope violation that sinks the run.
+func TestLauncherInsideARunUsesTheInstalledEngine(t *testing.T) {
+	log, out, err, ws, _ := launcherProbe(t, launcherCase{workflowPin: "acme/engine@v1.2.3", inRun: true})
+	if err != nil || strings.Contains(log, "fetch") || strings.Contains(log, "go GOWORK") || !strings.Contains(log, "installed run-due") {
+		t.Fatalf("a launcher inside a run built or did not run the installed engine: %v\n%s\n%s", err, out, log)
+	}
+	if _, err := os.Stat(filepath.Join(ws, ".aeon-src")); err == nil {
+		t.Fatal("a launcher inside a run wrote .aeon-src")
 	}
 }
