@@ -159,7 +159,7 @@ func (s *Session) send(ctx context.Context, userMsg string, emit func(Event), ca
 	req := omp.StreamRequest{
 		Binary:       s.cfg.OMP.Binary,
 		Workspace:    ws,
-		Model:        s.cfg.ResolveModel("standard"),
+		Model:        chatModel(s.cfg),
 		Thinking:     s.cfg.ThinkingFor("", "standard"),
 		Profile:      s.cfg.OMP.Profile,
 		AppendSys:    guardrailPrompt(),
@@ -299,6 +299,21 @@ func violatingLeaves(changes []scope.Change) []string {
 // providersFor limits the omp child to the primary provider, or the cascade
 // order when the provider is "auto". It mirrors the runner's provider-only env
 // selection: no GitHub token, no channel secrets reach a settings turn.
+// resolveRunModel is auth.ResolveRunModel; a var so tests skip the omp catalog.
+var resolveRunModel = auth.ResolveRunModel
+
+// chatModel is the model a settings turn runs on: the standard tier resolved the
+// way a skill run resolves it, so an unset tier runs the provider's default
+// (config.DefaultModels) that doctor and aeon resources show, not whatever omp
+// picks for the bare word "standard". "standard" stays the sentinel when nothing
+// resolves (auto with no login), which the omp adapter leaves to omp.
+func chatModel(cfg *config.File) string {
+	if _, sel, err := resolveRunModel(cfg, "standard"); err == nil && strings.TrimSpace(sel) != "" {
+		return sel
+	}
+	return cfg.ResolveModel("standard")
+}
+
 func providersFor(cfg *config.File) []string {
 	cur := auth.CanonicalProvider(cfg.OMP.Provider)
 	if cur != "" && cur != "auto" {

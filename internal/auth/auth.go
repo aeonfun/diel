@@ -1178,6 +1178,11 @@ func ResolveRunModel(cfg *config.File, tier string) (provider, selector string, 
 	// lookup keeps the asked-for tier: an unset scorer comes back from
 	// ResolveModel as "small" but has its own default.
 	unset := IsTierKeyword(concrete)
+	if provider == "auto" {
+		if p := AutoProvider(cfg); p != "" {
+			provider = p
+		}
+	}
 	models, merr := Models(cfg)
 	if merr != nil {
 		if unset {
@@ -1189,14 +1194,6 @@ func ResolveRunModel(cfg *config.File, tier string) (provider, selector string, 
 			return provider, "", nil
 		}
 		return provider, concrete, nil
-	}
-	if provider == "auto" {
-		subs, _ := List(cfg)
-		if len(subs) == 1 {
-			provider = subs[0].Provider
-		} else if len(subs) > 1 {
-			provider = preferredProvider(subs)
-		}
 	}
 	if unset {
 		if d := DefaultFor(models, provider, tier); d != "" {
@@ -1248,13 +1245,58 @@ func selectorProviderOr(selector, fallback string) string {
 	return fallback
 }
 
+// AutoProvider is the provider [omp] provider = "auto" runs on: the preferred
+// login (a subscription, durable token or profile credential), else the only
+// provider whose API key is in the environment, else the env key provider the
+// default model table covers first. "" when nothing is signed in. An env key
+// counts too: with only OPENROUTER_API_KEY set, auto runs the openrouter tier
+// defaults, the same ones doctor reports, not omp's own pick.
+func AutoProvider(cfg *config.File) string {
+	if subs, _ := List(cfg); len(subs) > 0 {
+		if len(subs) == 1 {
+			return CanonicalProvider(subs[0].Provider)
+		}
+		return CanonicalProvider(preferredProvider(subs))
+	}
+	return autoEnvProvider(os.Getenv)
+}
+
+// autoEnvProvider picks among the providers with a key in the environment:
+// the one in the preferred order first, then one with a default model table
+// entry, then the first by id.
+func autoEnvProvider(getenv func(string) string) string {
+	ids := omp.ProviderIDs()
+	sort.Strings(ids)
+	env := omp.ProvidersWithCreds(ids, getenv)
+	if len(env) == 0 {
+		return ""
+	}
+	have := map[string]bool{}
+	for _, p := range env {
+		have[CanonicalProvider(p)] = true
+	}
+	for _, p := range providerOrder {
+		if have[p] {
+			return p
+		}
+	}
+	for _, p := range env {
+		if _, ok := config.DefaultModels[CanonicalProvider(p)]; ok {
+			return CanonicalProvider(p)
+		}
+	}
+	return CanonicalProvider(env[0])
+}
+
+// providerOrder is the order auto prefers when several providers are signed in.
+var providerOrder = []string{"anthropic", "openai-codex", "cursor", "kimi-code", "zai", "xai-oauth"}
+
 func preferredProvider(subs []Subscription) string {
-	order := []string{"anthropic", "openai-codex", "cursor", "kimi-code", "zai", "xai-oauth"}
 	have := map[string]bool{}
 	for _, s := range subs {
 		have[s.Provider] = true
 	}
-	for _, p := range order {
+	for _, p := range providerOrder {
 		if have[p] {
 			return p
 		}

@@ -2830,6 +2830,10 @@ func cmdResources() int {
 	if idx, err := retrieval.Index(retrieval.DefaultRoots(cfg.WorkspaceDir)...); err == nil {
 		retrievalDocs = idx.Len()
 	}
+	autoProvider := ""
+	if p := auth.CanonicalProvider(cfg.OMP.Provider); p == "auto" {
+		autoProvider = auth.AutoProvider(cfg)
+	}
 	rs := registry.Build(registry.Inputs{
 		Cfg:           cfg,
 		Skills:        skills,
@@ -2838,6 +2842,7 @@ func cmdResources() int {
 		Packs:         packs,
 		LookPath:      exec.LookPath,
 		HasCred:       providerCredentialed(cfg),
+		AutoProvider:  autoProvider,
 		RetrievalDocs: retrievalDocs,
 	})
 	fmt.Print(registry.Table(rs))
