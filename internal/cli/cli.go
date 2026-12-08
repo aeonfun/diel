@@ -35,6 +35,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/heartbeat"
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/mcpproxy"
+	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/outbound"
 	"github.com/aeonfun/aeon-next/internal/pack"
 	"github.com/aeonfun/aeon-next/internal/profile"
@@ -752,13 +753,36 @@ func printInitNext(w io.Writer, dir string, cfg *config.File, loggedIn bool) {
 	fmt.Fprintln(w, "Then: write what it should work on in STRATEGY.md, turn on more skills with aeon pack enable <skill> (aeon skills lists them), and run aeon doctor if something looks wrong.")
 	fmt.Fprintln(w, "Optional: aeon secrets init keeps your keys in pass (an encrypted store) and in step with GitHub.")
 	engine := "this repo's own source"
-	if repo := strings.TrimSpace(cfg.Actions.SourceRepo); repo != "" {
+	repo := strings.TrimSpace(cfg.Actions.SourceRepo)
+	if repo != "" {
 		engine = repo
 		if ref := strings.TrimSpace(cfg.Actions.SourceRef); ref != "" {
 			engine += "@" + ref
 		}
 	}
-	fmt.Fprintf(w, "To run on GitHub Actions: push this folder to a repo, then aeon auth token anthropic --repo owner/name. Actions builds engine %s (change it with aeon source set).\n", engine)
+	fmt.Fprintf(w, "To run on GitHub Actions: push this folder to a repo, then %s. Actions builds engine %s (change it with aeon source set).\n", actionsLoginStep(cfg.OMP.Provider), engine)
+	if repo != "" {
+		fmt.Fprintf(w, "Any private source repo needs %s (%s is private for now): store a token that can READ %s with aeon secrets push %s.\n", secrets.SourceToken, update.DefaultRepo, repo, secrets.SourceToken)
+	}
+}
+
+// actionsLoginStep is how the model login reaches Actions for provider: a
+// durable token for a subscription, else the provider's API key as a repo
+// secret. auto and anthropic keep the Claude setup-token.
+func actionsLoginStep(provider string) string {
+	p := auth.CanonicalProvider(provider)
+	if p == "" || p == "auto" || auth.DurableTokenEnv(p) != "" {
+		if p == "" || p == "auto" {
+			p = "anthropic"
+		}
+		return "aeon auth token " + p + " --repo owner/name"
+	}
+	for _, k := range omp.ProviderEnvKeys(p) {
+		if strings.HasSuffix(k, "_API_KEY") {
+			return "gh secret set " + k + " --repo owner/name (or aeon secrets push " + k + ")"
+		}
+	}
+	return "aeon auth token " + p + " --repo owner/name"
 }
 
 // interactiveInit runs the onboarding interview against the freshly
