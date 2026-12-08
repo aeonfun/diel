@@ -288,7 +288,8 @@ and the built-in skills. On a terminal it asks a few questions first.
 
   --var value         the input a skill takes (digest: the topic to brief on)
   --model p/model     use this model for this run only
-  --timeout 90m       stop the run after this long (at most 120m)
+  --timeout 90m       stop the run after this long (no cap; a skill's own
+                      timeout_minutes is capped at 120m)
   --confirm           allow a critical-risk skill to run
   --no-git            do not pull before or commit and push after
   --no-score          skip grading the result
@@ -457,7 +458,7 @@ Everyday:
   aeon init [--force] [--provider name] [--heartbeat] [--interactive|--no-interactive] [dir]
   aeon run <skill> [--model provider/model] [--var value] [--timeout 90m] [--confirm] [--no-git] [--no-score] [--no-notify] [--json]
   aeon status [run-id]
-  aeon logs [run-id] [--follow]                    # record, result and omp.jsonl tail; --follow streams the trace until the run ends
+  aeon logs [run-id] [-f|--follow] [--full] [--json]   # record, result and omp.jsonl tail; --full keeps long lines, --json prints the record, --follow streams the trace until the run ends
   aeon skills
   aeon auth login [provider] [--profile name]
   aeon auth list|status
@@ -486,7 +487,7 @@ Scheduling:
   aeon run-due [--no-git]
   aeon due [--names]
   aeon wake [now|set <duration|HH:MM> [reason]]     # show, clear, or set the next heartbeat wake
-  aeon heartbeat tick                              # run one self-directed loop iteration if due
+  aeon heartbeat [tick]                            # run one self-directed loop iteration if due
   aeon watchdog
   aeon daemon install [--no-load] [--force] | uninstall [--legacy] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
   aeon reconcile [--no-git]
@@ -504,7 +505,7 @@ Review and approvals:
   aeon rank [--top N]                              # rank pending candidate work by RISE (impact points, then total)
   aeon profile [--json] [--limit N]                # operator reaction/approval history, the signal preference-profile learns from
   aeon evidence claim|add|list|show   # claims and the evidence for and against them; a claim's status is derived from its entries
-  aeon campaign create|list|show|next|link|reconcile|pause|resume|cancel   # durable objectives: dependent tasks linked to the runs that executed them
+  aeon campaign create|list|show|next|link|retry|reconcile|pause|resume|cancel   # durable objectives: dependent tasks linked to the runs that executed them
   aeon selfcheck [--json]                          # check the success criteria (pass/fail/needs-live/no-data) against this workspace
 
 Providers and auth:
@@ -545,9 +546,9 @@ Operator and CI plumbing:
   aeon computer-use proxy --workspace DIR [--run ID] [--log FILE] [--interactive] [--catalog FILE] [--server NAME] [--allow-tool NAME]... [--confirm-dir DIR] [--confirm-timeout 10m] [--config-dir DIR] [--key-file FILE] -- <cmd> [args...]   # omp launches this, not you
   aeon mcp proxy [--catalog FILE] [--server NAME] [--allow-tool NAME]... -- <cmd> [args...]   # omp launches this, not you
   aeon tool <name> [args...]                       # helpers skills call from a run's shell; bare "aeon tool" lists them
-  aeon format --channel telegram|slack [--title T] [--severity info|warn|error] [--json] <file|->   # preview a result as Telegram HTML parts or the Slack payload
+  aeon format --channel telegram|slack [--title T] [--severity info|warn|error] [--json] [--rich] [--footer TEXT] <file|->   # preview a result as Telegram HTML parts (--rich: rich message blocks) or the Slack payload
   aeon langfuse [status] | check | send <run-id> [--force] | sync   # trace export to Langfuse: on/off, test the keys, send one run, send recent unsent runs
-  aeon update check [--json] [--quiet]             # what the channel offers; scheduled ticks check on their own
+  aeon update check [--json] [--quiet] [--auto]    # what the channel offers; --auto is the workflow's scheduled check (off when [update] check = false)
   aeon update continue|abort|rollback              # finish an update stopped on conflicts, drop it, or undo the last one
   aeon outbox list|retry [run-id]
   aeon version

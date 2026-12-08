@@ -16,7 +16,7 @@ aeon reconcile [--no-git]  # settle stuck runs and retry the outbox now
 aeon watchdog              # kill a wedged run and clear the lock
 aeon circuit [status] | reset <skill>   # failure streaks and paused skills; end one streak now
 aeon evidence claim|add|list|show   # claims and the evidence for and against them; status is derived from the entries
-aeon campaign create|list|show|next|link|reconcile|pause|resume|cancel   # a durable objective: dependent tasks, each linked to the runs that did it
+aeon campaign create|list|show|next|link|retry|reconcile|pause|resume|cancel   # a durable objective: dependent tasks, each linked to the runs that did it
 aeon outbox [list] | retry [run-id]
 aeon resume <run-id> [--force] [--confirm]   # restart a partial or failed run from its checkpoint (local only)
 aeon choose <run-id> a|b|neither

@@ -59,7 +59,15 @@ func runFormat(args []string, stdin io.Reader, stdout io.Writer) int {
 			src = a
 		}
 	}
-	if src == "" || (channel != "telegram" && channel != "slack") || (rich && channel != "telegram") {
+	if channel != "" && channel != "telegram" && channel != "slack" {
+		fmt.Fprintf(os.Stderr, "unknown channel %q: want telegram or slack\n%s\n", channel, formatUsage)
+		return 2
+	}
+	if rich && channel != "telegram" {
+		fmt.Fprintf(os.Stderr, "--rich applies to --channel telegram only\n%s\n", formatUsage)
+		return 2
+	}
+	if src == "" || channel == "" {
 		fmt.Fprintln(os.Stderr, formatUsage)
 		return 2
 	}
