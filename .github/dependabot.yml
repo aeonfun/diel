@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      go-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # setup-go v6+ forces GOTOOLCHAIN=local: every go-version a workflow pins
+      # must be at least the go line in go.mod. Bump majors by hand.
+      - dependency-name: actions/setup-go
+        update-types: [version-update:semver-major]

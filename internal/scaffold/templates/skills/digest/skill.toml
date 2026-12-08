@@ -1,0 +1,12 @@
+name = "digest"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "thinker"
+risk = "low"
+model = "standard"
+write_scope = "own-memory"
+feedback_mode = "none"
+on_missed_run = "catch_up"
+capabilities = ["public_web_read", "repository_read", "sends_notifications"]
+tools = ["bash", "read", "write", "grep", "glob", "web_search"]
+secrets = ["GH_TOKEN?"]

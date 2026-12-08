@@ -1,0 +1,20 @@
+{
+  "name": "aeon",
+  "owner": {
+    "name": "aeonfun"
+  },
+  "plugins": [
+    {
+      "name": "aeon",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      },
+      "category": "Productivity",
+      "description": "Thin CLI wrapper for Aeon Next. Does not run omp itself."
+    }
+  ]
+}

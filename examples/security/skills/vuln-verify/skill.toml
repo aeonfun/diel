@@ -1,0 +1,35 @@
+name = "vuln-verify"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "worker"
+risk = "medium"
+# Top, not standard: the leads come from variant-hunt and scanner-recall,
+# which run on standard, so a different model judges them.
+model = "top"
+write_scope = "own-memory"
+feedback_mode = "none"
+on_missed_run = "skip_stale"
+capabilities = ["public_web_read", "repository_read", "external_api"]
+tools = ["bash", "read", "write", "grep", "glob", "web_search", "task"]
+required_tool_work = { task = 1 }
+# Which lead each run took. A run the provider refuses fails closed before the
+# disprover task and publishes nothing else; this file is still committed, so
+# `vv.py leads` can park a lead that is refused every time.
+refusal_keep = ["memory/skills/vuln-verify/attempts.json"]
+# A parked lead the run stopped on (`vv.py claim` without force), no open
+# lead, or a requested lead already settled (`vv.py leads --mark-empty`). The
+# run does no disprover task, so it writes only this file and the engine records a
+# skill skip that does not page or count toward the circuit breaker.
+violation_keep = ["memory/skills/vuln-verify/skipped.json"]
+secrets = ["GH_TOKEN?", "GITLAB_TOKEN?"]
+timeout_minutes = 45
+external_scratch = true
+
+# Codex refuses this skill's work (code=cyber_policy) without OpenAI's Daybreak
+# cyber access, so every codex request of a run asks for daybreak_blue. It is a
+# request field, not a model, and the default openai-codex top and standard
+# models do not take it (403), so on codex the skill runs on gpt-6-sol.
+cyber_access_program = "daybreak_blue"
+
+[model_hints]
+openai-codex = "openai-codex/gpt-6-sol"

@@ -1,0 +1,1072 @@
+name: Aeon Next
+
+on:
+  workflow_dispatch:
+    inputs:
+      skill:
+        description: Skill to run. Empty runs every due skill.
+        required: false
+        default: ""
+      var:
+        description: Operator var for the selected skill.
+        required: false
+        default: ""
+      update:
+        description: Open a pull request that updates Aeon Next to the newest version on its [update] channel (runs no skill).
+        type: boolean
+        required: false
+        default: false
+  schedule:
+    # GitHub bills each tick (two jobs, a whole minute each) even when no
+    # skill is due, so the workflow ticks every hour plus a few minutes after
+    # each enabled skill's slot off the hour (GitHub drops many cron ticks;
+    # the hourly tick runs what a dropped one missed, plus approvals, sends
+    # and retries).
+    # `aeon secrets workflow` rewrites the lines between the markers from
+    # aeon.toml; run it after a schedule change. Delete the markers to keep
+    # a hand-written schedule.
+    # aeon:schedule begin
+    - cron: "4 * * * *"
+    # aeon:schedule end
+  repository_dispatch:
+    types: [aeon-ping]
+  # Reactive event triggers are OFF by default: with no reactive skill enabled
+  # they only fire an empty run-event (wasted runner minutes). Uncomment the
+  # events a reactive skill subscribes to (see a skill's `on = [...]`).
+  # run-event skips an issue, comment or pull request from anyone but the
+  # repo's owner, members and collaborators unless the skill sets
+  # event_authors = "any" in aeon.toml.
+  # issues:
+  #   types: [opened, edited]
+  # issue_comment:
+  #   types: [created]
+  # pull_request:
+  #   types: [opened, synchronize, edited]
+
+concurrency:
+  group: aeon-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+  issues: read
+  pull-requests: write
+
+env:
+  # Workspace directory relative to the repo root. "." = the repo root itself.
+  # `aeon init <subdir>` rewrites this so Aeon Next can run from a subdirectory
+  # alongside another framework that already owns the root skills/.
+  AEON_WORKSPACE: "."
+  # The engine this workflow builds: [actions] source_repo@source_ref ("self"
+  # builds this repo's own cmd/aeon), as `aeon secrets workflow`,
+  # `aeon source set` and `aeon update` last wrote it here. It is never
+  # read from aeon.toml at run time: a skill run can push aeon.toml, but not
+  # this file (github.token never gets the workflows permission).
+  # aeon:engine-source begin
+  ENGINE_PIN: ""
+  # aeon:engine-source end
+  # The [security] outbound mode, as `aeon secrets workflow` last wrote
+  # it from aeon.toml. The run job gates the dispatch job on it, and on
+  # Actions the engine uses the stricter of it and aeon.toml's (which a skill
+  # run can push).
+  # aeon:outbound-mode begin
+  OUTBOUND_MODE: "off"
+  # aeon:outbound-mode end
+
+jobs:
+  engine:
+    # Builds the engine ENGINE_PIN names and checks for updates, before any
+    # skill runs and on a runner no skill ever touches. It is its own job
+    # because it holds the source token, and every secret a job names is
+    # within reach of a skill running in that job (see the run job). It
+    # restores no cache a skill could have written: the only one, the built
+    # binary, sits under a key carrying an HMAC of the engine commit with the
+    # source token, which no other job holds, so it cannot be planted ahead of
+    # time. The run and update jobs get the binary as an artifact and check
+    # it against the sha256 this job outputs. actions: write is for the
+    # handoff sweep at the end of this job (deleting earlier runs' spent
+    # handoff artifacts); no skill ever runs here to use it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      sha256: ${{ steps.handoff.outputs.sha256 }}
+      check_sha256: ${{ steps.handoff.outputs.check_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Drop committed run state
+        # .aeon/ is gitignored and runner-local: one committed to the repo
+        # came from a run, so it goes before any engine step reads it.
+        run: rm -rf "$AEON_WORKSPACE/.aeon"
+
+      - name: Fetch engine source
+        id: engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The engine repo (aeonfun/aeon-next) is public: github.token clones it
+          # and no secret is needed. Only a private fork as the source needs
+          # AEON_SOURCE_TOKEN, a fine-grained token with Contents: Read on
+          # that repo only (or an operator token that owns it). Only this job,
+          # the update job and the dispatch job name it, never the run job.
+          AEON_SOURCE_TOKEN: ${{ secrets.AEON_SOURCE_TOKEN || secrets.GH_OPERATOR_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Shallow-clone the engine and read its HEAD commit. The built binary is
+          # cached on that commit (below), so the go build only reruns when
+          # the pinned branch advances, not on every tick. The cheap clone
+          # runs each tick; the compile is what the cache skips. We read the sha
+          # from the clone rather than `git ls-remote` because a fine-grained source
+          # token can clone the repo yet 404 on ls-remote.
+          if [ -z "$ENGINE_PIN" ]; then
+            echo "nopin=true" >> "$GITHUB_OUTPUT"
+            echo "::error title=No engine pin::this workflow names no engine to build. Run aeon secrets workflow, then commit and push .github/workflows/aeon.yml"
+            exit 1
+          fi
+          SRC_REPO="" SRC_REF=""
+          if [ "$ENGINE_PIN" != self ]; then
+            SRC_REPO="${ENGINE_PIN%%@*}"
+            case "$ENGINE_PIN" in *@*) SRC_REF="${ENGINE_PIN#*@}" ;; esac
+          fi
+          # aeon.toml only gets compared: a difference is an [actions] edit not
+          # synced yet, or a skill run trying to swap the engine.
+          TOML_REPO="$(sed -n 's/^[[:space:]]*source_repo[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$AEON_WORKSPACE/aeon.toml" | head -n1)"
+          TOML_REF="$(sed -n 's/^[[:space:]]*source_ref[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$AEON_WORKSPACE/aeon.toml" | head -n1)"
+          if [ "${TOML_REPO}${TOML_REF:+@$TOML_REF}" != "$SRC_REPO${SRC_REF:+@$SRC_REF}" ]; then
+            echo "::warning title=Engine pin differs::aeon.toml names ${TOML_REPO:-this repo}${TOML_REF:+@$TOML_REF}; this job builds the pinned $ENGINE_PIN. If aeon.toml is right, run aeon secrets workflow and push the workflow; if nobody made that edit, put [actions] back."
+          fi
+          if [ -n "$SRC_REPO" ]; then
+            echo "cloning aeon from $SRC_REPO${SRC_REF:+@$SRC_REF}"
+            TOKEN="${AEON_SOURCE_TOKEN:-$GH_TOKEN}"
+            # Authenticate through env-only git config (GIT_CONFIG_*), never the
+            # clone URL: a token in the URL is written to the clone's .git/config,
+            # where the later skill step (an agent with bash) could read the
+            # fleet PAT. Env config lives only for this one git process.
+            AUTH="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+            echo "::add-mask::$AUTH"
+            SRC="$RUNNER_TEMP/aeon-src"
+            # git only says "Repository not found" for a source it cannot read
+            # (a wrong repo or ref, or a private fork); say what to check.
+            fetch_failed() {
+              if [ -n "${AEON_SOURCE_TOKEN:-}" ]; then
+                why="the source token is set but cannot read it (wrong repository selected, missing Contents: Read, or expired)"
+              else
+                why="the repository or ref may not exist; github.token reads public repos and this one, so a private fork as the source also needs AEON_SOURCE_TOKEN"
+              fi
+              echo "::error title=Engine source not readable::could not fetch $SRC_REPO${SRC_REF:+@$SRC_REF}: $why. Fix: check [actions] source_repo and source_ref (aeon source set); for a private fork, aeon secrets push AEON_SOURCE_TOKEN"
+              exit 1
+            }
+            if printf '%s' "$SRC_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+              # `aeon update` on the edge channel pins a commit, which
+              # clone --branch cannot take: fetch that one commit by id.
+              git init -q "$SRC"
+              GIT_CONFIG_COUNT=1 \
+                GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+                GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" \
+                git -C "$SRC" fetch -q --depth 1 "https://github.com/${SRC_REPO}.git" "$SRC_REF" || fetch_failed
+              git -C "$SRC" checkout -q --detach FETCH_HEAD
+            else
+              GIT_CONFIG_COUNT=1 \
+                GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+                GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" \
+                git clone --depth 1 ${SRC_REF:+--branch "$SRC_REF"} \
+                "https://github.com/${SRC_REPO}.git" "$SRC" || fetch_failed
+            fi
+            SHA="$(git -C "$SRC" rev-parse HEAD)"
+          else
+            SHA="self-$(git rev-parse HEAD)"
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "ref=$SRC_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Engine cache key
+        id: key
+        # Empty (build every tick) without a source token, or for a "self"
+        # build of this repo, which a skill run can change.
+        env:
+          AEON_SOURCE_TOKEN: ${{ secrets.AEON_SOURCE_TOKEN || secrets.GH_OPERATOR_TOKEN }}
+          SHA: ${{ steps.engine.outputs.sha }}
+        run: |
+          set -euo pipefail
+          case "$SHA" in self-*) exit 0 ;; esac
+          if [ -n "${AEON_SOURCE_TOKEN:-}" ]; then
+            MAC="$(printf '%s' "$SHA" | openssl dgst -sha256 -hmac "$AEON_SOURCE_TOKEN" -r | cut -c1-32)"
+            echo "key=aeon-bin-$RUNNER_OS-go1.24-$SHA-$MAC" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore aeon binary
+        id: bin-cache
+        if: steps.key.outputs.key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/aeon-bin
+          key: ${{ steps.key.outputs.key }}
+
+      # Go only for the build, which a cache hit skips.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        with:
+          go-version: "1.24"
+          # No Go cache of any kind: a skill in the run job can write any
+          # cache entry it can name, and the build cache is not verified.
+          cache: false
+
+      - name: Build aeon
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        env:
+          # The engine go.mod may require a newer Go than the pin above; auto lets
+          # the toolchain fetch the required version instead of failing on local.
+          GOTOOLCHAIN: auto
+          # As releases build it. With cgo off, building a "self" engine (this
+          # repo's code, which a skill run can change) runs no C toolchain on it.
+          CGO_ENABLED: "0"
+          ENGINE_REF: ${{ steps.engine.outputs.ref }}
+        run: |
+          set -euo pipefail
+          # Builds the source fetched above (a state-only workspace has no Go
+          # source of its own), or this repo's own when the pin says "self";
+          # skipped on a cache hit. A "self" build is never run in this job: it
+          # would run this repo's code next to the source token.
+          BIN="$RUNNER_TEMP/aeon-bin"
+          # A release pin (vX.Y.Z) builds with its version stamped, so the
+          # binary reports the release it is.
+          LDFLAGS=""
+          case "${ENGINE_REF:-}" in
+            v[0-9]*) LDFLAGS="-X github.com/aeonfun/aeon-next/internal/version.Semver=${ENGINE_REF#v}" ;;
+          esac
+          if [ "$ENGINE_PIN" != self ]; then
+            ( cd "$RUNNER_TEMP/aeon-src" && go build -ldflags "$LDFLAGS" -o "$BIN" ./cmd/aeon )
+            "$BIN" version
+          else
+            go build -o "$BIN" ./cmd/aeon
+          fi
+
+      - name: Save aeon binary
+        if: steps.key.outputs.key != '' && steps.bin-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/aeon-bin
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Remove engine source
+        run: rm -rf "$RUNNER_TEMP/aeon-src"
+
+      - name: Check for updates
+        # Looks up the newest Aeon Next on the [update] channel and hands the
+        # answer to the run job, which tells the operator once per new version.
+        # It applies nothing and never fails the tick. [update] check = false
+        # turns it off. Not for a "self" build: that binary is this repo's
+        # code, which a skill run can change, and this step holds the token.
+        if: ${{ !inputs.update && env.ENGINE_PIN != 'self' }}
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        env:
+          AEON_SOURCE_TOKEN: ${{ secrets.AEON_SOURCE_TOKEN || secrets.GH_OPERATOR_TOKEN }}
+        run: |
+          "$RUNNER_TEMP/aeon-bin" update check --quiet --auto || true
+
+      - name: Hand over the engine
+        id: handoff
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/engine-handoff"
+          mkdir -p "$OUT"
+          cp "$RUNNER_TEMP/aeon-bin" "$OUT/aeon"
+          echo "sha256=$(sha256sum "$OUT/aeon" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          CHECK="$AEON_WORKSPACE/.aeon/update-check.json"
+          if [ -f "$CHECK" ] && [ ! -L "$CHECK" ]; then
+            cp "$CHECK" "$OUT/update-check.json"
+            echo "check_sha256=$(sha256sum "$OUT/update-check.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: engine-${{ github.run_id }}
+          path: ${{ runner.temp }}/engine-handoff/
+          if-no-files-found: error
+          retention-days: 1
+          # A re-run of the whole workflow builds again under the same name;
+          # the jobs that take it check its sha256 either way.
+          overwrite: true
+
+      - name: Delete spent handoffs
+        # An artifact counts against the account's Actions storage for its
+        # whole retention (a day here), though the next job reads it within
+        # minutes. So each engine job deletes the handoffs of earlier runs of
+        # this workflow that have finished: at once for a run that succeeded,
+        # and KEEP_FAILED_MINUTES after the end of one that did not, so
+        # "Re-run failed jobs" still finds its engine meanwhile (after that,
+        # "Re-run all jobs" builds it again). It is here, not in a last job of
+        # each run, because every job is billed a whole runner minute. It
+        # reads and deletes artifacts only, never fails the tick, and leaves
+        # the unpublished and run-dir artifacts alone. EXTRA_HANDOFFS lists
+        # instance-made handoff artifacts (exact names, space separated) to
+        # sweep the same way.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_FAILED_MINUTES: "60"
+          EXTRA_HANDOFFS: ""
+        run: |
+          set -uo pipefail
+          sweep() {
+            local self now keep cutoff page body cands run info status conclusion path ended r id n
+            self="${GITHUB_WORKFLOW_REF#*/*/}"
+            self="${self%%@*}"
+            now="$(date -u +%s)"
+            keep="${KEEP_FAILED_MINUTES:-60}"
+            case "$keep" in "" | *[!0-9]*) keep=60 ;; esac
+            keep=$((keep * 60))
+            # Engine handoffs keep a day: past 26 hours every one has expired.
+            cutoff=$((now - 26 * 3600))
+            cands="$RUNNER_TEMP/spent-handoffs.tsv"
+            : >"$cands"
+            # Collect first, delete after: a delete shifts the pages.
+            page=1
+            while [ "$page" -le 20 ]; do
+              body="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100&page=$page")" || return 1
+              jq -r --arg self_run "$GITHUB_RUN_ID" --arg extra "${EXTRA_HANDOFFS:-}" '
+                ($extra | split(" ") | map(select(. != ""))) as $names
+                | .artifacts[]
+                | select(.expired | not)
+                | ((.workflow_run.id // 0) | tostring) as $run
+                | select($run != "0" and $run != $self_run)
+                | select(.name == "engine-" + $run or (.name as $n | any($names[]; . == $n)))
+                | [$run, .id] | @tsv' <<<"$body" >>"$cands" || return 1
+              [ "$(jq '.artifacts | length' <<<"$body")" -eq 100 ] || break
+              [ "$(jq '[.artifacts[].created_at | fromdateiso8601] | min' <<<"$body")" -ge "$cutoff" ] || break
+              page=$((page + 1))
+            done
+            n=0
+            for run in $(cut -f1 "$cands" | sort -u); do
+              info="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.status, (.conclusion // "none"), .path, (.updated_at | fromdateiso8601)] | @tsv')" || continue
+              IFS=$'\t' read -r status conclusion path ended <<<"$info"
+              # Only finished runs of this same workflow.
+              [ "$status" = completed ] && [ "$path" = "$self" ] || continue
+              if [ "$conclusion" != success ] && [ $((now - ended)) -lt "$keep" ]; then
+                continue
+              fi
+              while IFS=$'\t' read -r r id; do
+                [ "$r" = "$run" ] || continue
+                if gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" >/dev/null </dev/null; then
+                  n=$((n + 1))
+                fi
+              done <"$cands"
+            done
+            echo "deleted $n spent handoff artifact(s)"
+          }
+          sweep || echo "::warning title=Handoff sweep::could not list or delete spent handoff artifacts; they expire on their own within a day"
+          exit 0
+
+      # No engine was built, so the run job never starts and nothing would
+      # tell the operator but a red tick.
+      - name: Alert setup failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SOURCE_FAILED: ${{ steps.engine.outcome == 'failure' }}
+          NO_PIN: ${{ steps.engine.outputs.nopin == 'true' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          MSG="${GITHUB_REPOSITORY}: Aeon Next could not build its engine, so this tick did nothing."
+          if [ "$NO_PIN" = "true" ]; then
+            MSG="$MSG The workflow has no engine pin: run aeon secrets workflow and push the workflow."
+          elif [ "$SOURCE_FAILED" = "true" ]; then
+            MSG="$MSG The engine source could not be fetched: check [actions] source_repo and source_ref; a private fork also needs AEON_SOURCE_TOKEN (aeon secrets push AEON_SOURCE_TOKEN)."
+          fi
+          MSG="$MSG $RUN_URL"
+          if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
+            jq -n --arg c "$TELEGRAM_CHAT_ID" --arg t "$MSG" '{chat_id: $c, text: $t, disable_web_page_preview: true}' |
+              curl -fsS -m 20 -H 'Content-Type: application/json' --data @- \
+                "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" >/dev/null ||
+              echo "::warning::Telegram setup-failure alert was not delivered"
+          fi
+          if [ -n "${SLACK_WEBHOOK_URL:-}" ]; then
+            jq -n --arg t "$MSG" '{text: $t}' |
+              curl -fsS -m 20 -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL" >/dev/null ||
+              echo "::warning::Slack setup-failure alert was not delivered"
+          fi
+
+  update:
+    # Run workflow with "update" ticked. Its own job, on a runner no skill
+    # touched: the update token can push workflow changes, and so move
+    # ENGINE_PIN, so no job a skill runs in may name it. It uses the engine
+    # the engine job built.
+    needs: engine
+    if: ${{ inputs.update }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Refuse a self-built engine
+        # A "self" pin builds this repo's own cmd/aeon, which a skill run
+        # can push, and this job holds the update token: it would run the
+        # skill's code with it. Same rule as the dispatch job.
+        run: |
+          if [ -z "$ENGINE_PIN" ] || [ "$ENGINE_PIN" = self ]; then
+            echo "::error title=No engine source to update with::the update job runs only a pinned [actions] source_repo, never this repo itself (ENGINE_PIN is \"${ENGINE_PIN}\"). Set it with aeon source set, then push .github/workflows/aeon.yml"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Drop committed run state
+        run: rm -rf "$AEON_WORKSPACE/.aeon"
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.24"
+          # `update` builds the new engine; no cache, as in the engine job.
+          cache: false
+
+      - name: Download engine
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: engine-${{ github.run_id }}
+          path: ${{ runner.temp }}/engine-handoff
+
+      - name: Install engine
+        env:
+          ENGINE_SHA256: ${{ needs.engine.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          IN="$RUNNER_TEMP/engine-handoff"
+          echo "$ENGINE_SHA256  $IN/aeon" | sha256sum -c -
+          install -m 0755 "$IN/aeon" "$RUNNER_TEMP/aeon-bin"
+          rm -rf "$IN"
+
+      - name: Configure git
+        run: |
+          git config user.name "aeon"
+          git config user.email "aeon@users.noreply.github.com"
+
+      - name: Open update PR
+        # Run workflow with "update" ticked: `aeon update` gets the newest
+        # engine on the channel, merges the engine-owned files, migrates
+        # aeon.toml, moves the pin and updates packs, then opens a pull request.
+        # Nothing reaches main until you merge it. An update usually changes
+        # this workflow, and github.token can never push workflow changes, so
+        # set AEON_UPDATE_TOKEN (a token with contents, pull requests and
+        # workflows write on this repo). The update refuses to run while
+        # aeon.toml and ENGINE_PIN name different engines.
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        env:
+          GH_TOKEN: ${{ secrets.AEON_UPDATE_TOKEN || github.token }}
+          AEON_SOURCE_TOKEN: ${{ secrets.AEON_SOURCE_TOKEN || secrets.GH_OPERATOR_TOKEN }}
+          GOTOOLCHAIN: auto
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/aeon-bin" update --pr --yes
+
+  run:
+    # The skill job. Treat everything in it as readable by a skill: a skill
+    # on a hosted runner has sudo, so it can read the runner's memory, which
+    # holds every secret this job names (even in a skipped step) and the
+    # token that writes caches. So it names only github.token, the model
+    # logins, the channel and Langfuse keys, and the secrets the enabled
+    # skills are granted; never the source, update or operator tokens. It
+    # gets the engine from the engine job and saves no cache that job reads.
+    # github.token here can write contents and pull requests, so a skill that
+    # reads it can push skills, scripts or aeon.toml to main past the write
+    # scope; only this workflow is out of its reach. A local daemon holds a
+    # pulled aeon.toml security change until `aeon daemon trust-config`.
+    needs: engine
+    if: ${{ !inputs.update }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    outputs:
+      outbound: ${{ steps.mode.outputs.outbound }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # checkout otherwise writes github.token into .git/config, where any
+          # skill (an agent with bash) can read it, even one with no repository
+          # grant. The engine authenticates its own pull and push from GH_TOKEN
+          # in its environment instead (git's credential helper reads it there),
+          # and omp gets that env only when a grant allows it.
+          persist-credentials: false
+
+      - name: Read outbound mode
+        id: mode
+        # The pinned [security] outbound: under "approve" only the separate
+        # dispatch job below holds the outbound keys, and it runs only when
+        # this output says so.
+        run: |
+          set -euo pipefail
+          case "$OUTBOUND_MODE" in
+            on | approve) MODE="$OUTBOUND_MODE" ;;
+            *) MODE=off ;;
+          esac
+          echo "outbound=$MODE" >> "$GITHUB_OUTPUT"
+
+      - name: Set tick deadline
+        # run-due starts a due skill only while it can finish before this
+        # deadline, and cuts the first skill's timeout to it: the job's
+        # timeout-minutes (130) less 5 minutes for the steps after the run, so
+        # a skill at the 120-minute cap still fits. A skill that does not fit
+        # waits for the next tick. Keep the 130 in step with timeout-minutes
+        # above.
+        run: echo "AEON_JOB_DEADLINE=$(date -u -d '+125 minutes' +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.24"
+          # Go for skills that build or test Go code; the engine comes from the
+          # engine job. No cache: the engine job must never find one this job
+          # wrote.
+          cache: false
+
+      - name: Download engine
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: engine-${{ github.run_id }}
+          path: ${{ runner.temp }}/engine-handoff
+
+      - name: Install engine
+        # The engine job built it; this job only checks the bytes against the
+        # sha256 that job output, so an artifact swapped in after it finished
+        # (a skill in an earlier attempt of this run) is refused.
+        env:
+          ENGINE_SHA256: ${{ needs.engine.outputs.sha256 }}
+          CHECK_SHA256: ${{ needs.engine.outputs.check_sha256 }}
+        run: |
+          set -euo pipefail
+          IN="$RUNNER_TEMP/engine-handoff"
+          echo "$ENGINE_SHA256  $IN/aeon" | sha256sum -c -
+          if [ -n "$CHECK_SHA256" ]; then
+            echo "$CHECK_SHA256  $IN/update-check.json" | sha256sum -c -
+          fi
+          install -m 0755 "$IN/aeon" "$RUNNER_TEMP/aeon-bin"
+          if [ -n "$CHECK_SHA256" ]; then
+            mkdir -p "$AEON_WORKSPACE/.aeon"
+            cp "$IN/update-check.json" "$AEON_WORKSPACE/.aeon/update-check.json"
+          fi
+          rm -rf "$IN"
+          "$RUNNER_TEMP/aeon-bin" version
+
+      - name: Restore omp
+        # An update dispatch runs no skill, so it needs no omp or browser.
+        id: omp-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/omp
+          key: omp-${{ runner.os }}-v18.8.3-8cb6d6a0035a3c5d9c40a58852ca361569eafc2cecbbeef4521e0fefc8ccbc37
+
+      - name: Install omp
+        # An update dispatch runs no skill, so it needs no omp or browser.
+        env:
+          OMP_VERSION: v18.8.3
+          OMP_SHA256: 8cb6d6a0035a3c5d9c40a58852ca361569eafc2cecbbeef4521e0fefc8ccbc37
+        run: |
+          set -euo pipefail
+          # Cache the release binary by version+sha; re-verify the checksum on
+          # every run (even a cache hit) so a poisoned cache fails closed.
+          OMP="$RUNNER_TEMP/omp/omp"
+          mkdir -p "$RUNNER_TEMP/omp"
+          if [ ! -x "$OMP" ]; then
+            curl -fsSL -o "$OMP" "https://github.com/can1357/oh-my-pi/releases/download/${OMP_VERSION}/omp-linux-x64"
+          fi
+          echo "${OMP_SHA256}  $OMP" | sha256sum -c -
+          chmod +x "$OMP"
+          sudo cp "$OMP" /usr/local/bin/omp
+          omp --version
+
+      - name: Save omp
+        # Saved here, after the checksum passed and before any skill runs.
+        if: ${{ steps.omp-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/omp
+          key: omp-${{ runner.os }}-v18.8.3-8cb6d6a0035a3c5d9c40a58852ca361569eafc2cecbbeef4521e0fefc8ccbc37
+
+      - name: Install browser for computer use
+        # Runs only when aeon.toml opts the local browser backend into Actions
+        # ([computer_use] local_on_actions = true). The runner image already has
+        # Google Chrome; this adds the browser-use MCP server on PATH and lets
+        # Chrome's sandbox start (Ubuntu 24.04 restricts unprivileged user
+        # namespaces, and Chrome dies before CDP without them). Point the browser
+        # server in [[tools.servers]] at `browser-use --mcp`, and set
+        # computer_use.profile_dir to an absolute path on the runner (e.g. under
+        # /home/runner/work/_temp) so the profile never lands in the checkout.
+        # An update dispatch runs no skill and installs none of this.
+        env:
+          BROWSER_USE_VERSION: "0.13.10"
+        run: |
+          set -euo pipefail
+          if ! grep -Eq '^[[:space:]]*local_on_actions[[:space:]]*=[[:space:]]*true' "$AEON_WORKSPACE/aeon.toml"; then
+            echo "computer_use.local_on_actions is not set; no browser to install"
+            exit 0
+          fi
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          PIPX_BIN_DIR="$HOME/.local/bin" pipx install "browser-use==${BROWSER_USE_VERSION}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Toolchain key
+        # The security toolchain the enabled skills declare (semgrep,
+        # trufflehog, foundry, slither...) is cached on its recipes, refreshed
+        # weekly so "latest" installs do not go stale. Empty when no enabled
+        # skill declares one, which skips the three steps below.
+        id: toolchain
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        run: |
+          set -euo pipefail
+          KEY="$("$RUNNER_TEMP/aeon-bin" toolchain key || true)"
+          if [ -n "$KEY" ]; then
+            echo "key=toolchain-${{ runner.os }}-$KEY-$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore toolchain
+        if: ${{ steps.toolchain.outputs.key != '' }}
+        id: toolchain-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.AEON_WORKSPACE }}/.aeon/toolchain
+          key: ${{ steps.toolchain.outputs.key }}
+
+      - name: Stage toolchain
+        # Installed here, before any skill runs, and saved right after: a cache
+        # saved after the skill step could hold a binary a skill replaced.
+        if: ${{ steps.toolchain.outputs.key != '' && steps.toolchain-cache.outputs.cache-hit != 'true' }}
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        run: |
+          "$RUNNER_TEMP/aeon-bin" toolchain stage || echo "toolchain staging failed; each skill stages what it needs"
+
+      - name: Save toolchain
+        if: ${{ steps.toolchain.outputs.key != '' && steps.toolchain-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.AEON_WORKSPACE }}/.aeon/toolchain
+          key: ${{ steps.toolchain.outputs.key }}
+
+      - name: Configure git
+        run: |
+          git config user.name "aeon"
+          git config user.email "aeon@users.noreply.github.com"
+
+      - name: Restore Codex subscription
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        env:
+          AEON_OAUTH_OPENAI_CODEX: ${{ secrets.AEON_OAUTH_OPENAI_CODEX }}
+        run: |
+          set -euo pipefail
+          if [ -n "${AEON_OAUTH_OPENAI_CODEX:-}" ]; then
+            "$RUNNER_TEMP/aeon-bin" auth seed openai-codex
+            # The seeded login is a credential too: let the Run skill gate see it.
+            echo "AEON_CODEX_SEEDED=1" >>"$GITHUB_ENV"
+          fi
+
+      # A setup step failed, so no engine runs and nothing would tell the
+      # operator but a red tick. Runs before any skill, so no agent has touched
+      # this runner yet.
+      - name: Alert setup failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          MSG="${GITHUB_REPOSITORY}: Aeon Next setup failed before any skill ran, so this tick did nothing."
+          MSG="$MSG $RUN_URL"
+          if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
+            jq -n --arg c "$TELEGRAM_CHAT_ID" --arg t "$MSG" '{chat_id: $c, text: $t, disable_web_page_preview: true}' |
+              curl -fsS -m 20 -H 'Content-Type: application/json' --data @- \
+                "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" >/dev/null ||
+              echo "::warning::Telegram setup-failure alert was not delivered"
+          fi
+          if [ -n "${SLACK_WEBHOOK_URL:-}" ]; then
+            jq -n --arg t "$MSG" '{text: $t}' |
+              curl -fsS -m 20 -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL" >/dev/null ||
+              echo "::warning::Slack setup-failure alert was not delivered"
+          fi
+
+      - name: Run skill
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        env:
+          # Subscription (preferred on Actions): a Claude Code setup-token
+          # (sk-ant-oat...), minted with `aeon auth token anthropic --repo owner/name`.
+          # omp reads ANTHROPIC_OAUTH_TOKEN directly and never refreshes it.
+          ANTHROPIC_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Pay-as-you-go keys. A GitHub instance needs at least one of: the
+          # setup-token above, or any of these.
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          BANKR_API_KEY: ${{ secrets.BANKR_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # More subscription logins (durable OAuth bearers omp reads directly, no
+          # paid API key). Push one with `aeon auth token <provider> --repo o/n`:
+          #   Grok  -> AEON_TOKEN_XAI_OAUTH      Cursor -> AEON_TOKEN_CURSOR
+          #   Codex -> AEON_TOKEN_OPENAI_CODEX   Z.ai   -> AEON_TOKEN_ZAI
+          #   Qwen  -> AEON_TOKEN_QWEN_PORTAL
+          # A refresh-free token does not rot on a stateless runner the way a seeded
+          # /login vault grant does. The gate below runs the skill on any one of them.
+          XAI_OAUTH_TOKEN: ${{ secrets.AEON_TOKEN_XAI_OAUTH }}
+          CURSOR_ACCESS_TOKEN: ${{ secrets.AEON_TOKEN_CURSOR }}
+          OPENAI_CODEX_OAUTH_TOKEN: ${{ secrets.AEON_TOKEN_OPENAI_CODEX }}
+          ZAI_OAUTH_TOKEN: ${{ secrets.AEON_TOKEN_ZAI }}
+          QWEN_OAUTH_TOKEN: ${{ secrets.AEON_TOKEN_QWEN_PORTAL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Optional: comma-separated Telegram user ids, besides the private-chat
+          # owner, allowed to tap Approve/Reject on an approval card.
+          TELEGRAM_APPROVER_IDS: ${{ secrets.TELEGRAM_APPROVER_IDS }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          # Optional: export each run's trace to Langfuse (both keys set turns it
+          # on; AEON_LANGFUSE_HOST defaults to https://us.cloud.langfuse.com).
+          # The engine reads them and never hands them to omp, but with sudo a
+          # skill can still read this job's env (README, Actions).
+          AEON_LANGFUSE_PUBLIC_KEY: ${{ secrets.AEON_LANGFUSE_PUBLIC_KEY }}
+          AEON_LANGFUSE_SECRET_KEY: ${{ secrets.AEON_LANGFUSE_SECRET_KEY }}
+          AEON_LANGFUSE_HOST: ${{ vars.AEON_LANGFUSE_HOST }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          INPUT_SKILL: ${{ inputs.skill }}
+          INPUT_VAR: ${{ inputs.var }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          # Skill secrets: `aeon secrets workflow` (also run by `secrets
+          # push` and `pack enable`) writes one named line per secret an
+          # enabled skill lists in skill.toml secrets = [] and gets on Actions.
+          # Named secrets only, never the whole store. Channel tokens stay out
+          # of omp.
+          # aeon:skill-secrets begin
+          # aeon:skill-secrets end
+        run: |
+          set -euo pipefail
+          BIN="$RUNNER_TEMP/aeon-bin"
+          if [ -z "${ANTHROPIC_OAUTH_TOKEN-}${ANTHROPIC_API_KEY-}${OPENAI_API_KEY-}${OPENROUTER_API_KEY-}${BANKR_API_KEY-}${XAI_API_KEY-}${GEMINI_API_KEY-}${XAI_OAUTH_TOKEN-}${CURSOR_ACCESS_TOKEN-}${OPENAI_CODEX_OAUTH_TOKEN-}${ZAI_OAUTH_TOKEN-}${QWEN_OAUTH_TOKEN-}${AEON_CODEX_SEEDED-}" ]; then
+            echo "no provider credential in secrets (API key, subscription OAuth token or seeded Codex login); skipping run"
+            exit 0
+          fi
+          EVENT="${GITHUB_EVENT_NAME:-}"
+          # exec, so a cancelled job's SIGINT reaches aeon: the runner signals
+          # only this shell, which would sit on it until the child exits, and the
+          # kill that follows would land mid-run with nothing committed. On the
+          # signal aeon stops omp and commits the run locally; the bundle
+          # step below carries that commit to the next tick.
+          # repository_dispatch is an external pinger that only WAKES the
+          # scheduler (run-due). It never dispatches a skill directly.
+          if [ "$EVENT" = "repository_dispatch" ]; then
+            exec "$BIN" run-due
+          elif [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ -n "${INPUT_SKILL:-}" ] && [ -n "${INPUT_VAR:-}" ]; then
+              exec "$BIN" run "$INPUT_SKILL" --var "$INPUT_VAR"
+            elif [ -n "${INPUT_SKILL:-}" ]; then
+              exec "$BIN" run "$INPUT_SKILL"
+            else
+              exec "$BIN" run-due
+            fi
+          else
+            exec "$BIN" run-event
+          fi
+
+      - name: Push publication
+        id: publish
+        # run-due pushes each skill's commit as the skill finishes, so a tick
+        # that runs out of time keeps every skill it completed. This step pushes
+        # what came after (the tick's own bookkeeping) and anything a failed
+        # push left behind. run-due exits nonzero when any due skill fails, so
+        # the step runs regardless of the skill outcome; a push failure is
+        # publication-pending, not a skill failure. Skipped on cancellation,
+        # where the workspace is mid-write: the bundle step below carries the
+        # commits to the next tick instead.
+        if: ${{ !cancelled() }}
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        env:
+          # The checkout keeps no credential, so sync authenticates its pull and
+          # push from this env (see the checkout step).
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BIN="$RUNNER_TEMP/aeon-bin"
+          git status --short
+          if ! git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+            echo "unpublished=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # aeon sync pulls --rebase and pushes, regenerating the derived
+          # rollups (cron-state, ranking, daily log) from the event ledger on a
+          # conflict instead of stalling on them - so an Actions push that races a
+          # concurrent local publish self-heals rather than looping to no effect. A
+          # failure here is publication-pending, not a skill failure: record it and
+          # let the bundle below carry the commits to the next run.
+          if "$BIN" sync; then
+            echo "unpublished=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "push failed; publication is pending, not a skill failure"
+            echo "unpublished=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bundle unpublished commits
+        # What this tick committed but could not push (a failed push, or a job
+        # cancelled or timed out before the step above) goes into a git bundle.
+        # The next tick downloads it, replays the commits onto main and pushes
+        # them; `aeon fetch --unpublished` does the same from a checkout.
+        # The copy of memory/ and output/ beside it is for people.
+        id: bundle
+        if: ${{ always() }}
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/aeon-unpublished"
+          if ! git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+            exit 0
+          fi
+          AHEAD="$(git rev-list --count '@{u}..HEAD')"
+          if [ "$AHEAD" = "0" ]; then
+            exit 0
+          fi
+          mkdir -p "$OUT"
+          git bundle create "$OUT/unpublished.bundle" HEAD --not '@{u}'
+          cp -R memory output "$OUT/" 2>/dev/null || true
+          echo "$AHEAD commit(s) are not on origin; bundled for the next tick"
+          echo "unpublished=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload unpublished state
+        if: ${{ always() && (steps.bundle.outputs.unpublished == 'true' || steps.publish.outputs.unpublished == 'true') }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: unpublished-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aeon-unpublished/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Collect run dirs
+        # Each run's trace from .aeon/<run id>/ (the redacted omp
+        # transcript, per-turn usage, the notification sent, the Langfuse
+        # marker), for `aeon fetch <run-id>` on a checkout. Only those
+        # regular files are copied: a link or hard link a skill left at one of
+        # those names is skipped, and checkpoints, handoffs and event inputs
+        # never leave the runner.
+        if: ${{ always() }}
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/aeon-runs"
+          for d in .aeon/run_*/; do
+            [ -d "$d" ] || continue
+            run="$(basename "$d")"
+            for f in omp.jsonl turns.json notify.json langfuse.json; do
+              p="$d$f"
+              if [ -f "$p" ] && [ ! -L "$p" ] && [ "$(stat -c %h "$p")" = 1 ]; then
+                mkdir -p "$OUT/$run"
+                cp "$p" "$OUT/$run/$f"
+              fi
+            done
+          done
+
+      - name: Collect shadow reports
+        # A shadow run commits nothing, so its comparison report never reaches
+        # the unpublished bundle. Ship it with the run dirs.
+        if: ${{ always() }}
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/aeon-runs/shadow"
+          for f in output/*/shadow-*.md; do
+            if [ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %h "$f")" = 1 ]; then
+              mkdir -p "$OUT"
+              cp "$f" "$OUT/"
+            fi
+          done
+
+      - name: Upload run dirs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: runs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aeon-runs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  dispatch:
+    # [security] outbound = "approve" only (the run job reads the mode before
+    # any skill runs). Sends the disclosure drafts the operator approved and
+    # cards newly staged ones. It is its own job on a fresh runner because a
+    # skill run in the run job could replace a binary, leave a process behind
+    # or add to BASH_ENV there: this job builds its own engine from the
+    # source pinned below, reuses no binary, cache or file from the run job,
+    # and is the only place the outbound keys and the decision signing key
+    # are mapped. Each send is claimed on origin first (a fast-forward push of
+    # the record as sending), so a re-run never sends it again.
+    needs: run
+    if: ${{ !cancelled() && !inputs.update && needs.run.outputs.outbound == 'approve' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The workflow's own group already keeps one run (both jobs) at a time;
+    # this job-level group has another name, so it never waits on the run
+    # that holds the workflow group (that would deadlock).
+    concurrency:
+      group: aeon-outbound-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The branch as the run job left it, not the commit that started
+          # the run: the decisions and drafts it pushed are part of it.
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for outbound work
+        id: work
+        # A draft still awaiting a send (no status, or pending,
+        # pending-operator-send, auto-send-ready) whose record has not
+        # already settled that exact version (failed, sending, sent,
+        # declined, blocked or unrouted wait for the operator), or a record
+        # awaiting a decision or a send. With none, nothing is built.
+        # .aeon/ is runner-local: one committed to the repo came from a
+        # run (a daemon.env there would reach this job's engine), so it goes
+        # first.
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        run: |
+          set -euo pipefail
+          rm -rf .aeon
+          any=false
+          for f in memory/pending-disclosures/*.md; do
+            [ -f "$f" ] || continue
+            st="$(sed -n 's/^status:[[:space:]]*//p' "$f" | head -n1 | tr -d "\"' \r" | tr 'A-Z_' 'a-z-')"
+            case "$st" in "" | pending | pending-operator-send | auto-send-ready) ;; *) continue ;; esac
+            rec="memory/outbound/$(basename "$f" .md).json"
+            hash="$(sha256sum "$f" | cut -d' ' -f1)"
+            if [ -f "$rec" ] && grep -q "\"hash\": \"$hash\"" "$rec" &&
+              grep -Eq '"state": "(failed|sending|sent|declined|blocked|unrouted)"' "$rec"; then
+              continue
+            fi
+            any=true
+          done
+          if grep -lEq '"state": "(pending|approved)"' memory/outbound/*.json 2>/dev/null; then
+            any=true
+          fi
+          if [ "$any" = true ]; then
+            echo "any=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "nothing awaiting a send or a decision"
+          fi
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: steps.work.outputs.any == 'true'
+        with:
+          go-version: "1.24"
+          # No cache of any kind: a cache entry can be written by the run job,
+          # where a skill ran.
+          cache: false
+
+      - name: Build dispatch engine
+        if: steps.work.outputs.any == 'true'
+        env:
+          GOTOOLCHAIN: auto
+          # github.token reads the public engine repo; a private fork needs
+          # AEON_SOURCE_TOKEN. An empty token in the auth header makes
+          # GitHub refuse even a public clone, so it falls back, never blank.
+          GH_TOKEN: ${{ github.token }}
+          AEON_SOURCE_TOKEN: ${{ secrets.AEON_SOURCE_TOKEN || secrets.GH_OPERATOR_TOKEN }}
+          # The engine is ENGINE_PIN from the workflow env above, never
+          # aeon.toml.
+        run: |
+          set -euo pipefail
+          # A "self" pin would build this checkout's own code, which a run
+          # can push: the dispatch job needs a separate engine source.
+          if [ -z "$ENGINE_PIN" ] || [ "$ENGINE_PIN" = self ]; then
+            echo "::error title=No engine source to dispatch with::the dispatch job builds only a pinned [actions] source_repo, never this repo itself (ENGINE_PIN is \"${ENGINE_PIN}\"). Set it with aeon source set, then push .github/workflows/aeon.yml"
+            exit 1
+          fi
+          SRC_REPO="${ENGINE_PIN%%@*}"
+          SRC_REF=""
+          case "$ENGINE_PIN" in *@*) SRC_REF="${ENGINE_PIN#*@}" ;; esac
+          AUTH="$(printf 'x-access-token:%s' "${AEON_SOURCE_TOKEN:-$GH_TOKEN}" | base64 -w0)"
+          echo "::add-mask::$AUTH"
+          SRC="$RUNNER_TEMP/dispatch-src"
+          fetch_failed() {
+            echo "::error title=Engine source not readable::could not fetch $ENGINE_PIN for the dispatch job. Fix: check [actions] source_repo and source_ref (aeon source set); for a private fork, aeon secrets push AEON_SOURCE_TOKEN"
+            exit 1
+          }
+          if printf '%s' "$SRC_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+            git init -q "$SRC"
+            GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" \
+              git -C "$SRC" fetch -q --depth 1 "https://github.com/${SRC_REPO}.git" "$SRC_REF" || fetch_failed
+            git -C "$SRC" checkout -q --detach FETCH_HEAD
+          else
+            GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" \
+              git clone --depth 1 ${SRC_REF:+--branch "$SRC_REF"} \
+              "https://github.com/${SRC_REPO}.git" "$SRC" || fetch_failed
+          fi
+          LDFLAGS=""
+          case "$SRC_REF" in
+            v[0-9]*) LDFLAGS="-X github.com/aeonfun/aeon-next/internal/version.Semver=${SRC_REF#v}" ;;
+          esac
+          (cd "$SRC" && go build -ldflags "$LDFLAGS" -o "$RUNNER_TEMP/aeon-dispatch" ./cmd/aeon)
+          rm -rf "$SRC"
+          "$RUNNER_TEMP/aeon-dispatch" version
+
+      - name: Configure git
+        if: steps.work.outputs.any == 'true'
+        run: |
+          git config user.name "aeon"
+          git config user.email "aeon@users.noreply.github.com"
+
+      - name: Send approved disclosures
+        # Reads the Send/Decline taps on the cards and signs each decision
+        # with AEON_OUTBOUND_KEY, sends every draft whose signed approval
+        # covers its exact current bytes, cards new drafts, and pushes the
+        # records. A failed pull sends nothing.
+        if: steps.work.outputs.any == 'true'
+        timeout-minutes: 10
+        working-directory: ${{ env.AEON_WORKSPACE }}
+        env:
+          AEON_OUTBOUND_KEY: ${{ secrets.AEON_OUTBOUND_KEY }}
+          GH_GLOBAL: ${{ secrets.GH_GLOBAL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM: ${{ secrets.RESEND_FROM }}
+          RESEND_REPLY_TO: ${{ secrets.RESEND_REPLY_TO }}
+          # Optional AEON_OUTBOUND_BOT_TOKEN: a second bot (in the same
+          # chat) only this job holds, for the cards and their taps. The run
+          # job's bot then never sees a disclosure tap.
+          TELEGRAM_BOT_TOKEN: ${{ secrets.AEON_OUTBOUND_BOT_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_APPROVER_IDS: ${{ secrets.TELEGRAM_APPROVER_IDS }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          # The pull, the claim push and the outcome push authenticate with it.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/aeon-dispatch" outbound dispatch
+
+      - name: Alert dispatch failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          MSG="${GITHUB_REPOSITORY}: the outbound dispatch job failed, so approved disclosures were not sent and new drafts not carded this tick. $RUN_URL"
+          if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
+            jq -n --arg c "$TELEGRAM_CHAT_ID" --arg t "$MSG" '{chat_id: $c, text: $t, disable_web_page_preview: true}' |
+              curl -fsS -m 20 -H 'Content-Type: application/json' --data @- \
+                "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" >/dev/null ||
+              echo "::warning::Telegram dispatch-failure alert was not delivered"
+          fi
+          if [ -n "${SLACK_WEBHOOK_URL:-}" ]; then
+            jq -n --arg t "$MSG" '{text: $t}' |
+              curl -fsS -m 20 -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL" >/dev/null ||
+              echo "::warning::Slack dispatch-failure alert was not delivered"
+          fi

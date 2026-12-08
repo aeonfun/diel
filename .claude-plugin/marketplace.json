@@ -1,0 +1,13 @@
+{
+  "name": "aeon",
+  "owner": {
+    "name": "aeonfun"
+  },
+  "plugins": [
+    {
+      "name": "aeon",
+      "source": "./plugins/claude",
+      "description": "Thin CLI wrapper for Aeon Next. Does not run omp itself."
+    }
+  ]
+}

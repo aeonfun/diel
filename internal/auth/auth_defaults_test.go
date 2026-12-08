@@ -1,0 +1,168 @@
+package auth
+
+import (
+	"testing"
+
+	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/omp"
+)
+
+// TestScoreModelWordBoundaries pins the fuzzy-match fixes: tier marks match
+// whole words of the id and name, never substrings or the provider prefix.
+func TestScoreModelWordBoundaries(t *testing.T) {
+	for _, c := range []struct {
+		m    Model
+		tier string
+		max  int // the score must not exceed this
+	}{
+		// "mini" inside "gemini" is not a small mark.
+		{Model{Provider: "google", ID: "gemini-3.1-pro", Selector: "google/gemini-3.1-pro"}, "small", 0},
+		// "max" inside "minimax" is not a top mark.
+		{Model{Provider: "minimax-code", ID: "MiniMax-M3", Selector: "minimax-code/MiniMax-M3", Name: "MiniMax-M3"}, "top", 0},
+		// A fast flagship is not small.
+		{Model{Provider: "cursor", ID: "claude-opus-5-5-fast", Selector: "cursor/claude-opus-5-5-fast"}, "small", 0},
+	} {
+		if got := scoreModel(c.m, c.tier); got > c.max {
+			t.Errorf("scoreModel(%s, %s) = %d, want <= %d", c.m.Selector, c.tier, got, c.max)
+		}
+	}
+	// The provider prefix "openai-codex" does not make every codex model a
+	// codex match: astra and luna rank below the plain sol for standard.
+	codex := []Model{
+		{Provider: "openai-codex", ID: "gpt-6-astra", Selector: "openai-codex/gpt-6-astra"},
+		{Provider: "openai-codex", ID: "gpt-6-luna", Selector: "openai-codex/gpt-6-luna"},
+		{Provider: "openai-codex", ID: "gpt-6.1-sol", Selector: "openai-codex/gpt-6.1-sol"},
+	}
+	for tier, want := range map[string]string{
+		"standard": "openai-codex/gpt-6.1-sol",
+		"small":    "openai-codex/gpt-6-luna",
+		"top":      "openai-codex/gpt-6-astra",
+	} {
+		if got := PickSelector(codex, "openai-codex", tier); got != want {
+			t.Errorf("codex %s -> %q, want %q", tier, got, want)
+		}
+	}
+	// gemini: pro is top, flash is small, never the other way round.
+	gem := []Model{
+		{Provider: "google-gemini-cli", ID: "gemini-3.1-pro-preview", Selector: "google-gemini-cli/gemini-3.1-pro-preview"},
+		{Provider: "google-gemini-cli", ID: "gemini-3.8-flash", Selector: "google-gemini-cli/gemini-3.8-flash"},
+	}
+	if got := PickSelector(gem, "google-gemini-cli", "small"); got != "google-gemini-cli/gemini-3.8-flash" {
+		t.Errorf("gemini small -> %q", got)
+	}
+	if got := PickSelector(gem, "google-gemini-cli", "top"); got != "google-gemini-cli/gemini-3.1-pro-preview" {
+		t.Errorf("gemini top -> %q", got)
+	}
+	// fable is a top-tier family.
+	fable := []Model{
+		{Provider: "anthropic", ID: "claude-sonnet-5-5", Selector: "anthropic/claude-sonnet-5-5"},
+		{Provider: "anthropic", ID: "claude-fable-5-1", Selector: "anthropic/claude-fable-5-1"},
+	}
+	if got := PickSelector(fable, "anthropic", "top"); got != "anthropic/claude-fable-5-1" {
+		t.Errorf("top with fable -> %q", got)
+	}
+}
+
+func TestHasWord(t *testing.T) {
+	for _, c := range []struct {
+		text, word string
+		want       bool
+	}{
+		{"gpt-5.4-mini", "mini", true},
+		{"gemini-3-flash", "mini", false},
+		{"minimax-m3", "max", false},
+		{"claude-opus-4-8-max", "max", true},
+		{"kimi-k2.5", "k2", true},
+		{"gemini-3-pro gemini 3 pro", "pro", true},
+		{"preview", "pro", false},
+		{"mini mini", "mini", true},
+	} {
+		if got := hasWord(c.text, c.word); got != c.want {
+			t.Errorf("hasWord(%q, %q) = %v, want %v", c.text, c.word, got, c.want)
+		}
+	}
+}
+
+func TestSelectorProvider(t *testing.T) {
+	for in, want := range map[string]string{
+		"anthropic/claude-sonnet-5-5":          "anthropic",
+		"openrouter/anthropic/claude-opus-5.5": "openrouter",
+		" Cursor/claude-opus-5-5 ":             "cursor",
+		"claude-sonnet-5-5":                    "",
+		"":                                     "",
+	} {
+		if got := SelectorProvider(in); got != want {
+			t.Errorf("SelectorProvider(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestDefaultForNeedsTheCatalog(t *testing.T) {
+	listed := []Model{{Provider: "anthropic", ID: "claude-sonnet-5-5", Selector: "anthropic/claude-sonnet-5-5"}}
+	if got := DefaultFor(listed, "claude", "standard"); got != "anthropic/claude-sonnet-5-5" {
+		t.Errorf("listed default: got %q", got)
+	}
+	// The top default is not in this catalog: an omp without it would run a near
+	// match, so the caller falls back to PickSelector instead.
+	if got := DefaultFor(listed, "anthropic", "top"); got != "" {
+		t.Errorf("unlisted default: got %q, want \"\"", got)
+	}
+	if got := DefaultFor(listed, "auto", "standard"); got != "" {
+		t.Errorf("auto has no default: got %q", got)
+	}
+	// The engine declares bankr per run, so the profile catalog never lists it.
+	if got := DefaultFor(listed, "bankr", "small"); got != "bankr/claude-haiku-5.5" {
+		t.Errorf("bankr default: got %q", got)
+	}
+}
+
+// noCatalog makes `omp models` fail without a host omp: a broken override and
+// a binary that does not exist.
+func noCatalog(t *testing.T) *config.File {
+	t.Helper()
+	t.Setenv(omp.PathEnv, "/nonexistent/aeon-omp-auth-test")
+	cfg := &config.File{}
+	cfg.OMP.Binary = "/nonexistent/aeon-omp-auth-test"
+	return cfg
+}
+
+// TestResolveRunModelDefaults: an unset tier runs on the provider's default,
+// scorer keeps its own default, and a pin's provider is the one it names.
+func TestResolveRunModelDefaults(t *testing.T) {
+	cfg := noCatalog(t)
+	cfg.OMP.Provider = "anthropic"
+	for tier, want := range map[string]string{
+		"":         config.DefaultModel("anthropic", "standard"),
+		"standard": config.DefaultModel("anthropic", "standard"),
+		"top":      config.DefaultModel("anthropic", "top"),
+		"small":    config.DefaultModel("anthropic", "small"),
+		"scorer":   config.DefaultModel("anthropic", "scorer"),
+	} {
+		p, sel, err := ResolveRunModel(cfg, tier)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p != "anthropic" || sel != want {
+			t.Errorf("tier %q -> (%q, %q), want (anthropic, %q)", tier, p, sel, want)
+		}
+	}
+
+	// A small pin covers an unset scorer, as before.
+	cfg.Models.Small = "anthropic/claude-haiku-4-5-20251001"
+	if _, sel, _ := ResolveRunModel(cfg, "scorer"); sel != cfg.Models.Small {
+		t.Errorf("scorer with a small pin -> %q, want the pin", sel)
+	}
+
+	// auto names no provider, so there is no default to use.
+	auto := noCatalog(t)
+	auto.OMP.Provider = "auto"
+	if _, sel, _ := ResolveRunModel(auto, "standard"); sel != "" {
+		t.Errorf("auto standard -> %q, want \"\" (omp picks)", sel)
+	}
+
+	// A pinned id records the provider it names, not the configured auto.
+	auto.Models.Standard = "openrouter/anthropic/claude-sonnet-5.5"
+	if p, sel, _ := ResolveRunModel(auto, "standard"); p != "openrouter" || sel != auto.Models.Standard {
+		t.Errorf("pinned openrouter id -> (%q, %q), want (openrouter, the pin)", p, sel)
+	}
+}

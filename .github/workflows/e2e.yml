@@ -1,0 +1,58 @@
+name: e2e
+
+# The build-tagged E2E suite (test/e2e, `-tags e2e`) drives the compiled binary
+# against fakeOMP over real git. It is offline and spends no tokens (no real omp,
+# no model, no network), so it is cheap to run on every PR - unlike the
+# `live-tests` suite, which needs a real provider and stays manual-dispatch only.
+# It is a separate workflow from `test` so a slower cross-process suite never gates
+# the fast required `go` check.
+
+on:
+  pull_request:
+    # A docs-only PR starts no run (no branch protection here, see test.yml).
+    paths-ignore: ["*.md", "docs/**", "LICENSE", "plugins/**/*.json"]
+  # Main runs only to refresh the module cache PR runs restore (see test.yml): on a
+  # dependency or workflow change, and weekly.
+  push:
+    branches: [main]
+    paths: [go.mod, go.sum, .github/workflows/e2e.yml]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+# One run per PR commit. A newer commit on the same PR cancels the older, now
+# superseded run; main is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    if: github.repository == 'aeonfun/aeon-next'  # dev CI is product-repo only; instance repos are deployment copies
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    # About 2x the measured p95 (72s over 50 runs, Nov 2026).
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26"
+          check-latest: true
+          # Cached by hand below, one entry per job: setup-go's own cache uses one
+          # key for every job, so the first to finish (goreleaser-check, which builds
+          # nothing) saved an ~8 KB entry and the others were refused the save.
+          cache: false
+      # Module cache only; the build cache is Blacksmith's (see test.yml).
+      - id: gomod
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: gomod-${{ runner.os }}-e2e-${{ hashFiles('go.sum') }}
+      # Random test order (see test.yml); a failure prints the seed to rerun.
+      - run: go test -tags e2e -count=1 -shuffle=on ./test/e2e/
+      # Save from main only, once per go.sum; PRs restore main's entry.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.gomod.outputs.cache-hit != 'true'
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ steps.gomod.outputs.cache-primary-key }}

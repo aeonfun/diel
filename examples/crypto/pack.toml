@@ -1,0 +1,15 @@
+name = "crypto"
+version = "0.1.0"
+skills = ["sc-audit", "deploy-uni-hook"]
+capabilities = ["public_web_read", "repository_read", "external_api", "deploy", "sends_notifications"]
+
+# These skills build and fuzz third-party contracts. On a laptop, run them under the
+# macOS sandbox (on by default with outbound off; else [sandbox] mode =
+# "macos", or [skills.<name>] sandbox = "macos" in aeon.toml) so a skill's
+# shell cannot reach your gh login, ssh keys, keychains, pass or SMTP. On
+# Actions the runner itself is the sandbox.
+
+# sc-audit shares the security pack's scan ledger, threat-model cache, coverage
+# manifests, findings ledger and disclosure drafts, so it needs the same paths.
+[permissions.sc-audit]
+write = ["memory/vuln-scanned.json", "memory/coverage", "memory/threat-models", "memory/pending-disclosures", "memory/findings-ledger.json", "memory/bounty-opportunities.json"]

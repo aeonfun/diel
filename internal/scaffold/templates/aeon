@@ -1,0 +1,284 @@
+#!/usr/bin/env bash
+# Aeon Next launcher. Builds the engine on first use, then runs it, so a fresh
+# clone works with no separate bootstrap step:
+#
+#   git clone <workspace> && cd <workspace>
+#   ./aeon run-due          # or run <skill>, status, sync, daemon install
+#
+# A deployed workspace carries only state + skills, no Go source. The engine is
+# built from the workflow's ENGINE_PIN (.github/workflows/aeon.yml, the pin
+# Actions builds; [actions] source_repo@source_ref in aeon.toml only when the
+# workflow has none), cached under .aeon/ (gitignored). The build is
+# hidden after the first run. A pinned ref (a release tag or a commit, which
+# `aeon update` writes) is rebuilt only when the pin changes. An unpinned ref (empty or
+# a branch) is polled on the scheduler tick (run-due / run-event) and rebuilt
+# when it moved. A failed poll or rebuild (offline, transient) keeps the working
+# engine and still runs the tick, and a new build must run before it replaces
+# the old one (kept as .prev for `aeon update rollback`).
+# `./aeon --rebuild <args>` forces a pull + rebuild.
+#
+# A workspace made by a source (dev) build has no source_repo and no Go source
+# to build from. It runs the installed engine instead: $AEON_ENGINE (the
+# binary `aeon daemon install` ran from, set by the LaunchAgent), else
+# `aeon` on PATH, and says which on stderr.
+#
+# The LaunchAgent does not run this file from its checkout, which pulls
+# whatever origin has: `aeon daemon install` keeps the engine's own copy
+# beside daemon.env and runs it with AEON_LAUNCH_WS (the checkout),
+# AEON_ENGINE_PIN_FILE (the engine the operator accepted at install, read
+# instead of the workflow or aeon.toml), AEON_ENGINE_DIR (where the build
+# lives, outside the workspace) and AEON_ENV_FILE (daemon.env, read for
+# AEON_SOURCE_TOKEN only). It never builds the checkout's own code.
+#
+# Requires git + go (>=1.24) to build, and omp on PATH to run skills. A private
+# source_repo is cloned with AEON_SOURCE_TOKEN, else `gh auth token`, else
+# GH_TOKEN / GH_GLOBAL.
+set -euo pipefail
+
+cd "${AEON_LAUNCH_WS:-$(dirname "$0")}"
+WS="$PWD"
+if [ -n "${AEON_ENGINE_DIR:-}" ]; then
+  SRC_DIR="$AEON_ENGINE_DIR/src"
+  STATE="$AEON_ENGINE_DIR"
+else
+  SRC_DIR="$WS/.aeon-src"
+  STATE="$WS/.aeon"
+fi
+BIN="$STATE/bin/aeon"
+SHA_FILE="$STATE/engine.sha"
+REF_FILE="$STATE/engine.ref"
+REPO_FILE="$STATE/engine.repo"
+
+toml_val() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"\([^\"]*\)\".*/\1/p" aeon.toml | head -n1; }
+
+WORKFLOW="$(git -C "$WS" rev-parse --show-toplevel 2>/dev/null || printf '%s' "$WS")/.github/workflows/aeon.yml"
+
+# pinned_workflow: the workflow carries the engine pin markers.
+pinned_workflow() { grep -q '# aeon:engine-source begin' "$WORKFLOW" 2>/dev/null; }
+pin_val() { sed -n '/# aeon:engine-source begin/,/# aeon:engine-source end/s/^[[:space:]]*ENGINE_PIN:[[:space:]]*"\([^"]*\)".*/\1/p' "$WORKFLOW" | head -n1; }
+
+# workspace_pin is the engine the workspace names: the workflow's pin, else
+# [actions] in aeon.toml ("self" with no source repo). "" when a pinned
+# workflow has no pin yet.
+workspace_pin() {
+  if pinned_workflow; then
+    pin_val
+    return
+  fi
+  local repo ref
+  repo="$(toml_val source_repo)"
+  ref="$(toml_val source_ref)"
+  if [ -z "$repo" ]; then
+    echo self
+  else
+    printf '%s%s\n' "$repo" "${ref:+@$ref}"
+  fi
+}
+
+# engine_pin is the engine to build: for the LaunchAgent only the pin the
+# operator accepted at install (no pin file: the installed engine), else
+# workspace_pin.
+engine_pin() {
+  if [ -n "${AEON_ENGINE_PIN_FILE:-}" ]; then
+    head -n1 "$AEON_ENGINE_PIN_FILE" 2>/dev/null || echo self
+    return
+  fi
+  workspace_pin
+}
+engine_repo() {
+  local p
+  p="$(engine_pin)"
+  [ "$p" = self ] && return 0
+  printf '%s' "${p%%@*}"
+}
+engine_ref() {
+  local p
+  p="$(engine_pin)"
+  case "$p" in *@*) printf '%s' "${p#*@}" ;; esac
+}
+
+# self_build: the engine is this checkout's own cmd/aeon. Never for the
+# LaunchAgent: a pull can change that code.
+self_build() {
+  [ -z "${AEON_ENGINE_PIN_FILE:-}" ] && [ "$(engine_pin)" = self ] && [ -d "$WS/cmd/aeon" ]
+}
+
+# pinned: a release tag (v1.2.3) or a full commit id names one fixed engine.
+pinned() {
+  case "$1" in v[0-9]*) return 0 ;; esac
+  printf '%s' "$1" | grep -Eq '^[0-9a-f]{40}$'
+}
+
+# install_engine checks a fresh build runs, then swaps it in keeping the old
+# engine as $BIN.prev.
+install_engine() {
+  local tmp="$1"
+  "$tmp" version >/dev/null 2>&1 || {
+    echo "aeon: the new engine does not run; keeping the current one" >&2
+    rm -f "$tmp"
+    return 1
+  }
+  [ -x "$BIN" ] && cp -f "$BIN" "$BIN.prev"
+  mv -f "$tmp" "$BIN"
+  # This build is not the one a `aeon update` swapped in, so that
+  # update's rollback record no longer describes these engines.
+  rm -f "$WS/.aeon/update-state.json"
+}
+
+engine_remote() { echo "https://github.com/$1.git"; }
+
+# source_git runs git with the source token as an env-only http header, never
+# in the URL: a URL token would be saved in .aeon-src/.git/config, where a
+# local skill could read it.
+source_git() {
+  local token
+  token="${AEON_SOURCE_TOKEN:-}"
+  if [ -z "$token" ] && [ -n "${AEON_ENV_FILE:-}" ] && [ -f "$AEON_ENV_FILE" ]; then
+    token="$(sed -n "s/^[[:space:]]*AEON_SOURCE_TOKEN[[:space:]]*=[[:space:]]*'\{0,1\}\([^']*\)'\{0,1\}[[:space:]]*$/\1/p" "$AEON_ENV_FILE" | tail -n1)"
+  fi
+  [ -z "$token" ] && command -v gh >/dev/null 2>&1 && token="$(gh auth token 2>/dev/null || true)"
+  [ -z "$token" ] && token="${GH_TOKEN:-${GH_GLOBAL:-}}"
+  if [ -z "$token" ]; then
+    git "$@"
+    return
+  fi
+  GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+    GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$token" | base64 | tr -d '\n')" \
+    git "$@"
+}
+
+# build_engine builds to $BIN.new and swaps it in only on success, so a failed
+# build leaves any working $BIN untouched. Returns non-zero on failure (caller
+# decides whether that is fatal); never aborts the script via set -e.
+build_engine() {
+  command -v git >/dev/null 2>&1 || {
+    echo "aeon: need git to build the engine" >&2
+    return 1
+  }
+  command -v go >/dev/null 2>&1 || {
+    echo "aeon: need go (>=1.24) to build the engine" >&2
+    return 1
+  }
+  command -v omp >/dev/null 2>&1 || echo "aeon: warning - omp not on PATH; skills cannot run until it is installed (https://github.com/can1357/oh-my-pi/releases)" >&2
+
+  local repo ref remote tmp
+  if [ -z "$(engine_pin)" ]; then
+    echo "aeon: the workflow pins no engine; run aeon secrets workflow and push the workflow" >&2
+    return 1
+  fi
+  repo="$(engine_repo)"
+  ref="$(engine_ref)"
+  mkdir -p "$(dirname "$BIN")"
+  tmp="$BIN.new"
+
+  if [ -z "$repo" ]; then
+    self_build || {
+      echo "aeon: no engine source to build" >&2
+      return 1
+    }
+    echo "aeon: building engine from this checkout" >&2
+    go build -o "$tmp" ./cmd/aeon || return 1
+    install_engine "$tmp" || return 1
+    git -C "$WS" rev-parse HEAD >"$SHA_FILE" 2>/dev/null || true
+    rm -f "$REF_FILE"
+    return 0
+  fi
+
+  remote="$(engine_remote "$repo")"
+  echo "aeon: building engine from ${repo}${ref:+@$ref}" >&2
+  # fetch works for a branch, a tag and a commit id alike (clone --branch
+  # cannot take a commit), so the source checkout is always fetched into.
+  if [ ! -d "$SRC_DIR/.git" ]; then
+    rm -rf "$SRC_DIR"
+    git init -q "$SRC_DIR" || return 1
+    git -C "$SRC_DIR" remote add origin "$remote" || return 1
+  fi
+  git -C "$SRC_DIR" remote set-url origin "$remote" || return 1
+  source_git -C "$SRC_DIR" fetch -q --depth 1 origin "${ref:-HEAD}" || return 1
+  git -C "$SRC_DIR" checkout -q --detach FETCH_HEAD || return 1
+  local ldflags=""
+  case "$ref" in v[0-9]*) ldflags="-X github.com/aeonfun/aeon-next/internal/version.Semver=${ref#v}" ;; esac
+  # GOWORK=off: the source can sit inside the checkout, where a go.work a pull
+  # brought in at the workspace root would otherwise join the build.
+  (cd "$SRC_DIR" && GOWORK=off go build -ldflags "$ldflags" -o "$tmp" ./cmd/aeon) || return 1
+  install_engine "$tmp" || return 1
+  git -C "$SRC_DIR" rev-parse HEAD >"$SHA_FILE" 2>/dev/null || true
+  printf '%s\n' "$ref" >"$REF_FILE"
+  printf '%s\n' "$repo" >"$REPO_FILE"
+  return 0
+}
+
+# maybe_update rebuilds when the engine source HEAD moved past the built commit.
+# Best effort: a missing source_repo, unbuilt engine, or failed lookup/rebuild
+# (offline, transient) leaves the current binary in place and still runs the tick.
+maybe_update() {
+  local repo ref remote want have now
+  if [ -n "${AEON_ENGINE_PIN_FILE:-}" ]; then
+    # A pulled change to the pin is the operator's to accept, not the tick's.
+    now="$(workspace_pin)"
+    if [ -n "$now" ] && [ "$now" != "$(engine_pin)" ]; then
+      echo "aeon: the workspace now names engine $now; this daemon keeps $(engine_pin) until you run aeon daemon install" >&2
+    fi
+  fi
+  repo="$(engine_repo)"
+  [ -z "$repo" ] && return 0
+  [ -x "$BIN" ] || return 0
+  # An update waiting on conflicts has rewritten the pin but not committed it.
+  [ -f "$WS/.aeon/update-pending.json" ] && return 0
+  ref="$(engine_ref)"
+  if pinned "$ref"; then
+    # A pin never moves on its own: rebuild only when the pin names a
+    # different one (a merged update, or a rollback).
+    [ "$(cat "$REF_FILE" 2>/dev/null || true)" = "$ref" ] && [ "$(cat "$REPO_FILE" 2>/dev/null || echo "$repo")" = "$repo" ] && return 0
+    echo "aeon: engine pin changed to $ref; rebuilding" >&2
+    build_engine || echo "aeon: rebuild failed; keeping current engine" >&2
+    return 0
+  fi
+  remote="$(engine_remote "$repo")"
+  want="$(source_git ls-remote "$remote" "${ref:-HEAD}" 2>/dev/null | awk 'NR==1{print $1}')"
+  [ -z "$want" ] && return 0
+  have="$(cat "$SHA_FILE" 2>/dev/null || true)"
+  [ "$want" = "$have" ] && return 0
+  echo "aeon: engine source changed (${have:-none} -> $want); rebuilding" >&2
+  build_engine || echo "aeon: rebuild failed; keeping current engine" >&2
+}
+
+# installed_engine prints the aeon binary to run when there is nothing to
+# build: $AEON_ENGINE, else `aeon` on PATH, never this launcher itself.
+installed_engine() {
+  local c dir dirs
+  local -a cands=("${AEON_ENGINE:-}")
+  IFS=: read -r -a dirs <<<"$PATH"
+  for dir in "${dirs[@]}"; do cands+=("${dir:-.}/aeon"); done
+  for c in "${cands[@]}"; do
+    [ -n "$c" ] && [ -f "$c" ] && [ -x "$c" ] || continue
+    [ "$c" -ef "$WS/aeon" ] && continue
+    printf '%s\n' "$c"
+    return 0
+  done
+  return 1
+}
+
+case "${1:-}" in
+--rebuild)
+  shift
+  rm -f "$BIN"
+  ;;
+run-due | run-event) maybe_update ;;
+esac
+if [ ! -x "$BIN" ] && [ -z "$(engine_repo)" ] && ! self_build; then
+  if engine="$(installed_engine)"; then
+    echo "aeon: no engine source to build; running the installed engine $engine" >&2
+    exec "$engine" "$@"
+  fi
+  echo "aeon: no engine to run: this workspace has no Go source and no [actions] source_repo, and no aeon is on PATH. Set one with aeon source set <owner/repo>, or install aeon." >&2
+  exit 1
+fi
+if [ ! -x "$BIN" ]; then
+  build_engine || {
+    echo "aeon: engine build failed" >&2
+    exit 1
+  }
+fi
+exec "$BIN" "$@"

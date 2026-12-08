@@ -1,0 +1,13 @@
+name = "integrations"
+version = "0.1.0"
+skills = ["brew-health"]
+capabilities = []
+
+# brew-health lists only brew's read tools (search, info, list, config,
+# doctor), so the server needs no write grant.
+[[servers]]
+name = "homebrew"
+command = "brew"
+args = ["mcp-server"]
+scope = "local"
+capability = "external_api"

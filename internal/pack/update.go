@@ -1,0 +1,466 @@
+package pack
+
+import (
+	"context"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/aeon-next/internal/merge3"
+	"github.com/pelletier/go-toml/v2"
+)
+
+// CatalogSource returns the catalog path ("examples/security") a lock source
+// points at, or "" when it is not a catalog pack. A catalog pack ships inside
+// the engine source, so it updates with the engine.
+func CatalogSource(src string) string {
+	if es, ok := ParseEngineSource(src); ok {
+		src = es.Dir
+	}
+	s := filepath.ToSlash(filepath.Clean(src))
+	for _, c := range Catalog {
+		if c.Path != "" && (s == c.Path || strings.HasSuffix(s, "/"+c.Path)) {
+			return c.Path
+		}
+	}
+	return ""
+}
+
+var scpLike = regexp.MustCompile(`^[\w.-]+@[\w.-]+:`)
+
+// RemoteSource reports whether a pack source is a git remote rather than a
+// directory on this machine.
+func RemoteSource(src string) bool {
+	return strings.Contains(src, "://") || scpLike.MatchString(src)
+}
+
+// Pinned reports whether a pack ref fixes one version (a tag or a commit), so
+// `pack update` leaves the pack where it is.
+func Pinned(ref string) bool {
+	return commitRef.MatchString(ref) || regexp.MustCompile(`^v\d`).MatchString(ref)
+}
+
+// RemoteHead is the commit a pack's remote ref points at now. A pinned ref
+// answers with "" (nothing to follow).
+func RemoteHead(ctx context.Context, src, ref string) (string, error) {
+	if Pinned(ref) {
+		return "", nil
+	}
+	src, _, _ = strings.Cut(src, "#")
+	// The source comes from lock.json and this runs on every update check, so
+	// it gets the same dash guard as fetch, plus a "--" before the URL.
+	if err := refuseGitOption(src, ref); err != nil {
+		return "", err
+	}
+	want := "HEAD"
+	if ref != "" {
+		want = "refs/heads/" + ref
+	}
+	out, err := runGit(ctx, true, "", "ls-remote", "--", src, want)
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if f := strings.Fields(line); len(f) == 2 && commitRef.MatchString(f[0]) {
+			return f[0], nil
+		}
+	}
+	return "", fmt.Errorf("ls-remote %s: no %s", src, want)
+}
+
+// UpdateOptions are the choices for one pack update.
+type UpdateOptions struct {
+	InstallOptions
+	// CatalogRoot is the engine source tree a catalog pack is read from (the
+	// version an engine update moves to). Empty reads it from where it was
+	// installed.
+	CatalogRoot string
+	// EngineRepo and EngineRef are the engine source a pack fetched from one
+	// (owner/repo@ref#dir) moves to: the version CatalogRoot holds, or else
+	// the one fetched. Empty keeps what the lock records.
+	EngineRepo, EngineRef string
+	// DryRun works out the changes without writing anything.
+	DryRun bool
+	// Labels name the sides in conflict markers.
+	TheirsLabel string
+}
+
+// FileChange is one workspace file a pack update writes or leaves.
+type FileChange struct {
+	Path   string
+	Action merge3.Action
+}
+
+// UpdateResult is what one pack update did (or, dry, would do).
+type UpdateResult struct {
+	Name     string
+	From, To string
+	// Changed is set when the pack's files moved.
+	Changed bool
+	Files   []FileChange
+	// Conflicts are skill files carrying conflict markers for the operator.
+	Conflicts []string
+	NewSkills []string
+	Notes     []string
+}
+
+// Update brings one installed pack up to its source. The pack's pristine copy
+// under packs/<name> is the merge base: a skill file the operator never edited
+// is replaced, one both sides changed is merged, and a clash is written with
+// conflict markers and listed. aeon.toml blocks are never rewritten, so a pack
+// that now wants more write paths is reported, not granted.
+func Update(ctx context.Context, workspace, name string, opts UpdateOptions) (UpdateResult, error) {
+	res := UpdateResult{Name: name}
+	lock, err := LoadLock(workspace)
+	if err != nil {
+		return res, err
+	}
+	var ent *Entry
+	for i := range lock.Packs {
+		if lock.Packs[i].Name == name {
+			ent = &lock.Packs[i]
+		}
+	}
+	if ent == nil {
+		return res, fmt.Errorf("pack %s is not installed", name)
+	}
+	res.From = ent.Commit
+	root, commit, src, cleanup, err := updateSource(*ent, opts)
+	if err != nil {
+		return res, err
+	}
+	defer cleanup()
+	if root == "" {
+		res.To = ent.Commit
+		return res, nil
+	}
+	res.To = commit
+	if es, ok := ParseEngineSource(src); ok && commit == "" {
+		res.To = es.Ref
+	}
+	if commit != "" && commit == ent.Commit && src == ent.Source {
+		return res, nil
+	}
+	man, err := loadManifest(root)
+	if err != nil {
+		return res, err
+	}
+	skills := man.Skills
+	if len(skills) == 0 {
+		if skills, err = listSkillDirs(filepath.Join(root, "skills")); err != nil {
+			return res, err
+		}
+	}
+	keepOut := map[string]bool{}
+	type write struct {
+		path    string
+		content []byte
+		remove  bool
+	}
+	var writes []write
+	label := opts.TheirsLabel
+	if label == "" {
+		label = "pack " + name + " " + short(commit)
+	}
+	for _, s := range skills {
+		ours := filepath.Join(workspace, "skills", s)
+		if _, err := os.Stat(ours); err != nil {
+			if slices.Contains(ent.Skills, s) {
+				keepOut[s] = true
+				res.Notes = append(res.Notes, fmt.Sprintf("skills/%s: you removed it, so it stays removed", s))
+			} else {
+				res.NewSkills = append(res.NewSkills, s)
+				res.Changed = true
+			}
+			continue
+		}
+		if !slices.Contains(ent.Skills, s) {
+			// The pack now ships a skill the operator already had under this
+			// name. There is no base to merge against, so a merge would only be
+			// conflict markers (a skill.toml that no longer parses). Keep theirs
+			// installed as the operator's; the pristine copy becomes the base
+			// for the next update.
+			res.Notes = append(res.Notes, fmt.Sprintf("skills/%s: the pack now ships a skill you already had; yours is kept, compare it with packs/%s/skills/%s", s, name, s))
+			res.Changed = true
+			continue
+		}
+		base := filepath.Join(workspace, "packs", name, "skills", s)
+		theirs := filepath.Join(root, "skills", s)
+		paths := map[string]bool{}
+		for _, d := range []string{base, theirs} {
+			for _, p := range filesUnder(d) {
+				paths[p] = true
+			}
+		}
+		for _, rel := range sortedKeys(paths) {
+			wsRel := filepath.ToSlash(filepath.Join("skills", s, rel))
+			o := readOrNil(filepath.Join(ours, rel))
+			t := readOrNil(filepath.Join(theirs, rel))
+			b := readOrNil(filepath.Join(base, rel))
+			bh := ""
+			if b != nil {
+				bh = merge3.Hash(b)
+			}
+			r, err := merge3.Decide(ctx, merge3.Input{
+				Ours: o, Theirs: t, BaseHash: bh,
+				Base:      func() ([]byte, bool) { return b, b != nil },
+				OursLabel: "yours", BaseLabel: "pack " + name + " " + short(ent.Commit), TheirsLabel: label,
+			})
+			if err != nil {
+				return res, fmt.Errorf("%s: %w", wsRel, err)
+			}
+			if r.Action == merge3.Same {
+				continue
+			}
+			res.Files = append(res.Files, FileChange{Path: wsRel, Action: r.Action})
+			switch r.Action {
+			case merge3.Conflict:
+				res.Conflicts = append(res.Conflicts, wsRel)
+			case merge3.KeptDeleted:
+				res.Notes = append(res.Notes, wsRel+": you deleted it; the pack changed it, so look at packs/"+name+"/skills/"+s+"/"+filepath.ToSlash(rel))
+			case merge3.KeptChanged:
+				res.Notes = append(res.Notes, wsRel+": the pack dropped it; your edited copy stays")
+			}
+			if r.Action.Changes() {
+				res.Changed = true
+				writes = append(writes, write{path: filepath.Join(ours, rel), content: r.Content, remove: r.Action == merge3.Remove})
+			}
+		}
+	}
+	for _, s := range ent.Skills {
+		if !slices.Contains(skills, s) {
+			res.Notes = append(res.Notes, fmt.Sprintf("skills/%s: the pack no longer ships it; it stays installed until you remove it", s))
+		}
+	}
+	res.Notes = append(res.Notes, grantNotes(workspace, man, skills)...)
+	if src != ent.Source {
+		res.Changed = true
+	} else if commit != "" {
+		res.Changed = res.Changed || commit != ent.Commit
+	} else if !res.Changed {
+		// A catalog or local pack has no commit to compare: it moved when its
+		// files differ from the pristine copy.
+		res.Changed = !sameTree(filepath.Join(workspace, "packs", name), root)
+	}
+	if opts.DryRun || !res.Changed {
+		return res, nil
+	}
+	// What each write replaces, so a failed install below leaves the skills
+	// as they were rather than half on the new version.
+	type orig struct {
+		path string
+		data []byte
+	}
+	var origs []orig
+	for _, w := range writes {
+		origs = append(origs, orig{w.path, readOrNil(w.path)})
+	}
+	undo := func() {
+		for _, o := range origs {
+			if o.data == nil {
+				_ = os.Remove(o.path)
+				continue
+			}
+			_ = ledger.WriteFileAtomic(o.path, o.data, fileMode(o.path))
+		}
+	}
+	for _, w := range writes {
+		if w.remove {
+			if err := os.Remove(w.path); err != nil && !os.IsNotExist(err) {
+				undo()
+				return res, err
+			}
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(w.path), 0o755); err != nil {
+			undo()
+			return res, err
+		}
+		if err := ledger.WriteFileAtomic(w.path, w.content, fileMode(w.path)); err != nil {
+			undo()
+			return res, err
+		}
+	}
+	prev := *ent
+	ent2, err := installFrom(workspace, src, ent.Ref, root, commit, opts.InstallOptions, keepOut)
+	if err != nil {
+		undo()
+		return res, err
+	}
+	// The pack's code changed, so its earlier verification no longer covers
+	// it: re-run the lifecycle contract on the new copy.
+	if rep, err := VerifyWith(root, "", opts.InstallOptions); err == nil && rep.Passed {
+		_ = markVerified(workspace, ent2.Name, time.Now())
+	} else if prev.Verified {
+		res.Notes = append(res.Notes, "the new version did not pass `aeon pack verify "+name+"`; it is unverified until it does")
+	}
+	return res, nil
+}
+
+// updateSource fetches what a pack updates to, and names the source the lock
+// records for it. root "" means pinned: nothing to do.
+func updateSource(e Entry, opts UpdateOptions) (root, commit, src string, cleanup func(), err error) {
+	cleanup = func() {}
+	src = e.Source
+	if es, ok := ParseEngineSource(e.Source); ok {
+		es.Repo = firstNonEmpty(opts.EngineRepo, es.Repo)
+		es.Ref = firstNonEmpty(opts.EngineRef, es.Ref)
+		src = es.String()
+		if opts.CatalogRoot != "" && CatalogSource(e.Source) != "" {
+			return filepath.Join(opts.CatalogRoot, filepath.FromSlash(es.Dir)), "", src, cleanup, nil
+		}
+		root, commit, cleanup, err = fetchEngine(es)
+		return root, commit, src, cleanup, err
+	}
+	if cat := CatalogSource(e.Source); cat != "" {
+		if opts.CatalogRoot != "" {
+			return filepath.Join(opts.CatalogRoot, filepath.FromSlash(cat)), "", src, cleanup, nil
+		}
+		if st, err := os.Stat(e.Source); err == nil && st.IsDir() {
+			return e.Source, "", src, cleanup, nil
+		}
+		return "", "", src, cleanup, fmt.Errorf("pack %s comes with the engine; update it with `aeon update`", e.Name)
+	}
+	if !RemoteSource(e.Source) {
+		if st, err := os.Stat(e.Source); err == nil && st.IsDir() {
+			return e.Source, "", src, cleanup, nil
+		}
+		return "", "", src, cleanup, fmt.Errorf("pack %s source %s is not on this machine", e.Name, e.Source)
+	}
+	if Pinned(e.Ref) {
+		return "", "", src, cleanup, nil
+	}
+	root, commit, cleanup, err = fetch(e.Source, e.Ref, opts.NonInteractive)
+	return root, commit, src, cleanup, err
+}
+
+// grantNotes reports write paths a pack's manifest now asks for that its
+// installed [skills.<name>.permissions] block does not grant.
+func grantNotes(workspace string, man Manifest, skills []string) []string {
+	raw, err := os.ReadFile(filepath.Join(workspace, "aeon.toml"))
+	if err != nil {
+		return nil
+	}
+	var cfg struct {
+		Skills map[string]struct {
+			Permissions struct {
+				Write []string `toml:"write"`
+			} `toml:"permissions"`
+		} `toml:"skills"`
+	}
+	if toml.Unmarshal(raw, &cfg) != nil {
+		return nil
+	}
+	var out []string
+	for _, s := range skills {
+		var missing []string
+		for _, w := range man.Permissions[s].Write {
+			if !slices.Contains(cfg.Skills[s].Permissions.Write, w) {
+				missing = append(missing, w)
+			}
+		}
+		if len(missing) > 0 {
+			out = append(out, fmt.Sprintf("skills/%s now asks to write %s; nothing was granted, add it to [skills.%s.permissions] write if you agree", s, strings.Join(missing, ", "), s))
+		}
+	}
+	return out
+}
+
+func markVerified(workspace, name string, now time.Time) error {
+	lock, err := LoadLock(workspace)
+	if err != nil {
+		return err
+	}
+	for i := range lock.Packs {
+		if lock.Packs[i].Name == name {
+			lock.Packs[i].Verified = true
+			lock.Packs[i].VerifiedAt = now.UTC().Format(time.RFC3339)
+		}
+	}
+	return saveLock(workspace, lock)
+}
+
+// filesUnder lists the files under dir, relative and slash-free of .git.
+func filesUnder(dir string) []string {
+	var out []string
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if rel, err := filepath.Rel(dir, p); err == nil {
+			out = append(out, rel)
+		}
+		return nil
+	})
+	return out
+}
+
+// sameTree reports whether two directories hold the same files.
+func sameTree(a, b string) bool {
+	fa, fb := filesUnder(a), filesUnder(b)
+	if len(fa) != len(fb) {
+		return false
+	}
+	sort.Strings(fa)
+	sort.Strings(fb)
+	for i := range fa {
+		if fa[i] != fb[i] {
+			return false
+		}
+		x, y := readOrNil(filepath.Join(a, fa[i])), readOrNil(filepath.Join(b, fb[i]))
+		if x == nil || y == nil || merge3.Hash(x) != merge3.Hash(y) {
+			return false
+		}
+	}
+	return true
+}
+
+func readOrNil(p string) []byte {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+func fileMode(p string) os.FileMode {
+	if st, err := os.Stat(p); err == nil {
+		return st.Mode().Perm()
+	}
+	if strings.HasSuffix(p, ".sh") {
+		return 0o755
+	}
+	return 0o644
+}
+
+func sortedKeys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func short(c string) string {
+	if len(c) > 7 {
+		return c[:7]
+	}
+	if c == "" {
+		return "local"
+	}
+	return c
+}

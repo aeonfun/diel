@@ -1,0 +1,91 @@
+name: emulated
+
+# The emulate-backed integration suite (test/emulated, `-tags emulated`) drives
+# Aeon Next's real outbound code against emulate (github.com/vercel-labs/emulate),
+# a stateful local replacement for third-party APIs. Unlike e2e (which fakes every
+# external call) it exercises the actual HTTP path and payload shape; unlike
+# live-tests (which hits the real Slack) it spends no token and messages no human,
+# so it is safe to run on every PR. It is a separate workflow from `test` so
+# a Node-plus-service boot never gates the fast required `go` check.
+
+on:
+  pull_request:
+    # A docs-only PR starts no run (no branch protection here, see test.yml).
+    paths-ignore: ["*.md", "docs/**", "LICENSE", "plugins/**/*.json"]
+  # Main runs only to refresh the module cache PR runs restore (see test.yml): on a
+  # dependency or workflow change, and weekly.
+  push:
+    branches: [main]
+    paths: [go.mod, go.sum, .github/workflows/emulated.yml]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+# One run per PR commit. A newer commit on the same PR cancels the older, now
+# superseded run; main is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  emulated:
+    if: github.repository == 'aeonfun/aeon-next'  # dev CI is product-repo only; instance repos are deployment copies
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    # About 2x the measured p95 (60s over 50 runs, Nov 2026).
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26"
+          check-latest: true
+          # Cached by hand below, one entry per job: setup-go's own cache uses one
+          # key for every job, so the first to finish (goreleaser-check, which builds
+          # nothing) saved an ~8 KB entry and the others were refused the save.
+          cache: false
+      # Module cache only; the build cache is Blacksmith's (see test.yml).
+      - id: gomod
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: gomod-${{ runner.os }}-emulated-${{ hashFiles('go.sum') }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+
+      - name: Start emulate (github + slack)
+        run: |
+          set -euo pipefail
+          # Pin the version so the emulated surface (ports, seeded channel ids,
+          # default admin token) stays deterministic across runs. With this
+          # service order the base port lands github on 41000, slack on 41001.
+          npx -y emulate@0.11.2 --service github,slack --port 41000 > emulate.log 2>&1 &
+          echo "EMULATE_PID=$!" >> "$GITHUB_ENV"
+          # Wait for both services to answer before running the suite.
+          for i in $(seq 1 60); do
+            gh_ok=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:41000/zen" || true)
+            sl_ok=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+              -H "authorization: Bearer test_token_admin" \
+              "http://127.0.0.1:41001/api/conversations.list" || true)
+            if [ "$gh_ok" = "200" ] && [ "$sl_ok" = "200" ]; then echo "emulate ready"; break; fi
+            if [ "$i" = "60" ]; then echo "emulate did not become ready"; cat emulate.log; exit 1; fi
+            sleep 1
+          done
+
+      - name: Run emulated suite
+        env:
+          EMULATE_GITHUB_URL: http://127.0.0.1:41000
+          EMULATE_SLACK_URL: http://127.0.0.1:41001
+        # Random test order (see test.yml); -v prints the seed to rerun.
+        run: go test -tags emulated -count=1 -shuffle=on -v ./test/emulated/ ./internal/gitpub/
+
+      # Save from main only, once per go.sum; PRs restore main's entry.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.gomod.outputs.cache-hit != 'true'
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ steps.gomod.outputs.cache-primary-key }}
+
+      - name: Stop emulate
+        if: always()
+        run: kill "${EMULATE_PID:-0}" 2>/dev/null || true

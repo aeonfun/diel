@@ -1,0 +1,33 @@
+name = "sc-audit"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "worker"
+risk = "high"
+model = "top"
+write_scope = "own-memory"
+feedback_mode = "none"
+on_missed_run = "skip_stale"
+capabilities = ["repository_read", "public_web_read", "external_api", "sends_notifications"]
+tools = ["bash", "read", "write", "task"]
+required_tool_work = { task = 2 }
+violation_keep = ["memory/sc-audit/skipped.json"]
+post_run_checks = ["independent-review-v1"]
+toolchain = ["foundry", "solc", "slither", "echidna", "medusa"]
+secrets = [
+  "GH_TOKEN?",
+  "ETHERSCAN_API_KEY?",
+  "BASESCAN_API_KEY?",
+  "BLOCKSCOUT_API_KEY?",
+  "RPC_URL?",
+]
+timeout_minutes = 75
+external_scratch = true
+
+# Codex refuses this skill's work (code=cyber_policy) without OpenAI's Daybreak
+# cyber access, so every codex request of a run asks for daybreak_blue. It is a
+# request field, not a model, and the default openai-codex top and standard
+# models do not take it (403), so on codex the skill runs on gpt-6-sol.
+cyber_access_program = "daybreak_blue"
+
+[model_hints]
+openai-codex = "openai-codex/gpt-6-sol"

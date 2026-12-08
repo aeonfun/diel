@@ -1,0 +1,482 @@
+package secrets
+
+import (
+	"fmt"
+	"os"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/due"
+	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/aeon-next/internal/skill"
+)
+
+// RunStep is the workflow step that runs skills.
+const RunStep = "Run skill"
+
+// DispatchStep is the step of the dispatch job that runs the outbound
+// dispatcher under [security] outbound = "approve". That job (DispatchJob)
+// is the only place the outbound credentials and the decision signing key
+// are mapped; the run job (RunJob) maps none under "off" or "approve".
+const (
+	DispatchStep = "Send approved disclosures"
+	RunJob       = "run"
+	DispatchJob  = "dispatch"
+)
+
+// The managed outbound mode in the workflow's top-level env: `aeon
+// secrets workflow` writes [security] outbound (ModeEnv) between these
+// markers. The run job gates the dispatch job on it, and on Actions the
+// engine uses the stricter of it and aeon.toml's (config.OutboundPinEnv).
+// The engine pin beside it is scaffold's (scaffold.PinBegin).
+const (
+	ModeBegin = "# aeon:outbound-mode begin"
+	ModeEnd   = "# aeon:outbound-mode end"
+	ModeEnv   = config.OutboundPinEnv
+)
+
+// The managed block in the Run skill step's env: `aeon secrets workflow`
+// owns the lines between these markers and writes one
+// `NAME: ${{ secrets.NAME }}` per skill secret the enabled skills need on
+// Actions. Only named secrets ever reach the runner, never the whole store.
+const (
+	BlockBegin = "# aeon:skill-secrets begin"
+	BlockEnd   = "# aeon:skill-secrets end"
+)
+
+// The managed schedule under the workflow's `on: schedule:`: `aeon
+// secrets workflow` writes one `- cron:` line per due.ActionsCrons entry
+// between these markers, so the workflow ticks near the enabled skills'
+// slots plus a catch-up tick every few hours, instead of every 15 minutes.
+// A workflow without the markers (an older one, or a hand-written schedule
+// the operator wants to keep) is left as it is.
+const (
+	ScheduleBegin = "# aeon:schedule begin"
+	ScheduleEnd   = "# aeon:schedule end"
+)
+
+// WorkflowPath is the instance workflow, at the repository root (GitHub only
+// runs workflows from there, which is above a workspace in a subdirectory).
+func WorkflowPath(workspace string) string { return scaffold.WorkflowPath(workspace) }
+
+// PlannedGap is the longest gap between the cron ticks the workspace's
+// instance workflow plans (its managed schedule, or every `- cron:` line of a
+// hand-written one), for tickwatch's silence threshold. Zero when there is no
+// workflow or it has no cron schedule: the threshold is then not capped.
+func PlannedGap(workspace string, now time.Time) time.Duration {
+	raw, err := os.ReadFile(WorkflowPath(workspace))
+	if err != nil {
+		return 0
+	}
+	crons, _ := ScheduleLines(raw)
+	return due.PlannedGap(crons, now)
+}
+
+// Workflow is what a workflow file maps from secrets into step env.
+type Workflow struct {
+	// Steps maps a step name ("" for job-level env and unnamed steps) to its
+	// env: env name to the secrets its value reads.
+	Steps map[string]map[string][]string
+	// Managed are the Run skill env names inside the managed block.
+	Managed map[string]bool
+	// Job maps a step key to the job it is in. A step outside the run job
+	// is keyed "<job>/<name>" (DispatchKey), so two jobs' steps of one name
+	// never collide.
+	Job map[string]string
+	// Pin and Mode are the managed engine pin and outbound mode, "" when
+	// unset.
+	Pin, Mode string
+}
+
+// DispatchKey is the Steps and Job key of the dispatch job's send step.
+var DispatchKey = DispatchJob + "/" + DispatchStep
+
+var (
+	stepRe     = regexp.MustCompile(`^(\s*)- ([A-Za-z_-]+):\s*(.*?)\s*$`)
+	envRe      = regexp.MustCompile(`^(\s*)env:\s*$`)
+	envKeyRe   = regexp.MustCompile(`^\s*([A-Za-z_][A-Za-z0-9_]*):\s*(.*)$`)
+	secretRefs = regexp.MustCompile(`secrets\.([A-Za-z_][A-Za-z0-9_]*)`)
+	jobRe      = regexp.MustCompile(`^  ([A-Za-z_][A-Za-z0-9_-]*):\s*$`)
+	// onlyOnRef is a secret a step reads only under [security] outbound =
+	// "on" (the run job's GH_GLOBAL fallbacks): not delivered otherwise.
+	onlyOnRef = regexp.MustCompile(`outbound\s*==\s*'on'\s*&&\s*secrets\.[A-Za-z_][A-Za-z0-9_]*`)
+)
+
+// ParseWorkflow reads the env blocks of a workflow. It is a line scanner for
+// the shape the scaffold writes, not a YAML parser.
+func ParseWorkflow(raw []byte) *Workflow {
+	w := &Workflow{Steps: map[string]map[string][]string{}, Managed: map[string]bool{}, Job: map[string]string{}}
+	step, job := "", ""
+	inJobs := false
+	envIndent := -1
+	managed := false
+	for _, line := range strings.Split(string(raw), "\n") {
+		trim := strings.TrimSpace(line)
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if envIndent >= 0 && trim != "" && !strings.HasPrefix(trim, "#") && indent <= envIndent {
+			envIndent = -1
+		}
+		if indent == 0 && trim != "" && !strings.HasPrefix(trim, "#") {
+			inJobs, step, job = trim == "jobs:", "", ""
+		}
+		if m := jobRe.FindStringSubmatch(line); m != nil && inJobs {
+			job, step, envIndent = m[1], "", -1
+			continue
+		}
+		if m := stepRe.FindStringSubmatch(line); m != nil {
+			step = ""
+			if m[2] == "name" {
+				step = strings.Trim(m[3], `"'`)
+			}
+			if job != "" && job != RunJob {
+				step = job + "/" + step
+			}
+			w.Job[step] = job
+			envIndent = -1
+			continue
+		}
+		if m := envRe.FindStringSubmatch(line); m != nil {
+			envIndent = len(m[1])
+			continue
+		}
+		if envIndent < 0 {
+			continue
+		}
+		switch trim {
+		case BlockBegin:
+			managed = true
+			continue
+		case BlockEnd:
+			managed = false
+			continue
+		}
+		if strings.HasPrefix(trim, "#") {
+			continue
+		}
+		m := envKeyRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		if job == "" && (m[1] == scaffold.PinEnv || m[1] == ModeEnv) {
+			v := strings.Trim(strings.TrimSpace(m[2]), `"'`)
+			if m[1] == scaffold.PinEnv {
+				w.Pin = v
+			} else {
+				w.Mode = v
+			}
+		}
+		var refs []string
+		for _, r := range secretRefs.FindAllStringSubmatch(onlyOnRef.ReplaceAllString(m[2], ""), -1) {
+			refs = append(refs, r[1])
+		}
+		if w.Steps[step] == nil {
+			w.Steps[step] = map[string][]string{}
+		}
+		w.Steps[step][m[1]] = refs
+		if managed && step == RunStep {
+			w.Managed[m[1]] = true
+		}
+	}
+	return w
+}
+
+// mapping is the env entry that delivers it: the Run skill step's for a
+// skill, channel or login secret, any step's for an engine key.
+func (w *Workflow) mapping(it Item) ([]string, bool) {
+	if w == nil {
+		return nil, false
+	}
+	if it.Kind != KindEngine {
+		refs, ok := w.Steps[RunStep][it.Name]
+		return refs, ok
+	}
+	// The run job's steps first: an engine key is a run-job credential
+	// unless only the dispatch job maps it.
+	steps := make([]string, 0, len(w.Steps))
+	for s := range w.Steps {
+		steps = append(steps, s)
+	}
+	sort.Slice(steps, func(a, b int) bool {
+		da, db := w.Job[steps[a]] == DispatchJob, w.Job[steps[b]] == DispatchJob
+		if da != db {
+			return db
+		}
+		return steps[a] < steps[b]
+	})
+	for _, s := range steps {
+		if refs, ok := w.Steps[s][it.Name]; ok {
+			return refs, true
+		}
+	}
+	// An engine key can feed an env of another name (the update step reads
+	// AEON_UPDATE_TOKEN into GH_TOKEN).
+	for _, s := range steps {
+		for _, refs := range w.Steps[s] {
+			if slices.Contains(refs, it.Secret) {
+				return refs, true
+			}
+		}
+	}
+	return nil, false
+}
+
+// Delivers reports whether the workflow hands it to the run.
+func (w *Workflow) Delivers(it Item) bool {
+	_, ok := w.mapping(it)
+	return ok
+}
+
+// RepoSecrets are the repo secrets that satisfy it: the ones its workflow
+// mapping reads, and its own Secret and Alt.
+func (w *Workflow) RepoSecrets(it Item) []string {
+	refs, _ := w.mapping(it)
+	out := append([]string(nil), refs...)
+	for _, n := range it.SecretNames() {
+		out = appendNew(out, n)
+	}
+	return out
+}
+
+// BlockNames are the env names the managed block should map: every skill
+// secret a run on Actions gets that the Run skill step does not already map
+// outside the block. A reserved env name (omp.ReservedEnvName) is never
+// mapped, whatever the items say.
+func BlockNames(items []Item, w *Workflow) []string {
+	var out []string
+	for _, it := range items {
+		if !it.Actions || it.Kind != KindSkill || it.Name == OutboundKeyName || omp.ReservedEnvName(it.Name) {
+			continue
+		}
+		if w != nil {
+			if _, ok := w.Steps[RunStep][it.Name]; ok && !w.Managed[it.Name] {
+				continue
+			}
+		}
+		out = appendNew(out, it.Name)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// SyncWorkflow returns raw with the managed block in the Run skill step's env
+// holding exactly names, adding the block at the end of that env when it is
+// missing, and whether anything changed.
+func SyncWorkflow(raw []byte, names []string) ([]byte, bool, error) {
+	lines := strings.Split(string(raw), "\n")
+	stepAt, stepIndent := -1, 0
+	for i, l := range lines {
+		if m := stepRe.FindStringSubmatch(l); m != nil && m[2] == "name" && strings.Trim(m[3], `"'`) == RunStep {
+			stepAt, stepIndent = i, len(m[1])
+			break
+		}
+	}
+	if stepAt < 0 {
+		return raw, false, fmt.Errorf("workflow has no %q step", RunStep)
+	}
+	envAt, envIndent := -1, 0
+	for i := stepAt + 1; i < len(lines); i++ {
+		l := lines[i]
+		trim := strings.TrimSpace(l)
+		indent := len(l) - len(strings.TrimLeft(l, " "))
+		if trim != "" && !strings.HasPrefix(trim, "#") && indent <= stepIndent {
+			break
+		}
+		if m := envRe.FindStringSubmatch(l); m != nil {
+			envAt, envIndent = i, len(m[1])
+			break
+		}
+	}
+	if envAt < 0 {
+		return raw, false, fmt.Errorf("the %q step has no env block", RunStep)
+	}
+	begin, end, after := -1, -1, len(lines)
+	keyIndent := envIndent + 2
+	for i := envAt + 1; i < len(lines); i++ {
+		l := lines[i]
+		trim := strings.TrimSpace(l)
+		indent := len(l) - len(strings.TrimLeft(l, " "))
+		if trim != "" && !strings.HasPrefix(trim, "#") && indent <= envIndent {
+			after = i
+			break
+		}
+		switch {
+		case trim == BlockBegin:
+			begin, keyIndent = i, indent
+		case trim == BlockEnd:
+			end = i
+		case begin < 0 && envKeyRe.MatchString(l) && !strings.HasPrefix(trim, "#"):
+			keyIndent = indent
+		}
+	}
+	pad := strings.Repeat(" ", keyIndent)
+	sorted := slices.Clone(names)
+	sort.Strings(sorted)
+	block := []string{pad + BlockBegin}
+	for _, n := range sorted {
+		block = append(block, pad+n+": ${{ secrets."+n+" }}")
+	}
+	block = append(block, pad+BlockEnd)
+	var out []string
+	switch {
+	case begin >= 0 && end > begin:
+		out = append(append(append(out, lines[:begin]...), block...), lines[end+1:]...)
+	case begin >= 0 || end >= 0:
+		return raw, false, fmt.Errorf("the %q env has an unpaired %q marker", RunStep, BlockBegin)
+	default:
+		at := after
+		for at > envAt+1 && strings.TrimSpace(lines[at-1]) == "" {
+			at--
+		}
+		out = append(append(append(out, lines[:at]...), block...), lines[at:]...)
+	}
+	res := []byte(strings.Join(out, "\n"))
+	return res, string(res) != string(raw), nil
+}
+
+// SyncMode returns raw with the managed outbound mode set to mode, and
+// whether anything changed. A workflow without the markers (from before the
+// mode) is returned as is.
+func SyncMode(raw []byte, mode string) ([]byte, bool, error) {
+	lines := strings.Split(string(raw), "\n")
+	begin, end := -1, -1
+	for i, l := range lines {
+		switch strings.TrimSpace(l) {
+		case ModeBegin:
+			begin = i
+		case ModeEnd:
+			end = i
+		}
+	}
+	switch {
+	case begin < 0 && end < 0:
+		return raw, false, nil
+	case begin < 0 || end <= begin:
+		return raw, false, fmt.Errorf("the workflow has an unpaired %q marker", ModeBegin)
+	}
+	pad := lines[begin][:len(lines[begin])-len(strings.TrimLeft(lines[begin], " "))]
+	out := append(append(append([]string{}, lines[:begin+1]...), pad+ModeEnv+`: "`+mode+`"`), lines[end:]...)
+	res := []byte(strings.Join(out, "\n"))
+	return res, string(res) != string(raw), nil
+}
+
+// SyncSchedule returns raw with the managed schedule holding exactly crons,
+// and whether anything changed. A workflow without the markers is returned
+// as is.
+func SyncSchedule(raw []byte, crons []string) ([]byte, bool, error) {
+	lines := strings.Split(string(raw), "\n")
+	begin, end := -1, -1
+	for i, l := range lines {
+		switch strings.TrimSpace(l) {
+		case ScheduleBegin:
+			begin = i
+		case ScheduleEnd:
+			end = i
+		}
+	}
+	switch {
+	case begin < 0 && end < 0:
+		return raw, false, nil
+	case begin < 0 || end <= begin:
+		return raw, false, fmt.Errorf("the workflow has an unpaired %q marker", ScheduleBegin)
+	}
+	pad := lines[begin][:len(lines[begin])-len(strings.TrimLeft(lines[begin], " "))]
+	block := make([]string, 0, len(crons))
+	for _, c := range crons {
+		block = append(block, pad+`- cron: "`+c+`"`)
+	}
+	out := append(append(append([]string{}, lines[:begin+1]...), block...), lines[end:]...)
+	res := []byte(strings.Join(out, "\n"))
+	return res, string(res) != string(raw), nil
+}
+
+var cronLineRe = regexp.MustCompile(`^\s*- cron:\s*["']([^"']+)["']`)
+
+// ScheduleLines are the workflow's `- cron:` schedules, and whether they sit
+// between the managed schedule markers (then only those are returned).
+func ScheduleLines(raw []byte) (crons []string, managed bool) {
+	var all, inBlock []string
+	in := false
+	for _, l := range strings.Split(string(raw), "\n") {
+		switch strings.TrimSpace(l) {
+		case ScheduleBegin:
+			in, managed = true, true
+			continue
+		case ScheduleEnd:
+			in = false
+			continue
+		}
+		if m := cronLineRe.FindStringSubmatch(l); m != nil {
+			all = append(all, m[1])
+			if in {
+				inBlock = append(inBlock, m[1])
+			}
+		}
+	}
+	if managed {
+		return inBlock, true
+	}
+	return all, false
+}
+
+// WorkflowCrons is the schedule the workflow should tick on for cfg's
+// enabled skills (due.ActionsCrons).
+func WorkflowCrons(cfg *config.File) ([]string, error) {
+	var list []*skill.Skill
+	if cfg.WorkspaceDir != "" {
+		var err error
+		if list, err = skill.List(cfg.WorkspaceDir, cfg); err != nil {
+			return nil, err
+		}
+	}
+	return due.ActionsCrons(cfg, list, time.Now().UTC())
+}
+
+// Sync brings raw in line with cfg: the Run skill step's managed block maps
+// exactly the skill secrets items need there (BlockNames), the outbound
+// mode is cfg's, and the managed schedule ticks for cfg's enabled skills
+// (WorkflowCrons). It never touches the engine pin (see setup.SyncEnginePin).
+func Sync(raw []byte, cfg *config.File, items []Item) (out []byte, names []string, changed bool, err error) {
+	names = BlockNames(items, ParseWorkflow(raw))
+	out, changed, err = SyncWorkflow(raw, names)
+	if err != nil {
+		return raw, names, false, err
+	}
+	out, modeChanged, err := SyncMode(out, cfg.Outbound())
+	if err != nil {
+		return raw, names, false, err
+	}
+	schedChanged := false
+	if strings.Contains(string(out), ScheduleBegin) {
+		crons, err := WorkflowCrons(cfg)
+		if err != nil {
+			return raw, names, false, err
+		}
+		if out, schedChanged, err = SyncSchedule(out, crons); err != nil {
+			return raw, names, false, err
+		}
+	}
+	return out, names, changed || modeChanged || schedChanged, nil
+}
+
+// SyncFile applies Sync to the workspace's workflow file and writes it when
+// it changed. A missing workflow changes nothing.
+func SyncFile(cfg *config.File, items []Item) (names []string, changed bool, err error) {
+	path := WorkflowPath(cfg.WorkspaceDir)
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	next, names, changed, err := Sync(raw, cfg, items)
+	if err != nil || !changed {
+		return names, false, err
+	}
+	return names, true, os.WriteFile(path, next, 0o644)
+}

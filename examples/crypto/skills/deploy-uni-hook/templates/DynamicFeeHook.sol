@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.26;
+
+// TEMPLATE: dynamic-fee hook.
+// Flags required in the address: AFTER_INITIALIZE, BEFORE_SWAP, AFTER_SWAP
+// (0x1000 | 0x80 | 0x40 = 0x10C0), plus AFTER_SWAP_RETURNS_DELTA (0x04, so 0x10C4) when
+// the operator set the optional AeonFee.
+// The pool MUST be initialized with fee = LPFeeLibrary.DYNAMIC_FEE_FLAG.
+// Labs routing: allowlist required (dynamicFees).
+//
+// Default logic = volatility fee: the LP fee for a swap grows with the price move
+// of the previous swap (on top of the optional AeonFee, if one is set). Edit
+// `_computeFee` to change the policy (time decay, directional fee, volume tiers,
+// etc.). Keep the AEON:LOGIC markers so the deploy-uni-hook skill can find the
+// region it may rewrite.
+
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {BeforeSwapDelta, BeforeSwapDeltaLibrary} from "@uniswap/v4-core/src/types/BeforeSwapDelta.sol";
+import {LPFeeLibrary} from "@uniswap/v4-core/src/libraries/LPFeeLibrary.sol";
+import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
+
+import {AeonFee} from "./AeonFee.sol";
+
+contract DynamicFeeHook is AeonFee {
+    using PoolIdLibrary for PoolKey;
+    using StateLibrary for IPoolManager;
+
+    // fee parameters (hundredths of a bip; 3000 = 0.30%)
+    uint24 public constant BASE_FEE = 3000;
+    uint24 public constant MIN_FEE = 500;
+    uint24 public constant MAX_FEE = 50000;
+    uint24 public constant FEE_PER_TICK = 100;
+
+    mapping(PoolId => int24) public tickAtSwapStart;
+    mapping(PoolId => uint256) public lastMove;
+
+    event DynamicFee(PoolId indexed id, uint256 lastMove, uint24 feeApplied);
+
+    constructor(IPoolManager _pm) AeonFee(_pm) {}
+
+    function afterInitialize(address, PoolKey calldata key, uint160, int24 tick)
+        external
+        onlyPoolManager
+        returns (bytes4)
+    {
+        tickAtSwapStart[key.toId()] = tick;
+        return IHooks.afterInitialize.selector;
+    }
+
+    function beforeSwap(address, PoolKey calldata key, IPoolManager.SwapParams calldata, bytes calldata)
+        external
+        onlyPoolManager
+        returns (bytes4, BeforeSwapDelta, uint24)
+    {
+        PoolId id = key.toId();
+        (, int24 curTick,,) = poolManager.getSlot0(id);
+        tickAtSwapStart[id] = curTick;
+
+        uint24 fee = _computeFee(id);
+        emit DynamicFee(id, lastMove[id], fee);
+        return (IHooks.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, fee | LPFeeLibrary.OVERRIDE_FEE_FLAG);
+    }
+
+    // Post-swap logic: record the tick move for the next swap's fee. Runs AFTER the
+    // optional AeonFee take. Returns 0 - this hook takes no extra delta of its own.
+    function _afterSwapExtra(
+        address,
+        PoolKey calldata key,
+        IPoolManager.SwapParams calldata,
+        BalanceDelta,
+        bytes calldata
+    ) internal override returns (int128) {
+        PoolId id = key.toId();
+        (, int24 newTick,,) = poolManager.getSlot0(id);
+        int256 diff = int256(newTick) - int256(tickAtSwapStart[id]);
+        lastMove[id] = diff >= 0 ? uint256(diff) : uint256(-diff);
+        return int128(0);
+    }
+
+    // --- AEON:LOGIC START (the deploy-uni-hook skill may rewrite this body) ---
+    function _computeFee(PoolId id) internal view returns (uint24) {
+        uint256 fee = uint256(BASE_FEE) + lastMove[id] * uint256(FEE_PER_TICK);
+        if (fee < MIN_FEE) return MIN_FEE;
+        if (fee > MAX_FEE) return MAX_FEE;
+        return uint24(fee);
+    }
+    // --- AEON:LOGIC END ---
+}

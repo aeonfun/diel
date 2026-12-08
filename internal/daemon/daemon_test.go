@@ -1,0 +1,346 @@
+package daemon
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestPlistContainsRunDue(t *testing.T) {
+	body := Plist("/usr/local/bin/aeon", "/tmp/ws", "", 90)
+	for _, want := range []string{"fun.aeon.aeon", "run-due", "/usr/local/bin/aeon", "/tmp/ws", "<integer>90</integer>", "/bin/bash", "/opt/homebrew/bin"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q in %s", want, body)
+		}
+	}
+}
+
+func TestPlistPrefersLauncher(t *testing.T) {
+	isolateConfig(t)
+	body := Plist("/usr/local/bin/aeon", "/tmp/ws", "/tmp/ws/.aeon/checkout", 90)
+	// The tick runs the engine's own launcher copy outside the workspace
+	// (which rebuilds the pinned engine when its source moved), never the
+	// checkout's ./aeon, which a pull can change; it falls back to the
+	// built binary.
+	if !strings.Contains(body, "exec /bin/bash "+xmlEscape(shQuote(LauncherPath("/tmp/ws")))+" run-due") || strings.Contains(body, "./aeon") {
+		t.Fatalf("plist should run the engine's launcher copy: %s", body)
+	}
+	for _, want := range []string{"AEON_LAUNCH_WS=", "AEON_ENGINE_PIN_FILE=" + xmlEscape(shQuote(EnginePinPath("/tmp/ws"))), "AEON_ENGINE_DIR=" + xmlEscape(shQuote(EngineDir("/tmp/ws")))} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("plist lacks %s: %s", want, body)
+		}
+	}
+	if !strings.Contains(body, "exec '/usr/local/bin/aeon' run-due") {
+		t.Fatalf("plist should keep the binary fallback: %s", body)
+	}
+	// A workspace from a source build has nothing for the launcher to build, so
+	// it is told which installed engine to run instead.
+	if !strings.Contains(body, "export AEON_ENGINE='/usr/local/bin/aeon'") {
+		t.Fatalf("plist should name the engine to the launcher: %s", body)
+	}
+}
+
+func TestPlistUsesIsolatedCheckout(t *testing.T) {
+	isolateConfig(t)
+	body := Plist("/bin/aeon", "/tmp/ws", "/tmp/ws/.aeon/checkout", 90)
+	if !strings.Contains(body, "/tmp/ws/.aeon/checkout") {
+		t.Fatalf("working dir %s", body)
+	}
+	// The env file is outside the workspace, so the skill cwd (the checkout)
+	// cannot reach it as ../daemon.env.
+	if strings.Contains(body, "/tmp/ws/.aeon/daemon.env") || !strings.Contains(body, xmlEscape(EnvPath("/tmp/ws"))) {
+		t.Fatalf("env should be read from outside the workspace: %s", body)
+	}
+	if !strings.Contains(body, "/tmp/ws/.aeon/daemon.log") {
+		t.Fatal("logs should stay in the operator tree")
+	}
+}
+
+func TestPlistEscapesXML(t *testing.T) {
+	body := Plist("/tmp/a&b", "/tmp/<ws>", "", 60)
+	if strings.Contains(body, "/tmp/a&b") || strings.Contains(body, "/tmp/<ws>") {
+		t.Fatal("unescaped")
+	}
+	if !strings.Contains(body, "/tmp/a&amp;b") || !strings.Contains(body, "/tmp/&lt;ws&gt;") {
+		t.Fatalf("%s", body)
+	}
+}
+
+func TestPlistMinInterval(t *testing.T) {
+	body := Plist("/bin/aeon", "/tmp", "", 1)
+	if !strings.Contains(body, "<integer>60</integer>") {
+		t.Fatalf("%s", body)
+	}
+}
+
+// fakeHome points the LaunchAgents dir at a temp HOME and stubs launchctl, so a
+// test never loads or unloads the operator's real agents.
+func fakeHome(t *testing.T) (home string, calls *[]string) {
+	t.Helper()
+	home = t.TempDir()
+	t.Setenv("HOME", home)
+	var got []string
+	orig := launchctl
+	launchctl = func(args ...string) error {
+		got = append(got, strings.Join(args, " "))
+		return nil
+	}
+	t.Cleanup(func() { launchctl = orig })
+	return home, &got
+}
+
+// TestLabelIsPerWorkspace: each workspace gets its own stable label and plist,
+// and one workspace reached through a symlink keeps one label.
+func TestLabelIsPerWorkspace(t *testing.T) {
+	root := t.TempDir()
+	a, b := filepath.Join(root, "Alpha WS"), filepath.Join(root, "beta")
+	for _, d := range []string{a, b} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(root, "alias")
+	if err := os.Symlink(a, link); err != nil {
+		t.Fatal(err)
+	}
+	la, lb := Label(a), Label(b)
+	if la == lb {
+		t.Fatalf("two workspaces share label %s", la)
+	}
+	if la != Label(a) || la != Label(link) {
+		t.Fatalf("label not stable: %s, %s, %s", la, Label(a), Label(link))
+	}
+	if !strings.HasPrefix(la, LegacyLabel+".alphaws-") || strings.ContainsAny(la, " /") {
+		t.Fatalf("label %q should be %s.<safe name>-<hash>", la, LegacyLabel)
+	}
+	if PlistPath(a) == PlistPath(b) || filepath.Base(PlistPath(a)) != la+".plist" {
+		t.Fatalf("plist paths %s, %s", PlistPath(a), PlistPath(b))
+	}
+	if body := Plist("/bin/aeon", a, "", 60); !strings.Contains(body, "<string>"+la+"</string>") {
+		t.Fatalf("plist should carry the workspace label %s:\n%s", la, body)
+	}
+}
+
+// TestInstallKeepsEachWorkspace pins the bug: installing for a second workspace
+// used to overwrite the first one's plist (one fixed label), so the first
+// workspace silently stopped ticking.
+func TestInstallKeepsEachWorkspace(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("LaunchAgent install is macOS only")
+	}
+	fakeHome(t)
+	a, b := t.TempDir(), t.TempDir()
+	pa, err := Install("/bin/aeon", a, "acme/engine@v1.2.3", 60, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pb, err := Install("/bin/aeon", b, "acme/engine@v1.2.3", 60, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pa == pb {
+		t.Fatalf("both workspaces installed to %s", pa)
+	}
+	for ws, p := range map[string]string{a: pa, b: pb} {
+		body, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatalf("plist for %s gone: %v", ws, err)
+		}
+		if !strings.Contains(string(body), filepath.Join(ws, ".aeon", "daemon.log")) {
+			t.Fatalf("plist %s does not drive %s:\n%s", p, ws, body)
+		}
+	}
+	if err := Uninstall(a); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(pb); err != nil {
+		t.Fatalf("uninstalling one workspace removed the other's plist: %v", err)
+	}
+}
+
+// writeLegacy writes the fixed-label plist an install before v0.2.3 left.
+func writeLegacy(t *testing.T, ws string) {
+	t.Helper()
+	body := strings.Replace(Plist("/bin/aeon", ws, "", 60), "<string>"+Label(ws)+"</string>", "<string>"+LegacyLabel+"</string>", 1)
+	if err := os.MkdirAll(filepath.Dir(LegacyPlistPath()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(LegacyPlistPath(), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestCleanLegacy: the legacy shared agent is removed when it ticks this
+// workspace, kept (and named) when it ticks another, and removed on request.
+func TestCleanLegacy(t *testing.T) {
+	_, calls := fakeHome(t)
+	here, other := t.TempDir(), t.TempDir()
+
+	if removed, note, err := CleanLegacy(here, false); removed || note != "" || err != nil {
+		t.Fatalf("no legacy agent: removed=%v note=%q err=%v", removed, note, err)
+	}
+
+	writeLegacy(t, other)
+	if ws, ok := Legacy(); !ok || !SameWorkspace(ws, other) {
+		t.Fatalf("Legacy() = %q, %v; want %s", ws, ok, other)
+	}
+	removed, note, err := CleanLegacy(here, false)
+	if removed || err != nil || !strings.Contains(note, other) || !strings.Contains(note, "--legacy") {
+		t.Fatalf("legacy agent of another workspace: removed=%v note=%q err=%v", removed, note, err)
+	}
+	if !strings.Contains(Status(here), "--legacy") {
+		t.Fatalf("status should offer to clean the legacy agent:\n%s", Status(here))
+	}
+	if removed, _, err := CleanLegacy(here, true); !removed || err != nil {
+		t.Fatalf("--legacy: removed=%v err=%v", removed, err)
+	}
+	if _, err := os.Stat(LegacyPlistPath()); !os.IsNotExist(err) {
+		t.Fatalf("legacy plist still there: %v", err)
+	}
+
+	writeLegacy(t, here)
+	if removed, _, err := CleanLegacy(here, false); !removed || err != nil {
+		t.Fatalf("legacy agent of this workspace: removed=%v err=%v", removed, err)
+	}
+	// launchd is macOS only: elsewhere remove() deletes the plist and never
+	// calls launchctl, so only darwin can show the bootout.
+	if runtime.GOOS == "darwin" && !slices.Contains(*calls, "bootout gui/"+uid()+"/"+LegacyLabel) {
+		t.Fatalf("legacy agent not booted out; launchctl calls %v", *calls)
+	}
+}
+
+// TestProtectedFolder: a workspace in a macOS privacy-protected home folder
+// (where launchd's shell hangs in getcwd) is named; anything else is not.
+func TestProtectedFolder(t *testing.T) {
+	home, _ := fakeHome(t)
+	for _, rel := range []string{"Downloads/aeon/ws", "Documents/ws", "Desktop", "Library/Mobile Documents/com~apple~CloudDocs/ws"} {
+		dir := filepath.Join(home, rel)
+		if got := ProtectedFolder(dir); got == "" || !strings.HasPrefix(dir, got) {
+			t.Errorf("ProtectedFolder(%s) = %q, want its protected parent", dir, got)
+		}
+	}
+	for _, rel := range []string{"aeon/ws", "DownloadsArchive/ws", "Library/Caches/ws"} {
+		if got := ProtectedFolder(filepath.Join(home, rel)); got != "" {
+			t.Errorf("ProtectedFolder(%s) = %q, want none", rel, got)
+		}
+	}
+}
+
+// TestInstallRefusesProtectedFolder pins the hang: a LaunchAgent for a
+// workspace under ~/Downloads never got past its first tick. Install refuses
+// it with what to do, and --force still installs.
+func TestInstallRefusesProtectedFolder(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("LaunchAgent install is macOS only")
+	}
+	home, _ := fakeHome(t)
+	ws := filepath.Join(home, "Downloads", "ws")
+	if err := os.MkdirAll(ws, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Install("/bin/aeon", ws, "self", 60, false, false)
+	if err == nil || !strings.Contains(err.Error(), "~/aeon/ws") || !strings.Contains(err.Error(), "--force") {
+		t.Fatalf("install under ~/Downloads: err = %v, want a refusal naming the fix", err)
+	}
+	if _, err := os.Stat(PlistPath(ws)); !os.IsNotExist(err) {
+		t.Fatalf("refused install still wrote a plist: %v", err)
+	}
+	if _, err := Install("/bin/aeon", ws, "self", 60, false, true); err != nil {
+		t.Fatalf("--force: %v", err)
+	}
+}
+
+// The LaunchAgent runs this engine's own launcher copy and the engine pinned
+// at install, both kept outside the workspace; doctor flags an agent that
+// still runs the checkout's ./aeon, a missing pin and a copy that is not
+// this engine's, so a launcher or engine change takes effect on the laptop
+// only when the operator reinstalls.
+func TestLaunchAgentRunsTheEngineLauncher(t *testing.T) {
+	isolateConfig(t)
+	ws := t.TempDir()
+	if p := LauncherProblem(ws); p != "" {
+		t.Fatalf("no agent, but: %s", p)
+	}
+	if err := WriteLauncher(ws); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{LauncherPath(ws), EnginePinPath(ws), EngineDir(ws)} {
+		if strings.HasPrefix(p, ws) {
+			t.Fatalf("%s is inside the workspace", p)
+		}
+	}
+	want, err := LauncherTemplate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(LauncherPath(ws)); string(got) != string(want) {
+		t.Fatal("the launcher copy is not the template")
+	}
+	plist := PlistPath(ws)
+	if err := os.MkdirAll(filepath.Dir(plist), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(plist, []byte(Plist("/bin/aeon", ws, CheckoutDir(ws), 60)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if p := LauncherProblem(ws); !strings.Contains(p, "no engine pin") {
+		t.Fatalf("a missing pin is not flagged: %q", p)
+	}
+	if err := WriteEnginePin(ws, "acme/engine@v1.2.3"); err != nil {
+		t.Fatal(err)
+	}
+	if pin, ok := ReadEnginePin(ws); !ok || pin != "acme/engine@v1.2.3" {
+		t.Fatalf("pin = %q, %v", pin, ok)
+	}
+	if p := LauncherProblem(ws); p != "" {
+		t.Fatalf("a fresh install is flagged: %s", p)
+	}
+	if err := os.WriteFile(LauncherPath(ws), append(want, []byte("# changed\n")...), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if p := LauncherProblem(ws); !strings.Contains(p, "not this engine's") {
+		t.Fatalf("a changed launcher copy is not flagged: %q", p)
+	}
+	old := "<string>set -a; . env; set +a; if [ -x ./aeon ]; then exec ./aeon run-due; fi</string>"
+	if err := os.WriteFile(plist, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if p := LauncherProblem(ws); !strings.Contains(p, "runs the checkout's ./aeon") {
+		t.Fatalf("an agent running the checkout launcher is not flagged: %q", p)
+	}
+}
+
+func TestRotateLogBoundsDaemonLog(t *testing.T) {
+	ws := t.TempDir()
+	p := LogPath(ws)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte("small\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := RotateLog(ws); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(p + ".1"); !os.IsNotExist(err) {
+		t.Fatal("a small log was rotated")
+	}
+	if err := os.WriteFile(p, make([]byte, LogMaxBytes+1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := RotateLog(ws); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(p + ".1"); err != nil || info.Size() != LogMaxBytes+1 {
+		t.Fatalf("big log not moved to daemon.log.1: %v", err)
+	}
+	if _, err := os.Stat(p); !os.IsNotExist(err) {
+		t.Fatal("daemon.log still there after rotation")
+	}
+	if !strings.Contains(Plist("/bin/aeon", ws, "", 300), p) {
+		t.Fatal("plist does not log to LogPath")
+	}
+}

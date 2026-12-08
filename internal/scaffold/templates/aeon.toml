@@ -1,0 +1,171 @@
+# Aeon Next settings. This file holds only what a first run needs; every other
+# setting keeps a sensible default. All of them, with examples, are listed in
+# docs/configuration.md (https://github.com/aeonfun/aeon-next/blob/main/docs/configuration.md).
+version = 1
+
+# Which AI runs your skills: "auto" picks whichever you are signed in to, or
+# name one: "anthropic" (Claude), "openai-codex" (ChatGPT), "xai-oauth" (Grok),
+# "openrouter" (API key). `aeon auth providers` lists them all.
+[omp]
+provider = "auto"
+
+# The model for each size of job. Empty uses the provider's default;
+# `aeon doctor` lists the defaults. Set "provider/model" to pick one.
+[models]
+top = ""
+standard = ""
+small = ""
+scorer = ""
+
+# The time zone the skill schedules below are read in, e.g. "Europe/Paris".
+# A run stops at this many tool calls or turns (0 means no limit).
+# There is no dollar limit unless you set one (worth it with an API key).
+[scheduler]
+timezone = "UTC"
+max_tool_calls = 300
+max_turns = 100
+# daily_cost_cap_usd = 5   # skip scheduled runs once today's API-key spend reaches $5
+# max_run_cost_usd = 1     # stop a run that costs more than $1
+
+# Where to send each run's result. Turn one on, then add its secrets
+# (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, or SLACK_WEBHOOK_URL).
+[channels.telegram]
+enabled = false
+
+[channels.slack]
+enabled = false
+
+# Lets skills that maintain this instance (evolve, preference-profile) run on
+# their schedule. allow_prs = true lets them open pull requests for you to review.
+[maintenance]
+enabled = true
+allow_prs = false
+
+# The self-directed loop (advanced, off): it needs the local daemon and
+# [skills.monolith] enabled too. See docs/configuration.md first. Not the
+# heartbeat skill: `aeon run heartbeat` needs nothing here.
+[heartbeat]
+enabled = false
+default_wake_minutes = 30
+
+# What skills may do: send you messages, and read this machine's Claude Code
+# and Codex history (history-miner only, local runs only; preview it with
+# `aeon history`). Remove a grant or set revoked = true to take it back.
+[grants.notify]
+capabilities = ["sends_notifications"]
+
+[grants.history]
+capabilities = ["local_history_read"]
+runtime = "local"
+
+# GitHub Actions builds the Aeon Next engine named here (init sets the release
+# you installed). Change it with `aeon source set`; only a private fork
+# needs a AEON_SOURCE_TOKEN secret.
+[actions]
+source_repo = ""
+source_ref = ""
+
+# Skills. Only heartbeat is on in a fresh install: read a skill in skills/<name>/
+# first, then turn it on with `aeon pack enable <name>` (or set enabled =
+# true here). schedule is a cron line ("minute hour day month weekday") in the
+# time zone above; empty means it runs only when you ask: aeon run <name>.
+# Everything else about a skill lives in its skills/<name>/skill.toml.
+[skills.heartbeat]
+enabled = true
+schedule = "0 8 * * *"
+
+# Daily briefing on the topics in STRATEGY.md, or on var when set.
+[skills.digest]
+enabled = false
+schedule = "0 14 * * *"
+# var = "AI agents, open source security"
+
+[skills.memory-flush]
+enabled = false
+schedule = "0 3 * * 0"
+
+[skills.github-monitor]
+enabled = false
+schedule = "0 12 * * *"
+
+[skills.followup-patrol]
+enabled = false
+schedule = "0 9 * * *"
+
+[skills.followup-patrol.permissions]
+read = ["memory/issues/INDEX.md"]
+write = ["memory/topics/follow-up-status.md"]
+
+# Daily self-improvement: collects what failed or needs you, and hands the top
+# skill fix to evolve (a pull request, never merged). Enable evolve too.
+[skills.improve]
+enabled = false
+schedule = "30 8 * * *"
+
+[skills.improve.delegate]
+skills = ["evolve"]
+actions = ["run"]
+
+[skills.skill-health]
+enabled = false
+schedule = "0 16 * * 1"
+
+[skills.changelog]
+enabled = false
+schedule = "0 20 * * 1"
+
+[skills.evolve]
+enabled = false
+schedule = "0 18 * * 1"
+
+[skills.monolith]
+enabled = false
+schedule = ""
+
+[skills.monolith.delegate]
+skills = ["digest", "github-monitor", "memory-flush", "changelog", "followup-patrol"]
+actions = ["run"]
+
+[skills.learning-loop]
+enabled = false
+schedule = ""
+# var = "a topic to study"
+
+[skills.skill-writer]
+enabled = false
+schedule = ""
+
+[skills.search-skill]
+enabled = false
+schedule = ""
+
+# Looks through your local Claude Code / Codex history for repeated work and
+# suggests skills for it.
+[skills.history-miner]
+enabled = false
+schedule = ""
+
+[skills.history-miner.delegate]
+skills = ["skill-writer"]
+actions = ["run"]
+
+# Learns what you care about from your reactions and proposes it into
+# soul/SOUL.md for you to approve.
+[skills.preference-profile]
+enabled = false
+schedule = "0 15 * * 0"
+
+[skills.propose-work]
+enabled = false
+schedule = ""
+
+# Check work on demand: verify reruns commands, proof audits the evidence.
+[skills.verify]
+enabled = false
+schedule = ""
+# var = "what to verify"
+
+[skills.proof]
+enabled = false
+schedule = ""
+# var = "what to check"
