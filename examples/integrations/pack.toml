@@ -4,7 +4,10 @@ skills = ["brew-health"]
 capabilities = []
 
 # brew-health lists only brew's read tools (search, info, list, config,
-# doctor), so the server needs no write grant.
+# doctor), so the server needs no write grant. A run's isolated home links the
+# operator's Homebrew API cache (~/Library/Caches/Homebrew/api): run any brew
+# command once on the host first, or `brew mcp-server` dies on its first call
+# while it downloads that cache.
 [[servers]]
 name = "homebrew"
 command = "brew"

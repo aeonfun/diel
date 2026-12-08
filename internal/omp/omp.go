@@ -567,11 +567,18 @@ func isolatedHome(profile string) string {
 // sc-audit local-mode run ended compile-fail on a project the operator builds
 // fine). They hold compiler binaries only, no credentials, and nothing omp
 // reads for MCP discovery.
+//
+// Homebrew's API cache (the signed formula and cask JSON, not bottles) is
+// linked too: in an empty home brew downloads it first and prints a progress
+// line `brew mcp-server` cannot encode, so the server died on its first tool
+// call and brew-health never got data.
 var compilerCacheDirs = []string{
 	".svm",
 	filepath.Join("Library", "Application Support", "svm"),
 	filepath.Join(".local", "share", "svm"),
 	".solc-select",
+	filepath.Join("Library", "Caches", "Homebrew", "api"),
+	filepath.Join(".cache", "Homebrew", "api"),
 }
 
 // operatorHome returns the operator's real home given the real ~/.omp a view
