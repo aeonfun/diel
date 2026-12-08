@@ -28,7 +28,7 @@ Your shell gets these for the run:
 
 Read `memory/MEMORY.md` and recent `memory/logs/` at the start of a task. Do not re-report something already in the last 3 days of logs.
 
-Write only under your declared scope. Default is `own-memory` (skill memory, skill output, this run's event, logs). Aeon Next writes `memory/cron-state.json` itself; do not edit it. After each run Aeon Next appends its own `### <skill> <!-- engine -->` entry with the run's status to the daily log; do not write or copy that entry, write your own under a plain `### <skill>` heading.
+Write only under your declared scope. Default is `own-memory` (`output/<skill>/`, `memory/skills/<skill>/` or `memory/<skill>/`, this run's event, logs). Aeon Next writes `memory/cron-state.json` itself; do not edit it. After each run Aeon Next appends its own `### <skill> <!-- engine -->` entry with the run's status to the daily log; do not write or copy that entry, write your own under a plain `### <skill>` heading.
 
 Do not edit `aeon.toml`, `AGENTS.md`, `STRATEGY.md`, or `soul/` unless the skill is a designated maintenance skill with that write scope. Maintenance writes go to a branch and a PR. Aeon Next never auto-merges.
 

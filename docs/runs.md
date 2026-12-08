@@ -32,8 +32,9 @@ that ran it. A run in the parent's own workspace (a delegated child) has its
 own record there and is not reported twice.
 
 Write scope is a post-run integrity check, not a sandbox. Default `own-memory`
-(skill output, `memory/skills/<skill>/`, that run's event, logs); illegal writes
-are reverted after the fact. The omp child gets an allowlist, not the whole
+(`output/<skill>/`, `memory/skills/<skill>/`, `memory/<skill>/`, that run's
+event `memory/events/<run-id>.json`, and `memory/logs/`); illegal writes are
+reverted after the fact. The omp child gets an allowlist, not the whole
 environment: provider keys for the resolved provider, `GH_TOKEN` only when the
 skill declares `repository_read`/`repository_write` and that capability is
 granted, plus the env names a skill lists in `skill.toml` `secrets`. GitHub, git
