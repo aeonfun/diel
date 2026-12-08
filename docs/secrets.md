@@ -59,8 +59,9 @@ aeon secrets status                    # NAME | NEEDED BY | LOCAL | REPO | WORKF
   value under 16 bytes so a short one cannot be guessed from it. The CLI
   computes the same from the value here (pass, then the environment, then
   `daemon.env`) and prints `match`, `DIFFERENT`, `missing on GitHub` or
-  `missing here`; it exits 1 on a difference. `--fix` pushes this machine's
-  value over each difference. The workflow ships with `init` and `aeon
+  `missing here`; it exits 1 on a difference. When none of the names has a
+  value here there is nothing to compare: it exits 1 before dispatching a
+  run. `--fix` pushes this machine's value over each difference. The workflow ships with `init` and `aeon
   update`; commit and push it before the first `verify`.
 
 The commands below still work with values outside pass:
