@@ -24,7 +24,9 @@ dry run you approve).
 `web-pentest` actively tests a live app, but only one the operator put on its
 authorized list, and stages drafts (to test an app you own, list it there with
 `program_url` set to its repo or security policy and an `authorization` line
-saying you own it and permit automated active testing). None of them contacts anyone.
+saying you own it and permit automated active testing). It is `risk = "critical"`:
+it runs only by hand with `aeon run web-pentest --confirm`, never on a schedule,
+from a delegate or from an event. None of them contacts anyone.
 
 ```bash
 aeon pack catalog                       # what is available

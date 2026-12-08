@@ -125,6 +125,28 @@ func TestMcpServerRefFindings(t *testing.T) {
 	}
 }
 
+// A declared capability with no grant is named with the block that grants
+// it (glossary: "runs without it, and doctor says so"); a granted one, a
+// disabled skill and a repository cap secretGrantFindings already covers are not.
+func TestCapabilityGrantFindings(t *testing.T) {
+	web := []*skill.Skill{
+		{Name: "search-skill", Enabled: true, Capabilities: []string{"public_web_read"}},
+		{Name: "changelog", Enabled: true, Capabilities: []string{"repository_read"}},
+		{Name: "digest", Enabled: true, Capabilities: []string{"repository_read"}, Secrets: []string{"GH_TOKEN?"}},
+		{Name: "off", Enabled: false, Capabilities: []string{"public_web_read"}},
+	}
+	cfg := &config.File{}
+	f := capabilityGrantFindings(cfg, web)
+	if !has(f, "warn", `skill search-skill declares public_web_read`) || !has(f, "warn", `[grants.search-skill] capabilities = ["public_web_read"]`) ||
+		!has(f, "warn", "skill changelog declares repository_read") || has(f, "warn", "digest") || has(f, "warn", "skill off") {
+		t.Fatalf("unexpected findings:\n%s", msgs(f))
+	}
+	cfg.Grants = map[string]config.Grant{"web": {Capabilities: []string{"public_web_read", "repository_read"}}}
+	if f := capabilityGrantFindings(cfg, web); len(f) != 0 {
+		t.Fatalf("granted skills flagged:\n%s", msgs(f))
+	}
+}
+
 func TestSecretGrantFindings(t *testing.T) {
 	scan := []*skill.Skill{{Name: "scan", Enabled: true, Secrets: []string{"GH_TOKEN?", "GITLAB_TOKEN?", "POSTHOG_API_KEY?"}}}
 	cfg := &config.File{}
@@ -646,6 +668,23 @@ func TestScopeRefFindings(t *testing.T) {
 		}}
 		if f := scopeRefFindings(cfg, sk(body)); has(f, "warn", wantMsg) {
 			t.Fatalf("a path declared in permissions.read should not warn, got:\n%s", msgs(f))
+		}
+	})
+
+	t.Run("reads, negated writes and other workspaces' files do not warn", func(t *testing.T) {
+		for _, body := range []string{
+			"1. If `$VAR` names an item, read its row in `memory/improve/backlog.md` and its evidence runs, then go to step 4.\n",
+			"3. Otherwise take the top open Improve item in `memory/improve/backlog.md`. If none, write `EVOLVE_OK` and stop.\n",
+			"- Do not write `memory/me.md` or any separate profile file.\n",
+			"Do not edit `aeon.toml`. There is no `memory/me.md`; do not create one.\n",
+			"`next` skips a confirmed row in `memory/submission-queue.json`. Nothing writes `memory/submission-queue.json` yet: an instance that tracks submissions keeps it by hand.\n",
+			"- Read the rows in `$SUBWS/memory/findings-ledger.json` (the nested run wrote them in its own sub-workspace).\n",
+			"`memory/web-pentest-targets.json` is an array the OPERATOR maintains by hand; this skill never writes it. Add hosts there.\n",
+			"6. **Write leads and dedup.** Append a row to `memory/reporter/candidates.json`. Dedup before writing: skip a site already present, already a `confirmed` row in `memory/findings-ledger.json`, or scanned within 30 days in `memory/vuln-scanned.json`.\n",
+		} {
+			if f := scopeRefFindings(&config.File{}, sk(body)); has(f, "warn", wantMsg) {
+				t.Errorf("a read-only reference warned:\n%s\n%s", body, msgs(f))
+			}
 		}
 	})
 

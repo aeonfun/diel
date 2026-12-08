@@ -63,9 +63,9 @@ func UnbackedPatternPaths(names []string, ctx Context) ([]string, error) {
 	if !slices.Contains(names, PatternOutcomesV1) {
 		return nil, nil
 	}
-	skill := ctx.Skill
-	if skill == "" {
-		skill = "vuln-scanner"
+	skill, err := runSkill(ctx)
+	if err != nil {
+		return nil, err
 	}
 	base := path.Join("output", skill, "security-patterns")
 	ownDir := path.Join(base, ctx.RunID)

@@ -17,7 +17,14 @@ Draft one new Aeon Next skill for operator review from a natural-language reques
    - default to `write_scope = "own-memory"`, `risk = "low"`, no capabilities, and `tools = ["read", "write"]`;
    - choose a broader scope, a capability, a secret, or a notification only when the request explicitly needs it; record a requested schedule as an operator configuration step;
    - if the request needs repository writes, external services, or notifications, explain the required Aeon Next grant instead of assuming it exists.
-3. Use the standard manifest fields: `name`, `entrypoint`, `runtime`, `role`, `risk`, `model`, `write_scope`, `feedback_mode`, `on_missed_run`, `capabilities`, and `tools`. Set `entrypoint = "SKILL.md"`: it is a path relative to the skill's own `skills/<name>/` directory, so never prefix it with the skill name (`entrypoint = "<name>/SKILL.md"` doubles the path to `skills/<name>/<name>/SKILL.md` and makes the skill unloadable).
+3. Use the standard manifest fields: `name`, `entrypoint`, `runtime`, `role`, `risk`, `model`, `write_scope`, `feedback_mode`, `on_missed_run`, `capabilities`, and `tools`. Set `entrypoint = "SKILL.md"`: it is a path relative to the skill's own `skills/<name>/` directory, so never prefix it with the skill name (`entrypoint = "<name>/SKILL.md"` doubles the path to `skills/<name>/<name>/SKILL.md` and makes the skill unloadable). Use only these values; anything else holds the proposal:
+   - `runtime`: `"any"` (default) or `"local"` (this machine only);
+   - `role`: `"worker"`, `"thinker"` or `"verifier"`;
+   - `risk`: `"low"`, `"medium"`, `"high"` or `"critical"`;
+   - `model`: a tier, `"small"`, `"standard"` or `"top"`, never a concrete provider/model id;
+   - `write_scope`: `"own-memory"` (default) or `"shared-memory"`;
+   - `feedback_mode`: `"none"`, `"choose-best"` or `"autoresearch"`;
+   - `on_missed_run`: `"skip_stale"`, `"run_latest_only"` or `"catch_up"`.
 4. Set `on_missed_run = "skip_stale"` unless the request gives a reason to catch up. Do not add a schedule to `aeon.toml`.
 5. Validate that the skill body does not instruct edits outside its declared scope and that its manifest name matches its directory.
 6. Put any fetch, parse, or transform code longer than about 15 lines in a helper script, not in `SKILL.md`: write it to `skills/<name>/scripts/<verb>.py` (or `.sh`) and have `SKILL.md` call it by path, for example `timeout 300 python3 -I skills/<name>/scripts/fetch.py --since 1d`. Code embedded in `SKILL.md` is retyped by the model on every run, which costs output tokens and lets the copy drift from the reviewed version. Keep the script self-contained (standard library first), take its inputs as arguments or environment variables, read secrets only from the environment, and exit non-zero on failure. Have it write its full result to a file and print only a short summary or one compact record per line, because tool output lines over 2048 bytes are cut. A skill that runs a script needs `"bash"` in its `tools`; every path `SKILL.md` names under `skills/<name>/scripts/` must be a file you wrote in this draft.

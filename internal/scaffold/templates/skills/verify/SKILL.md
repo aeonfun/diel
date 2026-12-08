@@ -17,7 +17,7 @@ Reading the diff is research. It is not verification. A clean build is necessary
    - a library or package change: run that package's tests (uncached where the tool caches results), with at least one assertion against a literal observed value, not a bare "no error" or "not nil"
    - anything touching concurrency: also run the tests under the race or thread checker the toolchain offers
    - a CLI change: build the binary with the project's build command, then actually run it against a real or fixture input and read its real output and exit code; passing unit tests are not proof a CLI change works
-   - an Aeon Next skill change: run `aeon run <skill>` (or the fixture the task names) and read the real ledger record and `output/<skill>/` file, not a description of what should happen
+   - an Aeon Next skill change: run the skill with the `aeon` on PATH (the engine running you), never `./aeon`, which would try to build an engine into this workspace. Run it in a throwaway sub-workspace, not this one: a nested run here waits on the run lock this run holds, and every file it writes counts as your own write and is reverted. Make it with `SUBWS="$(mktemp -d)"`, copy this workspace's `aeon.toml`, `skills/`, `packs/` (if present), `soul/` and `memory/` into it, set `[security] outbound = "off"` in the copied `aeon.toml`, then `( cd "$SUBWS" && AEON_OUTBOUND=off aeon run <skill> --no-git --no-notify --json )` (or the fixture the task names). Read the real ledger record (`$SUBWS/memory/events/<run-id>.json`) and `$SUBWS/output/<skill>/` file, not a description of what should happen
    - a web or HTTP change: start the service and send a real request, then read the real response
    - anything persistent (database, state file, cache): write, then read back after a fresh process start, not just the writer's own in-memory state
 5. Capture the full command and its complete stdout/stderr and exit code. Excerpt in your report; keep the full log if it's long.
@@ -85,6 +85,7 @@ Aeon Next's ledger parses that final line to set `skill_success`. It reads the l
 - Do not infer success from reading source code, a commit message, or a prior agent's summary of its own work; that is exactly the failure mode this skill exists to catch.
 - Do not accept a full unit test pass alone as proof for anything with a CLI, HTTP, or persistent-state surface. Match the check to the surface named in the claim.
 - Do not grade your own work. If you are the same agent (or same run) that made the change under review, say so plainly and flag the review as non-independent rather than silently self-certifying.
+- Do not run `./aeon` or an engine build, and do not run a skill in this workspace; use the `aeon` on PATH in a throwaway sub-workspace (step 4).
 - Do not edit the code under review. If you find a real bug while verifying, report it in the evidence block; fixing it is a different skill's job, not yours.
 - Do not write outside `memory/skills/verify/`, `memory/verify/`, `output/verify/`, this run's ledger event, or `memory/logs`. Aeon Next reverts anything else.
 - Do not send Telegram or Slack yourself.

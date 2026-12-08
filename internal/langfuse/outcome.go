@@ -68,7 +68,7 @@ func ReadOutcome(workspace string, rec *ledger.Record, v string) Outcome {
 		if !patchBookkeeping(v) {
 			readPatches(workspace, in, &o)
 		}
-	case "vuln-scanner", "sc-audit":
+	case "sc-audit":
 		readScans(workspace, rec.ID, in, &o)
 	default:
 		readScans(workspace, rec.ID, func(string) bool { return false }, &o)

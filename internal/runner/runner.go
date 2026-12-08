@@ -221,7 +221,7 @@ func Executor() string { return ledger.CurrentExecutor() }
 
 func Run(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*ledger.Record, error) {
 	if shadowRun(cfg, &opts) {
-		if err := excludeShadowReports(cfg.WorkspaceDir); err != nil {
+		if err := excludeShadowReports(cfg.WorkspaceDir, opts.Skill); err != nil {
 			return nil, err
 		}
 		cfg = shadowConfig(cfg)
@@ -314,7 +314,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	if !opts.VarSet {
 		opts.Var = cfg.Skill(opts.Skill).Var
 	}
-	shadowMode := vulnScannerShadowMode(opts.Skill, opts.Var)
+	shadowMode := scannerShadowMode(sk, opts.Var)
 	if shadowMode {
 		// A shadow investigation is deliberately local and non-delivering. This
 		// is enforced by the runner rather than entrusted only to the skill
@@ -420,7 +420,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		// A shadow run leaves its evidence, score and pattern directories named by
 		// this run id; a later real run stages the skill's whole output directory, so they
 		// are kept out of its commits before anything is written.
-		if err := excludeShadowRun(cfg.WorkspaceDir, rec.ID); err != nil {
+		if err := excludeShadowRun(cfg.WorkspaceDir, sk.Name, rec.ID); err != nil {
 			return rec, err
 		}
 	}
@@ -471,6 +471,11 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	}
 	if sk.Runtime == "actions" && exec == "local" {
 		return finishSkip(store, rec, now, sk.Name, "runtime: skill is actions-only", false)
+	}
+	if sk.Risk == "critical" && (opts.Scheduled || opts.ParentRunID != "" || rec.TriggerKind == "event") {
+		// No operator is at the keyboard to confirm, so a schedule, a delegate or
+		// an event never starts a critical skill, whatever the caller passed.
+		return finishSkip(store, rec, now, sk.Name, criticalUnattendedSkip, true)
 	}
 	if sk.Risk == "critical" && !opts.Confirm {
 		return finishSkip(store, rec, now, sk.Name, "critical skill requires --confirm", true)
@@ -1664,7 +1669,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		}
 	}
 	if shadowMode {
-		revertSet = shadowRevertSet(revertSet, rec.ID, &viol)
+		revertSet = shadowRevertSet(revertSet, sk.Name, rec.ID, &viol)
 	}
 	// A run that missed its required tool work but wrote one of its declared
 	// violation_keep paths, with nothing else wrong, is the skill saying it had
@@ -1741,7 +1746,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 			var shadowReports []string
 			if shadowMode {
 				for _, c := range changes {
-					if isShadowReport(c.Path) {
+					if isShadowReport(sk.Name, c.Path) {
 						shadowReports = append(shadowReports, filepath.ToSlash(c.Path))
 					}
 				}
@@ -3548,13 +3553,15 @@ func modelCredentialGrants(cfg *config.File, extra []string, exec string, now ti
 	return allowed, grants
 }
 
-// vulnScannerShadowMode recognizes the explicit, exact-target dry-run form of
-// a scanner skill named vuln-scanner, the one name this mode is keyed to. Keep
-// this deliberately skill-specific: a "shadow:" prefix has no ambient meaning
-// for other skills and must not silently change their publication or
-// credential behavior.
-func vulnScannerShadowMode(skillName, value string) bool {
-	return skillName == "vuln-scanner" && strings.HasPrefix(strings.TrimSpace(value), "shadow:")
+// scannerShadowMode recognizes the explicit, exact-target dry-run form
+// (var "shadow:<owner/repo>") of a repository scanner skill. A skill opts in by
+// declaring the vulnerability-state-v1 post-run check, the contract that
+// already gives a "shadow:" target its meaning. Keep this opt-in: a "shadow:"
+// prefix has no ambient meaning for other skills and must not silently change
+// their publication or credential behavior.
+func scannerShadowMode(sk *skill.Skill, value string) bool {
+	return sk != nil && slices.Contains(sk.Manifest.PostRunChecks, postrun.VulnerabilityStateV1) &&
+		strings.HasPrefix(strings.TrimSpace(value), "shadow:")
 }
 
 func withoutRepoCredentials(names []string) []string {
@@ -3575,7 +3582,12 @@ func shadowRun(cfg *config.File, opts *Options) bool {
 	if !opts.VarSet {
 		v = cfg.Skill(opts.Skill).Var
 	}
-	if !vulnScannerShadowMode(opts.Skill, v) {
+	if !strings.HasPrefix(strings.TrimSpace(v), "shadow:") {
+		return false
+	}
+	sk, err := skill.Load(cfg.WorkspaceDir, opts.Skill, cfg.Skill(opts.Skill))
+	if err != nil || !scannerShadowMode(sk, v) {
+		// A skill that does not load fails the run later with its own error.
 		return false
 	}
 	opts.NoGit = true
@@ -3586,15 +3598,17 @@ func shadowRun(cfg *config.File, opts *Options) bool {
 }
 
 // shadowReportPattern keeps a shadow report out of the commits of a real run in
-// the same workspace: that run stages all of output/vuln-scanner.
-const shadowReportPattern = "output/vuln-scanner/shadow-*"
+// the same workspace: that run stages all of output/<skill>.
+func shadowReportPattern(skillName string) string {
+	return "output/" + skillName + "/shadow-*"
+}
 
 // excludeShadowReports adds the shadow report pattern to the repo's local
 // exclude file. The pattern is relative to the repo root, so it is prefixed
 // with the workspace's place below that root. Idempotent. A workspace that is
 // not a git work tree commits nothing, so it has nothing to exclude.
-func excludeShadowReports(workspace string) error {
-	return excludeFromGit(workspace, shadowReportPattern)
+func excludeShadowReports(workspace, skillName string) error {
+	return excludeFromGit(workspace, shadowReportPattern(skillName))
 }
 
 // onShadowReportPath reports whether path is one of the shadow reports or a
@@ -3610,27 +3624,28 @@ func onShadowReportPath(path string, reports []string) bool {
 }
 
 // isShadowReport reports whether path is a shadow run's comparison report.
-func isShadowReport(path string) bool {
-	return strings.HasPrefix(filepath.ToSlash(path), "output/vuln-scanner/shadow-")
+func isShadowReport(skillName, path string) bool {
+	return strings.HasPrefix(filepath.ToSlash(path), "output/"+skillName+"/shadow-")
 }
 
 // shadowRunPatterns are the paths under the skill's output a shadow run leaves
 // besides its shadow-<id>.md report: the evidence directory, the score file
 // and the pattern-learning directory, all named by the run id. A real run in the
-// same workspace stages all of output/vuln-scanner, so these must stay out of
+// same workspace stages all of output/<skill>, so these must stay out of
 // its commits.
-func shadowRunPatterns(runID string) []string {
+func shadowRunPatterns(skillName, runID string) []string {
+	out := "output/" + skillName + "/"
 	return []string{
-		"output/vuln-scanner/evidence/" + runID + "/",
-		"output/vuln-scanner/" + runID + ".*",
-		"output/vuln-scanner/security-patterns/" + runID + "/",
+		out + "evidence/" + runID + "/",
+		out + runID + ".*",
+		out + "security-patterns/" + runID + "/",
 	}
 }
 
 // excludeShadowRun keeps one shadow run's id-named outputs out of the commits
 // of a later real run in the same workspace.
-func excludeShadowRun(workspace, runID string) error {
-	return excludeFromGit(workspace, shadowRunPatterns(runID)...)
+func excludeShadowRun(workspace, skillName, runID string) error {
+	return excludeFromGit(workspace, shadowRunPatterns(skillName, runID)...)
 }
 
 func excludeFromGit(workspace string, patterns ...string) error {
@@ -3685,20 +3700,21 @@ func gitOutput(dir string, args ...string) (string, error) {
 // directory, plus the run's own event record. A draft, queue entry or channel
 // row written anywhere else would survive for a later run to send or commit,
 // so it is reverted and flagged as a scope violation.
-func shadowRevertSet(changes []scope.Change, runID string, viol *[]string) []scope.Change {
-	keep := []string{"output/vuln-scanner", "memory/events/" + runID + ".json"}
-	out := make([]scope.Change, len(changes))
+func shadowRevertSet(changes []scope.Change, skillName, runID string, viol *[]string) []scope.Change {
+	out := "output/" + skillName
+	keep := []string{out, "memory/events/" + runID + ".json"}
+	set := make([]scope.Change, len(changes))
 	for i, c := range changes {
 		path := filepath.ToSlash(c.Path)
 		if !shadowKeeps(path, keep) {
 			if c.Allowed {
-				*viol = append(*viol, "shadow write outside output/vuln-scanner: "+c.Path)
+				*viol = append(*viol, "shadow write outside "+out+": "+c.Path)
 			}
 			c.Allowed = false
 		}
-		out[i] = c
+		set[i] = c
 	}
-	return out
+	return set
 }
 
 // shadowKeeps reports whether path is a kept location, lies under one, or is a

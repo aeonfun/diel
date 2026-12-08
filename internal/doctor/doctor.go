@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -151,6 +152,7 @@ func Run(cfg *config.File) []Finding {
 	out = append(out, verifyGoBuildFindings(cfg, list)...)
 	out = append(out, reservedSecretFindings(list)...)
 	out = append(out, secretGrantFindings(cfg, list)...)
+	out = append(out, capabilityGrantFindings(cfg, list)...)
 	out = append(out, grantOriginFindings(cfg, gitpub.OriginRepo(ws))...)
 	out = append(out, modelGrantFindings(cfg, list)...)
 	out = append(out, localModelCredentialFindings(cfg, list)...)
@@ -523,6 +525,57 @@ var writeVerbRe = regexp.MustCompile(`(?i)\b(write|writes|wrote|writing|rewrite|
 // masking a real write.
 var readCueRe = regexp.MustCompile(`(?i)\b(from|read|reads|reading|consult|consults|inspect|inspects|load|loads|parse|parses|see|per)\W*$`)
 
+// readNearRe finds a read verb a few words before a path ("read its row in
+// memory/x", "take the top open item in memory/x"); readRef counts it only
+// when no write verb sits between the two.
+var readNearRe = regexp.MustCompile(`(?i)\b(read|reads|reading|take|takes|consult|consults|inspect|inspects|check|checks|load|loads|parse|parses)\b((?:\W+[\w-]+){0,6})\W*$`)
+
+// negCueRe marks a path the line says is not written: "Do not write
+// memory/x", "Nothing writes memory/x", "There is no memory/x".
+var negCueRe = regexp.MustCompile(`(?i)(\b(do not|don't|never|nothing|no one)\s+(\w+\s+)?(write|writes|create|creates|edit|edits|touch|touches|modify|modifies)|\bthere is no)\W*$`)
+
+// negAfterRe marks a path whose own sentence says it is only read: "memory/x
+// is an array the operator maintains; this skill never writes it".
+var negAfterRe = regexp.MustCompile(`(?i)^[^.]*\b(never writes it|never write it|is never written|read-only|read only|do not create)`)
+
+// readRef reports whether the path at line[start:end] is a read, not this
+// line's write target: a read cue just before it or a few words before it
+// with no write verb between, or the line saying it is not written.
+func readRef(line string, start, end int) bool {
+	before := line[:start]
+	if readCueRe.MatchString(before) || negCueRe.MatchString(before) || negAfterRe.MatchString(line[end:]) {
+		return true
+	}
+	if m := readNearRe.FindStringSubmatchIndex(before); m != nil && !writeVerbRe.MatchString(before[m[3]:]) {
+		return true
+	}
+	clause := before
+	if b := clauseEndRe.FindAllStringIndex(before, -1); len(b) > 0 {
+		clause = before[b[len(b)-1][1]:]
+	}
+	return dedupCueRe.MatchString(clause) && !writeVerbRe.MatchString(clause)
+}
+
+// clauseEndRe ends a clause ("Dedup before writing: skip ..."); dedupCueRe marks
+// a clause that only checks a path before a write ("skip a site already
+// present in memory/x"), so the write verb of the earlier clause is not its.
+var (
+	clauseEndRe = regexp.MustCompile(`[.:;!?]\s`)
+	dedupCueRe  = regexp.MustCompile(`(?i)\b(skip|skips|dedup|dedupe|already)\b`)
+)
+
+// underOtherRoot reports whether the path at line[start:] is only the tail of
+// a longer path ($SUBWS/memory/x, /tmp/run/output/y): another workspace's
+// file, never this skill's write target.
+func underOtherRoot(line string, start int) bool {
+	if start == 0 {
+		return false
+	}
+	c := line[start-1]
+	return c == '/' || c == '$' || c == '_' || c == '-' || c == '.' ||
+		c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
+}
+
 // scopeRefFindings turns the recurring Aeon->Aeon Next port failure (a ported
 // skill writes a shared memory/ ledger file its own-memory scope rejects, so the
 // run dies with scope_violations) into a pre-dispatch warning. For each enabled
@@ -551,6 +604,14 @@ func scopeRefFindings(cfg *config.File, list []*skill.Skill) []Finding {
 		seen := map[string]bool{}
 		var uncovered []string
 		for _, line := range strings.Split(s.Body, "\n") {
+			// A path the line says is not written counts as read in every
+			// place it appears on that line.
+			negated := map[string]bool{}
+			for _, loc := range memRefRe.FindAllStringIndex(line, -1) {
+				if negCueRe.MatchString(line[:loc[0]]) || negAfterRe.MatchString(line[loc[1]:]) {
+					negated[filepath.ToSlash(filepath.Clean(strings.Trim(line[loc[0]:loc[1]], "/.")))] = true
+				}
+			}
 			// Test the write verb against the line with its memory/ + output/ paths
 			// removed, so a path segment ("memory/logs", a dir literally named
 			// "update") never masquerades as the verb that gates the check.
@@ -564,7 +625,7 @@ func scopeRefFindings(cfg *config.File, list []*skill.Skill) []Finding {
 				p := filepath.ToSlash(filepath.Clean(strings.Trim(raw, "/.")))
 				// Require a concrete child under the namespace; a bare "memory" /
 				// "output" (a truncated <placeholder>) is not a write target.
-				if !strings.Contains(p, "/") || hasAnyPrefix(p, engineRefSkip) {
+				if !strings.Contains(p, "/") || hasAnyPrefix(p, engineRefSkip) || underOtherRoot(line, loc[0]) || negated[p] {
 					continue
 				}
 				if scope.Covers(p, allow) {
@@ -574,9 +635,9 @@ func scopeRefFindings(cfg *config.File, list []*skill.Skill) []Finding {
 				if scope.Covers(p, reads) {
 					continue
 				}
-				// A read cue right before the path ("... from memory/x") marks it a
+				// A read cue before the path ("... from memory/x") marks it a
 				// read, not this line's write target.
-				if readCueRe.MatchString(line[:loc[0]]) {
+				if readRef(line, loc[0], loc[1]) {
 					continue
 				}
 				lineHits = append(lineHits, p)
@@ -1331,6 +1392,46 @@ func secretGrantFindings(cfg *config.File, list []*skill.Skill) []Finding {
 		default:
 			out = append(out, Finding{"warn", fmt.Sprintf("skill %s lists %s in secrets but no active repository grant matches it, so the run gets no GitHub or GitLab credential. Add a [grants.<name>] with repository_read (targets = [\"%s\"] to scope it), or drop the secret if public reads are enough.", s.Name, strings.Join(gated, ", "), originOrPlaceholder(origin))})
 		}
+	}
+	return out
+}
+
+// capabilityGrantFindings names each enabled skill that declares a
+// capability no active grant gives. The run is not refused: the skill runs
+// without it (its envelope lists it under missing_grants, and a web skill
+// stops short of its research), so this is the one place the operator sees
+// it before a run. Repository caps of a skill that lists a GitHub secret are
+// left to secretGrantFindings, which says it more precisely.
+func capabilityGrantFindings(cfg *config.File, list []*skill.Skill) []Finding {
+	var out []Finding
+	origin := gitpub.OriginRepo(cfg.WorkspaceDir)
+	now := time.Now().UTC()
+	for _, s := range list {
+		if !s.Enabled {
+			continue
+		}
+		gatedSecret := false
+		for _, d := range s.Secrets {
+			if name, _ := skill.ParseSecret(d); omp.GrantGated(name) {
+				gatedSecret = true
+			}
+		}
+		_, missing := cfg.GrantStatus(s.Capabilities, "", cfg.OMP.Provider, origin, now)
+		var report []string
+		for _, c := range missing {
+			if gatedSecret && (c == "repository_read" || c == "repository_write") {
+				continue
+			}
+			report = append(report, c)
+		}
+		if len(report) == 0 {
+			continue
+		}
+		q := make([]string, len(report))
+		for i, c := range report {
+			q[i] = strconv.Quote(c)
+		}
+		out = append(out, Finding{"warn", fmt.Sprintf("skill %s declares %s but no active grant gives it, so it runs without it. To allow it, add [grants.%s] capabilities = [%s] to aeon.toml.", s.Name, strings.Join(report, ", "), s.Name, strings.Join(q, ", "))})
 	}
 	return out
 }

@@ -58,6 +58,16 @@ capabilities = ["sends_notifications"]
 capabilities = ["local_history_read"]
 runtime = "local"
 
+# Not given by default: public web research (digest, learning-loop,
+# search-skill, the growth and research packs), GitHub reads (changelog,
+# digest, github-monitor) and pull requests (repository_write: evolve,
+# preference-profile, with allow_prs above). A skill without its grant runs
+# without it; aeon doctor names each one. Uncomment to allow:
+# [grants.web]
+# capabilities = ["public_web_read"]
+# [grants.github]
+# capabilities = ["repository_read"]
+
 # GitHub Actions builds the Aeon Next engine named here (init sets the release
 # you installed). Change it with `aeon source set`. A private source repo
 # needs an AEON_SOURCE_TOKEN secret (read-only Contents on that repo), and

@@ -55,7 +55,8 @@ account must hold it and the model must take it; unset leaves it to omp).
 
 Enums: `runtime` any, local, actions; `role` thinker, worker, verifier; `risk`
 low, medium (an unattended run needs its grants), high (an unattended run
-needs grants narrowed to targets), critical (every run needs `--confirm`);
+needs grants narrowed to targets), critical (every run needs `--confirm`, and
+a schedule, delegate or event never starts it);
 `write_scope` none, own-memory, shared-memory, skills, config,
 global-instructions, workspace, external, computer-use; `on_missed_run`
 catch_up, skip_stale, run_latest_only.

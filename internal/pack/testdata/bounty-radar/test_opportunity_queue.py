@@ -541,6 +541,17 @@ class HuntStateEdgeCases(unittest.TestCase):
         self.assertEqual(json.loads(out.getvalue()), [])
         self.assertIn("submitted", err.getvalue())
 
+    def test_a_wrong_shape_queue_exits_2_without_a_traceback(self):
+        for body in ("[]", "{not json"):
+            self.path.write_text(body)
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), mock.patch.object(sys, "argv", ["opportunity_queue", "next", "--queue", str(self.path), "--scanner", "repo"]):
+                code = q.main()
+            self.assertEqual(code, 2, body)
+            self.assertEqual(out.getvalue(), "")
+            self.assertIn("opportunity queue", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

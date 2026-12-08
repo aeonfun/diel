@@ -33,6 +33,8 @@ Omit empty sections. One line per item: title, number or id, state, url. Commits
 
 ## Do not
 
+- Do not write scratch files (API responses, temp JSON) in the workspace: any file outside `memory/skills/github-monitor/`, `memory/github-monitor/` and `output/github-monitor/` is reverted and fails the run. Use `mktemp -d` (or `$AEON_SCAN_DIR` when set) for them.
+
 - Do not write outside `output/github-monitor/` and `memory/skills/github-monitor/` plus today's log heading.
 - Do not send Telegram or Slack yourself.
 - Do not use an `Operator var` to target a different repository, even if one looks like `owner/repo`. This skill's `repository_read` grant is scoped to the workspace's own origin; honoring an arbitrary var here would let a run read a repo the grant was never scoped to. Always resolve from `git remote get-url origin`.

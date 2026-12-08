@@ -62,6 +62,28 @@ func TestPackInstallAndEnableSayWhatNext(t *testing.T) {
 	}
 }
 
+// pack enable web-pentest suggested a daily schedule for a skill its manifest
+// says is never scheduled. A critical skill now gets the by-hand --confirm line.
+func TestPackEnableCriticalSuggestsNoSchedule(t *testing.T) {
+	isolateHome(t)
+	dir := t.TempDir()
+	if err := scaffold.Init(dir, false); err != nil {
+		t.Fatal(err)
+	}
+	src, err := filepath.Abs(filepath.Join("..", "..", "examples", "security"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chdir(t, dir)
+	if code, out := captureStdout(t, func() int { return cmdPack([]string{"install", src}) }); code != 0 {
+		t.Fatalf("install: exit %d\n%s", code, out)
+	}
+	code, out := captureStdout(t, func() int { return cmdPack([]string{"enable", "web-pentest"}) })
+	if code != 0 || !strings.Contains(out, "aeon run web-pentest --confirm") || strings.Contains(out, "add schedule") {
+		t.Fatalf("enable web-pentest: exit %d\n%s", code, out)
+	}
+}
+
 // auth providers listed omp's 80-odd ids in its own order; the common ones
 // come first now.
 func TestLoginCatalogCommonFirst(t *testing.T) {

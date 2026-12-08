@@ -107,11 +107,18 @@ func TestIsolatedHomeLinksCompilerCaches(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(svm, "0.8.26"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	brewAPI := filepath.Join(realHome, "Library", "Caches", "Homebrew", "api")
+	if err := os.MkdirAll(brewAPI, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("HOME", realHome)
 
 	iso := isolatedHome("aeon")
 	if iso == "" {
 		t.Fatal("isolatedHome returned no isolation")
+	}
+	if got, err := os.Readlink(filepath.Join(iso, "Library", "Caches", "Homebrew", "api")); err != nil || got != brewAPI {
+		t.Fatalf("Homebrew API cache link = %q (err %v), want %q", got, err, brewAPI)
 	}
 	link := filepath.Join(iso, "Library", "Application Support", "svm")
 	if got, err := os.Readlink(link); err != nil || got != svm {

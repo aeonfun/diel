@@ -265,13 +265,20 @@ def _submission_fee(raw: Any) -> dict[str, Any] | None:
     }
 
 
+class QueueError(ValueError):
+    """The queue file is unreadable or the wrong shape; main exits 2 on it."""
+
+
 def _load(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"version": 1, "updated_at": None, "sources": {}, "opportunities": []}
-    with path.open() as fh:
-        value = json.load(fh)
+    try:
+        with path.open() as fh:
+            value = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise QueueError(f"unreadable opportunity queue {path}: {exc}") from None
     if not isinstance(value, dict) or not isinstance(value.get("opportunities", []), list):
-        raise ValueError(f"invalid opportunity queue: {path}")
+        raise QueueError(f"invalid opportunity queue {path}: want an object with an opportunities list")
     value.setdefault("version", 1)
     value.setdefault("sources", {})
     return value
@@ -634,6 +641,16 @@ def main() -> int:
     p_status.add_argument("--run-id", default=os.environ.get("AEON_RUN_ID"))
     p_status.add_argument("--lease-hours", type=positive_hours, default=HUNT_LEASE_HOURS)
     args = parser.parse_args()
+    try:
+        return run(parser, args)
+    except ValueError as exc:
+        # A wrong-shape queue or input is an operator error, not a crash: one
+        # line on stderr and exit 2, like the ledger and tracker checks.
+        print(f"opportunity_queue {args.command}: {exc}", file=sys.stderr)
+        return 2
+
+
+def run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if args.command == "merge":
         with args.input.open() as fh:
             print(json.dumps(merge(args.queue, json.load(fh)), sort_keys=True))

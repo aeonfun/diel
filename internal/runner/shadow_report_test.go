@@ -14,6 +14,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/postrun"
+	"github.com/aeonfun/aeon-next/internal/skill"
 )
 
 func shadowGit(t *testing.T, dir string, args ...string) error {
@@ -28,7 +29,7 @@ func TestExcludeShadowReportsKeepsOnlyTheReportOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := excludeShadowReports(ws); err != nil {
+		if err := excludeShadowReports(ws, "vuln-scanner"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -36,7 +37,7 @@ func TestExcludeShadowReportsKeepsOnlyTheReportOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(raw), shadowReportPattern); n != 1 {
+	if n := strings.Count(string(raw), shadowReportPattern("vuln-scanner")); n != 1 {
 		t.Fatalf("exclude file has %d shadow patterns, want 1 (idempotent):\n%s", n, raw)
 	}
 	outDir := filepath.Join(ws, "output", "vuln-scanner")
@@ -66,7 +67,7 @@ func TestExcludeShadowReportsFromBelowTheRepoRoot(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(ws, "output", "vuln-scanner"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := excludeShadowReports(ws); err != nil {
+	if err := excludeShadowReports(ws, "vuln-scanner"); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(ws, "output", "vuln-scanner", "shadow-run.md"), []byte("x\n"), 0o644); err != nil {
@@ -168,7 +169,7 @@ func TestExcludeShadowRunKeepsOnlyThatRunsOutputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := excludeShadowRun(ws, "run_a"); err != nil {
+		if err := excludeShadowRun(ws, "vuln-scanner", "run_a"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -307,6 +308,15 @@ func TestShadowRunKeepsItsReportWhenAPostRunCheckFails(t *testing.T) {
 func shadowCardRun(t *testing.T, prior string, shadow bool) (cardPath string, rec *ledger.Record, cfg *config.File) {
 	t.Helper()
 	cfg = shadowTestConfig(t)
+	if !shadow {
+		// The real run here checks only the card, not the scanner's state contract.
+		m := filepath.Join(cfg.WorkspaceDir, "skills", "vuln-scanner", "skill.toml")
+		b, err := os.ReadFile(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustWrite(t, m, strings.Replace(string(b), "post_run_checks = [\""+postrun.VulnerabilityStateV1+"\"]\n", "", 1))
+	}
 	outDir := filepath.Join(cfg.WorkspaceDir, "output", "vuln-scanner")
 	cardPath = filepath.Join(outDir, "card.md")
 	if prior != "" {
@@ -367,5 +377,25 @@ func TestARealRunKeepsTheCardItWrote(t *testing.T) {
 	b, err := os.ReadFile(cardPath)
 	if err != nil || string(b) != "THIS RUN'S CARD\n" {
 		t.Fatalf("a real run's card = %q (%v), want the card the run wrote", b, err)
+	}
+}
+
+// Shadow mode follows the declared vulnerability-state check, not a skill name:
+// any repository scanner skill that declares it gets it, and no other skill does.
+func TestScannerShadowModeNeedsTheStateCheck(t *testing.T) {
+	t.Parallel()
+	declares := &skill.Skill{Name: "repo-scanner", Manifest: skill.Manifest{PostRunChecks: []string{postrun.VulnerabilityStateV1}}}
+	plain := &skill.Skill{Name: "vuln-scanner"}
+	if !scannerShadowMode(declares, " shadow:owner/repo") {
+		t.Fatal("a skill declaring vulnerability-state-v1 did not get shadow mode")
+	}
+	if scannerShadowMode(declares, "owner/repo") {
+		t.Fatal("a plain target turned on shadow mode")
+	}
+	if scannerShadowMode(plain, "shadow:owner/repo") {
+		t.Fatal("a skill without the state check got shadow mode from its var")
+	}
+	if got := shadowRunPatterns("repo-scanner", "run_a")[0]; got != "output/repo-scanner/evidence/run_a/" {
+		t.Fatalf("shadow patterns are not under the skill's own output: %q", got)
 	}
 }

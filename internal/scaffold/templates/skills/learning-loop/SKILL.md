@@ -77,7 +77,7 @@ Every continuation should produce one concrete next action, not a syllabus dump.
 
 ## Session records
 
-For each session, write a collision-safe record named `YYYY-MM-DDTHHMMSSZ-<run-id>.md` containing:
+For each session, write a collision-safe record named `YYYY-MM-DDTHHMMSSZ-<run-id>.md`. Build the name in the shell, never by hand: `echo "$(date -u +%Y-%m-%dT%H%M%SZ)-$AEON_RUN_ID.md"` gives the real UTC time and this run's id. The record contains:
 
 ```text
 Objective

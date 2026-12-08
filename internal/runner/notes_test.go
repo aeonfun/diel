@@ -108,7 +108,6 @@ func TestEngineNote(t *testing.T) {
 		err  string
 		want string
 	}{
-		{"", ""},
 		{providerLimitedPrefix + "429", ""},
 		{ledger.InterruptedPrefix + " stopped", ""},
 		{refusalSkipPrefix + "policy", ""},
@@ -124,6 +123,16 @@ func TestEngineNote(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("engineNote(%q) = %q, want %q", tc.err, got, tc.want)
 		}
+	}
+	n := engineNote(&ledger.Record{SkillSuccess: fail, ScopeOK: ledger.Bool(false), ScopeViolations: []string{"added:.aeon-src", "added:a", "added:b", "deleted:c"}})
+	if n == nil || n.Kind != NoteRunFailed || !strings.Contains(n.Note, "scope violation: added:.aeon-src") || !strings.Contains(n.Note, "+1 more") {
+		t.Errorf("a scope violation with no error text got note %+v", n)
+	}
+	if n := engineNote(&ledger.Record{SkillSuccess: fail}); n == nil || n.Kind != NoteRunFailed {
+		t.Errorf("a silent skill failure got note %+v", n)
+	}
+	if n := engineNote(&ledger.Record{}); n != nil {
+		t.Errorf("a run with no outcome got an engine note: %+v", n)
 	}
 	if n := engineNote(&ledger.Record{Error: "late git error", SkillSuccess: ledger.Bool(true)}); n != nil {
 		t.Errorf("a successful run got an engine note: %+v", n)

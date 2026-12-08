@@ -163,6 +163,10 @@ const (
 	unscopedGrantsPrefix = "high skill needs narrowly-scoped grants: "
 )
 
+// criticalUnattendedSkip is the error of a critical skill started by a
+// schedule, a delegate or an event: it runs only by hand with --confirm.
+const criticalUnattendedSkip = "critical skill never runs unattended (schedule, delegate or event): run it by hand with aeon run <skill> --confirm"
+
 // alertRunFailure tells the operator about an unattended run that failed, or
 // was skipped before omp started, which nothing else reports: a pre-flight skip
 // (missing secrets, grants, auth) or an error that is not a provider's. Without

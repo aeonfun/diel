@@ -260,6 +260,17 @@ installed_engine() {
   return 1
 }
 
+# Inside an engine run ($AEON_RUN_ID set) a skill's shell already has the
+# running engine first on PATH (.aeon/self). Never build or pull there: a build
+# writes .aeon-src and .aeon/bin into the workspace, which the run's scope
+# check reverts, and the source may need credentials the run does not have.
+if [ -n "${AEON_RUN_ID:-}" ]; then
+  if engine="$(installed_engine)"; then
+    exec "$engine" "$@"
+  fi
+  echo "aeon: inside a run, call the aeon on PATH; this launcher builds nothing here" >&2
+  exit 1
+fi
 case "${1:-}" in
 --rebuild)
   shift
