@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -156,6 +157,11 @@ type model struct {
 	// after consoleStart so it never shows the previous run as the new one.
 	consoleRunID string
 	consoleLive  bool
+	// consoleFailed is the error of a launch that failed before its run reached
+	// the ledger (a refused resume, a lock error); the console shows it instead
+	// of "starting" forever.
+	consoleFailed   string
+	consoleFailedAt time.Time
 
 	// confirm modal state: a y/n gate over the impactful fire-instantly actions
 	// (skill toggle, watchdog, sync). confirmKind/Arg carry what runConfirmed
@@ -225,6 +231,10 @@ type model struct {
 	chatStreaming bool
 	chatStart     time.Time // when the current stream began, for the elapsed timer
 	chatCancel    context.CancelFunc
+	// chatPending is an aeon.toml edit the settings assistant made, held until
+	// the operator confirms it (chat-apply); aeon.toml keeps its old bytes
+	// until then.
+	chatPending *chat.Pending
 
 	// chatHistory records every submitted input line (oldest first) for up/down
 	// recall; chatHistIdx indexes it, and == len(chatHistory) means "not navigating
@@ -314,7 +324,8 @@ func (m *model) selectedRun() *ledger.Record {
 }
 
 // filteredRuns is the run history narrowed by the active filter: a case-
-// insensitive substring match on a run's skill or status. An empty filter (the
+// insensitive substring match on a run's skill, its raw ledger status, or the
+// status the list shows ("skipped", "interrupted"). An empty filter (the
 // common case) returns the full history, so the cursor and every run action -
 // detail, trace, react, output - operate on exactly what viewRuns renders.
 func (m model) filteredRuns() []*ledger.Record {
@@ -324,7 +335,8 @@ func (m model) filteredRuns() []*ledger.Record {
 	q := strings.ToLower(m.runFilter)
 	var out []*ledger.Record
 	for _, r := range m.snap.runs {
-		if strings.Contains(strings.ToLower(r.Skill), q) || strings.Contains(strings.ToLower(r.Status), q) {
+		if strings.Contains(strings.ToLower(r.Skill), q) || strings.Contains(strings.ToLower(r.Status), q) ||
+			strings.Contains(strings.ToLower(runStatusLabel(r)), q) {
 			out = append(out, r)
 		}
 	}
@@ -611,6 +623,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.status = msg.status
 		m.statusErr = msg.isErr
+		// A launch that failed before its record landed leaves a live console with
+		// nothing to bind to; pin the error there so it does not read "starting".
+		if msg.settlesRun && msg.isErr && m.consoleActive && m.consoleLive && m.consoleRunID == "" && m.consoleRun() == nil {
+			m.consoleFailed, m.consoleFailedAt = msg.status, nowFunc()
+			m.refreshConsole()
+		}
 		// Every action's outcome goes to the transcript too, so a result (a
 		// reaction, an approval, a sync) outlives the footer status expiry.
 		if msg.status != "" {
@@ -1045,14 +1063,12 @@ func (m model) updateRunFilter(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.cursor = clamp(m.cursor, len(m.filteredRuns()))
 		return m, nil
 	case "backspace":
-		if n := len(m.runFilter); n > 0 {
-			m.runFilter = m.runFilter[:n-1]
-		}
+		m.runFilter = dropLastRune(m.runFilter)
 		m.cursor = clamp(m.cursor, len(m.filteredRuns()))
 		return m, nil
 	}
-	if msg.Type == tea.KeyRunes {
-		m.runFilter += string(msg.Runes)
+	if t, ok := typedText(msg); ok {
+		m.runFilter += t
 		m.cursor = clamp(m.cursor, len(m.filteredRuns()))
 	}
 	return m, nil
@@ -1379,6 +1395,9 @@ func readOutput(path string) string {
 	if len(strings.TrimSpace(string(b))) == 0 {
 		return dimStyle.Render("(output file is empty)\n" + path)
 	}
+	// The engine's stale marker is an HTML comment for machines; the banner
+	// line under it says the same thing in words.
+	b = bytes.TrimPrefix(b, []byte(staleOutputSentinel+"\n"))
 	return tuiHints(string(b))
 }
 
@@ -1751,7 +1770,9 @@ func (m model) viewSidebar(w, h int) string {
 	if m.cfg != nil && m.cfg.HeartbeatOff() == "" {
 		hb = "on"
 	}
-	hbLine := "heartbeat " + hb
+	// "heartbeat loop", not "heartbeat": the heartbeat skill has its own on/off
+	// in the skills list, and this line is the self-wake loop ([heartbeat]).
+	hbLine := "heartbeat loop " + hb
 	if m.snap.hasWake {
 		hbLine += " · wake " + m.snap.nextWake.At.Local().Format("15:04")
 	}

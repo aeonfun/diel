@@ -26,9 +26,11 @@ skill secret list, as `aeon pack enable` does.
 
 In the chat a line starting with `/` is a local command (`/help` lists them,
 `tab` completes, `/<skill>` runs a skill); anything else goes to the settings
-assistant, which may edit only `aeon.toml` and commits each change as `chat:
-update settings`. `up`/`down` scroll the transcript, `ctrl+p`/`ctrl+n` recall
-earlier input and `ctrl+r` searches it. A command that takes a run id and is
+assistant, which may edit only `aeon.toml`. Each change it makes is shown as a
+diff and held until you confirm it (`y` writes and commits it as `chat: update
+settings`, `n` discards it and leaves the file as it was). `up`/`down` scroll
+the transcript, `ctrl+p`/`ctrl+n` recall earlier input (a recalled `/command`
+keeps the popup closed so you can keep stepping) and `ctrl+r` searches it. A command that takes a run id and is
 given none uses the newest run (`/detail`, `/trace`, `/logs`, `/react`,
 `/console`), or for `/choose`, `/approve` and `/reject` the only run awaiting
 one, and says which run it used; with several it asks for an id.

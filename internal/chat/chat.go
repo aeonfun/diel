@@ -34,7 +34,16 @@ type TurnResult struct {
 	Changed   []string // in-scope settings paths that were modified and kept
 	Reverted  []string // out-of-scope paths that were reverted
 	Committed string   // short git SHA when aeon.toml was committed, else ""
-	Err       error
+	// Pending is a valid aeon.toml edit held back for the operator to confirm
+	// (Session.HoldAeon): the file is back to its pre-turn bytes until Apply.
+	Pending *Pending
+	Err     error
+}
+
+// Pending is an aeon.toml edit a turn made, held for confirmation. Before is
+// the file as it was when the turn started, After the file the turn wrote.
+type Pending struct {
+	Before, After []byte
 }
 
 // Session is a multi-turn settings conversation. Turns after the first continue
@@ -47,6 +56,11 @@ type Session struct {
 	git     gitpub.PathCommitter
 	started bool
 	turn    int
+	// HoldAeon holds a turn's valid aeon.toml edit back as TurnResult.Pending
+	// (the file restored to its pre-turn bytes) instead of keeping and
+	// committing it at once, so the caller can show the diff and confirm first,
+	// as every other TUI aeon.toml write does. Apply then writes it.
+	HoldAeon bool
 }
 
 // New builds a settings-chat session over an omp streamer and a path-scoped git
@@ -235,17 +249,67 @@ func (s *Session) send(ctx context.Context, userMsg string, emit func(Event), ca
 			tr.Err = fmt.Errorf("settings chat: rejected the edit - it produced an invalid aeon.toml, not committed: %w", verr)
 			return tr
 		}
-		// CommitPaths commits aeon.toml alone, never anything the operator
-		// staged by hand.
-		if committed, cerr := s.git.CommitPaths(ws, []string{"aeon.toml"}, "chat: update settings"); cerr == nil && committed {
-			if h, ok := s.git.(gitpub.Header); ok {
-				if sha, herr := h.HeadSHA(ws); herr == nil && len(sha) >= 12 {
-					tr.Committed = sha[:12]
+		if s.HoldAeon {
+			pre, berr := backup.Read("aeon.toml")
+			post, rerr := os.ReadFile(filepath.Join(ws, "aeon.toml"))
+			if berr == nil && rerr == nil {
+				if werr := os.WriteFile(filepath.Join(ws, "aeon.toml"), pre, 0o644); werr != nil {
+					tr.Err = fmt.Errorf("settings chat: hold the edit for confirmation: %w", werr)
+					return tr
 				}
+				tr.Changed = withoutAeon(changed)
+				tr.Pending = &Pending{Before: pre, After: post}
+				return tr
 			}
+			// No pre-turn file to restore (the turn created aeon.toml): fall
+			// through and keep it as before.
 		}
+		tr.Committed = s.commitAeon(ws)
 	}
 	return tr
+}
+
+// commitAeon commits aeon.toml alone, never anything the operator staged by
+// hand, and returns the short SHA ("" when nothing was committed).
+func (s *Session) commitAeon(ws string) string {
+	committed, err := s.git.CommitPaths(ws, []string{"aeon.toml"}, "chat: update settings")
+	if err != nil || !committed {
+		return ""
+	}
+	if h, ok := s.git.(gitpub.Header); ok {
+		if sha, herr := h.HeadSHA(ws); herr == nil && len(sha) >= 12 {
+			return sha[:12]
+		}
+	}
+	return ""
+}
+
+// Apply writes a held aeon.toml edit the operator confirmed, validates it the
+// way a turn does, and commits it, returning the short SHA ("" when the commit
+// did not happen). It refuses when aeon.toml changed since the turn (another
+// write landed in between), so a stale edit never overwrites it. The caller
+// holds the workspace run lock, as for Send.
+func (s *Session) Apply(p *Pending) (string, error) {
+	if p == nil {
+		return "", fmt.Errorf("settings chat: no pending edit")
+	}
+	ws := s.cfg.WorkspaceDir
+	path := filepath.Join(ws, "aeon.toml")
+	cur, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("settings chat: read aeon.toml: %w", err)
+	}
+	if string(cur) != string(p.Before) {
+		return "", fmt.Errorf("settings chat: aeon.toml changed since the turn; not applied, ask again")
+	}
+	if err := os.WriteFile(path, p.After, 0o644); err != nil {
+		return "", fmt.Errorf("settings chat: write aeon.toml: %w", err)
+	}
+	if verr := validateAeon(ws); verr != nil {
+		_ = os.WriteFile(path, p.Before, 0o644)
+		return "", fmt.Errorf("settings chat: rejected the edit - it produced an invalid aeon.toml, not applied: %w", verr)
+	}
+	return s.commitAeon(ws), nil
 }
 
 // validateAeon strictly re-reads the post-turn aeon.toml (unknown-field

@@ -100,14 +100,15 @@ func ompPathHint() string {
 	return "\n" + dimStyle.Render("set "+omp.PathEnv+" to use a specific omp binary and skip resolution")
 }
 
-// execOMP handles `/omp [setup]`: no argument opens the read-only status overlay,
-// `setup` asks before fetching the pinned build (it downloads from GitHub).
+// execOMP handles `/omp [status|setup]`: no argument (or status, as in aeon omp
+// status) opens the read-only status overlay, `setup` asks before fetching the
+// pinned build (it downloads from GitHub).
 func (m model) execOMP(fields []string) (tea.Model, tea.Cmd) {
-	if len(fields) < 2 {
+	if len(fields) < 2 || (len(fields) == 2 && strings.ToLower(fields[1]) == "status") {
 		return m.openOverlay(overlayOMP, "omp - pinned binary", "")
 	}
-	if strings.ToLower(fields[1]) != "setup" {
-		m.logErr("usage: /omp [setup]")
+	if len(fields) != 2 || strings.ToLower(fields[1]) != "setup" {
+		m.logErr("usage: /omp [status|setup]")
 		m.refreshChatVP()
 		return m, nil
 	}
