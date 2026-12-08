@@ -8,4 +8,4 @@ write_scope = "own-memory"
 feedback_mode = "none"
 on_missed_run = "skip_stale"
 capabilities = ["public_web_read"]
-tools = ["read", "write", "web_search"]
+tools = ["read", "write", "bash", "web_search"]
