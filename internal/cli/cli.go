@@ -3942,9 +3942,13 @@ func printLoginCatalog(w io.Writer, cat []auth.Provider) {
 	}
 }
 
-// varSkills are the built-in skills that work on a topic (var), else on
-// STRATEGY.md.
-var varSkills = map[string]bool{"digest": true, "learning-loop": true, "proof": true, "verify": true}
+// varSkills are the built-in skills that take a var, with what it is.
+var varSkills = map[string]string{
+	"digest":        "It works on the topics in STRATEGY.md, or on a var: aeon run digest --var \"<topic>\" (or var = \"<topic>\" under [skills.digest])",
+	"learning-loop": "Its var is your latest message to the tutor: aeon run learning-loop --var \"<what you want to learn, or your answer>\"",
+	"proof":         "Its var is the claim to audit with its evidence: aeon run proof --var \"<claim, surface, commands and their output>\"",
+	"verify":        "Its var is the claim to check: aeon run verify --var \"<what was done and the command that proves it>\" (or var = \"<claim>\" under [skills.verify])",
+}
 
 // printSkillToggled says what turning name on or off changed: when it runs
 // now, and what it needs.
@@ -3963,8 +3967,13 @@ func printSkillToggled(w io.Writer, cfg *config.File, name string, on bool) {
 	if err != nil {
 		return
 	}
-	if varSkills[name] {
-		fmt.Fprintf(w, "It works on the topics in STRATEGY.md, or on a var: aeon run %s --var \"<topic>\" (or var = \"<topic>\" under [skills.%s])\n", name, name)
+	if hint := varSkills[name]; hint != "" {
+		fmt.Fprintln(w, hint)
+	}
+	// A capability with no grant is not an error (the skill runs without it),
+	// so say it here, with the block that grants it.
+	if _, missing := cfg.GrantStatus(sk.Capabilities, "", cfg.OMP.Provider, gitpub.OriginRepo(cfg.WorkspaceDir), time.Now().UTC()); len(missing) > 0 {
+		fmt.Fprintf(w, "It declares %s, which no grant in aeon.toml gives, so it runs without it. To allow it, add:\n  [grants.%s]\n  capabilities = [%s]\n", strings.Join(missing, ", "), name, quoteList(missing))
 	}
 	var need []string
 	for _, sec := range sk.Secrets {
@@ -3975,6 +3984,15 @@ func printSkillToggled(w io.Writer, cfg *config.File, name string, on bool) {
 	if len(need) > 0 {
 		fmt.Fprintf(w, "It needs %s: aeon secrets shows which are set\n", strings.Join(need, ", "))
 	}
+}
+
+// quoteList renders caps as a TOML string list body: "a", "b".
+func quoteList(caps []string) string {
+	q := make([]string, len(caps))
+	for i, c := range caps {
+		q[i] = strconv.Quote(c)
+	}
+	return strings.Join(q, ", ")
 }
 
 func cmdAuth(args []string) int {

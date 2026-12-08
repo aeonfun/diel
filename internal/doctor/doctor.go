@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -151,6 +152,7 @@ func Run(cfg *config.File) []Finding {
 	out = append(out, verifyGoBuildFindings(cfg, list)...)
 	out = append(out, reservedSecretFindings(list)...)
 	out = append(out, secretGrantFindings(cfg, list)...)
+	out = append(out, capabilityGrantFindings(cfg, list)...)
 	out = append(out, grantOriginFindings(cfg, gitpub.OriginRepo(ws))...)
 	out = append(out, modelGrantFindings(cfg, list)...)
 	out = append(out, localModelCredentialFindings(cfg, list)...)
@@ -1331,6 +1333,46 @@ func secretGrantFindings(cfg *config.File, list []*skill.Skill) []Finding {
 		default:
 			out = append(out, Finding{"warn", fmt.Sprintf("skill %s lists %s in secrets but no active repository grant matches it, so the run gets no GitHub or GitLab credential. Add a [grants.<name>] with repository_read (targets = [\"%s\"] to scope it), or drop the secret if public reads are enough.", s.Name, strings.Join(gated, ", "), originOrPlaceholder(origin))})
 		}
+	}
+	return out
+}
+
+// capabilityGrantFindings names each enabled skill that declares a
+// capability no active grant gives. The run is not refused: the skill runs
+// without it (its envelope lists it under missing_grants, and a web skill
+// stops short of its research), so this is the one place the operator sees
+// it before a run. Repository caps of a skill that lists a GitHub secret are
+// left to secretGrantFindings, which says it more precisely.
+func capabilityGrantFindings(cfg *config.File, list []*skill.Skill) []Finding {
+	var out []Finding
+	origin := gitpub.OriginRepo(cfg.WorkspaceDir)
+	now := time.Now().UTC()
+	for _, s := range list {
+		if !s.Enabled {
+			continue
+		}
+		gatedSecret := false
+		for _, d := range s.Secrets {
+			if name, _ := skill.ParseSecret(d); omp.GrantGated(name) {
+				gatedSecret = true
+			}
+		}
+		_, missing := cfg.GrantStatus(s.Capabilities, "", cfg.OMP.Provider, origin, now)
+		var report []string
+		for _, c := range missing {
+			if gatedSecret && (c == "repository_read" || c == "repository_write") {
+				continue
+			}
+			report = append(report, c)
+		}
+		if len(report) == 0 {
+			continue
+		}
+		q := make([]string, len(report))
+		for i, c := range report {
+			q[i] = strconv.Quote(c)
+		}
+		out = append(out, Finding{"warn", fmt.Sprintf("skill %s declares %s but no active grant gives it, so it runs without it. To allow it, add [grants.%s] capabilities = [%s] to aeon.toml.", s.Name, strings.Join(report, ", "), s.Name, strings.Join(q, ", "))})
 	}
 	return out
 }

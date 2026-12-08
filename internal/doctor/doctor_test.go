@@ -125,6 +125,28 @@ func TestMcpServerRefFindings(t *testing.T) {
 	}
 }
 
+// A declared capability with no grant is named with the block that grants
+// it (glossary: "runs without it, and doctor says so"); a granted one, a
+// disabled skill and a repository cap secretGrantFindings already covers are not.
+func TestCapabilityGrantFindings(t *testing.T) {
+	web := []*skill.Skill{
+		{Name: "search-skill", Enabled: true, Capabilities: []string{"public_web_read"}},
+		{Name: "changelog", Enabled: true, Capabilities: []string{"repository_read"}},
+		{Name: "digest", Enabled: true, Capabilities: []string{"repository_read"}, Secrets: []string{"GH_TOKEN?"}},
+		{Name: "off", Enabled: false, Capabilities: []string{"public_web_read"}},
+	}
+	cfg := &config.File{}
+	f := capabilityGrantFindings(cfg, web)
+	if !has(f, "warn", `skill search-skill declares public_web_read`) || !has(f, "warn", `[grants.search-skill] capabilities = ["public_web_read"]`) ||
+		!has(f, "warn", "skill changelog declares repository_read") || has(f, "warn", "digest") || has(f, "warn", "skill off") {
+		t.Fatalf("unexpected findings:\n%s", msgs(f))
+	}
+	cfg.Grants = map[string]config.Grant{"web": {Capabilities: []string{"public_web_read", "repository_read"}}}
+	if f := capabilityGrantFindings(cfg, web); len(f) != 0 {
+		t.Fatalf("granted skills flagged:\n%s", msgs(f))
+	}
+}
+
 func TestSecretGrantFindings(t *testing.T) {
 	scan := []*skill.Skill{{Name: "scan", Enabled: true, Secrets: []string{"GH_TOKEN?", "GITLAB_TOKEN?", "POSTHOG_API_KEY?"}}}
 	cfg := &config.File{}
