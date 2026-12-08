@@ -158,9 +158,10 @@ You schedule it in `aeon.toml`, hand it a `var`, let it delegate to other skills
 
 | Group | Skills |
 | --- | --- |
-| Daily | `digest`, `changelog`, `github-monitor`, `followup-patrol` |
+| Daily | `digest`, `github-monitor`, `followup-patrol` |
+| Weekly | `changelog` |
 | Memory | `memory-flush`, `preference-profile`, `learning-loop` |
-| Self-improvement | `evolve`, `improve`, `skill-health`, `skill-writer`, `search-skill`, `history-miner`, `propose-work`, `monolith` |
+| Self-improvement ([how the loop works](docs/self-improvement.md)) | `evolve`, `improve`, `skill-health`, `skill-writer`, `search-skill`, `history-miner`, `propose-work`, `monolith` |
 | Checks | `heartbeat`, `verify`, `proof` |
 
 More skills install as packs from [`examples/`](examples) with `aeon pack install <name>`:
