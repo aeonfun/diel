@@ -322,10 +322,17 @@ func secretsPassHook(args []string) int {
 	if store == "" {
 		store = secrets.PassStoreDir()
 	}
+	// No store (or one without git) has no commit to apply: skip with a
+	// note. A git error on a real store is a failure; the installed hook
+	// ends in `|| true`, so it never blocks the pass commit.
+	if !secrets.PassIsGit(store) {
+		fmt.Fprintf(os.Stderr, "aeon: pass hook: no git pass store at %s; nothing to apply\n", store)
+		return 0
+	}
 	changes, err := secrets.Changes(store)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "aeon: pass hook: %v\n", err)
-		return 0
+		return 1
 	}
 	if len(changes) == 0 {
 		return 0

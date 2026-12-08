@@ -111,6 +111,22 @@ func TestPassHookPushesChangedEntries(t *testing.T) {
 	}
 }
 
+// With no git pass store there is nothing to apply: a one-line skip, exit 0.
+// A git error on a real store fails the hook instead of passing silently.
+func TestPassHookNoStoreAndGitError(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "no-store")
+	code, stderr := captureStderr(t, func() int { return secretsPassHook([]string{"--store", missing}) })
+	if code != 0 || strings.Contains(stderr, "fatal") || !strings.Contains(stderr, "nothing to apply") {
+		t.Fatalf("no store: exit %d, stderr %q", code, stderr)
+	}
+	empty := t.TempDir()
+	gitIn(t, empty, "init", "-q")
+	code, stderr = captureStderr(t, func() int { return secretsPassHook([]string{"--store", empty}) })
+	if code == 0 || !strings.Contains(stderr, "git diff-tree") {
+		t.Fatalf("git error: exit %d, stderr %q", code, stderr)
+	}
+}
+
 // set NAME stores the value in pass (with the store's hook off, since set
 // pushes it itself), then daemon.env and the repo.
 func TestSecretsSetStoresInPassAndPushes(t *testing.T) {
