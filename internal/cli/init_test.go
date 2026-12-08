@@ -17,7 +17,7 @@ func TestInitRejectsUnknownProvider(t *testing.T) {
 	code, stderr := captureStderr(t, func() int {
 		return cmdInit([]string{"--no-interactive", "--provider", "bogusprov", dir})
 	})
-	if code != 2 || !strings.Contains(stderr, `unknown provider "bogusprov"`) || !strings.Contains(stderr, "anthropic") {
+	if code != 2 || !strings.Contains(stderr, `unknown provider "bogusprov"`) || !strings.Contains(stderr, "anthropic") || !strings.Contains(stderr, "aeon auth providers") {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
@@ -29,6 +29,21 @@ func TestInitRejectsUnknownProvider(t *testing.T) {
 	})
 	if code != 0 {
 		t.Fatalf("init --provider claude: exit %d, %s", code, stderr)
+	}
+}
+
+// A second init without --force keeps every file; it used to print the
+// "initialized" banner of a fresh workspace.
+func TestInitExistingSaysKept(t *testing.T) {
+	isolateHome(t)
+	noTerminal(t)
+	dir := filepath.Join(t.TempDir(), "ws")
+	if code, out := captureStdout(t, func() int { return cmdInit([]string{"--no-interactive", dir}) }); code != 0 || !strings.Contains(out, "initialized Aeon Next") {
+		t.Fatalf("first init: exit %d\n%s", code, out)
+	}
+	code, out := captureStdout(t, func() int { return cmdInit([]string{"--no-interactive", dir}) })
+	if code != 0 || strings.Contains(out, "initialized Aeon Next") || !strings.Contains(out, "already in "+dir+": kept your files") {
+		t.Fatalf("second init: exit %d\n%s", code, out)
 	}
 }
 

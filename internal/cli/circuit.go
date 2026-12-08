@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"time"
 
@@ -84,6 +85,12 @@ func cmdCircuit(args []string) int {
 			return 1
 		}
 		if cron[name].ConsecutiveFails == 0 {
+			// A removed skill can still hold a streak to clear; with none,
+			// a name no skill folder has is a typo.
+			if _, err := os.Stat(filepath.Join(cfg.WorkspaceDir, "skills", name)); err != nil {
+				fmt.Fprintf(os.Stderr, "unknown skill %q (aeon skills lists them)\n", name)
+				return 1
+			}
 			fmt.Printf("%s has no failure streak\n", name)
 			return 0
 		}

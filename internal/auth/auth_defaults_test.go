@@ -153,7 +153,8 @@ func TestResolveRunModelDefaults(t *testing.T) {
 		t.Errorf("scorer with a small pin -> %q, want the pin", sel)
 	}
 
-	// auto names no provider, so there is no default to use.
+	// auto with nothing signed in names no provider, so there is no default.
+	clearProviderEnv(t)
 	auto := noCatalog(t)
 	auto.OMP.Provider = "auto"
 	if _, sel, _ := ResolveRunModel(auto, "standard"); sel != "" {
@@ -164,5 +165,44 @@ func TestResolveRunModelDefaults(t *testing.T) {
 	auto.Models.Standard = "openrouter/anthropic/claude-sonnet-5.5"
 	if p, sel, _ := ResolveRunModel(auto, "standard"); p != "openrouter" || sel != auto.Models.Standard {
 		t.Errorf("pinned openrouter id -> (%q, %q), want (openrouter, the pin)", p, sel)
+	}
+}
+
+// clearProviderEnv blanks every provider key and durable token, so a test sees
+// no env login whatever the host exports.
+func clearProviderEnv(t *testing.T) {
+	t.Helper()
+	for _, id := range omp.ProviderIDs() {
+		for _, k := range omp.ProviderEnvKeys(id) {
+			t.Setenv(k, "")
+		}
+	}
+	for _, id := range KnownProviders() {
+		if k := DurableTokenEnv(id); k != "" {
+			t.Setenv(k, "")
+		}
+	}
+}
+
+// TestResolveRunModelAutoEnvKey: auto with only an OpenRouter key runs the
+// openrouter tier defaults (docs/models.md, doctor), not omp's own pick.
+func TestResolveRunModelAutoEnvKey(t *testing.T) {
+	clearProviderEnv(t)
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-test")
+	cfg := noCatalog(t)
+	cfg.OMP.Provider = "auto"
+	for _, tier := range []string{"small", "standard", "top"} {
+		p, sel, _ := ResolveRunModel(cfg, tier)
+		if want := config.DefaultModel("openrouter", tier); p != "openrouter" || sel != want {
+			t.Errorf("auto %s with OPENROUTER_API_KEY -> (%q, %q), want (openrouter, %q)", tier, p, sel, want)
+		}
+	}
+	if got := autoEnvProvider(func(k string) string {
+		if k == "OPENROUTER_API_KEY" || k == "ANTHROPIC_API_KEY" {
+			return "x"
+		}
+		return ""
+	}); got != "anthropic" {
+		t.Errorf("auto with anthropic and openrouter keys -> %q, want anthropic (preferred order)", got)
 	}
 }

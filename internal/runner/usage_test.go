@@ -435,3 +435,23 @@ func TestFooterNamesTheInstance(t *testing.T) {
 		t.Fatalf("warning: body %q, want %q", got, want)
 	}
 }
+
+// TestStoppedAttemptBeforeReplyCostsNothing: a run the operator stopped before
+// the model answered (ctrl+x a second in) records unknown usage at $0, not the
+// $1 fallback; one stopped after real work keeps the fallback.
+func TestStoppedAttemptBeforeReplyCostsNothing(t *testing.T) {
+	t.Parallel()
+	killed := fmt.Errorf("signal: killed")
+	unknown := omp.Usage{Unknown: true}
+	early := omp.Result{Usage: unknown, RawJSONL: []byte(`{"type":"turn_start"}` + "\n")}
+	if got := stoppedUsage("claude-haiku-5-5", early, killed, true); got.CostUSD != 0 || got.Estimated || !got.Unknown {
+		t.Errorf("stopped before reply: %+v, want unknown at $0", got)
+	}
+	if got := stoppedUsage("claude-haiku-5-5", early, killed, false); got.CostUSD != pricing.FallbackRunUSD {
+		t.Errorf("not stopped: %+v, want the fallback", got)
+	}
+	worked := omp.Result{Usage: unknown, Metered: omp.Metered{Turns: 3, ToolCalls: 4}}
+	if got := stoppedUsage("claude-haiku-5-5", worked, killed, true); got.CostUSD != pricing.FallbackRunUSD {
+		t.Errorf("stopped after work: %+v, want the fallback", got)
+	}
+}

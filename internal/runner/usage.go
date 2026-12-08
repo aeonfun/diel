@@ -38,6 +38,27 @@ func attemptUsage(model string, res omp.Result, err error) *usage.Usage {
 	return &p
 }
 
+// stoppedUsage is attemptUsage for an attempt the operator or host stopped
+// (ctx cancelled). One stopped before the model answered anything (no text, no
+// tool call, at most the first turn started, no metered cost) with usage omp
+// never reported is recorded as unknown usage costing 0, not the fixed
+// fallback: a Ctrl-X a second into a run spent next to nothing, and a flat $1
+// for it inflated aeon usage and the TUI spend. A stopped attempt that did real
+// work keeps the conservative fallback.
+func stoppedUsage(model string, res omp.Result, err error, stopped bool) *usage.Usage {
+	u := attemptUsage(model, res, err)
+	if stopped && u.PricedAs == pricing.FallbackRun && !answered(res) {
+		u.CostUSD, u.Estimated, u.PricedAs = 0, false, ""
+	}
+	return u
+}
+
+// answered reports whether an attempt got anything back from the model.
+func answered(res omp.Result) bool {
+	m := res.Metered
+	return m.ToolCalls > 0 || m.Turns > 1 || m.CostUSD > 0 || strings.TrimSpace(res.Text) != ""
+}
+
 // ranATurn reports whether an attempt got as far as the model: its live meter
 // or its stream saw a turn_start, or it produced any text.
 func ranATurn(res omp.Result) bool {

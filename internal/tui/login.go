@@ -73,6 +73,9 @@ func (m model) openLoginPick(action string) (tea.Model, tea.Cmd) {
 	cfg := m.cfg
 	return m, func() tea.Msg {
 		providers, err := fetchLoginProviders(cfg)
+		if action == "logout" && err == nil {
+			providers = storedOnly(cfg, providers)
+		}
 		return loginProvidersMsg{providers: providers, err: err}
 	}
 }
@@ -233,4 +236,25 @@ func (m model) viewLoginPick(w, h int) string {
 	content := header + "\n\n" + strings.Join(body, "\n") + "\n" + hint
 	box := focusedBorder.Width(boxW).Render(content)
 	return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, box)
+}
+
+// storedLogins is auth.StoredLogins, a var so tests stand in a vault.
+var storedLogins = auth.StoredLogins
+
+// storedOnly keeps the picker rows ("id  Name") of providers the profile holds
+// a login for, so /logout offers what can be logged out, not all of omp's
+// catalog. An unreadable vault keeps the full list.
+func storedOnly(cfg *config.File, rows []string) []string {
+	have, known := storedLogins(cfg)
+	if !known {
+		return rows
+	}
+	var out []string
+	for _, r := range rows {
+		id, _, _ := strings.Cut(r, "  ")
+		if have[auth.CanonicalProvider(id)] {
+			out = append(out, r)
+		}
+	}
+	return out
 }

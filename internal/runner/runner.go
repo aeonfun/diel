@@ -687,6 +687,11 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		if auth.IsTierKeyword(runModel) {
 			baseline := runModel == "" || runModel == "standard" || runModel == "auto"
 			if !baseline && !sk.AllowDowngrade {
+				// No model usually means no login: omp lists no models for a
+				// provider it has no key for. Say that, not the tier rule.
+				if provider != "" && provider != "auto" && !hasLogin(cfg, deps, provider) {
+					return finishSkip(store, rec, now, sk.Name, noLoginMessage(provider), true)
+				}
 				return finishSkip(store, rec, now, sk.Name, "allow_downgrade=false and no model for requested tier "+runModel, true)
 			}
 			runModel = "" // let omp auto-select rather than pass a bare tier keyword
@@ -3358,7 +3363,7 @@ func invokeOMP(ctx context.Context, cfg *config.File, sk *skill.Skill, rec *ledg
 		if result.ActualModel != "" {
 			priced = result.ActualModel
 		}
-		att.Usage = attemptUsage(priced, result, err)
+		att.Usage = stoppedUsage(priced, result, err, ctx.Err() != nil)
 		if result.CatalogRefresh != "" {
 			att.CatalogRefresh = result.CatalogRefresh
 			fmt.Fprintf(os.Stderr, "warning: %s: %s\n", rec.ID, result.CatalogRefresh)
@@ -4652,7 +4657,7 @@ func React(cfg *config.File, runID, rank, pick, operator string, now time.Time, 
 	} else if pick != "" && rec.Choice != "" {
 		return rec, fmt.Errorf("run %s is already chosen (%s); a choose-best takes one pick", runID, rec.Choice)
 	} else if pick != "" {
-		return rec, fmt.Errorf("run %s is not a choose-best; --pick does not apply", runID)
+		return rec, fmt.Errorf("run %s is not a choose-best run, so it takes no pick (a, b or neither)", runID)
 	}
 	// Validate the final rank in every path: a choose-best pick may have supplied
 	// an explicit rank, which must still be a real verdict, not just any string.
@@ -4960,6 +4965,15 @@ func stagingFailed(store *ledger.Store, rec *ledger.Record, stageErr error, prop
 	rec.Error = appendErr(rec.Error, "stage mutations: "+stageErr.Error())
 	_ = store.Save(rec)
 	return errors.Join(append(causes, stageErr)...)
+}
+
+// noLoginMessage is the error for a run whose provider has no credential.
+func noLoginMessage(provider string) string {
+	msg := "no " + provider + " login: "
+	if keys := omp.ProviderEnvKeys(provider); len(keys) > 0 {
+		msg += "set " + keys[0] + " or "
+	}
+	return msg + "run `aeon auth login " + provider + "`"
 }
 
 // providerLimitedPrefix marks a run that failed on a provider rate limit, an

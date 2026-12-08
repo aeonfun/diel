@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/omp"
 )
 
@@ -38,6 +39,9 @@ func TestSendUsesConfiguredModel(t *testing.T) {
 // omp adapter treats as "let omp choose" - so nothing regresses on a bare config.
 func TestSendFallsBackToStandardSentinel(t *testing.T) {
 	cfg := newWorkspace(t)
+	prev := resolveRunModel
+	resolveRunModel = func(*config.File, string) (string, string, error) { return "auto", "", nil }
+	t.Cleanup(func() { resolveRunModel = prev })
 
 	var got string
 	s := New(cfg, modelCapture{got: &got}, fakePub{})
@@ -45,5 +49,23 @@ func TestSendFallsBackToStandardSentinel(t *testing.T) {
 
 	if got != "standard" {
 		t.Fatalf("StreamRequest.Model = %q, want \"standard\" sentinel when [models] is unset", got)
+	}
+}
+
+// An unset standard tier on a named provider runs that provider's default, the
+// one doctor and aeon resources show and a skill run uses, not omp's own pick
+// for the bare word "standard" (openrouter ran openai/gpt-5.5).
+func TestSendUsesProviderDefault(t *testing.T) {
+	t.Setenv(omp.PathEnv, "/nonexistent/aeon-chat-model-test")
+	cfg := newWorkspace(t)
+	cfg.OMP.Provider = "openrouter"
+	cfg.OMP.Binary = "/nonexistent/aeon-chat-model-test"
+
+	var got string
+	s := New(cfg, modelCapture{got: &got}, fakePub{})
+	s.Send(context.Background(), "make a change", nil)
+
+	if want := config.DefaultModel("openrouter", "standard"); got != want {
+		t.Fatalf("StreamRequest.Model = %q, want the openrouter standard default %q", got, want)
 	}
 }

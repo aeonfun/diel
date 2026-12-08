@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -750,7 +751,13 @@ func HasAuth(cfg *config.File) bool {
 	return err == nil && len(subs) > 0
 }
 
+// Login hands the terminal to omp's sign-in for provider (omp's own picker when
+// provider is empty or auto). An unknown provider is refused before omp runs,
+// which otherwise crashes with its bundled source and a stack trace.
 func Login(cfg *config.File, provider string) error {
+	if err := CheckLoginProvider(cfg, provider); err != nil {
+		return err
+	}
 	args := []string{"--profile", Profile(cfg), "auth-broker", "login"}
 	if p := CanonicalProvider(provider); p != "" && p != "auto" {
 		args = append(args, p)
@@ -758,12 +765,103 @@ func Login(cfg *config.File, provider string) error {
 	return inheritOMP(cfg, args...)
 }
 
+// ErrNothingToLogout is Logout's error when the profile holds no login for
+// the provider: omp reported "Logged out" for it anyway.
+var ErrNothingToLogout = errors.New("nothing to log out")
+
+// Logout removes provider's login from the profile (omp's picker when provider
+// is empty or auto). An unknown provider, or one the profile holds no login
+// for, is an error instead of omp's unconditional "Logged out".
 func Logout(cfg *config.File, provider string) error {
+	if err := CheckLoginProvider(cfg, provider); err != nil {
+		return err
+	}
+	p := CanonicalProvider(provider)
+	if p != "" && p != "auto" {
+		if stored, known := StoredLogin(cfg, p); known && !stored {
+			return fmt.Errorf("%w: profile %q has no %s login", ErrNothingToLogout, Profile(cfg), p)
+		}
+	}
 	args := []string{"--profile", Profile(cfg), "auth-broker", "logout"}
-	if p := CanonicalProvider(provider); p != "" && p != "auto" {
+	if p != "" && p != "auto" {
 		args = append(args, p)
 	}
 	return inheritOMP(cfg, args...)
+}
+
+// loginCatalog is LoginCatalog, a var so tests stand in omp's catalog.
+var loginCatalog = LoginCatalog
+
+// CheckLoginProvider returns an error for a provider omp cannot sign in to:
+// not in omp's login catalog (`aeon auth providers`), or, when the catalog
+// cannot be read, not a provider Aeon Next knows. Empty and auto pass (omp
+// opens its own picker). The CLI and the TUI (/login, /logout) both call it.
+func CheckLoginProvider(cfg *config.File, provider string) error {
+	p := CanonicalProvider(provider)
+	if p == "" || p == "auto" {
+		return nil
+	}
+	if cat, err := loginCatalog(cfg); err == nil && len(cat) > 0 {
+		for _, c := range cat {
+			if strings.EqualFold(c.ID, p) {
+				return nil
+			}
+		}
+	} else if KnownProvider(p) {
+		return nil
+	}
+	return fmt.Errorf("unknown provider %q; see aeon auth providers for the ids", strings.TrimSpace(provider))
+}
+
+// CheckTokenProvider returns an error for a provider a durable CI token makes
+// no sense for: one Aeon Next does not know and omp's login catalog does not
+// list. The CLI (auth token) and the TUI (/token) both call it.
+func CheckTokenProvider(cfg *config.File, provider string) error {
+	p := CanonicalProvider(provider)
+	if p == "" || p == "auto" || KnownProvider(p) {
+		return nil
+	}
+	return CheckLoginProvider(cfg, provider)
+}
+
+// StoredLogins lists the providers the profile vault holds any row for, a
+// disabled one included. known is false when the vault cannot be read (no
+// vault file is a known empty set), so a caller then leaves the call to omp.
+// Credential data is never read.
+func StoredLogins(cfg *config.File) (stored map[string]bool, known bool) {
+	stored = map[string]bool{}
+	db, err := vaultDB(cfg)
+	if err != nil {
+		return stored, errors.Is(err, os.ErrNotExist)
+	}
+	sq, err := exec.LookPath("sqlite3")
+	if err != nil {
+		return stored, false
+	}
+	raw, err := exec.Command(sq, "-json", db, "SELECT DISTINCT provider FROM auth_credentials;").Output()
+	if err != nil {
+		return stored, false
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || string(trimmed) == "[]" {
+		return stored, true
+	}
+	var rows []struct {
+		Provider string `json:"provider"`
+	}
+	if json.Unmarshal(trimmed, &rows) != nil {
+		return stored, false
+	}
+	for _, r := range rows {
+		stored[CanonicalProvider(r.Provider)] = true
+	}
+	return stored, true
+}
+
+// StoredLogin is StoredLogins for one provider.
+func StoredLogin(cfg *config.File, provider string) (stored, known bool) {
+	all, known := StoredLogins(cfg)
+	return all[CanonicalProvider(provider)], known
 }
 
 // vaultDB returns the path to the omp credential vault (SQLite) for cfg's
@@ -1178,6 +1276,11 @@ func ResolveRunModel(cfg *config.File, tier string) (provider, selector string, 
 	// lookup keeps the asked-for tier: an unset scorer comes back from
 	// ResolveModel as "small" but has its own default.
 	unset := IsTierKeyword(concrete)
+	if provider == "auto" {
+		if p := AutoProvider(cfg); p != "" {
+			provider = p
+		}
+	}
 	models, merr := Models(cfg)
 	if merr != nil {
 		if unset {
@@ -1189,14 +1292,6 @@ func ResolveRunModel(cfg *config.File, tier string) (provider, selector string, 
 			return provider, "", nil
 		}
 		return provider, concrete, nil
-	}
-	if provider == "auto" {
-		subs, _ := List(cfg)
-		if len(subs) == 1 {
-			provider = subs[0].Provider
-		} else if len(subs) > 1 {
-			provider = preferredProvider(subs)
-		}
 	}
 	if unset {
 		if d := DefaultFor(models, provider, tier); d != "" {
@@ -1248,13 +1343,58 @@ func selectorProviderOr(selector, fallback string) string {
 	return fallback
 }
 
+// AutoProvider is the provider [omp] provider = "auto" runs on: the preferred
+// login (a subscription, durable token or profile credential), else the only
+// provider whose API key is in the environment, else the env key provider the
+// default model table covers first. "" when nothing is signed in. An env key
+// counts too: with only OPENROUTER_API_KEY set, auto runs the openrouter tier
+// defaults, the same ones doctor reports, not omp's own pick.
+func AutoProvider(cfg *config.File) string {
+	if subs, _ := List(cfg); len(subs) > 0 {
+		if len(subs) == 1 {
+			return CanonicalProvider(subs[0].Provider)
+		}
+		return CanonicalProvider(preferredProvider(subs))
+	}
+	return autoEnvProvider(os.Getenv)
+}
+
+// autoEnvProvider picks among the providers with a key in the environment:
+// the one in the preferred order first, then one with a default model table
+// entry, then the first by id.
+func autoEnvProvider(getenv func(string) string) string {
+	ids := omp.ProviderIDs()
+	sort.Strings(ids)
+	env := omp.ProvidersWithCreds(ids, getenv)
+	if len(env) == 0 {
+		return ""
+	}
+	have := map[string]bool{}
+	for _, p := range env {
+		have[CanonicalProvider(p)] = true
+	}
+	for _, p := range providerOrder {
+		if have[p] {
+			return p
+		}
+	}
+	for _, p := range env {
+		if _, ok := config.DefaultModels[CanonicalProvider(p)]; ok {
+			return CanonicalProvider(p)
+		}
+	}
+	return CanonicalProvider(env[0])
+}
+
+// providerOrder is the order auto prefers when several providers are signed in.
+var providerOrder = []string{"anthropic", "openai-codex", "cursor", "kimi-code", "zai", "xai-oauth"}
+
 func preferredProvider(subs []Subscription) string {
-	order := []string{"anthropic", "openai-codex", "cursor", "kimi-code", "zai", "xai-oauth"}
 	have := map[string]bool{}
 	for _, s := range subs {
 		have[s.Provider] = true
 	}
-	for _, p := range order {
+	for _, p := range providerOrder {
 		if have[p] {
 			return p
 		}
@@ -1348,6 +1488,82 @@ func inheritOMP(cfg *config.File, args ...string) error {
 	cmd := exec.Command(path, args...)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
+	f := &crashFilter{w: os.Stderr}
+	cmd.Stderr = f
+	err = cmd.Run()
+	f.Flush()
+	if err != nil && f.msg != "" {
+		return fmt.Errorf("%s", f.msg)
+	}
+	return err
+}
+
+// crashFilter passes an interactive omp's stderr through but drops the crash
+// dump bun prints on an uncaught error (the bundled source excerpt, the caret
+// and the "at ..." stack), keeping its one "error: ..." line as msg so the
+// caller reports it once instead of a page of minified source.
+type crashFilter struct {
+	w   io.Writer
+	buf []byte
+	msg string
+}
+
+var (
+	ansiRE       = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
+	crashLineRE  = regexp.MustCompile(`^\s*(\d+ \||at \S|\^\s*$)`)
+	crashErrorRE = regexp.MustCompile(`^\s*error:\s*(.+)$`)
+)
+
+func (f *crashFilter) Write(p []byte) (int, error) {
+	f.buf = append(f.buf, p...)
+	for {
+		i := bytes.IndexByte(f.buf, '\n')
+		if i < 0 {
+			break
+		}
+		f.line(f.buf[:i+1])
+		f.buf = f.buf[i+1:]
+	}
+	// A prompt without a newline must show now; only text that could be the
+	// start of a crash line waits for the rest of its line.
+	if len(f.buf) > 0 && !crashPrefix(f.buf) {
+		_, _ = f.w.Write(f.buf)
+		f.buf = f.buf[:0]
+	}
+	return len(p), nil
+}
+
+// Flush writes what is left of an unfinished line.
+func (f *crashFilter) Flush() {
+	if len(f.buf) > 0 {
+		f.line(f.buf)
+		f.buf = nil
+	}
+}
+
+func (f *crashFilter) line(l []byte) {
+	plain := strings.TrimRight(ansiRE.ReplaceAllString(string(l), ""), "\r\n")
+	if crashLineRE.MatchString(plain) {
+		return
+	}
+	if m := crashErrorRE.FindStringSubmatch(plain); m != nil {
+		f.msg = strings.TrimSpace(m[1])
+		return
+	}
+	_, _ = f.w.Write(l)
+}
+
+// crashPrefix reports whether an unfinished line could still become a crash
+// dump line (digits of a source excerpt, an "at" frame, "error:").
+func crashPrefix(b []byte) bool {
+	t := strings.TrimLeft(ansiRE.ReplaceAllString(string(b), ""), " \t")
+	// An escape sequence still arriving: judge the text before it.
+	if i := strings.IndexByte(t, '\x1b'); i >= 0 {
+		t = t[:i]
+	}
+	if t == "" {
+		return true
+	}
+	return (t[0] >= '0' && t[0] <= '9') || t[0] == '^' ||
+		strings.HasPrefix("at ", t[:min(len(t), 3)]) || strings.HasPrefix("error:", t[:min(len(t), 6)])
 }

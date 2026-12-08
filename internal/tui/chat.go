@@ -554,6 +554,11 @@ func (m model) statusLines() []string {
 // then resumes the TUI. It re-execs this same binary so the CLI's profile wiring
 // is reused verbatim; cwd is the workspace so the child finds aeon.toml.
 func (m model) authProcess(action, provider string) (tea.Cmd, error) {
+	// Refuse an unknown provider, or a logout of nothing, here: once the
+	// terminal is handed over the only thing back is "exit status 1".
+	if err := tuiCheckAuth(m.cfg, action, provider); err != nil {
+		return nil, err
+	}
 	self, err := os.Executable()
 	if err != nil {
 		return nil, fmt.Errorf("cannot locate the aeon binary: %v", err)
