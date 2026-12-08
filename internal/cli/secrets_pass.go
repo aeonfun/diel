@@ -704,16 +704,13 @@ func secretsVerify(cfg *config.File, args []string, out io.Writer) int {
 		fmt.Fprintln(out, "nothing to verify: no secret is needed on Actions and pass holds none for this instance")
 		return 0
 	}
-	if wrote, err := scaffold.EnsureSecretsWorkflow(cfg.WorkspaceDir); err == nil && wrote {
-		fmt.Fprintf(out, "wrote %s: commit and push it, then rerun aeon secrets verify\n", scaffold.SecretsWorkflowPath(cfg.WorkspaceDir))
-		return 1
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	sources := []string{secrets.FromPass, secrets.FromEnv, secrets.FromDaemon}
 	local := map[string]string{}
 	here := map[string]string{}
 	byName := map[string]secrets.Item{}
+	anyLocal := false
 	for _, n := range names {
 		it, _ := findItem(items, n)
 		byName[n] = it
@@ -722,6 +719,17 @@ func secretsVerify(cfg *config.File, args []string, out io.Writer) int {
 			fmt.Fprintf(os.Stderr, "%s: %v\n", n, err)
 		}
 		local[n], here[n] = v, src
+		anyLocal = anyLocal || v != ""
+	}
+	// A verify run only compares fingerprints: with no value here there is
+	// nothing to compare, so it would spend a workflow run to say so.
+	if !anyLocal {
+		fmt.Fprintf(os.Stderr, "nothing to compare: no value here for %s (looked in pass, the environment and daemon.env); set one first, or see which exist on GitHub with aeon secrets status\n", strings.Join(names, ", "))
+		return 1
+	}
+	if wrote, err := scaffold.EnsureSecretsWorkflow(cfg.WorkspaceDir); err == nil && wrote {
+		fmt.Fprintf(out, "wrote %s: commit and push it, then rerun aeon secrets verify\n", scaffold.SecretsWorkflowPath(cfg.WorkspaceDir))
+		return 1
 	}
 	var rows []verifyRow
 	code := 0
