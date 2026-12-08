@@ -641,13 +641,18 @@ func cmdInit(args []string) int {
 	// A typo here used to scaffold a workspace whose first heartbeat failed
 	// with "no model for requested tier".
 	if provider != "" && !auth.KnownProvider(provider) {
-		fmt.Fprintf(os.Stderr, "unknown provider %q; one of: %s\n", provider, strings.Join(auth.KnownProviders(), ", "))
+		// aeon auth providers lists omp's sign-in catalog, which differs:
+		// a login there without a default model table here would fail the
+		// first heartbeat the same way, so say how the two lists relate.
+		fmt.Fprintf(os.Stderr, "unknown provider %q; init takes the ids Aeon Next can run on: %s\n(aeon auth providers lists every login omp offers; for one not here, init without --provider, then set [omp] provider and the tier models in aeon.toml)\n", provider, strings.Join(auth.KnownProviders(), ", "))
 		return 2
 	}
 	if provider != "" {
 		// aeon.toml takes the id: "claude" is written as "anthropic".
 		provider = auth.CanonicalProvider(provider)
 	}
+	_, statErr := os.Stat(filepath.Join(dir, "aeon.toml"))
+	existed := statErr == nil && !force
 	if err := scaffold.MustInit(dir, force); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -671,7 +676,13 @@ func cmdInit(args []string) int {
 	if err := initUpdateLock(dir, force); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: %s not written (%v); the first `aeon update` merges without a base\n", update.LockFile, err)
 	}
-	fmt.Printf("initialized Aeon Next in %s\n", dir)
+	if existed {
+		// Init never overwrites without --force: say so instead of the
+		// banner of a fresh workspace.
+		fmt.Printf("Aeon Next is already in %s: kept your files, only added missing ones (--force rewrites them)\n", dir)
+	} else {
+		fmt.Printf("initialized Aeon Next in %s\n", dir)
+	}
 
 	if interactive {
 		return interactiveInit(dir, in)
