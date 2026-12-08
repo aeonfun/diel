@@ -671,12 +671,13 @@ func TestOutcomeScans(t *testing.T) {
 	ws := t.TempDir()
 	writeWS(t, ws, "memory/vuln-scanned.json", `[
  {"repo":"ExampleHub/Wallet","run_id":"run_20261012T164018Z_vuln-scanner_000001","scanned_at":"2026-10-12T17:15:00Z","findings":1},
- {"repo":"x/y","run_id":"run_20261015T174935Z_vuln-scanner_d7c9a0","scanned_at":"2026-10-15T18:00:00Z","findings":3},
+ {"repo":"x/y","run_id":"run_20261015T174935Z_sc-audit_d7c9a0","scanned_at":"2026-10-15T18:00:00Z","findings":3},
  {"repo":"onchain:base:0xabc","scanned_at":"2026-10-15T18:10:00Z","findings":2}]`)
-	vs := outcomeRecord("vuln-scanner")
+	// sc-audit writes the scan ledger, so its rows also count by timestamp.
+	vs := outcomeRecord("sc-audit")
 	o := ReadOutcome(ws, vs, "")
 	if o.Target != "x/y" || o.FindingsTotal == nil || *o.FindingsTotal != 5 {
-		t.Fatalf("vuln-scanner outcome = %+v", o)
+		t.Fatalf("sc-audit outcome = %+v", o)
 	}
 	// Another skill counts only rows that name its run.
 	other := outcomeRecord("digest")
@@ -684,6 +685,7 @@ func TestOutcomeScans(t *testing.T) {
 		t.Fatalf("digest outcome = %+v", o)
 	}
 	clean := outcomeRecord("sc-audit")
+	clean.ID = "run_20261016T174935Z_sc-audit_0a0b0c"
 	clean.CreatedAt = clean.CreatedAt.Add(24 * time.Hour)
 	done := clean.CreatedAt.Add(time.Hour)
 	clean.CompletedAt = &done

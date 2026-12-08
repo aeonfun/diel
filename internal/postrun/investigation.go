@@ -24,6 +24,18 @@ import (
 // by this run. It is opt-in: a skill enables it by listing it in post_run_checks.
 const InvestigationReceiptV1 = "investigation-receipt-v1"
 
+// runSkill names the skill the run ran: the context's, else the one its run id
+// carries. Checks that read the skill's own output directory key on it.
+func runSkill(ctx Context) (string, error) {
+	if ctx.Skill != "" {
+		return ctx.Skill, nil
+	}
+	if skill, ok := ledger.SkillFromID(ctx.RunID); ok {
+		return skill, nil
+	}
+	return "", fmt.Errorf("run id %q carries no skill name", ctx.RunID)
+}
+
 // shadowPrefix marks a shadow run, whose var is shadow:<owner/repo>.
 const shadowPrefix = "shadow:"
 
@@ -68,12 +80,9 @@ type receiptCoverage struct {
 }
 
 func validateInvestigationReceipt(ctx Context) error {
-	skill := ctx.Skill
-	if skill == "" {
-		var ok bool
-		if skill, ok = ledger.SkillFromID(ctx.RunID); !ok {
-			return fmt.Errorf("run id %q carries no skill name", ctx.RunID)
-		}
+	skill, err := runSkill(ctx)
+	if err != nil {
+		return err
 	}
 	receiptRel := path.Join("output", skill, "receipt-"+ctx.RunID+".json")
 	var problems []error

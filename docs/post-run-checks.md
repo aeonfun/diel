@@ -14,10 +14,14 @@ error. The accepted names are:
 
 Checks are opt-in. `sc-audit` declares `independent-review-v1`. No shipped
 skill declares the two vulnerability checks; they are for a repository scanner
-skill you add that writes evidence each run. The evidence check expects fixed
-task labels (`<prefix>:hunt` for the hunter batch, `<prefix>:verify` for the
-verifier) and receipts under `output/<prefix>/evidence/<run-id>/`; the prefix
-the engine looks for is set in `internal/postrun/vulnevidence.go`. The
+skill you add that writes evidence each run. The evidence check expects task
+labels named after the skill (`<skill>:hunt` for the hunter batch,
+`<skill>:verify` for the verifier) and receipts under
+`output/<skill>/evidence/<run-id>/`. A skill that declares
+`vulnerability-state-v1` also gets shadow mode: a var of
+`shadow:<owner/repo>` runs locally with outbound off, no git publication, no
+notification and no repository credentials, and keeps only writes under
+`output/<skill>/` (its `shadow-*.md` comparison report is the evidence). The
 investigation receipt check is not enabled by any shipped skill either. Add it
 only after that skill writes both required files on every completed run.
 

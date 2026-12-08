@@ -63,3 +63,16 @@ func TestShadowRunRecordsNoPatternOutput(t *testing.T) {
 		t.Fatalf("a shadow run with no pattern output was flagged: %v %v", got, err)
 	}
 }
+
+// The evidence check reads the run's own skill directory, not a fixed name.
+func TestShadowEvidenceFollowsTheSkillName(t *testing.T) {
+	t.Parallel()
+	ok := Context{Skill: "repo-scanner", RunID: "run_1", Var: "shadow:owner/repo", Changed: []string{"output/repo-scanner/shadow-run.md"}}
+	if err := Validate([]string{VulnerabilityEvidenceV1}, ok); err != nil {
+		t.Fatalf("report under the skill's own output rejected: %v", err)
+	}
+	other := Context{Skill: "repo-scanner", RunID: "run_1", Var: "shadow:owner/repo", Changed: []string{"output/vuln-scanner/shadow-run.md"}}
+	if err := Validate([]string{VulnerabilityEvidenceV1}, other); err == nil {
+		t.Fatal("a report under another skill's output was accepted")
+	}
+}

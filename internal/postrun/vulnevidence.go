@@ -46,18 +46,25 @@ var mandatoryScannerEvidence = []string{"semgrep", "trufflehog_filesystem", "tru
 // validateShadowEvidence holds a shadow run to the one artifact it is meant to
 // leave: a shadow-*.md comparison report under the skill's output. A shadow run
 // keeps no coverage manifest, history or ledger, so that report is its evidence.
-func validateShadowEvidence(ctx Context) error {
+func validateShadowEvidence(ctx Context, skill string) error {
+	prefix := "output/" + skill + "/shadow-"
 	for _, p := range ctx.Changed {
-		if strings.HasPrefix(p, "output/vuln-scanner/shadow-") && strings.HasSuffix(p, ".md") {
+		if strings.HasPrefix(p, prefix) && strings.HasSuffix(p, ".md") {
 			return nil
 		}
 	}
-	return errors.New("shadow run wrote no output/vuln-scanner/shadow-*.md comparison report")
+	return fmt.Errorf("shadow run wrote no %s*.md comparison report", prefix)
 }
 
 func validateVulnerabilityEvidence(ctx Context) error {
 	if ctx.RunID == "" {
 		return errors.New("current run id is empty")
+	}
+	// Receipts, the shadow report and the task labels are all keyed on the
+	// skill's own name: output/<skill>/... and <skill>:hunt / <skill>:verify.
+	skill, err := runSkill(ctx)
+	if err != nil {
+		return err
 	}
 	// An offline target (local:<path> or fixture:<name>) is a drill or a bundled
 	// regression fixture: it runs stage-only on a trivial planted tree, often
@@ -75,7 +82,7 @@ func validateVulnerabilityEvidence(ctx Context) error {
 		// verifier cycle, so the evidence check does not fail the run and bury the
 		// report in the rollback.
 		if strings.HasPrefix(rawTarget, shadowPrefix) {
-			return validateShadowEvidence(ctx)
+			return validateShadowEvidence(ctx, skill)
 		}
 	}
 	coverage, err := readRunCoverage(ctx.Workspace, ctx.RunID)
@@ -90,7 +97,7 @@ func validateVulnerabilityEvidence(ctx Context) error {
 			return fmt.Errorf("coverage for %s: %w", record.Repo, err)
 		}
 	}
-	return validateAuditTaskStages(ctx.TaskCalls)
+	return validateAuditTaskStages(skill, ctx.TaskCalls)
 }
 
 func validateCoverageEvidence(ctx Context, record coverageRecord) error {
@@ -231,11 +238,12 @@ func validScannerDisposition(disposition string) bool {
 // completed (a refused or failed hunter leaves its class unhunted, which the
 // coverage manifest records) and, after it, a verifier call whose every child
 // completed.
-func validateAuditTaskStages(calls []TaskCall) error {
+func validateAuditTaskStages(skill string, calls []TaskCall) error {
+	hunt, verify := skill+":hunt", skill+":verify"
 	hunter := -1
 	var short *TaskCall
 	for i, call := range calls {
-		if !taskStage(call.Context, "vuln-scanner:hunt") {
+		if !taskStage(call.Context, hunt) {
 			continue
 		}
 		if call.Batch >= 2 {
@@ -248,16 +256,16 @@ func validateAuditTaskStages(calls []TaskCall) error {
 	}
 	if hunter < 0 {
 		if short != nil && short.Failed > 0 {
-			return fmt.Errorf(`hunter task context "vuln-scanner:hunt" completed %d of %d sub-agents (%d failed or refused); at least two must complete`, short.Batch, short.Batch+short.Failed, short.Failed)
+			return fmt.Errorf("hunter task context %q completed %d of %d sub-agents (%d failed or refused); at least two must complete", hunt, short.Batch, short.Batch+short.Failed, short.Failed)
 		}
-		return errors.New(`missing completed hunter task context "vuln-scanner:hunt" with at least two sub-agents`)
+		return fmt.Errorf("missing completed hunter task context %q with at least two sub-agents", hunt)
 	}
 	for _, call := range calls[hunter+1:] {
-		if taskStage(call.Context, "vuln-scanner:verify") && call.Batch >= 1 && call.Failed == 0 {
+		if taskStage(call.Context, verify) && call.Batch >= 1 && call.Failed == 0 {
 			return nil
 		}
 	}
-	return errors.New(`missing completed independent verifier task context "vuln-scanner:verify" after the hunter batch`)
+	return fmt.Errorf("missing completed independent verifier task context %q after the hunter batch", verify)
 }
 
 func taskStage(context, stage string) bool {
@@ -268,7 +276,11 @@ func taskStage(context, stage string) bool {
 func validateDurableScannerReceipt(ctx Context, scanner, rel, repo, headSHA string) (durableScannerReceipt, error) {
 	var receipt durableScannerReceipt
 	rel = strings.TrimSpace(filepath.ToSlash(rel))
-	prefix := "output/vuln-scanner/evidence/" + ctx.RunID + "/"
+	skill, err := runSkill(ctx)
+	if err != nil {
+		return receipt, err
+	}
+	prefix := "output/" + skill + "/evidence/" + ctx.RunID + "/"
 	if rel == "" || path.Clean(rel) != rel || !strings.HasPrefix(rel, prefix) {
 		return receipt, fmt.Errorf("scanner %s evidence_path %q must be under %s", scanner, rel, prefix)
 	}

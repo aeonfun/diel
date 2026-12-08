@@ -20,6 +20,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/gitpub"
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/aeon-next/internal/postrun"
 	"github.com/aeonfun/aeon-next/internal/sandbox"
 	"github.com/aeonfun/aeon-next/internal/skill"
 )
@@ -338,9 +339,11 @@ func shadowTestConfig(t *testing.T, checks ...string) *config.File {
 		"capabilities = [\"repository_read\", \"repository_write\", \"sends_notifications\"]\n" +
 		"secrets = [\"GH_TOKEN?\", \"GITLAB_TOKEN?\", \"OPENROUTER_API_KEY?\"]\n" +
 		"tools = [\"bash\", \"read\", \"write\"]\n"
-	if len(checks) > 0 {
-		manifest += "post_run_checks = [\"" + strings.Join(checks, "\", \"") + "\"]\n"
+	// A skill opts into shadow mode by declaring the vulnerability state check.
+	if !slices.Contains(checks, postrun.VulnerabilityStateV1) {
+		checks = append([]string{postrun.VulnerabilityStateV1}, checks...)
 	}
+	manifest += "post_run_checks = [\"" + strings.Join(checks, "\", \"") + "\"]\n"
 	mustWrite(t, filepath.Join(root, "skills", "vuln-scanner", "skill.toml"), manifest)
 	mustWrite(t, filepath.Join(root, "skills", "vuln-scanner", "SKILL.md"), "# vuln-scanner\n")
 	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
@@ -351,6 +354,10 @@ func shadowTestConfig(t *testing.T, checks ...string) *config.File {
 		"repo":   {Capabilities: []string{"repository_read", "repository_write"}},
 		"notify": {Capabilities: []string{"sends_notifications"}},
 	}
+	// The state check needs its persistence paths in scope, as the pack grants them.
+	cfg.Skills = map[string]config.SkillConfig{"vuln-scanner": {Permissions: config.SkillPermissions{
+		Write: []string{"memory/vuln-scanned.json", "memory/coverage", "memory/findings-ledger.json", "memory/pending-disclosures"},
+	}}}
 	t.Setenv("GH_TOKEN", "github-shadow-secret")
 	t.Setenv("GITLAB_TOKEN", "gitlab-shadow-secret")
 	t.Setenv("OPENROUTER_API_KEY", "model-shadow-secret")
@@ -2625,7 +2632,7 @@ func TestShadowRunStartsNoChildRun(t *testing.T) {
 func TestShadowRunRevertsWritesOutsideOutputDir(t *testing.T) {
 	cfg := shadowTestConfig(t)
 	cfg.Skills = map[string]config.SkillConfig{"vuln-scanner": {Permissions: config.SkillPermissions{
-		Write: []string{"memory/pending-disclosures", "memory/vuln-scanned.json"},
+		Write: []string{"memory/pending-disclosures", "memory/vuln-scanned.json", "memory/coverage", "memory/findings-ledger.json"},
 	}}}
 	fake := &fakeOMP{text: "SHADOW_OK", inspect: func(req omp.Request) error {
 		mustWrite(t, filepath.Join(req.Workspace, "memory", "pending-disclosures", "armed.md"), "---\nstatus: pending-operator-send\n---\n")
@@ -2639,8 +2646,13 @@ func TestShadowRunRevertsWritesOutsideOutputDir(t *testing.T) {
 		OMP: fake, Git: &countingGit{}, Notify: &countingNotify{},
 		Now: func() time.Time { return time.Date(2026, 10, 14, 2, 0, 0, 0, time.UTC) },
 	})
-	if err != nil {
+	// The vulnerability-state check the skill declares to opt into shadow mode
+	// also rejects the stray write; either way the runner reverts it.
+	if err != nil && !strings.Contains(err.Error(), "shadow run wrote") {
 		t.Fatal(err)
+	}
+	if rec == nil {
+		t.Fatal("no record")
 	}
 	for _, rel := range []string{"memory/pending-disclosures/armed.md", "memory/vuln-scanned.json"} {
 		if _, err := os.Stat(filepath.Join(cfg.WorkspaceDir, rel)); !os.IsNotExist(err) {
