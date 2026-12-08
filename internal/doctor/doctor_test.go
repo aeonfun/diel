@@ -671,6 +671,22 @@ func TestScopeRefFindings(t *testing.T) {
 		}
 	})
 
+	t.Run("reads, negated writes and other workspaces' files do not warn", func(t *testing.T) {
+		for _, body := range []string{
+			"1. If `$VAR` names an item, read its row in `memory/improve/backlog.md` and its evidence runs, then go to step 4.\n",
+			"3. Otherwise take the top open Improve item in `memory/improve/backlog.md`. If none, write `EVOLVE_OK` and stop.\n",
+			"- Do not write `memory/me.md` or any separate profile file.\n",
+			"Do not edit `aeon.toml`. There is no `memory/me.md`; do not create one.\n",
+			"`next` skips a confirmed row in `memory/submission-queue.json`. Nothing writes `memory/submission-queue.json` yet: an instance that tracks submissions keeps it by hand.\n",
+			"- Read the rows in `$SUBWS/memory/findings-ledger.json` (the nested run wrote them in its own sub-workspace).\n",
+			"`memory/web-pentest-targets.json` is an array the OPERATOR maintains by hand; this skill never writes it. Add hosts there.\n",
+		} {
+			if f := scopeRefFindings(&config.File{}, sk(body)); has(f, "warn", wantMsg) {
+				t.Errorf("a read-only reference warned:\n%s\n%s", body, msgs(f))
+			}
+		}
+	})
+
 	t.Run("workspace scope covers everything", func(t *testing.T) {
 		wide := []*skill.Skill{{Name: "reporter", Enabled: true, WriteScope: "workspace", Body: "writes memory/pvr-log.json"}}
 		if f := scopeRefFindings(&config.File{}, wide); has(f, "warn", wantMsg) {
