@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -97,6 +98,7 @@ func (m model) initConsole(skill string) model {
 	m.consoleStart = nowFunc()
 	m.consoleRunID = ""
 	m.consoleLive = false
+	m.consoleFailed, m.consoleFailedAt = "", time.Time{}
 	return m
 }
 
@@ -184,7 +186,7 @@ func runStatusLabel(r *ledger.Record) string {
 // time, frozen at its end once it settles; before the record lands it counts
 // from the launch.
 func (m model) consoleElapsed(r *ledger.Record) time.Duration {
-	start, end := m.consoleStart, time.Time{}
+	start, end := m.consoleStart, m.consoleFailedAt
 	if r != nil {
 		if c := runCreated(r); !c.IsZero() {
 			start = c
@@ -220,9 +222,21 @@ func (m model) consoleOutputText(r *ledger.Record) string {
 			}
 		}
 	}
+	// A settled run that stopped with an error shows that error, as the trace
+	// view does, in place of "(no output yet)".
+	if !runInFlight(r) && strings.TrimSpace(r.Error) != "" {
+		noOutput = errStyle.Render(runStatusLabel(r)+": "+r.Error) + "\n" +
+			dimStyle.Render("(no output from this run; /trace "+shortRunID(r.ID)+" shows why it stopped)")
+	}
 	path := m.skillOutputPath(m.consoleSkill)
 	fi, err := os.Stat(path)
 	if err != nil {
+		return noOutput
+	}
+	// A latest.md the engine marked stale holds an earlier run's result: the
+	// failed run rewrote it (so its mtime falls inside this run) but it is
+	// never this run's output.
+	if isStaleOutput(path) {
 		return noOutput
 	}
 	if start := runCreated(r); !start.IsZero() && fi.ModTime().Before(start.Add(-consoleSkew)) {
@@ -246,6 +260,8 @@ func (m model) consoleContent() string {
 	if r != nil {
 		glyph, st = runGlyphStyle(r)
 		status = runStatusLabel(r)
+	} else if m.consoleFailed != "" {
+		glyph, st, status = iconErr, errStyle, "did not start"
 	}
 	elapsed := int(m.consoleElapsed(r).Seconds())
 	header := st.Render(glyph+" "+m.consoleSkill) + "  " + inkStyle.Render(status) + dimStyle.Render(fmt.Sprintf("  %ds", elapsed))
@@ -254,10 +270,14 @@ func (m model) consoleContent() string {
 	}
 	var b strings.Builder
 	b.WriteString(header)
-	if m.statusVisible() && !m.statusAt.Before(m.consoleStart) {
+	if m.statusVisible() && !m.statusAt.Before(m.consoleStart) && m.status != m.consoleFailed {
 		b.WriteString("\n" + dimStyle.Render(m.status))
 	}
 	b.WriteString("\n\n")
+	if r == nil && m.consoleFailed != "" {
+		b.WriteString(errStyle.Render(m.consoleFailed))
+		return b.String()
+	}
 	b.WriteString(m.consoleOutputText(r))
 	return b.String()
 }
@@ -321,4 +341,21 @@ func (m model) consoleRunLive() bool {
 		return runInFlight(r)
 	}
 	return m.consoleLive && m.inflight > 0
+}
+
+// staleOutputSentinel heads an output/<skill>/latest.md the engine marked stale
+// after a run that did not finish (runner.staleBannerSentinel).
+const staleOutputSentinel = "<!-- aeon-stale -->"
+
+// isStaleOutput reports whether the output file at path starts with the
+// engine's stale marker.
+func isStaleOutput(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head := make([]byte, len(staleOutputSentinel))
+	n, _ := io.ReadFull(f, head)
+	return string(head[:n]) == staleOutputSentinel
 }

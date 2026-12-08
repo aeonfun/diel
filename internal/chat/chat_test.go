@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/aeonfun/aeon-next/internal/config"
@@ -242,4 +243,36 @@ func contains(ss []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// TestSendHoldsAeonEditForConfirm: with HoldAeon set, a valid aeon.toml edit
+// is not kept at once. The file goes back to its pre-turn bytes, the edit comes
+// back as Pending, and Apply writes it; a stale Apply is refused.
+func TestSendHoldsAeonEditForConfirm(t *testing.T) {
+	cfg := newWorkspace(t)
+	path := filepath.Join(cfg.WorkspaceDir, "aeon.toml")
+	pre, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit := "version = 1\n[skills.digest]\nvar = \"http caching\"\n"
+	sess := New(cfg, fakeStreamer{writeRel: "aeon.toml", writeContent: edit, text: "set digest var"}, fakePub{})
+	sess.HoldAeon = true
+	tr := sess.Send(context.Background(), "set digest var", nil)
+	if tr.Err != nil || tr.Pending == nil || tr.Committed != "" || contains(tr.Changed, "aeon.toml") {
+		t.Fatalf("held turn = %+v", tr)
+	}
+	if got, _ := os.ReadFile(path); string(got) != string(pre) {
+		t.Fatalf("aeon.toml before confirm = %q, want the pre-turn file", got)
+	}
+	if _, err := sess.Apply(tr.Pending); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != edit {
+		t.Fatalf("aeon.toml after apply = %q", got)
+	}
+	// The file no longer matches the pending edit's Before: a second apply is stale.
+	if _, err := sess.Apply(tr.Pending); err == nil || !strings.Contains(err.Error(), "changed since the turn") {
+		t.Fatalf("stale apply err = %v", err)
+	}
 }

@@ -85,7 +85,7 @@ func (m model) execOps(name string, fields []string, line string) (tea.Model, te
 			}
 			m.refreshChatVP()
 			if sub == "drop" {
-				return m.askConfirm("intent-drop", id, "Drop intention "+opsShortID(id)+"? It is kept as evidence but leaves the open set.")
+				return m.askConfirm("intent-drop", id, "Drop intention "+id+"? It is kept as evidence but leaves the open set.")
 			}
 			status := heartbeat.Tending
 			if sub == "done" {
@@ -94,7 +94,7 @@ func (m model) execOps(name string, fields []string, line string) (tea.Model, te
 			m.inflight++
 			return m, tea.Batch(intentionStatusCmd(m.cfg, id, status), m.spinner.Tick)
 		default:
-			m.logErr("usage: /intentions [all|add <note>|tend|done|drop <id>]")
+			m.logErr("usage: /intentions [all|add <note>|tend <id>|done <id>|drop <id>]")
 		}
 	case "/intend":
 		return m.opsAddIntention(rawAfter(line, 1))
@@ -374,7 +374,7 @@ func resolveIntentionID(open []heartbeat.Intention, ref string) (string, error) 
 	}
 	names := make([]string, 0, len(hits))
 	for _, in := range hits {
-		names = append(names, opsShortID(in.ID)+" "+truncate(in.Note, 24))
+		names = append(names, in.ID+" "+truncate(in.Note, 24))
 	}
 	return "", fmt.Errorf("ambiguous intention id %s (matches %s)", ref, strings.Join(names, ", "))
 }
@@ -409,7 +409,7 @@ func addIntentionCmd(cfg *config.File, note string) tea.Cmd {
 		if err != nil {
 			return actionMsg{status: "intentions: " + err.Error(), isErr: true}
 		}
-		return actionMsg{status: fmt.Sprintf("added intention %s (%s)", opsShortID(in.ID), in.Status)}
+		return actionMsg{status: fmt.Sprintf("added intention %s (%s)", in.ID, in.Status)}
 	})
 }
 
@@ -421,7 +421,7 @@ func intentionStatusCmd(cfg *config.File, id string, status heartbeat.Status) te
 		if err != nil {
 			return actionMsg{status: "intentions: " + err.Error(), isErr: true}
 		}
-		return actionMsg{status: fmt.Sprintf("intention %s is now %s", opsShortID(in.ID), in.Status)}
+		return actionMsg{status: fmt.Sprintf("intention %s is now %s", in.ID, in.Status)}
 	})
 }
 
@@ -444,7 +444,7 @@ func loadIntentionsAll(cfg *config.File) string {
 	}
 	for _, in := range ins {
 		b.WriteByte('\n')
-		line := fmt.Sprintf("%-8s %s  [%s]", string(in.Status), truncate(in.Note, 56), opsShortID(in.ID))
+		line := fmt.Sprintf("%-8s %s  [%s]", string(in.Status), truncate(in.Note, 56), in.ID)
 		if in.Status == heartbeat.Done || in.Status == heartbeat.Dropped {
 			b.WriteString(dimStyle.Render(line))
 		} else {
@@ -549,6 +549,9 @@ func wakeNowCmd(cfg *config.File) tea.Cmd {
 	return lockedCfg(cfg, func() tea.Msg {
 		if err := heartbeat.WakeNow(cfg.WorkspaceDir); err != nil {
 			return actionMsg{status: "wake: " + err.Error(), isErr: true}
+		}
+		if off := cfg.HeartbeatOff(); off != "" {
+			return actionMsg{status: "wake cleared, but no tick runs: " + off}
 		}
 		return actionMsg{status: "wake cleared; the next heartbeat tick runs (/tick, or the daemon's next run-due)"}
 	})
@@ -748,9 +751,10 @@ func (m model) opsSuggestions(v string) ([]suggestion, bool) {
 			arg := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(v, prefix)))
 			var out []suggestion
 			for _, in := range m.snap.intentions {
-				// The same handle, and the same prefix rule, resolveIntentionID uses.
-				id := opsShortID(in.ID)
-				if arg == "" || strings.HasPrefix(strings.ToLower(id), arg) {
+				// The full id the CLI takes, matched by the same prefix rule
+				// resolveIntentionID uses (with or without the "int-" head).
+				id := in.ID
+				if arg == "" || strings.HasPrefix(strings.ToLower(id), arg) || strings.HasPrefix(strings.ToLower(opsShortID(id)), arg) {
 					out = append(out, suggestion{insert: prefix + id, label: id + "  " + truncate(in.Note, 40), desc: "intention"})
 				}
 			}

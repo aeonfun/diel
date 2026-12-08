@@ -201,7 +201,7 @@ func (m model) execRunsSlash(name string, fields []string, line string) (tea.Mod
 	switch name {
 	case "/run":
 		if len(fields) < 2 {
-			m.logErr("usage: /run <skill> [--no-git] [--no-score] [--no-notify] [--timeout D] [--] [var]")
+			m.logErr("usage: /run <skill> [--model provider/model] [--no-git] [--no-score] [--no-notify] [--timeout D] [--] [var]")
 			return done()
 		}
 		if !m.hasSkill(fields[1]) {

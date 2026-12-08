@@ -195,16 +195,18 @@ func loadIntentions(cfg *config.File) string {
 	}
 	for _, in := range ins {
 		b.WriteByte('\n')
-		line := fmt.Sprintf("%-8s %s  [%s]", string(in.Status), truncate(in.Note, 56), opsShortID(in.ID))
+		line := fmt.Sprintf("%-8s %s  [%s]", string(in.Status), truncate(in.Note, 56), in.ID)
 		b.WriteString(inkStyle.Render(line))
 	}
 	return b.String()
 }
 
-// opsShortID returns the handle the TUI shows for an intention: the id without
-// its fixed "int-" head, i.e. "<timestamp>-<hash>". The hash alone is not
-// unique (it is derived from the note text, so two identical notes share it);
-// the timestamp keeps the handle as unique as the id itself.
+// opsShortID is an intention id without its fixed "int-" head, i.e.
+// "<timestamp>-<hash>". The TUI shows and suggests the full id (the CLI's
+// aeon intentions done|tend|drop needs it), but still accepts this shorter
+// form, or any prefix of it, when one is typed. The hash alone is not unique
+// (it is derived from the note text, so two identical notes share it); the
+// timestamp keeps the handle as unique as the id itself.
 func opsShortID(id string) string {
 	return strings.TrimPrefix(id, intentionPrefix)
 }

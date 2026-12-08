@@ -225,7 +225,7 @@ func TestOpsIntentionSuggestions(t *testing.T) {
 	m.snap.intentions = []heartbeat.Intention{in}
 	m.chatInput.SetValue("/intentions done ")
 	sugs := m.chatSuggestions()
-	if len(sugs) != 1 || sugs[0].insert != "/intentions done "+opsShortID(in.ID) {
+	if len(sugs) != 1 || sugs[0].insert != "/intentions done "+in.ID {
 		t.Fatalf("id suggestions = %+v", sugs)
 	}
 	m.chatInput.SetValue("/compute ")

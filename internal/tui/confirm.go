@@ -31,6 +31,11 @@ func (m model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "y", "enter":
 		return m.runConfirmed()
 	case "n", "esc":
+		if m.confirmKind == "chat-apply" {
+			m.chatPending = nil
+			m.chatLog = append(m.chatLog, dimStyle.Render("settings: aeon.toml change discarded; the file is unchanged"))
+			m.refreshChatVP()
+		}
 		m.confirmActive = false
 		m.confirmKind = ""
 		m.confirmArg = ""
@@ -53,6 +58,15 @@ func (m model) runConfirmed() (tea.Model, tea.Cmd) {
 	m.confirmArg = ""
 	m.confirmPrompt = ""
 	switch kind {
+	case "chat-apply":
+		p := m.chatPending
+		m.chatPending = nil
+		if p == nil || m.chatSession == nil {
+			return m, nil
+		}
+		m.inflight++
+		m.status = ""
+		return m, tea.Batch(chatApplyCmd(m.cfg, m.chatSession, p), m.spinner.Tick)
 	case "run":
 		// The operator confirmed a critical skill: relaunch the stashed request
 		// (which carries any operator var) through the shared start-or-queue path

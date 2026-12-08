@@ -308,6 +308,12 @@ func (m model) askResume(args []string) (tea.Model, tea.Cmd) {
 		m.logErr(err.Error())
 		return m.opsPrinted()
 	}
+	// Refuse a run that cannot resume before the confirm, as the CLI does; the
+	// runner would refuse it anyway, but only after the console had opened.
+	if err := runner.Resumable(r); err != nil {
+		m.logErr("resume: " + err.Error())
+		return m.opsPrinted()
+	}
 	// --force is resume's own flag; take it out before the run flags parse.
 	force := false
 	var rest []string
