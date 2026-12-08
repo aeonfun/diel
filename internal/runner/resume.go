@@ -60,7 +60,11 @@ func Resume(ctx context.Context, cfg *config.File, runID string, force bool, opt
 	}
 	failedCompleted := prior.Status == ledger.StatusCompleted && prior.SkillSuccess != nil && !*prior.SkillSuccess
 	if prior.Status != ledger.StatusPartial && !failedCompleted {
-		return nil, fmt.Errorf("run %s is %s; only a partial or failed completed run can resume", runID, prior.Status)
+		state := string(prior.Status)
+		if prior.Status == ledger.StatusCompleted {
+			state = "completed with no failure reported"
+		}
+		return nil, fmt.Errorf("run %s is %s, so there is nothing to resume: resume continues a partial run, or a completed run whose skill reported a failure", runID, state)
 	}
 	if !force {
 		by, err := resumedBy(store, runID)

@@ -37,3 +37,21 @@ func TestRunAcceptsTimeoutBeforeConfigLoad(t *testing.T) {
 		t.Fatalf("--timeout 10h must not be rejected: %q", stderr)
 	}
 }
+
+// A stray positional is an unexpected argument, not an "unknown flag";
+// update --pr --here conflict instead of the last one winning.
+func TestStrayArgAndUpdateModeConflict(t *testing.T) {
+	for _, c := range []struct {
+		run  func() int
+		want string
+	}{
+		{func() int { return cmdRun([]string{"heartbeat", "extra"}) }, "unexpected argument extra"},
+		{func() int { return cmdResume([]string{"run_x", "extra"}) }, "unexpected argument extra"},
+		{func() int { return cmdUpdate([]string{"--pr", "--here"}) }, "--pr and --here conflict"},
+	} {
+		code, stderr := captureStderr(t, c.run)
+		if code != 2 || !strings.Contains(stderr, c.want) || strings.Contains(stderr, "unknown flag") {
+			t.Fatalf("exit %d, stderr %q, want %q", code, stderr, c.want)
+		}
+	}
+}

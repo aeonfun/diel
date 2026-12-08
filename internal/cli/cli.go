@@ -965,6 +965,10 @@ func cmdRun(args []string) int {
 			}
 			opts.Timeout = d
 		default:
+			if !strings.HasPrefix(args[i], "-") {
+				fmt.Fprintf(os.Stderr, "unexpected argument %s\n", args[i])
+				return 2
+			}
 			fmt.Fprintf(os.Stderr, "unknown flag %s\n", args[i])
 			return 2
 		}
@@ -1941,6 +1945,10 @@ func cmdResume(args []string) int {
 			}
 			opts.Timeout = d
 		default:
+			if !strings.HasPrefix(args[i], "-") {
+				fmt.Fprintf(os.Stderr, "unexpected argument %s\n", args[i])
+				return 2
+			}
 			fmt.Fprintf(os.Stderr, "unknown flag %s\n", args[i])
 			return 2
 		}

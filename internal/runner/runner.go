@@ -4657,7 +4657,7 @@ func React(cfg *config.File, runID, rank, pick, operator string, now time.Time, 
 	} else if pick != "" && rec.Choice != "" {
 		return rec, fmt.Errorf("run %s is already chosen (%s); a choose-best takes one pick", runID, rec.Choice)
 	} else if pick != "" {
-		return rec, fmt.Errorf("run %s is not a choose-best; --pick does not apply", runID)
+		return rec, fmt.Errorf("run %s is not a choose-best run, so it takes no pick (a, b or neither)", runID)
 	}
 	// Validate the final rank in every path: a choose-best pick may have supplied
 	// an explicit rank, which must still be a real verdict, not just any string.

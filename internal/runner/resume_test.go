@@ -458,3 +458,24 @@ func TestResumeNotesChangedSkill(t *testing.T) {
 		t.Fatalf("a changed skill was not noted: %q", changed.last.Prompt)
 	}
 }
+
+// A completed run with no reported failure has nothing to resume; the
+// refusal says so and which runs can resume.
+func TestResumeRefusesCompletedRunPlainly(t *testing.T) {
+	t.Parallel()
+	cfg, priorID := resumeFixture(t, ledger.Record{}, "output/heartbeat/progress.json")
+	store := ledger.New(cfg.WorkspaceDir)
+	rec, err := store.Load(priorID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec.Status = ledger.StatusCompleted
+	rec.SkillSuccess = ledger.Bool(true)
+	if err := store.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Resume(context.Background(), cfg, priorID, false, quiet, resumeDeps(&fakeOMP{text: "must not run"}))
+	if err == nil || !strings.Contains(err.Error(), "completed with no failure reported, so there is nothing to resume") {
+		t.Fatalf("resume of a completed run = %v", err)
+	}
+}

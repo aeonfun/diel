@@ -1690,8 +1690,12 @@ func TestReactRecordsRewardSignal(t *testing.T) {
 		t.Fatalf("scorer accessors: rank=%q by=%q", reactionRankOf(got), reactionByOf(got))
 	}
 	// --pick on a run that is not a choose-best is rejected.
-	if _, err := React(cfg, rec.ID, "up", "a", "", now(), noopGit{}, true); err == nil {
-		t.Fatal("pick on a non-choose-best run should error")
+	if _, err := React(cfg, rec.ID, "up", "a", "", now(), noopGit{}, true); err == nil || strings.Contains(err.Error(), "--pick") || !strings.Contains(err.Error(), "not a choose-best run") {
+		t.Fatalf("pick on a non-choose-best run: %v", err)
+	}
+	// aeon choose shares the path: its error must not name react's flag.
+	if _, err := Choose(cfg, rec.ID, "a", noopGit{}, true); err == nil || strings.Contains(err.Error(), "--pick") {
+		t.Fatalf("choose on a non-choose-best run: %v", err)
 	}
 	// An invalid rank is rejected.
 	if _, err := React(cfg, rec.ID, "meh", "", "", now(), noopGit{}, true); err == nil {
