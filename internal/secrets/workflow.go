@@ -441,42 +441,62 @@ func WorkflowCrons(cfg *config.File) ([]string, error) {
 // mode is cfg's, and the managed schedule ticks for cfg's enabled skills
 // (WorkflowCrons). It never touches the engine pin (see setup.SyncEnginePin).
 func Sync(raw []byte, cfg *config.File, items []Item) (out []byte, names []string, changed bool, err error) {
+	out, names, ch, err := SyncParts(raw, cfg, items)
+	return out, names, ch.Any(), err
+}
+
+// SyncChanges says which managed parts of the workflow a sync changed: the
+// Run skill step's skill-secrets block, the outbound mode, the schedule.
+type SyncChanges struct {
+	Secrets, Mode, Schedule bool
+}
+
+// Any reports whether any part changed.
+func (c SyncChanges) Any() bool { return c.Secrets || c.Mode || c.Schedule }
+
+// SyncParts is Sync, saying which parts changed.
+func SyncParts(raw []byte, cfg *config.File, items []Item) (out []byte, names []string, ch SyncChanges, err error) {
 	names = BlockNames(items, ParseWorkflow(raw))
-	out, changed, err = SyncWorkflow(raw, names)
+	out, ch.Secrets, err = SyncWorkflow(raw, names)
 	if err != nil {
-		return raw, names, false, err
+		return raw, names, SyncChanges{}, err
 	}
-	out, modeChanged, err := SyncMode(out, cfg.Outbound())
+	out, ch.Mode, err = SyncMode(out, cfg.Outbound())
 	if err != nil {
-		return raw, names, false, err
+		return raw, names, SyncChanges{}, err
 	}
-	schedChanged := false
 	if strings.Contains(string(out), ScheduleBegin) {
 		crons, err := WorkflowCrons(cfg)
 		if err != nil {
-			return raw, names, false, err
+			return raw, names, SyncChanges{}, err
 		}
-		if out, schedChanged, err = SyncSchedule(out, crons); err != nil {
-			return raw, names, false, err
+		if out, ch.Schedule, err = SyncSchedule(out, crons); err != nil {
+			return raw, names, SyncChanges{}, err
 		}
 	}
-	return out, names, changed || modeChanged || schedChanged, nil
+	return out, names, ch, nil
 }
 
 // SyncFile applies Sync to the workspace's workflow file and writes it when
 // it changed. A missing workflow changes nothing.
 func SyncFile(cfg *config.File, items []Item) (names []string, changed bool, err error) {
+	names, ch, err := SyncFileParts(cfg, items)
+	return names, ch.Any(), err
+}
+
+// SyncFileParts is SyncFile, saying which parts changed.
+func SyncFileParts(cfg *config.File, items []Item) (names []string, ch SyncChanges, err error) {
 	path := WorkflowPath(cfg.WorkspaceDir)
 	raw, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return nil, false, nil
+		return nil, SyncChanges{}, nil
 	}
 	if err != nil {
-		return nil, false, err
+		return nil, SyncChanges{}, err
 	}
-	next, names, changed, err := Sync(raw, cfg, items)
-	if err != nil || !changed {
-		return names, false, err
+	next, names, ch, err := SyncParts(raw, cfg, items)
+	if err != nil || !ch.Any() {
+		return names, SyncChanges{}, err
 	}
-	return names, true, os.WriteFile(path, next, 0o644)
+	return names, ch, os.WriteFile(path, next, 0o644)
 }

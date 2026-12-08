@@ -351,6 +351,15 @@ func TestProviderAndCircuitWrites(t *testing.T) {
 func TestResumeAsksAndQueues(t *testing.T) {
 	m := feedbackModel(t)
 	m.runCancel = func() {}
+	// A settled run that cannot resume is refused at once, before any confirm.
+	if got, _ := opsSlash(m, "/resume "+shortRunID(plainRunID)); got.confirmActive || !strings.Contains(got.status, "only a partial or failed completed run can resume") {
+		t.Fatalf("/resume of an acknowledged run: active=%v status=%q", got.confirmActive, got.status)
+	}
+	for _, r := range m.snap.runs {
+		if r.ID == plainRunID {
+			r.Status = ledger.StatusPartial
+		}
+	}
 	got, _ := opsSlash(m, "/resume "+shortRunID(plainRunID)+" --force --no-git")
 	if !got.confirmActive || got.confirmKind != "run" || !strings.Contains(got.confirmPrompt, "Resume heartbeat run "+shortRunID(plainRunID)) {
 		t.Fatalf("/resume should ask first, got active=%v prompt=%q", got.confirmActive, got.confirmPrompt)

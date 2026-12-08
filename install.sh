@@ -4,9 +4,14 @@
 #   curl -fsSL https://raw.githubusercontent.com/aeonfun/aeon-next/main/install.sh | sh
 #   sh install.sh v0.7.1            # a pinned version (recommended for CI)
 #
+# While aeonfun/aeon-next is private (for now) the raw URL returns 404; with
+# a gh login that can read the repo:
+#
+#   gh api repos/aeonfun/aeon-next/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh
+#
 # Downloads aeon_<version>_<os>_<arch>.tar.gz and checksums.txt from the
 # release, verifies the SHA-256, and installs to ~/.local/bin. Never uses sudo.
-# A private fork's release is downloaded with a logged-in `gh`.
+# A private repo's release is downloaded with a logged-in `gh`.
 #
 # It changes nothing else without asking: on a terminal it asks before adding
 # the install directory to your shell profile and before installing pass; with
