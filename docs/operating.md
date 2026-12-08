@@ -32,9 +32,10 @@ piped (stdout not a terminal) or with `--json` it prints the run's JSON
 record. `run-due` and `run-event` take the same `--no-git`; `run-event` also
 takes `--no-score` and `--no-notify`.
 
-- A `<run-id>` is the full id `status` prints, or any prefix of it that only
-  one run starts with (status, logs, trace, resume, choose, react, approve,
-  langfuse send).
+- A `<run-id>` is the full id `status` prints, its hash tail (the short id
+  the TUI shows, such as `f9bd7b`), or any prefix of either that only one run
+  starts with (status, logs, trace, resume, choose, react, approve, langfuse
+  send).
 - `reconcile` is what `run-due` does at the start of every tick. A run stuck
   before the engine started past `stuck_after_minutes` is marked `lost` and
   re-dispatched under the same idempotency key (at most 3 times); one stuck

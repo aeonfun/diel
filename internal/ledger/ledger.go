@@ -639,7 +639,8 @@ func (s *Store) Load(id string) (*Record, error) {
 }
 
 // Resolve finds the run an operator named on the command line: the exact id
-// first, else the one run whose id starts with what was typed, so a copied
+// first, else the one run whose hash tail is what was typed (the short id the
+// TUI shows), else the one run whose id or tail starts with it, so a copied
 // short form still works. An ambiguous prefix and an unknown id are errors
 // that say what to do next. Engine callers keep Load, which never guesses.
 func (s *Store) Resolve(id string) (*Record, error) {
@@ -651,16 +652,29 @@ func (s *Store) Resolve(id string) (*Record, error) {
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	var matches []string
+	// The TUI shows a run by its hash tail (f9bd7b): a whole tail wins, else a
+	// prefix of the full id or of the tail.
+	var exact, matches []string
 	for _, e := range ents {
 		name := e.Name()
 		// A dot name is a WriteFileAtomic temp file, never a run.
 		if e.IsDir() || strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".json") {
 			continue
 		}
-		if run := strings.TrimSuffix(name, ".json"); strings.HasPrefix(run, id) {
+		run := strings.TrimSuffix(name, ".json")
+		tail := run
+		if i := strings.LastIndex(run, "_"); i >= 0 {
+			tail = run[i+1:]
+		}
+		switch {
+		case tail == id:
+			exact = append(exact, run)
+		case strings.HasPrefix(run, id) || strings.HasPrefix(tail, id):
 			matches = append(matches, run)
 		}
+	}
+	if len(exact) > 0 {
+		matches = exact
 	}
 	switch len(matches) {
 	case 0:
@@ -907,10 +921,34 @@ func NotStarted(rec *Record) bool {
 		rec.ActualModel == "" && len(rec.AttemptLog) == 0
 }
 
-// DisplayStatus is rec's status for a person to read: StatusSkipped for a run
-// that never started, else the stored status. The stored status stays
-// completed, which the cron reducer and health ranking read.
+// StatusInterrupted is the status shown, never stored, for a settled run the
+// operator or host stopped mid-flight (Interrupted).
+const StatusInterrupted = "interrupted"
+
+// Interrupted reports a settled run that was stopped mid-flight: the runner
+// settles it with skill_success false and an "interrupted" error (a cancelled
+// context), which reads as a plain failure under the raw status.
+func Interrupted(rec *Record) bool {
+	if rec == nil || (rec.SkillSuccess != nil && *rec.SkillSuccess) {
+		return false
+	}
+	switch rec.Status {
+	case StatusCompleted, StatusLost, StatusPartial:
+	default:
+		return false
+	}
+	e := strings.ToLower(rec.Error)
+	return strings.Contains(e, "interrupt") || strings.Contains(e, "cancel")
+}
+
+// DisplayStatus is rec's status for a person to read: StatusInterrupted for a
+// run that was stopped, StatusSkipped for one that never started, else the
+// stored status. The stored status stays completed, which the cron reducer
+// and health ranking read. The CLI and the TUI show the same word.
 func DisplayStatus(rec *Record) string {
+	if Interrupted(rec) {
+		return StatusInterrupted
+	}
 	if NotStarted(rec) {
 		return StatusSkipped
 	}

@@ -30,3 +30,19 @@ func TestNotStartedShowsAsSkipped(t *testing.T) {
 		t.Fatal("a clean run without a reason is not a skip")
 	}
 }
+
+// A run stopped mid-flight shows as interrupted, as the TUI labels it; a run
+// still in flight or one that succeeded does not.
+func TestInterruptedShowsAsInterrupted(t *testing.T) {
+	dead := time.Now()
+	stopped := &Record{Status: StatusCompleted, SkillSuccess: Bool(false), Error: "interrupted: context canceled", Deadline: &dead}
+	if DisplayStatus(stopped) != StatusInterrupted {
+		t.Fatalf("stopped run shows %q", DisplayStatus(stopped))
+	}
+	if r := (&Record{Status: StatusRunning, Error: "cancel"}); DisplayStatus(r) != StatusRunning {
+		t.Fatalf("in-flight run shows %q", DisplayStatus(r))
+	}
+	if r := (&Record{Status: StatusCompleted, SkillSuccess: Bool(true), Error: "cancelled one step", Deadline: &dead}); DisplayStatus(r) != StatusCompleted {
+		t.Fatalf("successful run shows %q", DisplayStatus(r))
+	}
+}
