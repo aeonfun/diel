@@ -7,6 +7,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/update"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/aeonfun/aeon-next/internal/channels"
+	"github.com/aeonfun/aeon-next/internal/chat"
 	"github.com/aeonfun/aeon-next/internal/computeruse"
 	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/due"
@@ -515,6 +517,28 @@ func commitDiff(workspace, sha string) []string {
 	if err != nil {
 		return nil
 	}
+	return formatCommitDiff(string(out))
+}
+
+// pendingDiff renders a held settings-assistant edit like commitDiff renders a
+// committed one, diffing the two versions of aeon.toml with git diff
+// --no-index in a temp dir.
+func pendingDiff(p *chat.Pending) []string {
+	dir, err := os.MkdirTemp("", "aeon-chat-diff-")
+	if err != nil {
+		return nil
+	}
+	defer os.RemoveAll(dir)
+	a, b := filepath.Join(dir, "a.toml"), filepath.Join(dir, "b.toml")
+	if os.WriteFile(a, p.Before, 0o600) != nil || os.WriteFile(b, p.After, 0o600) != nil {
+		return nil
+	}
+	// --no-index exits 1 when the files differ; the diff is still on stdout.
+	// Plain git, not gitsafe.With: its --attr-source needs a repository, and
+	// the temp dir is in none. No attributes file is read here either.
+	cmd := exec.Command("git", "-c", "core.attributesFile=/dev/null", "diff", "--no-index", "--no-color", "--no-ext-diff", "-U100000", a, b)
+	cmd.Env = gitsafe.Env(os.Environ())
+	out, _ := cmd.Output()
 	return formatCommitDiff(string(out))
 }
 

@@ -266,7 +266,25 @@ func rdTimeStr(t time.Time) string {
 	if t.IsZero() {
 		return "-"
 	}
-	return t.Local().Format("2006-01-02 15:04:05") + " (" + shortAge(t) + ")"
+	return t.Local().Format("2006-01-02 15:04:05") + " (" + rdRelative(t) + ")"
+}
+
+// rdRelative is a run-detail time relative to now: its age for a past time
+// (shortAge), "in 4m" for a future one such as a deadline not yet reached, so
+// a deadline minutes ahead never reads as "now".
+func rdRelative(t time.Time) string {
+	d := time.Until(t)
+	if d < time.Minute {
+		return shortAge(t)
+	}
+	switch {
+	case d < time.Hour:
+		return fmt.Sprintf("in %dm", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("in %dh", int(d.Hours()))
+	default:
+		return fmt.Sprintf("in %dd", int(d.Hours()/24))
+	}
 }
 
 // rdTimePtrStr renders an optional timestamp, showing "-" when unset (nil).

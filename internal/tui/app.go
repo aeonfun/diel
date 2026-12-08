@@ -231,6 +231,10 @@ type model struct {
 	chatStreaming bool
 	chatStart     time.Time // when the current stream began, for the elapsed timer
 	chatCancel    context.CancelFunc
+	// chatPending is an aeon.toml edit the settings assistant made, held until
+	// the operator confirms it (chat-apply); aeon.toml keeps its old bytes
+	// until then.
+	chatPending *chat.Pending
 
 	// chatHistory records every submitted input line (oldest first) for up/down
 	// recall; chatHistIdx indexes it, and == len(chatHistory) means "not navigating

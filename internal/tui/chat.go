@@ -633,6 +633,9 @@ func waitChatCmd(ch chan tea.Msg) tea.Cmd {
 func (m *model) initChat() {
 	if m.chatSession == nil {
 		m.chatSession = chat.New(m.cfg, omp.Exec{}, gitpub.Git{})
+		// Hold each aeon.toml edit for a y/n confirm with its diff, as every
+		// other TUI aeon.toml write asks first.
+		m.chatSession.HoldAeon = true
 	}
 	ti := textinput.New()
 	ti.Placeholder = "tell aeon what settings to change"
@@ -1127,6 +1130,9 @@ func (m model) handleChatDone(msg chatDoneMsg) (tea.Model, tea.Cmd) {
 	if tr.Committed != "" && m.cfg != nil {
 		m.chatLog = append(m.chatLog, commitDiff(m.cfg.WorkspaceDir, tr.Committed)...)
 	}
+	if tr.Pending != nil && m.cfg != nil {
+		m.chatLog = append(m.chatLog, pendingDiff(tr.Pending)...)
+	}
 	m.chatDraft = ""
 	// aeon.toml may have changed; reload so the dashboard reflects new settings.
 	if m.cfg != nil && m.cfg.Path != "" {
@@ -1139,7 +1145,30 @@ func (m model) handleChatDone(msg chatDoneMsg) (tea.Model, tea.Cmd) {
 	if quitNow {
 		return m, tea.Quit
 	}
+	if tr.Pending != nil && m.cfg != nil && m.confirmActive {
+		// Another confirm is open; never swap it out from under the operator.
+		m.logErr("settings: aeon.toml change not applied (another confirm was open); send the request again")
+	} else if tr.Pending != nil && m.cfg != nil {
+		m.chatPending = tr.Pending
+		mm, cmd := m.askConfirm("chat-apply", "", "Apply the settings assistant's aeon.toml change shown in the chat? It is written and committed only on yes.")
+		return mm, tea.Batch(cmd, loadCmd(m.cfg))
+	}
 	return m, loadCmd(m.cfg)
+}
+
+// chatApplyCmd writes and commits a confirmed settings-assistant edit under
+// the run lock, like every other aeon.toml write.
+func chatApplyCmd(cfg *config.File, sess *chat.Session, p *chat.Pending) tea.Cmd {
+	return lockedCfg(cfg, func() tea.Msg {
+		sha, err := sess.Apply(p)
+		if err != nil {
+			return actionMsg{status: err.Error(), isErr: true}
+		}
+		if sha == "" {
+			return actionMsg{status: "settings: aeon.toml updated", reloadCfg: true}
+		}
+		return actionMsg{status: "settings: aeon.toml updated (committed " + sha + ")", reloadCfg: true}
+	})
 }
 
 // chatSummary renders the settings outcome line for a settled turn.
@@ -1163,6 +1192,8 @@ func chatSummary(tr chat.TurnResult) string {
 		return errStyle.Render("turn error: " + tr.Err.Error())
 	case tr.Committed != "":
 		return labelStyle.Render("settings: aeon.toml updated (committed " + tr.Committed + ")")
+	case tr.Pending != nil:
+		return labelStyle.Render("settings: aeon.toml change ready, not applied yet (confirm below)")
 	case len(tr.Changed) > 0:
 		return labelStyle.Render("settings: updated " + strings.Join(tr.Changed, ", "))
 	case len(tr.Reverted) > 0:
