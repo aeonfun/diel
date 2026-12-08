@@ -1588,6 +1588,40 @@ func TestCriticalRequiresConfirm(t *testing.T) {
 	}
 }
 
+// A critical skill never runs unattended, even when the caller set Confirm:
+// nobody is at the keyboard to have confirmed it.
+func TestCriticalNeverRunsUnattended(t *testing.T) {
+	t.Parallel()
+	for name, opts := range map[string]Options{
+		"scheduled": {Scheduled: true},
+		"delegated": {ParentRunID: "run_20260831T075900Z_monolith_aaaaaa"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			writeInstance(t, root)
+			mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nrisk = \"critical\"\nwrite_scope = \"own-memory\"\n")
+			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts.Skill, opts.Confirm, opts.NoGit, opts.NoScore, opts.NoNotify = "heartbeat", true, true, true, true
+			fake := &fakeOMP{text: "no"}
+			rec, _ := Run(context.Background(), cfg, opts, Deps{
+				OMP:    fake,
+				Git:    noopGit{},
+				Notify: skipNotify{},
+				Now:    func() time.Time { return time.Date(2026, 8, 31, 8, 0, 0, 0, time.UTC) },
+			})
+			if fake.calls != 0 {
+				t.Fatalf("an unattended critical run started the model: %+v", rec)
+			}
+			if rec == nil || !strings.Contains(rec.Error, "never runs unattended") {
+				t.Fatalf("record = %+v, want the unattended critical skip reason", rec)
+			}
+		})
+	}
+}
+
 func TestNotifySkippedWithoutGrant(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

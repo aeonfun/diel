@@ -3958,12 +3958,20 @@ func printSkillToggled(w io.Writer, cfg *config.File, name string, on bool) {
 		return
 	}
 	sc := cfg.Skill(name)
-	if sched := strings.TrimSpace(sc.Schedule); sched != "" {
+	sk, err := skill.Load(cfg.WorkspaceDir, name, sc)
+	sched := strings.TrimSpace(sc.Schedule)
+	switch {
+	case err == nil && sk.Risk == "critical":
+		// The runner never starts a critical skill unattended, so never suggest a schedule.
+		fmt.Fprintf(w, "%s is on. It is a critical-risk skill: it runs only by hand with aeon run %s --confirm, never on a schedule, from a delegate or from an event\n", name, name)
+		if sched != "" {
+			fmt.Fprintf(w, "Its schedule %q under [skills.%s] is ignored: every scheduled run is skipped. Remove it from aeon.toml\n", sched, name)
+		}
+	case sched != "":
 		fmt.Fprintf(w, "%s is on: it runs on the schedule %q (%s time) and by hand with aeon run %s\n", name, sched, cfg.Scheduler.Timezone, name)
-	} else {
+	default:
 		fmt.Fprintf(w, "%s is on. It has no schedule, so it runs when you ask: aeon run %s (add schedule = \"0 9 * * *\" under [skills.%s] in aeon.toml to run it daily)\n", name, name, name)
 	}
-	sk, err := skill.Load(cfg.WorkspaceDir, name, sc)
 	if err != nil {
 		return
 	}

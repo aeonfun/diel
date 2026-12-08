@@ -472,6 +472,11 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	if sk.Runtime == "actions" && exec == "local" {
 		return finishSkip(store, rec, now, sk.Name, "runtime: skill is actions-only", false)
 	}
+	if sk.Risk == "critical" && (opts.Scheduled || opts.ParentRunID != "" || rec.TriggerKind == "event") {
+		// No operator is at the keyboard to confirm, so a schedule, a delegate or
+		// an event never starts a critical skill, whatever the caller passed.
+		return finishSkip(store, rec, now, sk.Name, criticalUnattendedSkip, true)
+	}
 	if sk.Risk == "critical" && !opts.Confirm {
 		return finishSkip(store, rec, now, sk.Name, "critical skill requires --confirm", true)
 	}
