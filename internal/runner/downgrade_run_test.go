@@ -100,6 +100,9 @@ func runDowngrade(t *testing.T, root string) (*recordingOMP, *ledger.Record, err
 // A-scenario.
 func TestDowngradeGate(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-downgrade-test") // HasAuth passes, no real sub needed
+	// The instance's own provider has a key too, so the skip is the tier rule,
+	// not the missing-login one.
+	t.Setenv("MISTRAL_API_KEY", "mistral-downgrade-test")
 	// A broken override keeps model discovery off a cached or PATH omp.
 	t.Setenv(omp.PathEnv, "/nonexistent/aeon-omp-downgrade-test")
 
@@ -177,4 +180,12 @@ func TestDowngradeGate(t *testing.T) {
 			t.Fatalf("provider = %q, want anthropic", got.Provider)
 		}
 	})
+}
+
+// A run whose provider has no key names the key and the login, not the tier
+// rule (a fresh openrouter instance said "allow_downgrade=false").
+func TestNoLoginMessage(t *testing.T) {
+	if got := noLoginMessage("openrouter"); !strings.Contains(got, "OPENROUTER_API_KEY") || !strings.Contains(got, "aeon auth login openrouter") {
+		t.Fatalf("noLoginMessage = %q", got)
+	}
 }
