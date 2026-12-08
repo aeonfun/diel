@@ -58,9 +58,8 @@ func Resume(ctx context.Context, cfg *config.File, runID string, force bool, opt
 	if prior.ID != runID || prior.Skill != skillName {
 		return nil, fmt.Errorf("resume run %s: its ledger record names run %s of skill %s, but the run id is for skill %s; the record was edited", runID, prior.ID, prior.Skill, skillName)
 	}
-	failedCompleted := prior.Status == ledger.StatusCompleted && prior.SkillSuccess != nil && !*prior.SkillSuccess
-	if prior.Status != ledger.StatusPartial && !failedCompleted {
-		return nil, fmt.Errorf("run %s is %s; only a partial or failed completed run can resume", runID, prior.Status)
+	if err := Resumable(prior); err != nil {
+		return nil, err
 	}
 	if !force {
 		by, err := resumedBy(store, runID)
@@ -267,4 +266,15 @@ func resumedBy(store *ledger.Store, runID string) (string, error) {
 		return r.ID, nil
 	}
 	return "", nil
+}
+
+// Resumable reports whether a run's status lets it resume: only a partial run
+// or a completed run whose skill failed has a checkpoint worth picking up. The
+// TUI checks it before asking to confirm, so a completed run is refused at once.
+func Resumable(prior *ledger.Record) error {
+	failedCompleted := prior.Status == ledger.StatusCompleted && prior.SkillSuccess != nil && !*prior.SkillSuccess
+	if prior.Status != ledger.StatusPartial && !failedCompleted {
+		return fmt.Errorf("run %s is %s; only a partial or failed completed run can resume", prior.ID, prior.Status)
+	}
+	return nil
 }

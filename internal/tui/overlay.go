@@ -214,15 +214,13 @@ func (m model) updateOverlayFilter(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.overlayFiltering = false
 		return m, nil
 	case "backspace":
-		if n := len(m.overlayFilter); n > 0 {
-			m.overlayFilter = m.overlayFilter[:n-1]
-		}
+		m.overlayFilter = dropLastRune(m.overlayFilter)
 		m.overlayVP.SetContent(wrapToWidth(filterLines(m.overlayRaw, m.overlayFilter), m.overlayWrapWidth()))
 		m.overlayVP.GotoTop()
 		return m, nil
 	}
-	if msg.Type == tea.KeyRunes {
-		m.overlayFilter += string(msg.Runes)
+	if t, ok := typedText(msg); ok {
+		m.overlayFilter += t
 		m.overlayVP.SetContent(wrapToWidth(filterLines(m.overlayRaw, m.overlayFilter), m.overlayWrapWidth()))
 		m.overlayVP.GotoTop()
 	}
@@ -341,4 +339,27 @@ func kv(label, value string, w int) string {
 		pad = 1
 	}
 	return labelStyle.Render(label) + strings.Repeat(" ", pad) + inkStyle.Render(value)
+}
+
+// typedText is the text a key adds to a one-line filter or search query:
+// printable runes, and the space bar, which bubbletea reports as its own key
+// type rather than as runes (so a multi-word filter like "turn 2" keeps its
+// space).
+func typedText(msg tea.KeyMsg) (string, bool) {
+	switch msg.Type {
+	case tea.KeyRunes:
+		return string(msg.Runes), true
+	case tea.KeySpace:
+		return " ", true
+	}
+	return "", false
+}
+
+// dropLastRune is backspace on a filter or query: it removes the last
+// character, never half of a multi-byte one.
+func dropLastRune(s string) string {
+	if rs := []rune(s); len(rs) > 0 {
+		return string(rs[:len(rs)-1])
+	}
+	return s
 }

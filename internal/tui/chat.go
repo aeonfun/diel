@@ -20,6 +20,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/aeon-next/internal/skill"
 )
 
 // loginDoneMsg reports the result of an interactive `auth login`/`logout` that
@@ -40,7 +41,7 @@ var slashCmds = []slashCmd{
 	{"/logout", "[provider]", "remove a subscription from the profile"},
 	{"/token", "[provider] [owner/name]", "push a subscription's durable token to CI as a secret"},
 	{"/auth", "", "logged-in providers, usage, and loginable providers"},
-	{"/omp", "[setup]", "pinned omp status, or fetch the pinned build (setup asks first)"},
+	{"/omp", "[status|setup]", "pinned omp status, or fetch the pinned build (setup asks first)"},
 	{"/version", "", "aeon build and pinned omp version"},
 	{"/setup", "", "re-run the first-run setup wizard"},
 	{"/run", "<skill> [--model provider/model] [--no-git] [--no-score] [--no-notify] [--timeout D] [--] [var]", "run a skill now (optional flags, topic/query); /<skill> works too"},
@@ -68,7 +69,7 @@ var slashCmds = []slashCmd{
 	{"/compute", "[status|stop|resume|log]", "computer-use status; stop is an instant kill switch, resume asks first"},
 	{"/computer-use", "", "alias of /compute"},
 	{"/outbox", "", "notification queue and dead letters"},
-	{"/intentions", "[all|add <note>|tend|done|drop <id>]", "open heartbeat intentions (drop asks first)"},
+	{"/intentions", "[all|add <note>|tend <id>|done <id>|drop <id>]", "open heartbeat intentions (drop asks first)"},
 	{"/intend", "<note>", "add an open heartbeat intention"},
 	{"/wake", "[now | set <duration|HH:MM> [reason]]", "next heartbeat wake, clear it (now) or set it"},
 	{"/tick", "", "run one heartbeat loop step (asks first)"},
@@ -215,8 +216,13 @@ func (m model) chatSuggestions() []suggestion {
 // dismissed it (chatAcDismiss), so the menu stays hidden until the next edit
 // reopens it. Every popup consumer (rendering, row count, and the enter/tab keys)
 // goes through here so a dismissed menu is consistently gone.
+//
+// A line recalled from input history (ctrl+p/ctrl+n) also keeps the popup shut:
+// nearly every history entry is a slash command, and an open popup would take
+// over ctrl+p/ctrl+n so recall could never step past the newest entry. The
+// first edit ends the recall and the popup comes back.
 func (m model) activeSuggestions() []suggestion {
-	if m.chatAcDismiss {
+	if m.chatAcDismiss || m.recallingHistory() {
 		return nil
 	}
 	return m.chatSuggestions()
@@ -394,6 +400,14 @@ func (m model) execSlash(line string) (tea.Model, tea.Cmd) {
 		if target == "" {
 			m.logErr("usage: /output <skill>")
 			break
+		}
+		// An unknown name is refused as /run and /enable refuse it, unless a
+		// removed skill left an output file behind that is still worth reading.
+		if !m.hasSkill(target) {
+			if _, err := os.Stat(m.skillOutputPath(target)); err != nil || !skill.ValidName(target) {
+				m.logErr("no such skill: " + target)
+				break
+			}
 		}
 		m.refreshChatVP()
 		return m.openNamedOutput(target), nil
@@ -889,6 +903,13 @@ func (m *model) recordChatHistory(line string) {
 	m.chatHistIdx = len(m.chatHistory)
 }
 
+// recallingHistory reports whether the input holds an untouched line recalled
+// from input history.
+func (m model) recallingHistory() bool {
+	i := m.chatHistIdx
+	return i >= 0 && i < len(m.chatHistory) && m.chatInput.Value() == m.chatHistory[i]
+}
+
 // historyOlder steps the recall cursor to an older submitted line and loads it
 // into the input.
 func (m *model) historyOlder() {
@@ -951,14 +972,12 @@ func (m model) updateRevSearch(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.revSearchFrom(m.chatHistIdx - 1)
 		return m, nil
 	case "backspace":
-		if n := len(m.chatRevQuery); n > 0 {
-			m.chatRevQuery = m.chatRevQuery[:n-1]
-		}
+		m.chatRevQuery = dropLastRune(m.chatRevQuery)
 		m.revSearchFrom(len(m.chatHistory) - 1)
 		return m, nil
 	}
-	if msg.Type == tea.KeyRunes {
-		m.chatRevQuery += string(msg.Runes)
+	if t, ok := typedText(msg); ok {
+		m.chatRevQuery += t
 		m.revSearchFrom(len(m.chatHistory) - 1)
 	}
 	return m, nil
