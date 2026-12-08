@@ -5,7 +5,8 @@ skill lists in `skill.toml` `secrets = []`, the keys of each enabled channel,
 the model login an Actions run uses, `GH_GLOBAL` when a skill with a repository
 grant asks for a GitHub token (on Actions `github.token` reaches only this
 repo), and the engine's keys (`AEON_SOURCE_TOKEN`, required when
-`source_repo` is a private repo other than this one, `AEON_UPDATE_TOKEN`,
+`source_repo` is a private repo other than this one, as `aeonfun/aeon-next`
+is for now, see [Actions](actions.md#secrets-the-workflow-reads), `AEON_UPDATE_TOKEN`,
 `AEON_LANGFUSE_*`). A skill cannot claim a reserved env name in `secrets`
 (`PATH`, `HOME`, `BASH_ENV`, `NODE_OPTIONS`, `GITHUB_*`, `RUNNER_*`,
 `ACTIONS_*`, `AEON_*`, `GIT_*`, `INPUT_*`, `LD_*`, `DYLD_*`, ...): the

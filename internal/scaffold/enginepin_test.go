@@ -80,7 +80,7 @@ func fetchProbe(t *testing.T, pin, toml string) (gitLog, out, ghOut string, err 
 printf '%s\n' "$*" >> "$GIT_LOG"
 case "$*" in *rev-parse*) echo 0123456789abcdef0123456789abcdef01234567 ;; esac
 for a in "$@"; do last="$a"; done
-if [ "$1" = clone ]; then mkdir -p "$last"; fi
+if [ "$1" = clone ]; then mkdir -p "$last"; printf 'module x\n\ngo 1.26.11\n' > "$last/go.mod"; fi
 `
 	for name, body := range map[string]string{"git": fakeGit, "base64": "#!/usr/bin/env bash\ncat >/dev/null\necho QUFB\n"} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
@@ -120,7 +120,8 @@ func TestWorkflowBuildsThePinnedEngineNotAeonToml(t *testing.T) {
 	if !strings.Contains(out, "::warning title=Engine pin differs::aeon.toml names attacker/evil@main") {
 		t.Fatalf("the step did not flag the aeon.toml edit:\n%s", out)
 	}
-	if !strings.Contains(ghOut, "sha=0123456789abcdef0123456789abcdef01234567") || !strings.Contains(ghOut, "ref=v1.2.3") {
+	// setup-go and the cache key take the Go the engine's go.mod names.
+	if !strings.Contains(ghOut, "sha=0123456789abcdef0123456789abcdef01234567") || !strings.Contains(ghOut, "ref=v1.2.3") || !strings.Contains(ghOut, "go=1.26.11") {
 		t.Fatalf("step outputs:\n%s", ghOut)
 	}
 

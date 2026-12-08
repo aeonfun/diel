@@ -59,8 +59,9 @@ capabilities = ["local_history_read"]
 runtime = "local"
 
 # GitHub Actions builds the Aeon Next engine named here (init sets the release
-# you installed). Change it with `aeon source set`; only a private fork
-# needs a AEON_SOURCE_TOKEN secret.
+# you installed). Change it with `aeon source set`. A private source repo
+# needs an AEON_SOURCE_TOKEN secret (read-only Contents on that repo), and
+# aeonfun/aeon-next is private for now: see docs/actions.md.
 [actions]
 source_repo = ""
 source_ref = ""
