@@ -4022,6 +4022,11 @@ func cmdAuth(args []string) int {
 			fmt.Fprintln(os.Stderr, "auth login needs a terminal (it opens a browser sign-in). On a server or in CI, pipe a durable token instead: aeon auth token <provider> (see aeon auth providers), or set a provider API key.")
 			return 1
 		}
+		// An unknown id crashed omp with its bundled source and a stack trace.
+		if err := auth.CheckLoginProvider(cfg, provider); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
 		fmt.Fprintf(os.Stderr, "signing in for Aeon Next (kept in its own omp profile %q, apart from your ~/.omp/agent)\n", auth.Profile(cfg))
 		if err := auth.Login(cfg, provider); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -4030,22 +4035,29 @@ func cmdAuth(args []string) int {
 		return 0
 	case "logout":
 		provider := authProfileFlag(args[1:], cfg)
+		if err := auth.CheckLoginProvider(cfg, provider); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
+		}
 		if err := auth.Logout(cfg, provider); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
 		return 0
 	case "list", "status":
+		authProfileFlag(args[1:], cfg)
 		subs, err := auth.List(cfg)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
+		subs = withEnvKeys(subs, os.Getenv)
 		if len(subs) == 0 {
-			fmt.Println("Not signed in to an AI yet. Run: aeon auth login (Claude, ChatGPT, Grok, ...)")
+			fmt.Println("Not signed in to an AI yet. Run: aeon auth login (Claude, ChatGPT, Grok, ...), or set a provider API key such as OPENROUTER_API_KEY")
 			fmt.Printf("(Aeon Next keeps its sign-ins apart from your own omp setup, in the omp profile %q.)\n", auth.Profile(cfg))
 			return 0
 		}
+		fmt.Printf("profile %s\n", auth.Profile(cfg))
 		fmt.Printf("%-22s %-44s %-12s %s\n", "PROVIDER", "NAME", "PLAN", "ACCOUNT")
 		for _, s := range subs {
 			fmt.Printf("%-22s %-44s %-12s %s\n", s.Provider, empty(s.Name), empty(s.Plan), empty(s.Account))
@@ -4124,6 +4136,10 @@ func cmdAuth(args []string) int {
 		provider, repo := parseProviderRepoProfile(args[1:], cfg)
 		if provider == "" {
 			provider = "anthropic"
+		}
+		if err := auth.CheckTokenProvider(cfg, provider); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 2
 		}
 		if repo == "" {
 			repo = gitpub.OriginRepo(cfg.WorkspaceDir)

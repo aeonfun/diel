@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -67,6 +68,18 @@ func TestAuthProfileCommandsRunOutsideWorkspace(t *testing.T) {
 // of handing "--profile" to omp as the provider.
 func TestAuthLoginLogoutProfileFlag(t *testing.T) {
 	fakeTerminal(t)
+	home := isolateHome(t)
+	// A stored anthropic row in the work profile, so logout has something to
+	// remove (without sqlite3 the vault is unreadable and omp decides).
+	if sq, err := exec.LookPath("sqlite3"); err == nil {
+		db := filepath.Join(home, ".omp", "profiles", "work", "agent", "agent.db")
+		if err := os.MkdirAll(filepath.Dir(db), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(sq, db, "CREATE TABLE auth_credentials (provider TEXT, credential_type TEXT, data TEXT, disabled_cause TEXT); INSERT INTO auth_credentials VALUES ('anthropic','oauth','x',NULL);").CombinedOutput(); err != nil {
+			t.Fatalf("seed vault: %v %s", err, out)
+		}
+	}
 	ws := t.TempDir()
 	if err := scaffold.MustInit(ws, false); err != nil {
 		t.Fatal(err)
@@ -90,5 +103,45 @@ func TestAuthLoginLogoutProfileFlag(t *testing.T) {
 		if !strings.Contains(string(got), want) {
 			t.Errorf("omp argv missing %q:\n%s", want, got)
 		}
+	}
+}
+
+// auth login/logout refuse an unknown provider before omp runs (omp dumped its
+// bundled source and a stack trace), and logout of a provider the profile
+// holds no login for says so instead of omp's "Logged out".
+func TestAuthRejectsUnknownAndEmptyLogout(t *testing.T) {
+	fakeTerminal(t)
+	isolateHome(t)
+	t.Chdir(t.TempDir())
+	argv := filepath.Join(t.TempDir(), "argv")
+	fake := filepath.Join(t.TempDir(), "omp")
+	script := "#!/bin/sh\n[ \"$1\" = --version ] && { echo omp 1.0.0; exit 0; }\necho \"$@\" >> " + argv + "\n" +
+		"case \"$*\" in *'auth-broker list'*) echo '[{\"id\":\"anthropic\",\"name\":\"Anthropic\"},{\"id\":\"openrouter\",\"name\":\"OpenRouter\"}]';; esac\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(omp.PathEnv, fake)
+	for _, sub := range []string{"login", "logout"} {
+		code, stderr := captureStderr(t, func() int { return cmdAuth([]string{sub, "nosuchprov"}) })
+		if code != 2 || !strings.Contains(stderr, `unknown provider "nosuchprov"`) || !strings.Contains(stderr, "aeon auth providers") {
+			t.Fatalf("auth %s nosuchprov: exit %d, stderr %q", sub, code, stderr)
+		}
+	}
+	code, stderr := captureStderr(t, func() int { return cmdAuth([]string{"logout", "openrouter"}) })
+	if code != 1 || !strings.Contains(stderr, "nothing to log out") {
+		t.Fatalf("logout with nothing stored: exit %d, stderr %q", code, stderr)
+	}
+	if got, _ := os.ReadFile(argv); strings.Contains(string(got), "auth-broker login") || strings.Contains(string(got), "auth-broker logout") {
+		t.Fatalf("omp login/logout ran: %q", got)
+	}
+}
+
+// auth status lists a provider whose API key is in the environment (a run uses
+// it, doctor counts it) instead of "Not signed in".
+func TestWithEnvKeys(t *testing.T) {
+	env := map[string]string{"OPENROUTER_API_KEY": "sk-or-x"}
+	got := withEnvKeys(nil, func(k string) string { return env[k] })
+	if len(got) != 1 || got[0].Provider != "openrouter" || !strings.Contains(got[0].Name, "OPENROUTER_API_KEY") {
+		t.Fatalf("withEnvKeys = %+v", got)
 	}
 }
