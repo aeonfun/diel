@@ -2,13 +2,71 @@
 
 ## Migrating existing instances
 
-Older pre-release instances used a different binary name, variable prefix and
-engine repository. To move one, stop its scheduler, back up the workspace, then
-pin `[actions] source_repo = "aeonfun/aeon-next"` to a current release, rename
-its launcher, lockfile and runtime directory to `aeon`, `aeon.lock` and `.aeon/`,
-switch its variables and GitHub secrets to the `AEON_` prefix, run
-`aeon secrets workflow`, `aeon auth login` and `aeon doctor`. Old release tags
-keep their original assets and installer.
+Instances from MiniAeon (the pre-release name) still carry its names: a
+`miniaeon` launcher and `miniaeon.lock`, workflows named `miniaeon.yml` and
+`miniaeon-secrets.yml` with `# miniaeon:` markers, `MINIAEON_*` secrets, and an
+engine pin, lock and `[actions] source_repo` pointing at `aeonfun/miniaeon`,
+which is now an archive. `aeon update`, `aeon update check` and `aeon secrets
+workflow` recognise such an instance and refuse until it is migrated (`aeon
+doctor` warns): left alone, the update followed the archive and offered its
+old release. Renaming the files by hand is not enough: the old launcher builds the
+old engine, and the old workflow keeps the old pin.
+
+1. Stop the old scheduler. On Actions, disable the MiniAeon workflow in the
+   repo's Actions tab. On a Mac running it locally, `aeon update migrate` names
+   the old LaunchAgent (`fun.aeon.miniaeon.*`) and the command that removes it.
+2. Install the `aeon` binary (see [Install](install.md)), commit or stash any
+   local edits, and in the workspace run `aeon update migrate --dry-run`, then
+   `aeon update migrate`. In one commit (`aeon: migrate from MiniAeon`) it:
+   - renames `miniaeon.lock` to `aeon.lock`, renames its file keys, and points
+     its `repo` at `aeonfun/aeon-next` on the stable channel. The lock keeps
+     the last MiniAeon commit as its version, with `base_repo` naming the old
+     repo: Aeon Next's history starts afresh, so no Aeon Next release stands
+     for that commit, and the first update reads the old templates from the
+     archive (it needs read access there) so that built-in files you edited
+     merge rather than all conflict. The update plan shows it as
+     `commit 9dac9dc (MiniAeon, aeonfun/miniaeon)`;
+   - removes the `miniaeon` launcher and the `miniaeon*.yml` workflows (also an
+     `aeon.yml` that is still the MiniAeon one): the update adds the current
+     ones, and keeping both would run every skill twice. An edited copy stays
+     in git history;
+   - sets `[actions] source_repo = "aeonfun/aeon-next"` (and `source_ref` to
+     this binary's release, for a release binary or a launcher build of a
+     release tag), moves `[update] channel` from `edge` to `stable`, and
+     renames `MINIAEON_*` keys under `[secrets.pass]` to `AEON_*`. A
+     `MINIAEON_X` whose `AEON_X` is already there is left as is and listed:
+     delete it yourself;
+   - removes `memory/update.json`, the last update announced from the old repo.
+   It refuses, before changing anything, while any file it removes or rewrites
+   (or a file in the lock) has uncommitted changes, and it builds and checks
+   the new `aeon.toml` and lock before writing; if a write still fails, it puts
+   back every file it had changed. Outside a git checkout there is no history,
+   so it keeps each file it removes or rewrites as `<name>.miniaeon.bak`.
+   It then lists the repo secrets to set again under their new names, taken
+   from the old workflow (for example `MINIAEON_SOURCE_TOKEN`,
+   `MINIAEON_UPDATE_TOKEN`, `MINIAEON_LANGFUSE_PUBLIC_KEY`,
+   `MINIAEON_LANGFUSE_SECRET_KEY`, `MINIAEON_OAUTH_OPENAI_CODEX`,
+   `MINIAEON_OUTBOUND_KEY`, `MINIAEON_OUTBOUND_BOT_TOKEN` and the
+   `MINIAEON_TOKEN_*` logins become `AEON_*`), and what is left on this
+   machine: `.miniaeon/` and `.miniaeon-src/` (delete them), the old daemon
+   settings in `~/Library/Application Support/miniaeon` (copy what you need to
+   `.../aeon`), shell variables such as `MINIAEON_GH_READ_TOKEN` (now
+   `AEON_GH_READ_TOKEN`), and an `[omp] profile = "miniaeon"`, which is kept
+   because your logins live under it.
+3. `aeon update --to vX.Y.Z --here` (or `aeon update --here` for the newest
+   release). This is what brings the new launcher, workflows, `.gitignore`
+   (`.aeon/` instead of `.miniaeon/`), `AGENTS.md` and built-in skills; the
+   workflow gets its engine pin, schedule and secrets block from `aeon.toml`.
+   A built-in skill you edited may stop on conflicts: fix them, then `aeon
+   update continue`.
+4. Set the secrets it listed (`aeon secrets push --from pass` does it from
+   pass; the old values cannot be read back from GitHub), then delete the
+   `MINIAEON_*` ones. Run `aeon secrets workflow`, `aeon auth login` if doctor
+   asks for a login, and `aeon doctor`, then push.
+
+`./aeon --version` then prints the release, and `aeon update check` follows
+`aeonfun/aeon-next`. Old release tags keep their original assets and
+installer.
 
 ## Updating an Aeon Next instance
 
@@ -38,12 +96,22 @@ its templates and config migrations are the ones used:
 - Engine-owned files (the launcher, `.gitignore`, `AGENTS.md`, `scripts/`, the
   built-in skills, the workflows) get a three-way merge. A file you never
   edited is replaced, one you edited keeps your change, and one where both of
-  you changed the same lines gets conflict markers. `aeon.toml`, `STRATEGY.md`,
+  you changed the same lines gets conflict markers. The launcher and scripts
+  are the exception: markers would stop them from running (and with them
+  `aeon update continue`), so the new version replaces your edit, the update
+  prints a note, and your copy stays in git history. The workflow's managed
+  parts (engine pin, outbound mode, schedule, skill secrets) are set aside
+  for the merge and written back from `aeon.toml`, so they never conflict. `aeon.toml`, `STRATEGY.md`,
   `soul/` and `memory/` stay yours; `aeon.toml` is only migrated when its
   format changes, keeping your comments.
 - Installed packs move to their newest commit with the same merge (the copy
   under `packs/<name>` is the base). A pack that now asks for more write paths
-  is reported, never granted. A pack pinned to a tag or commit stays put.
+  is reported, never granted. A skill whose new version asks for a stricter
+  `risk` gets it even when `aeon.toml` still has the old value (a note says
+  so); `aeon.toml` can only make a risk stricter. A `skill.toml` both sides
+  changed keeps yours, with a note pointing at the pack's copy, and a pack
+  update refuses while a skill file still has conflict markers. A pack pinned
+  to a tag or commit stays put.
 - The pin moves, and `aeon.lock` records the new version.
 - Then it checks the result: `aeon.toml` loads and selfcheck has no new
   failure. If a check fails, every file goes back and nothing is committed.
@@ -70,8 +138,12 @@ Commands:
   packs alone).
 - `aeon update continue` / `aeon update abort` finish or drop an update
   stopped on conflicts.
-- `aeon update rollback` reverts the last update commit and puts back the
-  engines it replaced (kept as `.prev`).
+- `aeon update rollback` reverts the last update (its commit, or the merge
+  of an update pull request) and puts back the engines it replaced (kept as
+  `.prev`). Run again, it says there is nothing left to roll back.
+- `aeon update migrate [--dry-run]` moves a MiniAeon instance to today's
+  names (see above).
+- `--to` an older version works and is shown as a downgrade.
 - `aeon pack update [name] [--dry-run]` updates packs alone.
 
 Releasing: push a `v*` tag. The release workflow publishes the binaries

@@ -211,3 +211,180 @@ func TestPackUpdateAdoptsSameNamedSkill(t *testing.T) {
 		t.Fatalf("v3 update %+v %v, want a normal SKILL.md conflict", res, err)
 	}
 }
+
+// A conflicting skill.toml keeps the operator's copy (markers would make it
+// unreadable and fail the whole pack), and a second update over unresolved
+// markers refuses instead of nesting them.
+func TestPackUpdateTomlConflictAndLeftoverMarkers(t *testing.T) {
+	t.Parallel()
+	src, commit := gitPack(t)
+	commit("v1")
+	url := "file://" + filepath.ToSlash(src)
+	ws, _ := newWorkspace(t)
+	if _, err := InstallWith(ws, url, "", InstallOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	toml := filepath.Join(ws, "skills", "alpha", "skill.toml")
+	mine := "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nmodel = \"small\"\n"
+	mustWriteFile(t, toml, mine)
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nmodel = \"large\"\n")
+	alpha := filepath.Join(ws, "skills", "alpha", "SKILL.md")
+	mustWriteFile(t, alpha, "# mine\nline two\nline three\nline four\n")
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "SKILL.md"), "# theirs\nline two\nline three\nline four\n")
+	commit("v2")
+	ctx := context.Background()
+	res, err := Update(ctx, ws, "p", UpdateOptions{})
+	if err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if b, _ := os.ReadFile(toml); string(b) != mine {
+		t.Fatalf("skill.toml changed:\n%s", b)
+	}
+	if !strings.Contains(strings.Join(res.Notes, "\n"), "skills/alpha/skill.toml: you and the pack both changed") {
+		t.Fatalf("notes %v", res.Notes)
+	}
+	if len(res.Conflicts) != 1 || res.Conflicts[0] != "skills/alpha/SKILL.md" {
+		t.Fatalf("conflicts %v", res.Conflicts)
+	}
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "SKILL.md"), "# theirs v3\nline two\nline three\nline four\n")
+	commit("v3")
+	if _, err := Update(ctx, ws, "p", UpdateOptions{}); err == nil || !strings.Contains(err.Error(), "conflict markers") {
+		t.Fatalf("update over markers: %v", err)
+	}
+	if b, _ := os.ReadFile(alpha); strings.Count(string(b), "<<<<<<<") != 1 {
+		t.Fatalf("markers nested:\n%s", b)
+	}
+}
+
+// A pack whose new version raises a skill's risk says so when aeon.toml
+// still has the old value.
+func TestPackUpdateNotesAStricterRisk(t *testing.T) {
+	t.Parallel()
+	src, commit := gitPack(t)
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nrisk = \"high\"\n")
+	commit("v1")
+	url := "file://" + filepath.ToSlash(src)
+	ws, _ := newWorkspace(t)
+	if _, err := InstallWith(ws, url, "", InstallOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nrisk = \"critical\"\n")
+	commit("v2")
+	res, err := Update(context.Background(), ws, "p", UpdateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(res.Notes, "\n"), `skills/alpha is now risk "critical" (aeon.toml says "high")`) {
+		t.Fatalf("notes %v", res.Notes)
+	}
+}
+
+// A pack that raises a skill's risk while the operator edited a line next to
+// it in skill.toml: the toml conflicts and the operator's copy is kept, but
+// the stricter risk still lands in it, and the note matches the file on disk.
+func TestPackUpdateTomlConflictStillRaisesRisk(t *testing.T) {
+	t.Parallel()
+	src, commit := gitPack(t)
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nrisk = \"medium\"\nmodel = \"standard\"\n\n[limits]\nturns = 3\n")
+	commit("v1")
+	url := "file://" + filepath.ToSlash(src)
+	ws, _ := newWorkspace(t)
+	if _, err := InstallWith(ws, url, "", InstallOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	toml := filepath.Join(ws, "skills", "alpha", "skill.toml")
+	mustWriteFile(t, toml, "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nrisk = \"medium\"\nmodel = \"strong\"\n\n[limits]\nturns = 3\n")
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nrisk = \"critical\"\nmodel = \"fast\"\n\n[limits]\nturns = 3\n")
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "SKILL.md"), "# alpha v2\nline two\nline three\nline four\n")
+	commit("v2")
+	res, err := Update(context.Background(), ws, "p", UpdateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := readSkillDefaults(filepath.Join(ws, "skills", "alpha"))
+	if err != nil {
+		t.Fatalf("skill.toml after update: %v", err)
+	}
+	if d.Risk != "critical" {
+		b, _ := os.ReadFile(toml)
+		t.Fatalf("risk on disk %q, want the pack's stricter critical:\n%s\nnotes %v", d.Risk, b, res.Notes)
+	}
+	if b, _ := os.ReadFile(toml); !strings.Contains(string(b), `model = "strong"`) {
+		t.Fatalf("operator's model edit lost:\n%s", b)
+	}
+	notes := strings.Join(res.Notes, "\n")
+	if !strings.Contains(notes, `risk "critical"`) {
+		t.Fatalf("notes %v", res.Notes)
+	}
+}
+
+// The note compares aeon.toml with the skill.toml left on disk: a kept
+// operator copy that already says critical needs no note about the pack.
+func TestPackUpdateRiskNoteReadsDisk(t *testing.T) {
+	t.Parallel()
+	src, commit := gitPack(t)
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nrisk = \"low\"\n")
+	commit("v1")
+	url := "file://" + filepath.ToSlash(src)
+	ws, _ := newWorkspace(t)
+	if _, err := InstallWith(ws, url, "", InstallOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	// Both moved the risk line (operator medium, pack high): it conflicts,
+	// the operator's copy is kept, and the stricter high is set in it.
+	mustWriteFile(t, filepath.Join(ws, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nrisk = \"medium\"\n")
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nrisk = \"high\"\n")
+	commit("v2")
+	res, err := Update(context.Background(), ws, "p", UpdateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := readSkillDefaults(filepath.Join(ws, "skills", "alpha"))
+	if d.Risk != "high" {
+		t.Fatalf("risk on disk %q", d.Risk)
+	}
+	if !strings.Contains(strings.Join(res.Notes, "\n"), `skills/alpha is now risk "high"`) {
+		t.Fatalf("notes %v", res.Notes)
+	}
+}
+
+func TestKeepWithStricterRisk(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ ours, theirs, want string }{
+		{"name = \"a\"\n# note\n[limits]\nrisk = 1\n", "risk = \"high\"\n", "name = \"a\"\n# note\nrisk = \"high\"\n[limits]\nrisk = 1\n"},
+		{"name = \"a\"", "risk = \"high\"\n", "name = \"a\"\nrisk = \"high\"\n"},
+		{"risk = \"critical\"\n", "risk = \"high\"\n", ""},
+		{"risk=\"low\" # was\n", "risk = \"medium\"\n", "risk = \"medium\"\n"},
+	} {
+		got, _, err := keepWithStricterRisk([]byte(c.ours), []byte(c.theirs))
+		if err != nil || string(got) != c.want {
+			t.Errorf("ours %q theirs %q: got %q %v, want %q", c.ours, c.theirs, got, err, c.want)
+		}
+	}
+	if _, _, err := keepWithStricterRisk([]byte("risk = \"\"\"\nlow\"\"\"\n"), []byte("risk = \"high\"\n")); err == nil {
+		t.Error("a risk line it cannot rewrite must be an error")
+	}
+}
+
+// A pack file that documents git's conflict markers, untouched since the
+// last update, does not block the next one.
+func TestPackUpdateIgnoresMarkersInPristineFile(t *testing.T) {
+	t.Parallel()
+	src, commit := gitPack(t)
+	doc := "# alpha\nA clash looks like:\n\n<<<<<<< yours\nmine\n=======\ntheirs\n>>>>>>> new\n"
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "SKILL.md"), doc)
+	commit("v1")
+	url := "file://" + filepath.ToSlash(src)
+	ws, _ := newWorkspace(t)
+	if _, err := InstallWith(ws, url, "", InstallOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	mustWriteFile(t, filepath.Join(src, "skills", "beta", "SKILL.md"), "# beta v2\n")
+	commit("v2")
+	if _, err := Update(context.Background(), ws, "p", UpdateOptions{}); err != nil {
+		t.Fatalf("update refused over a pristine file: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(ws, "skills", "beta", "SKILL.md")); string(b) != "# beta v2\n" {
+		t.Fatalf("beta not updated: %q", b)
+	}
+}

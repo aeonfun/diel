@@ -229,7 +229,7 @@ func Load(workspace, name string, inst config.SkillConfig) (*Skill, error) {
 		Enabled:          inst.Enabled,
 		Runtime:          first(inst.Runtime, man.Runtime, "any"),
 		Role:             first(inst.Role, man.Role, "worker"),
-		Risk:             first(inst.Risk, man.Risk, "low"),
+		Risk:             StricterRisk(first(inst.Risk, "low"), first(man.Risk, "low")),
 		OnMissed:         first(inst.OnMissedRun, man.OnMissedRun, "catch_up"),
 		Capabilities:     man.Capabilities,
 		Requires:         inst.Requires,
@@ -484,4 +484,18 @@ func first(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+var riskRank = map[string]int{"low": 0, "medium": 1, "high": 2, "critical": 3}
+
+// StricterRisk is the stricter of two risk levels. aeon.toml can raise a
+// skill's risk above its skill.toml, never lower it: the pack install copies
+// the manifest's risk into aeon.toml, so a skill whose new version asks for
+// more (web-pentest went to critical) kept the old, looser value on every
+// updated workspace, and a skill run can push aeon.toml.
+func StricterRisk(a, b string) string {
+	if riskRank[b] > riskRank[a] {
+		return b
+	}
+	return a
 }

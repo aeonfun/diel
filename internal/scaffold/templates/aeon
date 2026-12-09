@@ -198,7 +198,7 @@ build_engine() {
   source_git -C "$SRC_DIR" fetch -q --depth 1 origin "${ref:-HEAD}" || return 1
   git -C "$SRC_DIR" checkout -q --detach FETCH_HEAD || return 1
   local ldflags=""
-  case "$ref" in v[0-9]*) ldflags="-X github.com/aeonfun/aeon-next/internal/version.Semver=${ref#v}" ;; esac
+  case "$ref" in v[0-9]*) ldflags="-X github.com/aeonfun/aeon-next/internal/version.Semver=${ref#v} -X github.com/aeonfun/aeon-next/internal/version.Tagged=true" ;; esac
   # GOWORK=off: the source can sit inside the checkout, where a go.work a pull
   # brought in at the workspace root would otherwise join the build.
   (cd "$SRC_DIR" && GOWORK=off go build -ldflags "$ldflags" -o "$tmp" ./cmd/aeon) || return 1
