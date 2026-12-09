@@ -149,6 +149,14 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		return "your copy is kept as " + p + backupSuffix
 	}
 	var removes []string
+	// An edited MiniAeon workflow is kept as <old>.edited (Actions never
+	// reads it), keyed by its old name: the first update carries its edits
+	// over to the new workflow, merged against the MiniAeon template.
+	keptCopies := map[string][]byte{}
+	keepEdited := func(old string, raw []byte) {
+		keptCopies[old+editedSuffix] = raw
+		rep.Manual = append(rep.Manual, fmt.Sprintf("you had edited %s: it is kept as %s, and `aeon update` carries those edits over to %s (merged against the MiniAeon template it came from; any clash is marked as a conflict). Check the new workflow before you push; a kept copy the update could not carry over stays, and says so", old, old+editedSuffix, legacyRenames[old]))
+	}
 	for _, old := range sortedKeys(legacyRenames) {
 		if old == "miniaeon.lock" {
 			continue
@@ -158,22 +166,44 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		if err != nil {
 			continue
 		}
-		edited := lock.Files[old] != "" && merge3.Hash(raw) != lock.Files[old]
 		removes = append(removes, old)
 		line := "removed " + old + " (the update adds " + legacyRenames[old] + ")"
-		if edited {
+		// A workflow is kept when edited, or when there is no lock to tell.
+		edited := lock.Files[old] != "" && merge3.Hash(raw) != lock.Files[old]
+		if strings.HasPrefix(old, ".github/") && (edited || lock.Files[old] == "") {
+			keepEdited(old, raw)
+			line += "; kept as " + old + editedSuffix + " for the update to carry your edits over"
+		} else if edited {
 			line += "; you had edited it, " + kept(old)
 		}
 		rep.Steps = append(rep.Steps, line)
 	}
 	// A workflow already renamed by hand but still the MiniAeon one.
-	if raw, err := os.ReadFile(scaffold.WorkflowPath(ws)); err == nil && strings.Contains(string(raw), "# miniaeon:") {
-		removes = append(removes, ".github/workflows/aeon.yml")
-		rep.Steps = append(rep.Steps, "removed .github/workflows/aeon.yml (it is the MiniAeon workflow; the update adds the current one)")
-	}
-	if raw, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "aeon-secrets.yml")); err == nil && strings.Contains(string(raw), "MINIAEON_") {
-		removes = append(removes, ".github/workflows/aeon-secrets.yml")
-		rep.Steps = append(rep.Steps, "removed .github/workflows/aeon-secrets.yml (the MiniAeon one; the update adds the current one)")
+	for _, hand := range []struct{ now, old string }{
+		{".github/workflows/aeon.yml", ".github/workflows/miniaeon.yml"},
+		{".github/workflows/aeon-secrets.yml", ".github/workflows/miniaeon-secrets.yml"},
+	} {
+		raw, err := os.ReadFile(legacyPath(ws, root, hand.now))
+		if err != nil {
+			continue
+		}
+		if hand.now == ".github/workflows/aeon.yml" && !strings.Contains(string(raw), "# miniaeon:") {
+			continue
+		}
+		if hand.now == ".github/workflows/aeon-secrets.yml" && !strings.Contains(string(raw), "MINIAEON_") {
+			continue
+		}
+		removes = append(removes, hand.now)
+		line := "removed " + hand.now + " (it is the MiniAeon workflow; the update adds the current one)"
+		h := lock.Files[hand.old]
+		if h == "" {
+			h = lock.Files[hand.now]
+		}
+		if _, done := keptCopies[hand.old+editedSuffix]; !done && (h == "" || merge3.Hash(raw) != h) {
+			keepEdited(hand.old, raw)
+			line += "; kept as " + hand.old + editedSuffix + " for the update to carry your edits over"
+		}
+		rep.Steps = append(rep.Steps, line)
 	}
 
 	// The new lock: renamed keys, and no entry for a removed file, so the
@@ -315,6 +345,9 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	var ops []migrateOp
 	for _, r := range removes {
 		ops = append(ops, migrateOp{abs: legacyPath(ws, root, r), remove: true})
+	}
+	for _, k := range sortedKeys(keptCopies) {
+		ops = append(ops, migrateOp{abs: legacyPath(ws, root, k), content: keptCopies[k]})
 	}
 	if lockChanged {
 		ops = append(ops, migrateOp{abs: filepath.Join(ws, LockFile), content: lockRaw})

@@ -144,8 +144,16 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 	for p := range lock.Files {
 		managed = append(managed, p)
 	}
+	// A MiniAeon workflow migrate kept because it was edited: carried over
+	// to the new workflow below, then removed.
+	var kept []string
+	for _, f := range newFiles {
+		if kw, ok := keptWorkflow(ws, f.Path); ok {
+			kept = append(kept, kw.edited)
+		}
+	}
 	if !o.DryRun {
-		if err := refuseDirty(ws, append(append([]string{}, ownedRoots...), managed...)); err != nil {
+		if err := refuseDirty(ws, append(append(append([]string{}, ownedRoots...), managed...), kept...)); err != nil {
 			return rep, err
 		}
 	}
@@ -206,6 +214,23 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		nf, shipped := newByPath[p]
 		if shipped {
 			theirs = nf.Content
+		}
+		if kw, ok := keptWorkflow(ws, p); ok && shipped && ours == nil && hashes[p] == "" {
+			r, note, carried, err := carryKept(ctx, base, kw, theirs, Display(baseRef), Display(o.To), p)
+			if err != nil {
+				return rep, fmt.Errorf("%s: %w", p, err)
+			}
+			rep.Notes = append(rep.Notes, note)
+			rep.Files = append(rep.Files, FileChange{Path: p, Action: r.Action})
+			if r.Action == merge3.Conflict {
+				rep.Conflicts = append(rep.Conflicts, p)
+			}
+			writes = append(writes, write{path: p, content: r.Content, mode: nf.Mode | 0o644})
+			if carried {
+				rep.Files = append(rep.Files, FileChange{Path: kw.edited, Action: merge3.Remove})
+				writes = append(writes, write{path: kw.edited, remove: true})
+			}
+			continue
 		}
 		in := merge3.Input{
 			Ours: ours, Theirs: theirs, BaseHash: hashes[p],
@@ -323,7 +348,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		return rep, nil
 	}
 
-	roots := append(append([]string{}, ownedRoots...), managed...)
+	roots := append(append(append([]string{}, ownedRoots...), managed...), kept...)
 	snap, err := takeSnapshot(ws, roots)
 	if err != nil {
 		return rep, err
