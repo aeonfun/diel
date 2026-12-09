@@ -211,15 +211,16 @@ func gitIgnored(root string) map[string]bool {
 // replaces or merges), the config and lock, files migrate removes, and
 // anything git ignores are left out: an engine-owned file rewritten here
 // would read as an edit, and an ignored one would change outside the commit
-// with no copy to go back to. Nothing else above ws is read. skip holds
-// workspace keys in any form keyPath reads.
-func instanceRefs(ws, root string, skip map[string]bool) ([]instanceFile, error) {
-	var err error
+// with no copy to go back to. An ignored file (not dir) that still uses the
+// old names is listed in ignoredHits instead, for the operator to rename.
+// Nothing else above ws is read. skip holds workspace keys in any form
+// keyPath reads.
+func instanceRefs(ws, root string, skip map[string]bool) (out []instanceFile, ignoredHits []string, err error) {
 	if ws, err = filepath.Abs(ws); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if root, err = filepath.Abs(root); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	skipAbs := map[string]bool{}
 	for k := range skip {
@@ -231,11 +232,29 @@ func instanceRefs(ws, root string, skip map[string]bool) ([]instanceFile, error)
 		}
 	}
 	ignored := gitIgnored(root)
-	var out []instanceFile
+	// refsIn is the old-name count of a small text file, 0 for anything else.
+	refsIn := func(abs string, d fs.DirEntry) (int, []byte) {
+		info, err := d.Info()
+		if err != nil || info.Size() > 1<<20 {
+			return 0, nil
+		}
+		b, err := os.ReadFile(abs)
+		if err != nil || bytes.IndexByte(b, 0) >= 0 {
+			return 0, nil
+		}
+		return len(instanceRef.FindAllIndex(b, -1)), b
+	}
 	visit := func(abs string, d fs.DirEntry) error {
 		if ignored[abs] {
 			if d.IsDir() {
 				return filepath.SkipDir
+			}
+			if d.Type().IsRegular() {
+				if n, _ := refsIn(abs, d); n > 0 {
+					if rel, err := filepath.Rel(ws, abs); err == nil {
+						ignoredHits = append(ignoredHits, filepath.ToSlash(rel))
+					}
+				}
 			}
 			return nil
 		}
@@ -251,15 +270,7 @@ func instanceRefs(ws, root string, skip map[string]bool) ([]instanceFile, error)
 		if !d.Type().IsRegular() || skipAbs[abs] || strings.HasSuffix(abs, editedSuffix) || strings.HasSuffix(abs, backupSuffix) {
 			return nil
 		}
-		info, err := d.Info()
-		if err != nil || info.Size() > 1<<20 {
-			return nil
-		}
-		b, err := os.ReadFile(abs)
-		if err != nil || bytes.IndexByte(b, 0) >= 0 {
-			return nil
-		}
-		n := len(instanceRef.FindAllIndex(b, -1))
+		n, b := refsIn(abs, d)
 		if n == 0 {
 			return nil
 		}
@@ -282,16 +293,16 @@ func instanceRefs(ws, root string, skip map[string]bool) ([]instanceFile, error)
 		})
 	}
 	if err := walk(ws); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// A subdirectory workspace's workflows live at the repo root: only that
 	// dir is read above ws.
 	if wf := filepath.Join(root, ".github", "workflows"); root != ws && !strings.HasPrefix(wf, ws+string(filepath.Separator)) {
 		if err := walk(wf); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return out, nil
+	return out, ignoredHits, nil
 }
 
 // alignToolsOrder gives ours the tools line of theirs when both name the same

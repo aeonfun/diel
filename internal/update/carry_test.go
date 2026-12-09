@@ -346,6 +346,16 @@ func TestMigrateLeavesIgnoredFiles(t *testing.T) {
 			if st := gitT(t, ws, "status", "--porcelain"); st != "" {
 				t.Fatalf("not committed:\n%s", st)
 			}
+			// Ignored files of the operator's own are listed; ignored dirs are not walked.
+			manual := strings.Join(rep.Manual, "\n")
+			for _, f := range []string{"debug.log", "skills/s/run.log"} {
+				if !strings.Contains(manual, f) {
+					t.Errorf("ignored %s with old names not listed: %v", f, rep.Manual)
+				}
+			}
+			if strings.Contains(manual, ".omp/log.jsonl") || strings.Contains(manual, ".aeon-src/") {
+				t.Errorf("ignored dir contents listed: %v", rep.Manual)
+			}
 		}
 	}
 }
