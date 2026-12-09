@@ -522,6 +522,12 @@ func TestModelCredentialProviders(t *testing.T) {
 		"MOONSHOT_API_KEY":        "kimi-code,moonshot",
 		"GITLAB_TOKEN":            "",
 		"POSTHOG_API_KEY":         "",
+		// A grant names the vendor: the key of omp's own provider for it and
+		// the login of the same vendor both let it through.
+		"ZAI_API_KEY":               "zai,zai-coding-plan",
+		"MINIMAX_API_KEY":           "minimax,minimax-code,minimax-code-cn",
+		"AI_GATEWAY_API_KEY":        "ai-gateway,vercel-ai-gateway",
+		"VERCEL_AI_GATEWAY_API_KEY": "vercel-ai-gateway",
 	}
 	for k, want := range cases {
 		if got := strings.Join(ModelCredentialProviders(k), ","); got != want {

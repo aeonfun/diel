@@ -48,7 +48,13 @@ need that grant even when listed in
 `AEON_OAUTH_*`, `AEON_TOKEN_*` and every other provider key omp reads)
 listed in `secrets` are withheld the same way unless a grant with the
 `model_credentials` capability covers them; its `targets` name the providers
-it allows (`targets = ["anthropic", "openrouter"]`, none = every provider). A
+it allows (`targets = ["anthropic", "openrouter"]`, none = every provider).
+A target covers every key of that vendor, the API key of omp's own provider
+for it as well as its login's: `openai-codex` (or `openai`) lets
+`OPENAI_API_KEY` through, `google-gemini-cli` (or `google`) `GEMINI_API_KEY`,
+`minimax-code` (or `minimax`) `MINIMAX_API_KEY`, `kimi-code` (or `moonshot`)
+`KIMI_API_KEY` and `MOONSHOT_API_KEY`, `zai-coding-plan` (or `zai`)
+`ZAI_API_KEY`, `vercel-ai-gateway` `AI_GATEWAY_API_KEY`. A
 skill never declares that capability, it only lists the key. The run's own
 provider credential reaches omp either way, as the engine's login, and the
 skill is told not to use it. A local omp login is never handed to a skill, so

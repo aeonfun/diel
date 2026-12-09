@@ -450,6 +450,7 @@ var modelCredentialFamily = map[string][]string{
 	"OPENAI_":                   {"openai-codex", "openai-codex-device"},
 	"XAI_":                      {"xai", "xai-oauth"},
 	"CURSOR_API_KEY":            {"cursor"},
+	"ZAI_API_KEY":               {"zai-coding-plan"},
 	"ZAI_OAUTH_TOKEN":           {"zai", "zai-coding-plan", "zhipu-coding-plan"},
 	"KIMI_API_KEY":              {"kimi-code"},
 	"MOONSHOT_API_KEY":          {"kimi-code"},
