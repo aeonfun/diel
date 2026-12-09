@@ -201,7 +201,7 @@ func TestExecOutputCapNotApplied(t *testing.T) {
 				t.Fatal(err)
 			}
 			seenHome, _ := os.ReadFile(filepath.Join(dir, "seen-home"))
-			if want := filepath.Join(os.TempDir(), "aeon-omp-home", "aeon"); string(seenHome) != want {
+			if want := isoHome(t, "aeon", dir); string(seenHome) != want {
 				t.Errorf("HOME = %q, want the shared isolated home %q", seenHome, want)
 			}
 			raw, _ := os.ReadFile(filepath.Join(dir, "seen-models.yml"))
@@ -234,7 +234,7 @@ func TestOutputCapHomeNestedChild(t *testing.T) {
 	if got, err := realOmpDir(); err != nil || got != realOmp {
 		t.Fatalf("child realOmpDir = %q (%v), want %q", got, err, realOmp)
 	}
-	iso := isolatedHome("aeon")
+	iso := isoHome(t, "aeon", "")
 	want := filepath.Join(realOmp, "profiles", "aeon")
 	if target, err := os.Readlink(filepath.Join(iso, ".omp", "profiles", "aeon")); err != nil || target != want {
 		t.Fatalf("child isolated home links %q (%v), want %q", target, err, want)

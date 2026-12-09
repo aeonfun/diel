@@ -164,7 +164,12 @@ func (Exec) Stream(ctx context.Context, req StreamRequest, emit func(StreamEvent
 	cmd.Dir = req.Workspace
 	cmd.Env = BuildEnv(os.Environ(), req.EnvSpec)
 	cmd.Env = append(cmd.Env, req.ExtraEnv...)
-	if home := isolatedHome(req.Profile); home != "" {
+	home, scrubHome, err := isolatedHome(req.Profile, req.Workspace)
+	if err != nil {
+		return Result{}, err
+	}
+	defer scrubHome()
+	if home != "" {
 		cmd.Env = setEnv(cmd.Env, "HOME", home)
 	}
 	cmd.Env = withNativesDir(cmd.Env)

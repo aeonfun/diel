@@ -106,7 +106,7 @@ func TestIsolatedHomeRebuildsStaleLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	iso := isolatedHome("aeon")
+	iso := isoHome(t, "aeon", "")
 	if iso == "" {
 		t.Fatal("no isolated home")
 	}
@@ -126,7 +126,7 @@ func TestIsolatedHomeRebuildsStaleLinks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(view, "install-id"), []byte("omp state"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := isolatedHome("aeon"); got != iso {
+	if got := isoHome(t, "aeon", ""); got != iso {
 		t.Fatalf("isolatedHome = %q, want %q", got, iso)
 	}
 	if got, err := os.Readlink(link); err != nil || got != realProfile {

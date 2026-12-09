@@ -1192,7 +1192,10 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	if len(servers) > 0 && !isFake(deps.OMP) {
 		// The env's per-run dirs (the empty config home) stay until the run
 		// returns, so a probed server sees the same live dirs omp's will.
-		env, cleanupEnv := omp.ChildEnvWithCleanup(ompReq)
+		env, cleanupEnv, envErr := omp.ChildEnvWithCleanup(ompReq)
+		if envErr != nil {
+			return finishSkip(store, rec, now, sk.Name, envErr.Error(), true)
+		}
 		defer cleanupEnv()
 		cuServer := cuServerNames(cfg, approvedTools)
 		for i, srv := range servers {

@@ -1,0 +1,229 @@
+package omp
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// isoKeyFile, inside an isolated home, records the full key (real ~/.omp,
+// workspace, profile) its short dir name was hashed from, so a hash collision
+// is refused instead of sharing a home between two workspaces.
+const isoKeyFile = ".aeon-iso-key"
+
+// isoKeyLen is the hex length of an isolated home's dir name. Short on
+// purpose: omp binds unix sockets under $HOME/.omp/run/daemon, and macOS caps
+// a socket path at 104 bytes; a per-user $TMPDIR there is already ~49.
+const isoKeyLen = 8
+
+// isolatedHome returns (creating on first use) a directory suitable as $HOME
+// for an omp run on profile in workspace. Its .omp is a view of the operator's
+// real ~/.omp holding only what omp reads for that profile (see linkOmpView),
+// so omp resolves its profile and credential vault normally while finding
+// none of the operator's home-level MCP discovery configs, and a skill's shell
+// finds no other vault through ~ (issue #350).
+//
+// Each (real ~/.omp, workspace, profile) gets a home of its own under a
+// per-user parent (isolatedHomeBase), so neither another local user nor a run
+// in another workspace or under another real $HOME shares it: omp's daemon
+// state there holds the run's env, provider key included. The parent dir and
+// the home must be owned by this user and closed to group and others; if
+// they are not, isolatedHome returns an error and the run is refused instead
+// of using a dir someone else controls (or falling back to the real $HOME).
+//
+// It returns "" and no error (no isolation) if the real ~/.omp is missing or
+// profile is not one omp accepts. scrub removes the home's omp daemon database
+// once that daemon has exited; it is a no-op for a nested run reusing its
+// parent's home, whose daemon belongs to the parent.
+func isolatedHome(profile, workspace string) (home string, scrub func(), err error) {
+	scrub = func() {}
+	profile = ompProfile(profile)
+	if strings.ContainsRune(profile, filepath.Separator) || strings.HasPrefix(profile, ".") {
+		return "", scrub, nil // not a profile omp accepts; omp rejects the run itself
+	}
+	realHome, herr := os.UserHomeDir()
+	if herr != nil {
+		return "", scrub, nil
+	}
+	realOmp := filepath.Join(realHome, ".omp")
+	// A child of an isolated or max_output_tokens run inherits that run's
+	// temporary $HOME; link the operator's real ~/.omp it records, not the
+	// temporary view.
+	if raw, rerr := os.ReadFile(filepath.Join(realHome, capHomeMarker)); rerr == nil {
+		if p := strings.TrimSpace(string(raw)); p != "" {
+			realOmp = p
+		}
+	}
+	if _, serr := os.Stat(realOmp); serr != nil {
+		return "", scrub, nil
+	}
+	if workspace != "" {
+		if abs, aerr := filepath.Abs(workspace); aerr == nil {
+			workspace = abs
+		}
+	}
+	base, err := isolatedHomeBase()
+	if err != nil {
+		return "", scrub, err
+	}
+	key := realOmp + "\x00" + workspace + "\x00" + profile
+	sum := sha256.Sum256([]byte(key))
+	iso := filepath.Join(base, hex.EncodeToString(sum[:])[:isoKeyLen])
+	// A delegated child's aeon process is spawned by the parent's omp, which
+	// already runs with HOME=iso. Rebuilding the view here would relink it
+	// under the parent's running omp; a nested run in the same workspace and
+	// profile reuses it untouched, and leaves its daemon state to the parent.
+	if filepath.Clean(realHome) == iso {
+		return iso, scrub, nil
+	}
+	if err := ensurePrivateDir(iso); err != nil {
+		return "", scrub, err
+	}
+	keyPath := filepath.Join(iso, isoKeyFile)
+	if raw, rerr := os.ReadFile(keyPath); rerr == nil {
+		if string(raw) != key {
+			return "", scrub, fmt.Errorf("isolated omp home %s belongs to another workspace (hash collision); remove it and retry", iso)
+		}
+	} else if err := os.WriteFile(keyPath, []byte(key), 0o600); err != nil {
+		return "", scrub, fmt.Errorf("isolated omp home: %w", err)
+	}
+	// Left by a run whose daemon outlived its cleanup.
+	scrubDaemonState(iso)
+	marker := filepath.Join(iso, capHomeMarker)
+	if raw, rerr := os.ReadFile(marker); rerr != nil || strings.TrimSpace(string(raw)) != realOmp {
+		if err := os.WriteFile(marker, []byte(realOmp+"\n"), 0o600); err != nil {
+			return "", scrub, fmt.Errorf("isolated omp home: %w", err)
+		}
+	}
+	if err := linkOmpView(realOmp, filepath.Join(iso, ".omp"), profile); err != nil {
+		return "", scrub, fmt.Errorf("isolated omp home: %w", err)
+	}
+	linkCompilerCaches(operatorHome(realOmp), iso)
+	return iso, func() { scrubDaemonState(iso) }, nil
+}
+
+// isolatedHomeBase returns the per-user parent of every isolated home,
+// creating it 0700. On Linux it prefers $XDG_RUNTIME_DIR (per-user, 0700, on
+// tmpfs), so another local user cannot squat the name in a shared /tmp; else
+// it is <temp dir>/aeon-omp-<uid>. Either way the dir must be this user's own
+// and closed to group and others, or it is refused: an existing dir someone
+// else created (or opened up) could plant ~/.curlrc, a python usercustomize
+// or a .netrc that every tool in the run reads through $HOME.
+func isolatedHomeBase() (string, error) {
+	uid := os.Getuid()
+	if runtime.GOOS != "darwin" {
+		if x := os.Getenv("XDG_RUNTIME_DIR"); x != "" && filepath.IsAbs(x) && checkPrivateDir(x) == nil {
+			base := filepath.Join(x, "aeon-omp")
+			if err := ensurePrivateDir(base); err != nil {
+				return "", err
+			}
+			return base, nil
+		}
+	}
+	base := filepath.Join(os.TempDir(), "aeon-omp-"+strconv.Itoa(uid))
+	if err := ensurePrivateDir(base); err != nil {
+		return "", err
+	}
+	removeLegacyIsolatedHome()
+	return base, nil
+}
+
+// ensurePrivateDir creates dir 0700 if missing, then checks it is a real dir
+// (not a symlink) owned by this user with no group or other access.
+func ensurePrivateDir(dir string) error {
+	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("isolated omp home: %w", err)
+	}
+	return checkPrivateDir(dir)
+}
+
+// checkPrivateDir reports why dir is not safe as a private home, or nil.
+func checkPrivateDir(dir string) error {
+	fi, err := os.Lstat(dir)
+	if err != nil {
+		return fmt.Errorf("isolated omp home: %w", err)
+	}
+	if !fi.IsDir() {
+		return fmt.Errorf("isolated omp home %s is not a directory (a symlink or file is refused); remove it and retry", dir)
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return fmt.Errorf("isolated omp home %s: cannot read its owner", dir)
+	}
+	if int(st.Uid) != os.Getuid() {
+		return fmt.Errorf("isolated omp home %s is owned by uid %d, not you (uid %d): refusing to run with it as $HOME; remove it or set TMPDIR to a private dir", dir, st.Uid, os.Getuid())
+	}
+	if fi.Mode().Perm()&0o077 != 0 {
+		return fmt.Errorf("isolated omp home %s has mode %04o, want 0700: refusing to run with it as $HOME; run chmod 700 on it after checking its contents", dir, fi.Mode().Perm())
+	}
+	return nil
+}
+
+// daemonDir is where omp keeps its per-$HOME daemon state.
+func daemonDir(home string) string {
+	return filepath.Join(home, ".omp", "run", "daemon")
+}
+
+// scrubDaemonState removes omp's daemon database under home (it stores the
+// env of the runs it served, provider keys included) when no daemon answers
+// on its socket. A live daemon is left alone; the next run in the same home
+// scrubs what it leaves.
+func scrubDaemonState(home string) {
+	dir := daemonDir(home)
+	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() {
+		return // missing, or a link into the operator's real ~/.omp (default profile)
+	}
+	if fi, err := os.Lstat(filepath.Join(home, ".omp", "run")); err != nil || fi.Mode()&os.ModeSymlink != 0 {
+		return
+	}
+	if daemonAlive(dir) {
+		return
+	}
+	for _, name := range []string{"daemon.db", "daemon.db-wal", "daemon.db-shm", "daemon.db-journal"} {
+		_ = os.Remove(filepath.Join(dir, name))
+	}
+}
+
+// daemonAlive reports whether an omp daemon answers on dir's socket.
+func daemonAlive(dir string) bool {
+	c, err := net.DialTimeout("unix", filepath.Join(dir, "daemon.sock"), 300*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = c.Close()
+	return true
+}
+
+// removeLegacyIsolatedHome removes the pre-0.7.3 shared home
+// (<temp dir>/aeon-omp-home/<profile>), whose omp daemon database kept run
+// envs with provider keys, once no daemon runs there. Only a dir this user
+// owns is touched; RemoveAll removes the view's links, never their targets.
+func removeLegacyIsolatedHome() {
+	legacy := filepath.Join(os.TempDir(), "aeon-omp-home")
+	fi, err := os.Lstat(legacy)
+	if err != nil || !fi.IsDir() {
+		return
+	}
+	if st, ok := fi.Sys().(*syscall.Stat_t); !ok || int(st.Uid) != os.Getuid() {
+		return
+	}
+	entries, err := os.ReadDir(legacy)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() && daemonAlive(daemonDir(filepath.Join(legacy, e.Name()))) {
+			return
+		}
+	}
+	_ = os.RemoveAll(legacy)
+}

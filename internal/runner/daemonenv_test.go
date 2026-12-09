@@ -123,7 +123,7 @@ func TestSandboxOptionsDenyDaemonEnv(t *testing.T) {
 func TestSandboxOptionsDelegateChildHome(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
-	iso := filepath.Join(os.TempDir(), "aeon-omp-home", "aeon")
+	iso := filepath.Join(os.TempDir(), "aeon-omp-501", "0123abcd")
 	if o := sandboxOptions(iso, ws, []string{"PATH=/usr/bin"}); len(o.WriteDenyRegex) != 0 {
 		t.Fatalf("an isolated home keeps its dotfiles writable: %v", o.WriteDenyRegex)
 	}

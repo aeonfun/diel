@@ -58,7 +58,14 @@ set CLAUDE_CODE_OAUTH_TOKEN`). Telegram and Slack secrets never reach omp. The
 canonical result is written to `output/<skill>/`; channels render from that
 file. Skills never send messages themselves.
 
-omp runs with an isolated `$HOME`, but a skill's shell can still name your
+omp runs with an isolated `$HOME`: a private dir per workspace, profile and
+real home, under `$XDG_RUNTIME_DIR/aeon-omp` on Linux when set, else
+`<temp dir>/aeon-omp-<uid>`. That parent must be yours and mode 0700; if
+another user created it or it is open to others, the run is refused (remove it,
+or point `TMPDIR` at a private dir) rather than run with a home someone else
+can plant files in. omp's daemon database there (it holds the run's env,
+provider key included) is removed when the run ends, or by the next run in
+that workspace if omp's daemon was still up. A skill's shell can still name your
 real one (`HOME=/Users/you gh auth token`, `security find-generic-password`,
 `pass show`, mail through `/usr/sbin/sendmail`). On macOS, `[sandbox] mode =
 "macos"` launches omp, and every tool and MCP server it starts, under

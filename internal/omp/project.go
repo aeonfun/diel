@@ -66,7 +66,10 @@ func UnpackAgents(ctx context.Context, req Request, dir string) error {
 	cmd := exec.CommandContext(ctx, path, "agents", "unpack", "--dir", dir, "--force", "--json")
 	cmd.Dir = dir
 	var cleanupEnv func()
-	cmd.Env, cleanupEnv = ChildEnvWithCleanup(req)
+	cmd.Env, cleanupEnv, err = ChildEnvWithCleanup(req)
+	if err != nil {
+		return err
+	}
 	defer cleanupEnv()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
