@@ -148,6 +148,12 @@ func SelectorOnlyProvider(id string) bool {
 	return ok
 }
 
+// SelectorEnvKeys lists the env keys omp reads for a selector-only provider
+// (openai, google, minimax), or nil for any other id.
+func SelectorEnvKeys(id string) []string {
+	return append([]string(nil), selectorEnv[strings.ToLower(strings.TrimSpace(id))]...)
+}
+
 var baseEnvKeys = []string{
 	"PATH", "HOME", "USER", "LOGNAME", "SHELL",
 	"TMPDIR", "TMP", "TEMP",

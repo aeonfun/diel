@@ -99,7 +99,17 @@ func attemptsUsage(log []ledger.Attempt) usage.Usage {
 // records it (ledger.Attempt.Billing): a subscription when its durable OAuth
 // token is set, or it has no API key at all (a vault login), else an API key.
 // "" for "auto", where omp picks the provider and its credential.
+//
+// A model that names omp's own openai, google or minimax provider (openai/...)
+// pays with that provider's API key (OPENAI_API_KEY, GEMINI_API_KEY,
+// MINIMAX_API_KEY), which the run gets (providersFor), so it is checked on the
+// raw id before the alias maps it to the subscription login of that vendor.
 func billingFor(p string, getenv func(string) string) string {
+	for _, k := range omp.SelectorEnvKeys(p) {
+		if strings.TrimSpace(getenv(k)) != "" {
+			return ledger.BillingAPIKey
+		}
+	}
 	p = auth.CanonicalProvider(p)
 	if p == "" || p == "auto" {
 		return ""

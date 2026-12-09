@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aeonfun/aeon-next/internal/auth"
 	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/omp"
@@ -173,11 +174,39 @@ func TestBillingFor(t *testing.T) {
 		{"key provider without a key", "openrouter", nil, ledger.BillingAPIKey},
 		{"codex login", "openai-codex", nil, ledger.BillingSubscription},
 		{"auto", "auto", nil, ""},
+		// A model pinned as openai/..., google/... or minimax/... runs on omp's
+		// own API-key provider of that vendor, not its subscription login.
+		{"openai key", "openai", map[string]string{"OPENAI_API_KEY": "sk-x"}, ledger.BillingAPIKey},
+		{"openai key, upper case", "OpenAI", map[string]string{"OPENAI_API_KEY": "sk-x"}, ledger.BillingAPIKey},
+		{"google key", "google", map[string]string{"GEMINI_API_KEY": "g-x"}, ledger.BillingAPIKey},
+		{"minimax key", "minimax", map[string]string{"MINIMAX_API_KEY": "m-x"}, ledger.BillingAPIKey},
+		{"codex login with an openai key set", "openai-codex", map[string]string{"OPENAI_API_KEY": "sk-x"}, ledger.BillingSubscription},
 	} {
 		getenv := func(k string) string { return c.env[k] }
 		if got := billingFor(c.provider, getenv); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// A run and a scorer call on openai/ or google/ models paid with an API key
+// count toward the daily cost cap and spend, not as free subscription runs.
+func TestSelectorKeyRunCountsTowardCostCap(t *testing.T) {
+	t.Parallel()
+	env := map[string]string{"OPENAI_API_KEY": "sk-x", "GEMINI_API_KEY": "g-x"}
+	getenv := func(k string) string { return env[k] }
+	u := ledger.Usage{CostUSD: 2}
+	su := ledger.Usage{CostUSD: 0.5}
+	done := time.Now()
+	rec := &ledger.Record{
+		CompletedAt:  &done,
+		Usage:        u,
+		AttemptLog:   []ledger.Attempt{{Provider: "openai", Billing: billingFor("openai", getenv), Usage: &u}},
+		ScoreUsage:   &su,
+		ScoreBilling: billingFor(auth.SelectorProvider("google/gemini-3-flash"), getenv),
+	}
+	if got := ledger.SpendSince([]*ledger.Record{rec}, done.Add(-time.Hour), ""); got != 2.5 {
+		t.Fatalf("spend = %v, want 2.5 (run + scorer on API keys)", got)
 	}
 }
 
