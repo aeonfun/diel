@@ -28,7 +28,8 @@ past 8 MB. The scope snapshot a run is checked against lives outside the
 workspace (beside `daemon.env`), so a run killed mid-flight has its
 out-of-scope writes reverted when the next command takes the run lock. A
 change made after the run died (more than 30 seconds after its last
-heartbeat, by inode change time) is kept and named on the dead run's record
+heartbeat, read from the snapshot file's inode change time, which a process
+cannot set back the way it can an mtime) is kept and named on the dead run's record
 instead, unless the dead run's omp was still running at that point.
 
 This repo is the engine source only, not an instance:

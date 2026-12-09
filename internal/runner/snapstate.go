@@ -27,14 +27,20 @@ var snapStateDir = daemon.SnapshotDir
 // that settled manifest, so the allow list its writes were checked against
 // still counts if its parent dies later.
 type snapManifest struct {
-	RunID   string       `json:"run_id"`
-	Parent  string       `json:"parent_run_id,omitempty"`
-	PID     int          `json:"pid"`
-	Started string       `json:"started,omitempty"`
-	Allow   []string     `json:"allow"`
-	Before  *scope.Index `json:"before,omitempty"`
-	// alive is the manifest file's mtime, which the live run touches every
-	// aliveEvery (runSnapshot.keepAlive): when a dead run was last seen.
+	RunID   string `json:"run_id"`
+	Parent  string `json:"parent_run_id,omitempty"`
+	PID     int    `json:"pid"`
+	Started string `json:"started,omitempty"`
+	// StartedAt is when the run took its baseline, in aeon's own state: the
+	// floor of alive, whatever the manifest file's dates say.
+	StartedAt time.Time    `json:"started_at,omitzero"`
+	Allow     []string     `json:"allow"`
+	Before    *scope.Index `json:"before,omitempty"`
+	// alive is the manifest file's inode change time, which the live run
+	// bumps every aliveEvery (runSnapshot.keepAlive): when a dead run was last
+	// seen. Not its mtime: a process can set an mtime back (then everything
+	// the run wrote would look written after it died and be kept), never a
+	// ctime.
 	alive time.Time
 }
 
@@ -95,7 +101,7 @@ func takeRunSnapshot(workspace, runID, parent string, allow []string) (*runSnaps
 	if _, err := os.Stat(snapWorkspaceFile(s.dir)); err != nil {
 		_ = ledger.WriteFileAtomic(snapWorkspaceFile(s.dir), []byte(workspace+"\n"), 0o600)
 	}
-	s.man = snapManifest{RunID: runID, Parent: parent, PID: os.Getpid(), Started: selfStartToken(), Allow: allow, Before: before}
+	s.man = snapManifest{RunID: runID, Parent: parent, PID: os.Getpid(), Started: selfStartToken(), StartedAt: time.Now(), Allow: allow, Before: before}
 	// Best effort: without the manifest a crash of this run is not recovered,
 	// which is how every run behaved before; the run itself is still checked.
 	if err := writeManifest(s.dir, s.man); err != nil {
@@ -248,8 +254,13 @@ func readManifests(dir string) ([]snapManifest, error) {
 			_ = os.Remove(filepath.Join(dir, "runs", name))
 			continue
 		}
-		if fi, err := e.Info(); err == nil {
+		if t, ok := changeTime(filepath.Join(dir, "runs", name)); ok {
+			m.alive = t
+		} else if fi, err := e.Info(); err == nil {
 			m.alive = fi.ModTime()
+		}
+		if m.StartedAt.After(m.alive) {
+			m.alive = m.StartedAt
 		}
 		out = append(out, m)
 	}

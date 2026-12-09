@@ -288,3 +288,38 @@ func TestCrashRecoveryWithLiveOrphansRevertsAll(t *testing.T) {
 		t.Fatal("a write made while the dead run's tree was alive was kept")
 	}
 }
+
+// A dead run's last heartbeat is read from the manifest's ctime, floored by
+// the start time aeon recorded in it, never from its mtime: an unsandboxed
+// skill that set the manifest's mtime back an hour would otherwise make its
+// own writes look made after it died, and recovery would keep them.
+func TestCrashRecoveryIgnoresABackDatedManifest(t *testing.T) {
+	ws := t.TempDir()
+	state := useSnapState(t)
+	old := aliveSlack
+	aliveSlack = 0
+	t.Cleanup(func() { aliveSlack = old })
+	writeWSFile(t, ws, "aeon.toml", "version = 1\n")
+	id := ledger.NewID("slow", time.Now())
+	snap, err := takeRunSnapshot(ws, id, "", scope.Allowed("own-memory", "slow", id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap.stopAlive()
+	m := snap.man
+	m.Started = "not-this-process"
+	if err := writeManifest(state, m); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	writeWSFile(t, ws, "evil.txt", "the run's write\n")
+	time.Sleep(50 * time.Millisecond)
+	back := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(manifestPath(state, id), back, back); err != nil {
+		t.Fatal(err)
+	}
+	recoverCrashedRuns(ws, false)
+	if _, err := os.Stat(filepath.Join(ws, "evil.txt")); !os.IsNotExist(err) {
+		t.Fatal("a back-dated manifest mtime kept the dead run's write")
+	}
+}
