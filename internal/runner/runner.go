@@ -640,6 +640,12 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		} else {
 			rec.Sandbox = mode
 		}
+	} else if cfg.Sandbox.Required && runtime.GOOS != "darwin" && cfg.Skill(sk.Name).Sandbox != sandbox.ModeOff {
+		// required = true guards an explicit mode; with none set, the default
+		// sandbox is macOS-only, so here it is off and required has nothing to
+		// require. It used to pass in silence; the record and doctor say so.
+		rec.Sandbox = "none: [sandbox] required = true, but no [sandbox] mode is set and the default sandbox is macOS only, so this " + runtime.GOOS + " run is not sandboxed"
+		fmt.Fprintf(os.Stderr, "warning: %s: %s\n", rec.ID, rec.Sandbox)
 	}
 	if opts.Scheduled && len(sk.Requires) > 0 {
 		recs, err := store.List()

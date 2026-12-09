@@ -928,6 +928,9 @@ func sandboxFindings(cfg *config.File, list []*skill.Skill, goos string) []Findi
 			onActions = append(onActions, s.Name)
 		}
 	}
+	if len(unsupported) == 0 && cfg.Sandbox.Required && goos != "darwin" {
+		out = append(out, Finding{"warn", fmt.Sprintf("[sandbox] required = true has no effect on %s: no [sandbox] mode is set and the default sandbox is macOS only, so runs here are not sandboxed. Set [sandbox] mode = \"macos\" to refuse them here instead, or drop required.", goos)})
+	}
 	if len(unsupported) > 0 {
 		if cfg.Sandbox.Required {
 			out = append(out, Finding{"error", fmt.Sprintf("%s, and [sandbox] required = true, so every run of %s is refused here", why, strings.Join(unsupported, ", "))})

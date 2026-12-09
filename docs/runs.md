@@ -123,7 +123,11 @@ MCP server needs your keychain or ssh). `doctor` shows which skills get the
 sandbox and why. Where an explicit mode cannot apply (another OS, an Actions
 run, or a shell already inside `sandbox-exec`, which macOS will not nest) the
 run proceeds without it and its record says `sandbox: unsupported: ...`, unless
-`[sandbox] required = true`, which refuses the run instead. A local computer-use run is never sandboxed:
+`[sandbox] required = true`, which refuses the run instead. `required` guards
+an explicit mode only: with no mode set, off macOS there is no sandbox to
+require, so the run goes on unsandboxed, its record says `sandbox: none: ...`
+and `doctor` warns; set `[sandbox] mode = "macos"` to have such runs refused.
+A local computer-use run is never sandboxed:
 Chrome's own sandbox cannot start inside `sandbox-exec`, and Aeon Next does not
 turn Chrome's sandbox off, so use a remote `computer_use` backend for a skill
 that must stay sandboxed. Because of that, a `computer_use` skill may not
