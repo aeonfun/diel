@@ -75,3 +75,41 @@ func TestPreRunSkipCommitsItsRecordOnActions(t *testing.T) {
 		})
 	}
 }
+
+// Off Actions a pre-run skip makes no commit: the record and cron entry stay
+// on disk (the slot is used up all the same), and a laptop daemon refused on
+// every slot does not commit and push once per slot.
+func TestPreRunSkipNoCommitOffActions(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	root := t.TempDir()
+	writeInstance(t, root)
+	mustWrite(t, filepath.Join(root, "skills", "brew", "skill.toml"), "name = \"brew\"\nruntime = \"any\"\nrisk = \"critical\"\nwrite_scope = \"own-memory\"\n")
+	mustWrite(t, filepath.Join(root, "skills", "brew", "SKILL.md"), "# brew\nSay hi.\n")
+	initRepo(t, root)
+	addOrigin(t, root)
+	before := strings.TrimSpace(runGit(t, root, "rev-parse", "HEAD"))
+	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakeOMP{text: "no"}
+	rec, err := Run(context.Background(), cfg, Options{Skill: "brew", Scheduled: true, NoScore: true, NoNotify: true}, Deps{
+		OMP:    fake,
+		Git:    gitpub.Git{},
+		Notify: skipNotify{},
+		Now:    func() time.Time { return time.Date(2026, 12, 9, 3, 20, 0, 0, time.UTC) },
+	})
+	if err != nil || rec == nil || fake.calls != 0 || !ledger.IsPolicySkip(rec.Error) {
+		t.Fatalf("want a policy skip, got %+v, %v", rec, err)
+	}
+	if after := strings.TrimSpace(runGit(t, root, "rev-parse", "HEAD")); after != before {
+		t.Fatalf("a skip off Actions committed: HEAD %s -> %s", before, after)
+	}
+	cron, err := ledger.New(root).LoadCron()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e, ok := cron["brew"]; !ok || e.LastPolicySkip == nil {
+		t.Fatalf("the skip must still use up the slot on disk: %+v", e)
+	}
+}

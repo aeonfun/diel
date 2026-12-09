@@ -277,10 +277,13 @@ func runAlerting(ctx context.Context, cfg *config.File, opts Options, deps Deps)
 // pushes it under the same rule as a run's commit (mayPushRun). Nothing else
 // commits a skip: on an ephemeral Actions runner its event file and cron entry
 // were left untracked and died with the checkout, so origin never showed why
-// the skill did not run and the next tick met the same slot again. Best
+// the skill did not run and the next tick met the same slot again. Actions
+// only: on a laptop or server the record and cron entry stay on disk, so the
+// slot is used up without a commit, and a daemon refused every slot (spend
+// cap, paused provider) would otherwise commit and push once per slot. Best
 // effort: a commit or push failure is printed and never changes the run.
 func commitSkipRecord(ctx context.Context, cfg *config.File, opts Options, deps Deps, rec *ledger.Record) {
-	if opts.NoGit || !ledger.NotStarted(rec) || rec.Publish != ledger.PublishSkipped {
+	if !onActions() || opts.NoGit || !ledger.NotStarted(rec) || rec.Publish != ledger.PublishSkipped {
 		return
 	}
 	deps = deps.withDefaults()
