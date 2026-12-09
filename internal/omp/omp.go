@@ -768,6 +768,11 @@ func version(path string) string {
 }
 
 func formatDuration(d time.Duration) string {
+	if d > 0 && d < time.Second {
+		// omp's --max-time counts whole seconds and rejects "0s"; a cascade
+		// attempt left with a fraction of a second still gets a valid flag.
+		return "1s"
+	}
 	if d < time.Minute {
 		return fmt.Sprintf("%ds", int(d.Seconds()))
 	}

@@ -958,9 +958,9 @@ func cmdRun(args []string) int {
 				return 2
 			}
 			i++
-			d, err := time.ParseDuration(args[i])
-			if err != nil || d <= 0 {
-				fmt.Fprintf(os.Stderr, "--timeout %q: want a positive duration (e.g. 90m, 10h)\n", args[i])
+			d, err := runner.ParseRunTimeout(args[i])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
 				return 2
 			}
 			opts.Timeout = d
@@ -1941,9 +1941,9 @@ func cmdResume(args []string) int {
 				return 2
 			}
 			i++
-			d, err := time.ParseDuration(args[i])
-			if err != nil || d <= 0 {
-				fmt.Fprintf(os.Stderr, "--timeout %q: want a positive duration (e.g. 90m, 10h)\n", args[i])
+			d, err := runner.ParseRunTimeout(args[i])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
 				return 2
 			}
 			opts.Timeout = d

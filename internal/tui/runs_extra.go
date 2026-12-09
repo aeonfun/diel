@@ -137,9 +137,9 @@ func parseRunArgs(skillName, rest string) (req runReq, dashed bool, err error) {
 			if val == "" {
 				return runReq{}, false, errors.New("--timeout needs a duration (e.g. 90m, 10h)")
 			}
-			d, err := time.ParseDuration(val)
-			if err != nil || d <= 0 {
-				return runReq{}, false, fmt.Errorf("--timeout %q: want a positive duration (e.g. 90m, 10h)", val)
+			d, err := runner.ParseRunTimeout(val)
+			if err != nil {
+				return runReq{}, false, err
 			}
 			req.timeout = d
 		default:

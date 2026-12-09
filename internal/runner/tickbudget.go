@@ -28,6 +28,24 @@ const postRunReserve = 3 * time.Minute
 // an explicit --timeout goes past it.
 const MaxSkillTimeout = 120 * time.Minute
 
+// MinRunTimeout is the shortest --timeout a run takes: omp's --max-time
+// counts whole seconds, so anything shorter reached it as an invalid "0s"
+// and the run failed on a raw omp usage error.
+const MinRunTimeout = time.Second
+
+// ParseRunTimeout reads a --timeout value: a Go duration of at least
+// MinRunTimeout. The error is the plain message the CLI and TUI print.
+func ParseRunTimeout(val string) (time.Duration, error) {
+	d, err := time.ParseDuration(val)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("--timeout %q: want a positive duration (e.g. 90m, 10h)", val)
+	}
+	if d < MinRunTimeout {
+		return 0, fmt.Errorf("--timeout %q: too short, the shortest is %s (e.g. 30s, 90m)", val, MinRunTimeout)
+	}
+	return d, nil
+}
+
 // Env a run's omp child gets with its own budget, so a skill sizes its work to
 // the real limit rather than a number written into its SKILL.md: the deadline
 // (RFC 3339, UTC) and the whole budget in minutes. Per-run values go in the env,

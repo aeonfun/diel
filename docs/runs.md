@@ -13,7 +13,7 @@ Telegram 200 is not skill success.
 
 A run's budget is `--timeout`, else `[skills.<name>] timeout_minutes`, else the
 skill's `timeout_minutes`, else 10 minutes (5 for a `small` skill), capped at
-120 minutes except for `--timeout`; on Actions it is also cut to what the job
+120 minutes except for `--timeout` (at least 1s); on Actions it is also cut to what the job
 has left. omp gets it as `$AEON_RUN_DEADLINE` (UTC, RFC 3339) and
 `$AEON_RUN_TIMEOUT_MINUTES`, so a long skill paces itself to the real
 limit.
