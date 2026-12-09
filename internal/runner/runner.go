@@ -522,7 +522,10 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		return finishSkip(store, rec, now, sk.Name, criticalUnattendedSkip, false)
 	}
 	if sk.Risk == "critical" && !opts.Confirm {
-		return finishSkip(store, rec, now, sk.Name, "critical skill requires --confirm", true)
+		// Refused before it started, like the runtime skip above: the run
+		// still exits non-zero so the operator sees it, but it is a policy
+		// skip, so cron-state counts no run and no failure.
+		return finishSkip(store, rec, now, sk.Name, criticalConfirmSkip, true)
 	}
 	if msg := idleSkip(cfg.WorkspaceDir, store, sk, rec, opts.Var, now); msg != "" {
 		return finishSkip(store, rec, now, sk.Name, msg, false)

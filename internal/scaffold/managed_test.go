@@ -92,7 +92,7 @@ func TestScaffoldWorkflowUpdateSteps(t *testing.T) {
 	if stepIndex(wf, "Configure git") > stepIndex(wf, "Open update PR") {
 		t.Fatal("the update PR commits, so git identity comes first")
 	}
-	if !strings.Contains(wf, `fetch -q --depth 1 "https://github.com/${SRC_REPO}.git" "$SRC_REF"`) {
+	if !strings.Contains(wf, `fetch -q --depth 1 "https://github.com/${SRC_REPO}.git" "${SRC_REF:-HEAD}"`) {
 		t.Fatal("a commit pin must be fetched by id")
 	}
 }

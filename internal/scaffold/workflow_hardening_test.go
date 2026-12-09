@@ -209,9 +209,9 @@ func TestScaffoldWorkflowAlertsOnSetupFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	wf := string(raw)
-	// Two fetch paths (a branch or tag, a pinned commit) in each job that
+	// One fetch path (a branch, a tag or a pinned commit) in each job that
 	// builds the engine: the run job and the outbound dispatch job.
-	if strings.Count(wf, "|| fetch_failed") != 4 || strings.Count(wf, "title=Engine source not readable") != 2 {
+	if strings.Count(wf, "|| fetch_failed") != 2 || strings.Count(wf, "title=Engine source not readable") != 2 {
 		t.Fatal("every engine fetch path should report an unreadable source by name")
 	}
 	alert, run := stepIndex(wf, "Alert setup failure"), stepIndex(wf, "Run skill")

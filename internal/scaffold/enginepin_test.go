@@ -80,7 +80,7 @@ func fetchProbe(t *testing.T, pin, toml string) (gitLog, out, ghOut string, err 
 printf '%s\n' "$*" >> "$GIT_LOG"
 case "$*" in *rev-parse*) echo 0123456789abcdef0123456789abcdef01234567 ;; esac
 for a in "$@"; do last="$a"; done
-if [ "$1" = clone ]; then mkdir -p "$last"; printf 'module x\n\ngo 1.26.11\n' > "$last/go.mod"; fi
+if [ "$1" = init ]; then mkdir -p "$last"; printf 'module x\n\ngo 1.26.11\n' > "$last/go.mod"; fi
 `
 	for name, body := range map[string]string{"git": fakeGit, "base64": "#!/usr/bin/env bash\ncat >/dev/null\necho QUFB\n"} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
@@ -114,7 +114,7 @@ func TestWorkflowBuildsThePinnedEngineNotAeonToml(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetch failed: %v\n%s", err, out)
 	}
-	if strings.Contains(gitLog, "attacker") || !strings.Contains(gitLog, "https://github.com/acme/engine.git") || !strings.Contains(gitLog, "--branch v1.2.3") {
+	if strings.Contains(gitLog, "attacker") || !strings.Contains(gitLog, "https://github.com/acme/engine.git") || !strings.Contains(gitLog, "fetch -q --depth 1 https://github.com/acme/engine.git v1.2.3") || strings.Contains(gitLog, "clone") {
 		t.Fatalf("the step fetched something other than the pin:\n%s", gitLog)
 	}
 	if !strings.Contains(out, "::warning title=Engine pin differs::aeon.toml names attacker/evil@main") {
@@ -183,5 +183,93 @@ func TestWorkflowKeepsTheFleetPATOutOfEngineSteps(t *testing.T) {
 	build = build[:strings.Index(build, "\n      - ")]
 	if !strings.Contains(build, `if [ "$ENGINE_PIN" != self ]; then`) {
 		t.Fatalf("the build step must build the checkout only for a self pin:\n%s", build)
+	}
+}
+
+// A release pin names an annotated tag. git clone --depth 1 --branch on one
+// warns "refs/tags/... is not a commit!" in every engine job; the step
+// fetches the ref instead, which peels the tag to its commit quietly. Real
+// git, with github.com rewritten to a local repo.
+func TestWorkflowFetchesAnAnnotatedTagCleanly(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not available")
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+	dir := t.TempDir()
+	home := filepath.Join(dir, "home")
+	gitEnv := []string{"HOME=" + home, "GIT_CONFIG_NOSYSTEM=1", "PATH=" + os.Getenv("PATH")}
+	git := func(d string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", d}, args...)...)
+		cmd.Env = append(gitEnv, "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	src := filepath.Join(dir, "remote", "acme", "engine.git")
+	for _, d := range []string{src, home} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[url \"file://"+filepath.ToSlash(filepath.Join(dir, "remote"))+"/\"]\n\tinsteadOf = https://github.com/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(src, "init", "-q")
+	if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte("module x\n\ngo 1.26.11\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(src, "add", "go.mod")
+	git(src, "commit", "-q", "-m", "engine")
+	git(src, "tag", "-a", "v1.2.3", "-m", "release")
+	want := git(src, "rev-parse", "v1.2.3^{commit}")
+	if git(src, "cat-file", "-t", "v1.2.3") != "tag" {
+		t.Fatal("the fixture tag is not annotated")
+	}
+
+	ws := filepath.Join(dir, "ws")
+	bin := filepath.Join(dir, "bin")
+	for _, d := range []string{ws, bin} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("[actions]\nsource_repo = \"acme/engine\"\nsource_ref = \"v1.2.3\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// base64 -w0 is GNU only; the runner has it, a Mac does not.
+	if err := os.WriteFile(filepath.Join(bin, "base64"), []byte("#!/usr/bin/env bash\ncat >/dev/null\necho QUFB\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "fetch.sh")
+	if err := os.WriteFile(script, []byte(runStepScript(t, string(templateWorkflow(t)), "Fetch engine source")), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outPath := filepath.Join(dir, "github_output")
+	cmd := exec.Command("bash", script)
+	cmd.Env = []string{
+		"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"HOME=" + home,
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GITHUB_OUTPUT=" + outPath,
+		"RUNNER_TEMP=" + dir,
+		"AEON_WORKSPACE=" + ws,
+		"ENGINE_PIN=acme/engine@v1.2.3",
+		"GH_TOKEN=placeholder-github-token",
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("fetch failed: %v\n%s", err, out)
+	}
+	if strings.Contains(string(out), "is not a commit") || strings.Contains(string(out), "warning") {
+		t.Fatalf("fetching an annotated tag warned:\n%s", out)
+	}
+	ghOut, _ := os.ReadFile(outPath)
+	if !strings.Contains(string(ghOut), "sha="+want) || !strings.Contains(string(ghOut), "go=1.26.11") {
+		t.Fatalf("step outputs (want sha=%s):\n%s\n%s", want, ghOut, out)
 	}
 }
