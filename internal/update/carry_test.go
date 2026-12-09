@@ -210,3 +210,23 @@ func TestMigrateRenamesInstanceRefs(t *testing.T) {
 		t.Fatalf("not committed:\n%s", st)
 	}
 }
+
+// A skill.toml whose tools list only changed order on both sides merges
+// without a conflict.
+func TestAlignToolsOrder(t *testing.T) {
+	ours := []byte("name = \"learning-loop\"\ntools = [\"bash\", \"read\", \"write\", \"web_search\"]\nrisk = \"low\"\n")
+	theirs := []byte("name = \"learning-loop\"\ntools = [\"read\", \"write\", \"bash\", \"web_search\"]\nrisk = \"low\"\n")
+	got := alignToolsOrder(ours, theirs)
+	if string(got) != string(theirs) {
+		t.Fatalf("aligned:\n%s", got)
+	}
+	other := []byte("tools = [\"read\", \"write\"]\n")
+	if string(alignToolsOrder(ours, other)) != string(ours) {
+		t.Fatal("a different tool set was rewritten")
+	}
+	base := []byte("name = \"learning-loop\"\ntools = [\"read\", \"bash\", \"web_search\"]\nrisk = \"low\"\n")
+	out, clean, err := merge3.File(context.Background(), got, base, theirs, "yours", "base", "new")
+	if err != nil || !clean || string(out) != string(theirs) {
+		t.Fatalf("merge clean %v err %v:\n%s", clean, err, out)
+	}
+}

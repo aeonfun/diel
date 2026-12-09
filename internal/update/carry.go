@@ -9,6 +9,8 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"sort"
 	"strings"
 
 	"github.com/aeonfun/aeon-next/internal/merge3"
@@ -229,4 +231,47 @@ func instanceRefs(ws, root string, skip map[string]bool) ([]instanceFile, error)
 		}
 	}
 	return out, nil
+}
+
+// alignToolsOrder gives ours the tools line of theirs when both name the same
+// tools in another order (`tools = ["bash", "read"]` against
+// `tools = ["read", "bash"]`): a skill.toml merge then sees no change there
+// instead of a conflict. Anything else comes back as it was.
+func alignToolsOrder(ours, theirs []byte) []byte {
+	ol, oi, ok := toolsLine(ours)
+	if !ok {
+		return ours
+	}
+	tl, ti, ok := toolsLine(theirs)
+	if !ok || ol == tl || !slices.Equal(oi, ti) {
+		return ours
+	}
+	return bytes.Replace(ours, []byte(ol), []byte(tl), 1)
+}
+
+// toolsLine finds a one-line `tools = [...]` in a skill.toml and returns it
+// with its items sorted; ok is false when there is not exactly one.
+func toolsLine(b []byte) (line string, items []string, ok bool) {
+	for _, l := range strings.Split(string(b), "\n") {
+		t := strings.TrimSpace(l)
+		k, v, found := strings.Cut(t, "=")
+		if !found || strings.TrimSpace(k) != "tools" {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		if line != "" || !strings.HasPrefix(v, "[") || !strings.HasSuffix(v, "]") {
+			return "", nil, false
+		}
+		line = l
+		for _, it := range strings.Split(strings.Trim(v, "[]"), ",") {
+			if it = strings.Trim(strings.TrimSpace(it), `"'`); it != "" {
+				items = append(items, it)
+			}
+		}
+	}
+	if line == "" {
+		return "", nil, false
+	}
+	sort.Strings(items)
+	return line, items, true
 }

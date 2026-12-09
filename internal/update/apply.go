@@ -232,6 +232,11 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 			}
 			continue
 		}
+		if strings.HasSuffix(p, "/skill.toml") {
+			// A tools list both sides hold in a different order is the same
+			// list: take the new order rather than conflict on it.
+			ours = alignToolsOrder(ours, theirs)
+		}
 		in := merge3.Input{
 			Ours: ours, Theirs: theirs, BaseHash: hashes[p],
 			Base: func() ([]byte, bool) {
