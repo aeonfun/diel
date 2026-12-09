@@ -96,6 +96,13 @@ func TestMigrateMiniAeonWorkspace(t *testing.T) {
 // when inRepo, with everything committed.
 func legacyWS(t *testing.T, inRepo bool, extraPass string) string {
 	t.Helper()
+	return legacyWSIn(t, inRepo, extraPass, "")
+}
+
+// legacyWSIn is legacyWS with the workspace in subdirectory sub of the repo
+// ("" = the repo root); the workflows live at the repo root.
+func legacyWSIn(t *testing.T, inRepo bool, extraPass, sub string) string {
+	t.Helper()
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
 		t.Setenv(k, "t")
@@ -103,20 +110,21 @@ func legacyWS(t *testing.T, inRepo bool, extraPass string) string {
 	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
 		t.Setenv(k, "t@example.com")
 	}
-	ws := t.TempDir()
+	root := t.TempDir()
 	if inRepo {
-		gitT(t, ws, "init", "-q", "-b", "main")
+		gitT(t, root, "init", "-q", "-b", "main")
 	}
+	ws := filepath.Join(root, sub)
 	if err := scaffold.MustInit(ws, false); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []string{"aeon", ".github/workflows/aeon.yml", ".github/workflows/aeon-secrets.yml"} {
-		if err := os.Remove(filepath.Join(ws, filepath.FromSlash(p))); err != nil {
+		if err := os.Remove(legacyPath(ws, root, p)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	wf := "on: push\n# miniaeon:engine-source begin\nENGINE_PIN: \"aeonfun/miniaeon@9dac9dc\"\n# miniaeon:engine-source end\nenv:\n  K: ${{ secrets.MINIAEON_SOURCE_TOKEN }}\n"
-	write(t, filepath.Join(ws, ".github/workflows/miniaeon.yml"), wf)
+	write(t, filepath.Join(root, ".github/workflows/miniaeon.yml"), wf)
 	write(t, filepath.Join(ws, "miniaeon"), "#!/bin/sh\n")
 	write(t, filepath.Join(ws, NoticeFile), "{\"key\":\"6a3b60b\"}\n")
 	cfg := read(t, filepath.Join(ws, "aeon.toml"))
@@ -125,8 +133,8 @@ func legacyWS(t *testing.T, inRepo bool, extraPass string) string {
 	write(t, filepath.Join(ws, "aeon.toml"), cfg)
 	write(t, filepath.Join(ws, "miniaeon.lock"), `{"version":"9dac9dc47674081094663c8d3a617f3ff230bfdd","repo":"aeonfun/miniaeon","channel":"edge","files":{"miniaeon":"`+merge3.Hash([]byte("#!/bin/sh\n"))+`","AGENTS.md":"x",".github/workflows/miniaeon.yml":"`+merge3.Hash([]byte(wf))+`"}}`+"\n")
 	if inRepo {
-		gitT(t, ws, "add", "-A")
-		gitT(t, ws, "commit", "-qm", "miniaeon workspace")
+		gitT(t, root, "add", "-A")
+		gitT(t, root, "commit", "-qm", "miniaeon workspace")
 	}
 	return ws
 }

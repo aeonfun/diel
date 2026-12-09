@@ -2,6 +2,7 @@ package update
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -210,6 +211,103 @@ func TestMigrateRenamesInstanceRefs(t *testing.T) {
 	}
 	if st := gitT(t, ws, "status", "--porcelain"); st != "" {
 		t.Fatalf("not committed:\n%s", st)
+	}
+}
+
+// A workspace in a repo subdirectory: the old workflow at the repo root is
+// removed, not renamed back into place, an engine-owned workflow above the
+// workspace is left alone, the instance's own workflow there is renamed, and
+// nothing else above the workspace is read.
+func TestMigrateRenamesInstanceRefsSubdir(t *testing.T) {
+	ws := legacyWSIn(t, true, "", "inst")
+	root := filepath.Dir(ws)
+	wf := filepath.Join(root, ".github", "workflows", "miniaeon.yml")
+	write(t, wf, read(t, wf)+"on:\n  repository_dispatch:\n    types: [miniaeon-ping]\n")
+	engine := filepath.Join(root, ".github", "workflows", "engine-x.yml")
+	write(t, engine, "env:\n  K: ${{ secrets.MINIAEON_X }}\n")
+	lockP := filepath.Join(ws, "miniaeon.lock")
+	var l Lock
+	if err := json.Unmarshal([]byte(read(t, lockP)), &l); err != nil {
+		t.Fatal(err)
+	}
+	l.Files[".github/workflows/miniaeon.yml"] = merge3.Hash([]byte(read(t, wf)))
+	l.Files["../.github/workflows/engine-x.yml"] = merge3.Hash([]byte(read(t, engine)))
+	raw, _ := json.Marshal(l)
+	write(t, lockP, string(raw)+"\n")
+	pinger := filepath.Join(root, ".github", "workflows", "pinger.yml")
+	write(t, pinger, "run: gh api repos/o/r/dispatches -f event_type=miniaeon-ping\n")
+	above := filepath.Join(root, "scripts", "other.sh")
+	write(t, above, "echo $MINIAEON_RUN_ID\n")
+	gitT(t, root, "add", "-A")
+	gitT(t, root, "commit", "-qm", "instance files")
+
+	rep, err := Migrate(ws, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(wf); !os.IsNotExist(err) {
+		t.Fatalf("old workflow still there (%v):\n%s", err, strings.Join(rep.Steps, "\n"))
+	}
+	for _, p := range []string{engine, above} {
+		if !strings.Contains(read(t, p), "MINIAEON_") {
+			t.Errorf("%s was rewritten", p)
+		}
+	}
+	if !strings.Contains(read(t, pinger), "event_type=aeon-ping") {
+		t.Fatalf("own workflow not renamed:\n%s", read(t, pinger))
+	}
+	seen := map[string]int{}
+	for _, c := range rep.Changed {
+		seen[c]++
+		if seen[c] > 1 {
+			t.Fatalf("%s changed twice: %v", c, rep.Changed)
+		}
+	}
+	if st := gitT(t, root, "status", "--porcelain"); st != "" {
+		t.Fatalf("not committed:\n%s", st)
+	}
+	if found := Legacy(ws, nil); len(found) != 0 {
+		t.Fatalf("still legacy: %v", found)
+	}
+}
+
+// Files git ignores (the launcher's engine checkout, omp's home, logs) are
+// not rewritten: the change would miss the commit with no copy to go back
+// to. Outside git the machine dirs are skipped by name.
+func TestMigrateLeavesIgnoredFiles(t *testing.T) {
+	for _, inRepo := range []bool{true, false} {
+		ws := legacyWS(t, inRepo, "")
+		files := []string{".aeon-src/internal/update/legacy.go", ".omp/log.jsonl", ".scan/t/x.sh"}
+		if inRepo {
+			write(t, filepath.Join(ws, ".gitignore"), ".aeon-src/\n.omp/\n.scan/\n*.log\n")
+			files = append(files, "debug.log", "skills/s/run.log")
+		}
+		for _, f := range files {
+			write(t, filepath.Join(ws, filepath.FromSlash(f)), "MINIAEON_RUN_ID miniaeon.yml\n")
+		}
+		own := filepath.Join(ws, "skills", "s", "run.sh")
+		write(t, own, "echo $MINIAEON_RUN_ID\n")
+		if inRepo {
+			gitT(t, ws, "add", "-A")
+			gitT(t, ws, "commit", "-qm", "files")
+		}
+		rep, err := Migrate(ws, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if got := read(t, filepath.Join(ws, filepath.FromSlash(f))); got != "MINIAEON_RUN_ID miniaeon.yml\n" {
+				t.Errorf("in git %v: %s rewritten to %q", inRepo, f, got)
+			}
+		}
+		if !strings.Contains(read(t, own), "AEON_RUN_ID") || strings.Contains(read(t, own), "MINIAEON_") {
+			t.Errorf("in git %v: own file not renamed: %v", inRepo, rep.Steps)
+		}
+		if inRepo {
+			if st := gitT(t, ws, "status", "--porcelain"); st != "" {
+				t.Fatalf("not committed:\n%s", st)
+			}
+		}
 	}
 }
 

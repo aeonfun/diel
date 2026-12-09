@@ -401,8 +401,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		var names []string
 		refs := 0
 		for _, f := range refFiles {
-			rel, _ := filepath.Rel(ws, f.abs)
-			names = append(names, filepath.ToSlash(rel))
+			names = append(names, f.rel)
 			refs += f.refs
 		}
 		rep.Steps = append(rep.Steps, fmt.Sprintf("renamed %d MiniAeon reference(s) in %d of your own files (MINIAEON_* -> AEON_*, which is all the engine exports and reads now; miniaeon.yml -> aeon.yml; miniaeon-ping -> aeon-ping): %s", refs, len(refFiles), strings.Join(names, ", ")))
