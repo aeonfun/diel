@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -574,5 +575,168 @@ func TestIngestUnpublishedRefusesASymlink(t *testing.T) {
 	res, err, _ := ingestOne(t, cfg, bundle, nil)
 	if err == nil || len(res.Failed) != 1 || !strings.Contains(err.Error(), "symlink") {
 		t.Fatalf("ingest = %+v, %v; want the symlink refused", res, err)
+	}
+}
+
+// A bundle whose output file main changed too applies the way `aeon sync`
+// settles it: main's version is kept, the tick's is saved under
+// memory/conflicts/, and the run record still reaches origin.
+func TestIngestUnpublishedKeepsMainOnAnOutputConflict(t *testing.T) {
+	root := t.TempDir()
+	base := filepath.Join(root, "base")
+	writeInstance(t, base)
+	appendFiles(t, base, map[string]string{"output/heartbeat/latest.md": "start\n"})
+	initRepo(t, base)
+	remote := filepath.Join(root, "remote.git")
+	runGit(t, root, "clone", "-q", "--bare", base, remote)
+	id := "run_20261009T120000Z_heartbeat_bbbbbb"
+	bundle := forgedBundle(t, remote, func(dir string) {
+		now := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
+		if err := ledger.New(dir).Save(&ledger.Record{ID: id, Skill: "heartbeat", Status: ledger.StatusCompleted, CreatedAt: now, CompletedAt: &now}); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "output", "heartbeat", "latest.md"), []byte("tick\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		runGit(t, dir, "add", "-A")
+		runGit(t, dir, "commit", "-q", "-m", "aeon: heartbeat "+id)
+	})
+	laptop := filepath.Join(root, "laptop")
+	runGit(t, root, "clone", "-q", remote, laptop)
+	runGit(t, laptop, "config", "user.email", "t@example.com")
+	runGit(t, laptop, "config", "user.name", "t")
+	if err := os.WriteFile(filepath.Join(laptop, "output", "heartbeat", "latest.md"), []byte("laptop\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, laptop, "commit", "-q", "-am", "laptop run")
+	runGit(t, laptop, "push", "-q")
+	next := filepath.Join(root, "next")
+	runGit(t, root, "clone", "-q", remote, next)
+	runGit(t, next, "config", "user.email", "t@example.com")
+	runGit(t, next, "config", "user.name", "t")
+	cfg, err := config.Load(filepath.Join(next, "aeon.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err, _ := ingestOne(t, cfg, bundle, nil)
+	if err != nil || len(res.Applied) != 1 || !res.Pushed {
+		t.Fatalf("ingest = %+v, %v; want the bundle applied and pushed", res, err)
+	}
+	if got := runGit(t, remote, "show", "HEAD:output/heartbeat/latest.md"); got != "laptop\n" {
+		t.Fatalf("latest.md on origin = %q, want main's version", got)
+	}
+	if out := runGit(t, remote, "ls-tree", "-r", "--name-only", "HEAD", "memory"); !strings.Contains(out, id) || !strings.Contains(out, "memory/conflicts/20261009T121500Z/output/heartbeat/latest.md") {
+		t.Fatalf("the run record and the tick's latest.md must reach origin:\n%s", out)
+	}
+}
+
+// A sync that pushed a pending run's commit settles it and pushes the
+// settled record, instead of leaving it pending for a reconcile whose commit
+// then stays unpushed.
+func TestSettlePushedCommitsAndPushes(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	cfg, _, remote, _ := strandedTick(t)
+	ws := cfg.WorkspaceDir
+	store := ledger.New(ws)
+	now := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
+	if err := store.Save(&ledger.Record{ID: "run_late", Skill: "heartbeat", Status: ledger.StatusCompleted, Publish: ledger.PublishPending, CommitSHA: "abc", CreatedAt: now, CompletedAt: &now}); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, ws, "add", "memory/events/run_late.json")
+	runGit(t, ws, "commit", "-q", "-m", "run_late")
+	deps := Deps{Git: gitpub.Git{}, Notify: skipNotify{}, Now: func() time.Time { return now }}
+	if err := SyncWorkspace(context.Background(), cfg, deps); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := store.Load("run_late"); err != nil || r.Publish != ledger.PublishPublished {
+		t.Fatalf("after sync publish = %v (%v), want published", r.Publish, err)
+	}
+	if out := runGit(t, remote, "show", "HEAD:memory/events/run_late.json"); !strings.Contains(out, `"published"`) {
+		t.Fatalf("the settled record must be pushed:\n%s", out)
+	}
+	if ahead, _, _ := gitpub.AheadBehind(ws); ahead != 0 {
+		t.Fatalf("%d commit(s) left unpushed", ahead)
+	}
+}
+
+// failSettleGit is real git whose settle commit fails, as a commit hook or a
+// full disk would.
+type failSettleGit struct{ gitpub.Git }
+
+func (failSettleGit) Commit(string, []string, string) (bool, error) {
+	return false, errors.New("settle commit refused")
+}
+
+// Once sync's own push landed, the work is on origin: a failed settle is a
+// warning, not a failed sync (the Actions publish step reads a failed sync as
+// unpublished and uploads a bundle of commits origin already has). On Actions
+// the settle step does not run at all; the next tick's reconcile settles.
+func TestSyncWorkspaceSettleNeverFailsAPushedSync(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		actions string
+		git     gitpub.Publisher
+	}{
+		{"actions skips the settle", "true", gitpub.Git{}},
+		{"local settle failure is a warning", "", failSettleGit{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GITHUB_ACTIONS", tc.actions)
+			cfg, _, remote, _ := strandedTick(t)
+			ws := cfg.WorkspaceDir
+			store := ledger.New(ws)
+			now := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
+			if err := store.Save(&ledger.Record{ID: "run_late", Skill: "heartbeat", Status: ledger.StatusCompleted, Publish: ledger.PublishPending, CommitSHA: "abc", CreatedAt: now, CompletedAt: &now}); err != nil {
+				t.Fatal(err)
+			}
+			runGit(t, ws, "add", "memory/events/run_late.json")
+			runGit(t, ws, "commit", "-q", "-m", "run_late")
+			head := runGit(t, ws, "rev-parse", "HEAD")
+			deps := Deps{Git: tc.git, Notify: skipNotify{}, Now: func() time.Time { return now }}
+			if err := SyncWorkspace(context.Background(), cfg, deps); err != nil {
+				t.Fatalf("sync failed after its push landed: %v", err)
+			}
+			if got := runGit(t, remote, "rev-parse", "HEAD"); got != head {
+				t.Fatalf("origin = %s, want the pushed run commit %s and no settle commit", got, head)
+			}
+			if tc.actions == "true" {
+				if r, err := store.Load("run_late"); err != nil || r.Publish != ledger.PublishPending {
+					t.Fatalf("on Actions publish = %v (%v), want still pending for the next reconcile", r.Publish, err)
+				}
+			}
+		})
+	}
+}
+
+// PushCommitted pushes only after the command committed: a reconcile that
+// changed nothing leaves the operator's own unpushed commits alone.
+func TestPushCommittedOnlyAfterACommit(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	cfg, _, remote, _ := strandedTick(t)
+	ws := cfg.WorkspaceDir
+	if err := os.WriteFile(filepath.Join(ws, "mine.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, ws, "add", "mine.txt")
+	runGit(t, ws, "commit", "-q", "-m", "operator work")
+	before := strings.TrimSpace(runGit(t, ws, "rev-parse", "HEAD"))
+	origin := runGit(t, remote, "rev-parse", "HEAD")
+	deps := Deps{Git: gitpub.Git{}, Notify: skipNotify{}}
+	if n, err := PushCommitted(context.Background(), cfg, deps, before); err != nil || n != 0 {
+		t.Fatalf("no commit: pushed %d, %v", n, err)
+	}
+	if got := runGit(t, remote, "rev-parse", "HEAD"); got != origin {
+		t.Fatal("pushed the operator's commit with nothing committed by the command")
+	}
+	if err := os.WriteFile(filepath.Join(ws, "memory", "cmd.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, ws, "add", "memory/cmd.txt")
+	runGit(t, ws, "commit", "-q", "-m", "command commit")
+	if n, err := PushCommitted(context.Background(), cfg, deps, before); err != nil || n != 2 {
+		t.Fatalf("after a commit: pushed %d, %v; want both commits ahead", n, err)
+	}
+	if got, want := runGit(t, remote, "rev-parse", "HEAD"), runGit(t, ws, "rev-parse", "HEAD"); got != want {
+		t.Fatalf("origin %s, want %s", got, want)
 	}
 }

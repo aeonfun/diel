@@ -159,6 +159,30 @@ it queued. `aeon run <skill>` still works on either machine (a pinned
 runtime is still refused elsewhere, as a skip, not a failure). `doctor`,
 `status` and `due` name the owner.
 
+### Moving the schedule
+
+To move it from Actions to this machine:
+
+1. Set `[scheduler] owner = "local"` in `aeon.toml`, commit and push it
+   (`aeon sync`), so Actions ticks see it and stop running the schedule.
+2. `aeon daemon install` (macOS; on Linux add the cron line or systemd timer
+   it prints). `doctor` warns when the owner is `local` and no daemon is
+   installed here, since then nothing runs the schedule.
+
+To move it to Actions:
+
+1. Set `[scheduler] owner = "actions"` in `aeon.toml`.
+2. `aeon secrets workflow` (maps the enabled skills' secrets and the engine
+   pin) and `aeon secrets push --missing`, then commit and push `aeon.toml`
+   with `.github/workflows/aeon.yml`.
+3. `aeon daemon uninstall` here (or keep it: it then runs only skills with
+   `runtime = "local"`).
+
+A run already going on the old owner finishes there and is not started again
+on the new one. The two share the run history through git, so once the switch
+is pushed and pulled the new owner picks up from the last recorded run of
+each skill (a slot missed in the switch runs once if it is within `catch_up_hours`).
+
 A GitHub instance is a **state-only** repo (skills, memory, `aeon.toml`) whose
 workflow builds aeon from a source repo. It is not a fork of the engine.
 
@@ -216,14 +240,23 @@ What a tick on Actions keeps when it runs long:
 - **Push per skill.** Each skill's commit is pushed as the skill finishes, and
   the run is marked `published` only once it is on origin, so a later skill that
   runs the job out of time cannot take finished work down with it. A run whose
-  push failed stays `pending` until a later push carries it.
+  push failed stays `pending` until a later push carries it: the next tick's
+  reconcile marks it `published` (on your machine `aeon sync` does it at once;
+  on Actions the publish step's sync only pushes, so a settle there never turns
+  a push that landed into an unpublished artifact).
 - **Unpublished re-ingest.** Commits a tick could not push (a failed push, a
   cancelled or timed-out job) are uploaded as the artifact
   `unpublished-<run>-<attempt>`: a git bundle plus a plain copy of `memory/` and
-  `output/`. The next tick replays the bundle onto main, resolving the derived
-  state files as `aeon sync` does, and pushes it; `aeon fetch
-  --unpublished` does the same from a checkout. One that will not apply raises
-  an Error alert once and is left for you (the alert says how).
+  `output/`. The next tick replays the bundle onto main, settling conflicts
+  as `aeon sync` does (derived state rebuilt, JSON merged, any other file
+  kept as main has it with the tick's copy saved under `memory/conflicts/`),
+  and pushes it; `aeon fetch --unpublished` does the same from a checkout.
+  One that will not apply raises an Error alert once, shows in `doctor`, and
+  is left for you. By hand: download the artifact and, in an up-to-date
+  checkout of the default branch, run `git fetch <dir>/unpublished.bundle
+  HEAD` then `git cherry-pick HEAD..FETCH_HEAD`, settle any conflict and push.
+  That replays the tick's commits on top of main, so no force push is needed
+  (never `git pull --rebase` the bundle: that rebases main's pushed commits).
 - **Cloud traces.** Each tick uploads its run dirs (the redacted omp trace,
   per-turn usage, the notification sent) as `runs-<run>-<attempt>`, kept 14 days.
   `aeon fetch <run-id>` puts one under `.aeon/<run-id>/` here, so `logs`,
