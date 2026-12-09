@@ -261,3 +261,29 @@ func TestRunDueReapsALockPastItsStepDeadline(t *testing.T) {
 		t.Fatalf("the tick ran, so no skip is counted: %v", err)
 	}
 }
+
+// TestHealthDoesNotWriteUnderALiveRun: `aeon health` rewrote
+// memory/skill-health/ranking.* with no lock, so a run in flight failed its
+// scope check for files it never wrote. While a run holds the workspace the
+// ranking is shown, not saved; once the lock is free it is saved.
+func TestHealthDoesNotWriteUnderALiveRun(t *testing.T) {
+	ws, _ := lockWorkspace(t)
+	ranking := filepath.Join(ws, "memory", "skill-health", "ranking.json")
+	release, ok, err := runner.AcquireRunLock(ws, time.Now())
+	if err != nil || !ok {
+		t.Fatalf("take the run lock: ok=%v err=%v", ok, err)
+	}
+	if code, _ := captureStdout(t, cmdHealth); code != 0 {
+		t.Fatalf("busy health exit %d", code)
+	}
+	if _, err := os.Stat(ranking); !os.IsNotExist(err) {
+		t.Fatalf("health wrote the ranking under a live run (stat err %v)", err)
+	}
+	release()
+	if code, _ := captureStdout(t, cmdHealth); code != 0 {
+		t.Fatalf("free health exit %d", code)
+	}
+	if _, err := os.Stat(ranking); err != nil {
+		t.Fatalf("health did not save the ranking with the lock free: %v", err)
+	}
+}

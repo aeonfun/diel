@@ -2838,12 +2838,29 @@ func cmdHealth() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	rows, err := health.Refresh(cfg.WorkspaceDir)
+	// memory/skill-health/ranking.* is written only under the run lock: a run
+	// in flight would see the files change and fail its scope check for them.
+	// While a run holds the workspace the ranking is shown, not saved.
+	_, release, ok, err := runner.AcquireRunLockToken(cfg.WorkspaceDir, time.Now())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	var rows []health.Row
+	if ok {
+		defer release()
+		rows, err = health.Refresh(cfg.WorkspaceDir)
+	} else {
+		rows, err = health.Compute(cfg.WorkspaceDir)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	fmt.Print(health.Markdown(rows))
+	if !ok {
+		fmt.Fprintln(os.Stderr, "health: a run holds this workspace; ranking shown, not saved (the run refreshes it when it ends)")
+	}
 	return 0
 }
 

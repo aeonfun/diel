@@ -99,7 +99,9 @@ func Loop(cfg *config.File, in io.Reader, out io.Writer) error {
 		case "s", "status":
 			continue
 		case "h", "health":
-			rows, err := health.Refresh(cfg.WorkspaceDir)
+			// Display only: writing ranking.* without the run lock would
+			// change files under a live run's scope check.
+			rows, err := health.Compute(cfg.WorkspaceDir)
 			if err != nil {
 				fmt.Fprintln(out, err)
 				continue
