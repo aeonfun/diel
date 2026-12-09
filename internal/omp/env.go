@@ -52,21 +52,31 @@ type EnvSpec struct {
 // pure /login (OAuth) provider stores its grant in the profile vault and needs
 // no env; its entry lists the API-key fallback and any durable-token bearer omp
 // also accepts. Keep this aligned with omp's login catalog.
+//
+// It lists only the keys omp itself reads for that provider id, so a key in the
+// environment makes that provider usable: auth status, auto and doctor read it
+// that way. Checked against the pinned omp v18.8.3 (packages/ai
+// env-api-key.ts: a provider's catalog envVars, or its auth rule's env), and by
+// running each login with a fake key: openai-codex reads only
+// OPENAI_CODEX_OAUTH_TOKEN (OPENAI_API_KEY is omp's separate openai
+// provider), cursor only CURSOR_ACCESS_TOKEN, zai only ZAI_API_KEY, while
+// kimi-code, zai-coding-plan and google-gemini-cli read no env at all.
+// xai-oauth does read XAI_API_KEY.
 var providerEnv = map[string][]string{
 	// Subscription / OAuth logins. The durable-token env (…_OAUTH_TOKEN /
 	// …_ACCESS_TOKEN) is the refresh-free bearer for stateless CI runners.
 	"anthropic":             {"ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN"},
-	"openai-codex":          {"OPENAI_API_KEY", "OPENAI_CODEX_OAUTH_TOKEN"},
-	"openai-codex-device":   {"OPENAI_API_KEY", "OPENAI_CODEX_OAUTH_TOKEN"},
+	"openai-codex":          {"OPENAI_CODEX_OAUTH_TOKEN"},
+	"openai-codex-device":   {"OPENAI_CODEX_OAUTH_TOKEN"},
 	"xai-oauth":             {"XAI_API_KEY", "XAI_OAUTH_TOKEN"},
 	"xai":                   {"XAI_API_KEY"},
-	"cursor":                {"CURSOR_API_KEY", "CURSOR_ACCESS_TOKEN"},
-	"zai":                   {"ZAI_API_KEY", "ZAI_OAUTH_TOKEN"},
-	"zai-coding-plan":       {"ZAI_API_KEY", "ZAI_OAUTH_TOKEN"},
-	"zhipu-coding-plan":     {"ZHIPU_API_KEY", "ZAI_OAUTH_TOKEN"},
+	"cursor":                {"CURSOR_ACCESS_TOKEN"},
+	"zai":                   {"ZAI_API_KEY"},
+	"zai-coding-plan":       {}, // OAuth vault only
+	"zhipu-coding-plan":     {"ZHIPU_API_KEY"},
 	"qwen-portal":           {"QWEN_PORTAL_API_KEY", "QWEN_OAUTH_TOKEN"},
-	"kimi-code":             {"KIMI_API_KEY", "MOONSHOT_API_KEY"},
-	"google-gemini-cli":     {"GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_CLOUD_API_KEY"},
+	"kimi-code":             {}, // OAuth vault only; KIMI_API_KEY is moonshot's
+	"google-gemini-cli":     {}, // OAuth vault only; GEMINI_API_KEY is omp's google
 	"github-copilot":        {}, // OAuth vault only
 	"google-antigravity":    {}, // OAuth vault only
 	"muse-code":             {}, // OAuth vault only
@@ -79,8 +89,8 @@ var providerEnv = map[string][]string{
 	"abliteration":          {"ABLITERATION_API_KEY"},
 	"umans":                 {"UMANS_AI_CODING_PLAN_API_KEY"},
 	"sakana":                {"SAKANA_API_KEY"},
-	"minimax-code":          {"MINIMAX_CODE_API_KEY", "MINIMAX_API_KEY"},
-	"minimax-code-cn":       {"MINIMAX_CODE_CN_API_KEY", "MINIMAX_API_KEY"},
+	"minimax-code":          {"MINIMAX_CODE_API_KEY"},
+	"minimax-code-cn":       {"MINIMAX_CODE_CN_API_KEY"},
 	"xiaomi":                {"XIAOMI_API_KEY"},
 	"xiaomi-token-plan-sgp": {"XIAOMI_TOKEN_PLAN_SGP_API_KEY"},
 	"xiaomi-token-plan-ams": {"XIAOMI_TOKEN_PLAN_AMS_API_KEY"},
@@ -94,7 +104,7 @@ var providerEnv = map[string][]string{
 	"bankr":                 {bankrKeyEnv},
 	"mistral":               {"MISTRAL_API_KEY"},
 	"deepseek":              {"DEEPSEEK_API_KEY"},
-	"moonshot":              {"MOONSHOT_API_KEY"},
+	"moonshot":              {"MOONSHOT_API_KEY", "KIMI_API_KEY"},
 	"meta":                  {"META_API_KEY"},
 	"cerebras":              {"CEREBRAS_API_KEY"},
 	"baseten":               {"BASETEN_API_KEY"},
@@ -113,10 +123,29 @@ var providerEnv = map[string][]string{
 	"nanogpt":               {"NANO_GPT_API_KEY"},
 	"wafer-serverless":      {"WAFER_SERVERLESS_API_KEY"},
 	"coreweave":             {"COREWEAVE_API_KEY"},
-	"vercel-ai-gateway":     {"VERCEL_AI_GATEWAY_API_KEY"},
+	"vercel-ai-gateway":     {"AI_GATEWAY_API_KEY"},
 	"cloudflare-ai-gateway": {"CLOUDFLARE_AI_GATEWAY_API_KEY"},
 	"litellm":               {"LITELLM_API_KEY"},
 	"ai-gateway":            {"AI_GATEWAY_API_KEY"},
+}
+
+// selectorEnv holds omp providers whose id Aeon Next's alias table maps to
+// another provider (openai -> openai-codex, google -> google-gemini-cli,
+// minimax -> minimax-code), with the key omp reads for each. They are never
+// signed in by an env key (auth status and auto read providerEnv only), but a
+// run whose model names one, such as --model openai/gpt-5.5, still gets its
+// key: the runner passes the selector's own provider id (RunProviders).
+var selectorEnv = map[string][]string{
+	"openai":  {"OPENAI_API_KEY"},
+	"google":  {"GEMINI_API_KEY"},
+	"minimax": {"MINIMAX_API_KEY"},
+}
+
+// SelectorOnlyProvider reports whether id is an omp provider a model selector
+// can name whose id Aeon Next's aliases map elsewhere (selectorEnv).
+func SelectorOnlyProvider(id string) bool {
+	_, ok := selectorEnv[strings.ToLower(strings.TrimSpace(id))]
+	return ok
 }
 
 var baseEnvKeys = []string{
@@ -397,11 +426,23 @@ var modelCredentialPrefixes = []string{"ANTHROPIC_", "OPENAI_", "XAI_", "AEON_OA
 // modelCredentialFamily maps a prefix family or a fixed key to the provider ids
 // a model_credentials grant names for it. CLAUDE_CODE_OAUTH_TOKEN is the
 // Claude subscription setup-token the workflows map into ANTHROPIC_OAUTH_TOKEN.
+// The fixed keys after it are provider keys omp does not read for a run of the
+// login they name (providerEnv), still model credentials a grant on that login
+// lets through, as before the table was aligned with omp.
 var modelCredentialFamily = map[string][]string{
-	"ANTHROPIC_":              {"anthropic"},
-	"CLAUDE_CODE_OAUTH_TOKEN": {"anthropic"},
-	"OPENAI_":                 {"openai-codex", "openai-codex-device"},
-	"XAI_":                    {"xai", "xai-oauth"},
+	"ANTHROPIC_":                {"anthropic"},
+	"CLAUDE_CODE_OAUTH_TOKEN":   {"anthropic"},
+	"OPENAI_":                   {"openai-codex", "openai-codex-device"},
+	"XAI_":                      {"xai", "xai-oauth"},
+	"CURSOR_API_KEY":            {"cursor"},
+	"ZAI_OAUTH_TOKEN":           {"zai", "zai-coding-plan", "zhipu-coding-plan"},
+	"KIMI_API_KEY":              {"kimi-code"},
+	"MOONSHOT_API_KEY":          {"kimi-code"},
+	"GEMINI_API_KEY":            {"google-gemini-cli"},
+	"GOOGLE_API_KEY":            {"google-gemini-cli"},
+	"GOOGLE_CLOUD_API_KEY":      {"google-gemini-cli"},
+	"MINIMAX_API_KEY":           {"minimax-code", "minimax-code-cn"},
+	"VERCEL_AI_GATEWAY_API_KEY": {"vercel-ai-gateway"},
 }
 
 // notModelCredential are provider-table keys that are first a repository
@@ -428,9 +469,9 @@ func ModelCredential(k string) bool {
 			return true
 		}
 	}
-	for _, keys := range providerEnv {
-		for _, pk := range keys {
-			if pk == k {
+	for _, table := range []map[string][]string{providerEnv, selectorEnv} {
+		for _, keys := range table {
+			if slices.Contains(keys, k) {
 				return true
 			}
 		}
@@ -468,9 +509,9 @@ func ModelCredentialProviders(k string) []string {
 			addID(strings.ToLower(strings.ReplaceAll(rest, "_", "-")))
 		}
 	}
-	for id, keys := range providerEnv {
-		for _, pk := range keys {
-			if pk == k {
+	for _, table := range []map[string][]string{providerEnv, selectorEnv} {
+		for id, keys := range table {
+			if slices.Contains(keys, k) {
 				addID(id)
 			}
 		}
@@ -688,14 +729,17 @@ func ProviderEnvKeys(provider string) []string {
 func providerKeys(providers []string) []string {
 	if providers == nil {
 		var keys []string
-		for _, ks := range providerEnv {
-			keys = append(keys, ks...)
+		for _, table := range []map[string][]string{providerEnv, selectorEnv} {
+			for _, ks := range table {
+				keys = append(keys, ks...)
+			}
 		}
 		return keys
 	}
 	var keys []string
 	for _, p := range providers {
 		keys = append(keys, providerEnv[p]...)
+		keys = append(keys, selectorEnv[p]...)
 	}
 	return keys
 }

@@ -1029,14 +1029,14 @@ func sqlNullable(s *string) string {
 // does not expire for ~1yr. This is the CI/production login that does not rot:
 // the vault seed carries a refresh token that gets revoked on rotation, so a
 // stateless runner restoring an old refresh token eventually dies (invalid_grant).
+// Only bearers the pinned omp reads are listed: omp v18.8.3 reads no
+// ZAI_OAUTH_TOKEN, so zai has none.
 var durableTokenEnv = map[string]string{
-	"anthropic":       "ANTHROPIC_OAUTH_TOKEN",
-	"openai-codex":    "OPENAI_CODEX_OAUTH_TOKEN",
-	"xai-oauth":       "XAI_OAUTH_TOKEN",
-	"cursor":          "CURSOR_ACCESS_TOKEN",
-	"zai":             "ZAI_OAUTH_TOKEN",
-	"zai-coding-plan": "ZAI_OAUTH_TOKEN",
-	"qwen-portal":     "QWEN_OAUTH_TOKEN",
+	"anthropic":    "ANTHROPIC_OAUTH_TOKEN",
+	"openai-codex": "OPENAI_CODEX_OAUTH_TOKEN",
+	"xai-oauth":    "XAI_OAUTH_TOKEN",
+	"cursor":       "CURSOR_ACCESS_TOKEN",
+	"qwen-portal":  "QWEN_OAUTH_TOKEN",
 }
 
 // DurableTokenEnv returns the env var carrying a provider's durable OAuth bearer,

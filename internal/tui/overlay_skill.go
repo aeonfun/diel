@@ -10,6 +10,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/envelope"
 	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/pack"
 	"github.com/aeonfun/aeon-next/internal/registry"
 	"github.com/aeonfun/aeon-next/internal/retrieval"
@@ -223,19 +224,9 @@ func skRating(r *float64) string {
 
 // skHasCred is the read-only credential check for the resource view. It mirrors
 // cli.providerCredentialed's environment probes (durable OAuth token, seeded
-// OAuth blob, known API key) but omits its auth.HasAuth fallback, which shells
-// out to `omp usage` (a live call). The apiKeyEnv map is copied verbatim from
-// cmdResources so behavior matches for the env-credentialed cases.
+// OAuth blob, a key omp reads for the provider) but omits its auth.HasAuth
+// fallback, which shells out to `omp usage` (a live call).
 func skHasCred(cfg *config.File) func(string) bool {
-	apiKeyEnv := map[string]string{
-		"anthropic":    "ANTHROPIC_API_KEY",
-		"openrouter":   "OPENROUTER_API_KEY",
-		"bankr":        "BANKR_API_KEY",
-		"openai":       "OPENAI_API_KEY",
-		"openai-codex": "OPENAI_API_KEY",
-		"grok":         "XAI_API_KEY",
-		"xai":          "XAI_API_KEY",
-	}
 	return func(provider string) bool {
 		p := auth.CanonicalProvider(provider)
 		if k := auth.DurableTokenEnv(p); k != "" && os.Getenv(k) != "" {
@@ -244,7 +235,7 @@ func skHasCred(cfg *config.File) func(string) bool {
 		if k := auth.OAuthEnvKey(p); k != "" && os.Getenv(k) != "" {
 			return true
 		}
-		if k := apiKeyEnv[p]; k != "" && os.Getenv(k) != "" {
+		if len(omp.ProvidersWithCreds([]string{p}, nil)) > 0 {
 			return true
 		}
 		return false

@@ -206,3 +206,20 @@ func TestResolveRunModelAutoEnvKey(t *testing.T) {
 		t.Errorf("auto with anthropic and openrouter keys -> %q, want anthropic (preferred order)", got)
 	}
 }
+
+// TestAutoEnvIgnoresKeysTheLoginDoesNotRead: OPENAI_API_KEY is not a ChatGPT
+// (openai-codex) login and CURSOR_API_KEY is not a cursor one (omp v18.8.3
+// reads neither for those), so with an OpenRouter key also set auto runs
+// OpenRouter, and with them alone nothing is signed in.
+func TestAutoEnvIgnoresKeysTheLoginDoesNotRead(t *testing.T) {
+	env := map[string]string{"OPENAI_API_KEY": "sk-x", "CURSOR_API_KEY": "c", "KIMI_API_KEY": "k"}
+	get := func(k string) string { return env[k] }
+	if got := autoEnvProvider(get); got == "openai-codex" || got == "cursor" || got == "kimi-code" {
+		t.Fatalf("auto picked %q from a key its omp login does not read", got)
+	}
+	env["OPENROUTER_API_KEY"] = "sk-or"
+	delete(env, "KIMI_API_KEY")
+	if got := autoEnvProvider(get); got != "openrouter" {
+		t.Fatalf("auto with OPENAI_API_KEY and OPENROUTER_API_KEY -> %q, want openrouter", got)
+	}
+}

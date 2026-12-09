@@ -3060,15 +3060,6 @@ func cmdProfile(args []string) int {
 // real check, not a config claim.
 func providerCredentialed(cfg *config.File) func(string) bool {
 	primary := auth.CanonicalProvider(cfg.OMP.Provider)
-	apiKeyEnv := map[string]string{
-		"anthropic":    "ANTHROPIC_API_KEY",
-		"openrouter":   "OPENROUTER_API_KEY",
-		"bankr":        "BANKR_API_KEY",
-		"openai":       "OPENAI_API_KEY",
-		"openai-codex": "OPENAI_API_KEY",
-		"grok":         "XAI_API_KEY",
-		"xai":          "XAI_API_KEY",
-	}
 	return func(provider string) bool {
 		p := auth.CanonicalProvider(provider)
 		if k := auth.DurableTokenEnv(p); k != "" && os.Getenv(k) != "" {
@@ -3077,7 +3068,7 @@ func providerCredentialed(cfg *config.File) func(string) bool {
 		if k := auth.OAuthEnvKey(p); k != "" && os.Getenv(k) != "" {
 			return true
 		}
-		if k := apiKeyEnv[p]; k != "" && os.Getenv(k) != "" {
+		if len(omp.ProvidersWithCreds([]string{p}, nil)) > 0 {
 			return true
 		}
 		if (p == primary || primary == "" || primary == "auto") && auth.HasAuth(cfg) {

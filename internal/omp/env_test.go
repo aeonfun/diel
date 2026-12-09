@@ -40,14 +40,14 @@ func TestBuildEnvOmitsGitHubWithoutGrant(t *testing.T) {
 
 func TestBuildEnvPassesGitHubWhenGranted(t *testing.T) {
 	t.Parallel()
-	parent := []string{"PATH=/bin", "GH_TOKEN=secret-gh", "OPENAI_API_KEY=oa"}
+	parent := []string{"PATH=/bin", "GH_TOKEN=secret-gh", "OPENAI_CODEX_OAUTH_TOKEN=oa"}
 	env := BuildEnv(parent, EnvSpec{Providers: []string{"openai-codex"}, GitHub: true})
 	m := envMap(env)
 	if m["GH_TOKEN"] != "secret-gh" {
 		t.Fatalf("granted github token missing: %v", env)
 	}
-	if m["OPENAI_API_KEY"] != "oa" {
-		t.Fatalf("openai key missing: %v", env)
+	if m["OPENAI_CODEX_OAUTH_TOKEN"] != "oa" {
+		t.Fatalf("codex token missing: %v", env)
 	}
 }
 
@@ -491,12 +491,14 @@ func TestBuildEnvModelCredentialsNeedGrant(t *testing.T) {
 	}
 
 	granted := envMap(BuildEnv(parent, EnvSpec{Providers: []string{"openai-codex"}, Extra: keys, ModelKeys: []string{"OPENROUTER_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"}}))
-	for _, k := range []string{"OPENROUTER_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY"} {
+	for _, k := range []string{"OPENROUTER_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"} {
 		if granted[k] == "" {
 			t.Errorf("granted run lost %s: %v", k, granted)
 		}
 	}
-	for _, k := range []string{"ANTHROPIC_OAUTH_TOKEN", "XAI_API_KEY", "AEON_OAUTH_ANTHROPIC"} {
+	// OPENAI_API_KEY is omp's openai provider's key, not codex's: a codex run
+	// gets it only when the grant names it.
+	for _, k := range []string{"ANTHROPIC_OAUTH_TOKEN", "XAI_API_KEY", "AEON_OAUTH_ANTHROPIC", "OPENAI_API_KEY"} {
 		if _, ok := granted[k]; ok {
 			t.Errorf("%s reached a run whose grant does not name it", k)
 		}
@@ -509,11 +511,14 @@ func TestModelCredentialProviders(t *testing.T) {
 		"CLAUDE_CODE_OAUTH_TOKEN": "anthropic",
 		"ANTHROPIC_OAUTH_TOKEN":   "anthropic",
 		"OPENROUTER_API_KEY":      "openrouter",
-		"OPENAI_API_KEY":          "openai-codex,openai-codex-device",
+		"OPENAI_API_KEY":          "openai,openai-codex,openai-codex-device",
 		"XAI_API_KEY":             "xai,xai-oauth",
 		"AEON_OAUTH_OPENAI_CODEX": "openai-codex",
 		"AEON_TOKEN_ZAI":          "zai",
 		"GOOGLE_API_KEY":          "google-gemini-cli",
+		"GEMINI_API_KEY":          "google,google-gemini-cli",
+		"CURSOR_API_KEY":          "cursor",
+		"KIMI_API_KEY":            "kimi-code,moonshot",
 		"MOONSHOT_API_KEY":        "kimi-code,moonshot",
 		"GITLAB_TOKEN":            "",
 		"POSTHOG_API_KEY":         "",
@@ -597,5 +602,26 @@ func TestBlockedRepoCredentialValuesCoverEveryRepoKey(t *testing.T) {
 	}
 	if slices.Contains(got, "model-value-1234") {
 		t.Fatal("a model credential was treated as a repo credential")
+	}
+}
+
+// TestProviderKeysAreTheOnesOmpReads: a key in the environment signs in only
+// the providers whose omp login reads it (omp v18.8.3). OPENAI_API_KEY is omp's
+// openai provider's key, not a ChatGPT (openai-codex) login, so it neither
+// counts as one nor reaches a codex run; a run whose model names openai/...
+// still gets it.
+func TestProviderKeysAreTheOnesOmpReads(t *testing.T) {
+	t.Parallel()
+	env := map[string]string{"OPENAI_API_KEY": "sk-x", "CURSOR_API_KEY": "c", "KIMI_API_KEY": "k", "XAI_API_KEY": "x", "OPENROUTER_API_KEY": "or"}
+	got := ProvidersWithCreds([]string{"openai-codex", "openai-codex-device", "cursor", "kimi-code", "xai-oauth", "openrouter", "moonshot"}, func(k string) string { return env[k] })
+	if want := "xai-oauth,openrouter,moonshot"; strings.Join(got, ",") != want {
+		t.Fatalf("ProvidersWithCreds = %v, want %s", got, want)
+	}
+	parent := []string{"PATH=/bin", "OPENAI_API_KEY=sk-x"}
+	if v := envMap(BuildEnv(parent, EnvSpec{Providers: []string{"openai-codex"}}))["OPENAI_API_KEY"]; v != "" {
+		t.Fatalf("a codex run got OPENAI_API_KEY")
+	}
+	if v := envMap(BuildEnv(parent, EnvSpec{Providers: []string{"openai"}}))["OPENAI_API_KEY"]; v != "sk-x" {
+		t.Fatalf("an openai/... run lost OPENAI_API_KEY")
 	}
 }

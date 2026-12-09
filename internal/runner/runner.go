@@ -3749,6 +3749,11 @@ func githubGranted(cfg *config.File, sk *skill.Skill, now time.Time) bool {
 }
 
 func providersFor(cfg *config.File, current string) []string {
+	// A model that names omp's own openai, google or minimax provider gets that
+	// provider's key, not the key of the login the alias table maps it to.
+	if raw := strings.ToLower(strings.TrimSpace(current)); omp.SelectorOnlyProvider(raw) {
+		return []string{raw}
+	}
 	cur := auth.CanonicalProvider(current)
 	if cur != "" && cur != "auto" {
 		return []string{cur}

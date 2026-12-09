@@ -326,10 +326,11 @@ func TestDurableTokenEnv(t *testing.T) {
 	if got := DurableTokenEnv("openrouter"); got != "" {
 		t.Fatalf("openrouter has no durable-token env, got %q", got)
 	}
-	// Z.ai and Qwen also expose a durable OAuth bearer omp reads; the alias
-	// resolves before lookup (glm -> zai, qwen -> qwen-portal).
-	if got := DurableTokenEnv("glm"); got != "ZAI_OAUTH_TOKEN" {
-		t.Fatalf("zai durable env: %q", got)
+	// Qwen also exposes a durable OAuth bearer omp reads; the alias resolves
+	// before lookup (qwen -> qwen-portal). omp v18.8.3 reads no
+	// ZAI_OAUTH_TOKEN, so zai (glm) has none.
+	if got := DurableTokenEnv("glm"); got != "" {
+		t.Fatalf("zai durable env: %q, want none", got)
 	}
 	if got := DurableTokenEnv("qwen"); got != "QWEN_OAUTH_TOKEN" {
 		t.Fatalf("qwen durable env: %q", got)
