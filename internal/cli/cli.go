@@ -490,7 +490,7 @@ Scheduling:
   aeon wake [now|set <duration|HH:MM> [reason]]     # show, clear, or set the next heartbeat wake
   aeon heartbeat [tick]                            # run one self-directed loop iteration if due
   aeon watchdog
-  aeon daemon install [--no-load] [--force] | uninstall [--legacy] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
+  aeon daemon install [--no-load] [--force] | uninstall [--legacy|--orphans] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
   aeon reconcile [--no-git]
   aeon circuit [status] | reset <skill> [--no-git]   # skills with a failure streak or paused by the circuit breaker; end a streak once fixed
   aeon sync                                        # pull (settling any conflict), then push
@@ -3570,10 +3570,13 @@ func daemonUsage(w io.Writer) {
                         workspace in ~/Desktop, ~/Documents, ~/Downloads or
                         iCloud Drive is refused (macOS keeps launchd out of
                         them); --force installs anyway
-  uninstall [--legacy]  unload and remove this workspace's LaunchAgent;
+  uninstall [--legacy]  unload and remove this workspace's LaunchAgent and
+                        the engine build it kept (daemon.env stays, named);
                         --legacy also removes the shared fun.aeon.aeon
-                        agent an install before v0.2.3 wrote
-  status                report whether it is installed and loaded
+                        agent an install before v0.2.3 wrote; --orphans
+                        removes every agent whose workspace is gone
+  status                report whether it is installed and loaded, and any
+                        orphaned agent whose workspace is gone
   trust-config          accept a pulled change to aeon.toml's security
                         settings (outbound, sandbox, grants, secrets, runtime,
                         maintenance, tools, owner); until then no local run
@@ -3594,7 +3597,7 @@ func cmdDaemon(args []string) int {
 			return 0
 		}
 	}
-	allowed := map[string][]string{"status": nil, "uninstall": {"--legacy"}, "install": {"--no-load", "--force"}, "trust-config": nil}
+	allowed := map[string][]string{"status": nil, "uninstall": {"--legacy", "--orphans"}, "install": {"--no-load", "--force"}, "trust-config": nil}
 	if flags, ok := allowed[args[0]]; ok {
 		if pos, _, err := splitArgs(args[1:], flags...); err != nil || len(pos) > 0 {
 			if err != nil {
@@ -3625,7 +3628,26 @@ func cmdDaemon(args []string) int {
 		return 0
 	case "uninstall":
 		ws := daemonWorkspace()
-		if err := daemon.Uninstall(ws); err != nil && !os.IsNotExist(err) {
+		if runtime.GOOS != "darwin" {
+			fmt.Println(daemon.LinuxUninstallNote(ws))
+			return 0
+		}
+		if slices.Contains(args[1:], "--orphans") {
+			gone, err := daemon.RemoveOrphans()
+			for _, a := range gone {
+				fmt.Println("removed orphaned", a.Plist, "(ticked", a.Workspace+")")
+			}
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			if len(gone) == 0 {
+				fmt.Println("no orphaned LaunchAgent found")
+			}
+			return 0
+		}
+		removedAgent, kept, err := daemon.Uninstall(ws)
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -3642,7 +3664,17 @@ func cmdDaemon(args []string) int {
 		} else if note != "" {
 			fmt.Println(note)
 		}
+		if !removedAgent && !removed {
+			fmt.Println("nothing installed for", ws, "(no LaunchAgent", daemon.PlistPath(ws)+")")
+			if note := daemon.OrphanNote(); note != "" {
+				fmt.Println(note)
+			}
+			return 0
+		}
 		fmt.Println("uninstalled")
+		for _, k := range kept {
+			fmt.Println("kept", k, "(your saved keys; the operator's own commands read it too: delete it yourself if you no longer need it)")
+		}
 		return 0
 	case "install":
 		cfg, err := loadCfg()
@@ -3672,6 +3704,9 @@ func cmdDaemon(args []string) int {
 			return 1
 		}
 		fmt.Println("installed", path)
+		if note := daemon.HomeOverrideNote(path); note != "" {
+			fmt.Println(note)
+		}
 		if pin == scaffold.PinSelf {
 			fmt.Println("engine: this binary,", bin)
 		} else {

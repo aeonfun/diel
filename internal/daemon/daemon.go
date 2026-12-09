@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -172,19 +173,55 @@ var protectedFolders = []string{"Desktop", "Documents", "Downloads", filepath.Jo
 // ProtectedFolder returns the macOS privacy-protected home folder (~/Desktop,
 // ~/Documents, ~/Downloads, or iCloud Drive's ~/Library/Mobile Documents) that
 // dir sits in, or "" when it is outside all of them.
+//
+// It checks the account's real home as well as $HOME: TCC protects the
+// folders of the login home whatever $HOME says, so an overridden HOME must not
+// let a workspace under ~/Downloads through.
 func ProtectedFolder(dir string) string {
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return ""
-	}
 	dir = canonicalDir(dir)
-	for _, f := range protectedFolders {
-		p := canonicalDir(filepath.Join(home, f))
-		if dir == p || strings.HasPrefix(dir, p+string(filepath.Separator)) {
-			return filepath.Join(home, f)
+	for _, home := range homes() {
+		for _, f := range protectedFolders {
+			p := canonicalDir(filepath.Join(home, f))
+			if dir == p || strings.HasPrefix(dir, p+string(filepath.Separator)) {
+				return filepath.Join(home, f)
+			}
 		}
 	}
 	return ""
+}
+
+// homes is $HOME and, when it differs, the account's home from the user
+// database (RealHome).
+func homes() []string {
+	var out []string
+	if h, err := os.UserHomeDir(); err == nil && h != "" {
+		out = append(out, h)
+	}
+	if h := RealHome(); h != "" && (len(out) == 0 || canonicalDir(h) != canonicalDir(out[0])) {
+		out = append(out, h)
+	}
+	return out
+}
+
+// RealHome is the account's home directory from the user database, which
+// launchd uses at login, or "" when it cannot be read.
+func RealHome() string {
+	if u, err := user.Current(); err == nil && u.HomeDir != "" {
+		return u.HomeDir
+	}
+	return ""
+}
+
+// HomeOverrideNote names a plist written under an overridden $HOME: launchd
+// loads LaunchAgents only from the account's real home at login, so such an
+// agent stops after a reboot or logout. "" when $HOME is the real home.
+func HomeOverrideNote(plist string) string {
+	real := RealHome()
+	home, err := os.UserHomeDir()
+	if real == "" || err != nil || canonicalDir(real) == canonicalDir(home) {
+		return ""
+	}
+	return fmt.Sprintf("note: HOME is %s, not your account's home %s, so %s is not in the LaunchAgents folder launchd reads at login: the agent runs now but not after a reboot or logout", home, real, plist)
 }
 
 // ProtectedFolderError explains why a daemon cannot run a workspace inside a
@@ -251,9 +288,90 @@ func Install(bin, workspace, pin string, interval int, load, force bool) (string
 	return path, nil
 }
 
-// Uninstall unloads and removes the workspace's LaunchAgent.
-func Uninstall(workspace string) error {
-	return remove(Label(workspace), PlistPath(workspace))
+// Uninstall unloads and removes the workspace's LaunchAgent and the engine
+// build the daemon kept for it (engine dir, launcher, engine.pin). daemon.env
+// stays: the operator's own commands read its keys too. removed is false
+// when there was no agent for this workspace.
+func Uninstall(workspace string) (removed bool, kept []string, err error) {
+	if err := remove(Label(workspace), PlistPath(workspace)); err != nil {
+		if !os.IsNotExist(err) {
+			return false, nil, err
+		}
+	} else {
+		removed = true
+	}
+	if removed {
+		for _, p := range []string{EngineDir(workspace), LauncherPath(workspace), EnginePinPath(workspace)} {
+			_ = os.RemoveAll(p)
+		}
+	}
+	if _, err := os.Stat(EnvPath(workspace)); err == nil {
+		kept = append(kept, EnvPath(workspace))
+	}
+	return removed, kept, nil
+}
+
+// Agent is an installed per-workspace LaunchAgent.
+type Agent struct {
+	Label, Plist, Workspace string
+	// Missing is set when the workspace or its aeon.toml is gone: the agent
+	// still ticks (launchd recreates the log folder) but has nothing to run.
+	Missing bool
+}
+
+// Agents lists the per-workspace LaunchAgents in this user's LaunchAgents
+// folder, the workspace each ticks (from its log path) and whether that
+// workspace still exists.
+func Agents() []Agent {
+	dir := filepath.Dir(agentPath(LegacyLabel))
+	matches, _ := filepath.Glob(filepath.Join(dir, LegacyLabel+".*.plist"))
+	var out []Agent
+	for _, p := range matches {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		a := Agent{Label: strings.TrimSuffix(filepath.Base(p), ".plist"), Plist: p}
+		if m := stdoutPathRe.FindSubmatch(b); m != nil {
+			a.Workspace = strings.TrimSuffix(xmlUnescape(string(m[1])), string(filepath.Separator)+filepath.Join(".aeon", "daemon.log"))
+		}
+		if _, err := os.Stat(filepath.Join(a.Workspace, "aeon.toml")); a.Workspace == "" || err != nil {
+			a.Missing = true
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+// RemoveOrphans unloads and removes every agent whose workspace is gone.
+func RemoveOrphans() ([]Agent, error) {
+	var gone []Agent
+	for _, a := range Agents() {
+		if !a.Missing {
+			continue
+		}
+		if err := remove(a.Label, a.Plist); err != nil && !os.IsNotExist(err) {
+			return gone, err
+		}
+		gone = append(gone, a)
+	}
+	return gone, nil
+}
+
+// OrphanNote names agents whose workspace is gone and how to remove them, or
+// "" when there are none.
+func OrphanNote() string {
+	var lines []string
+	for _, a := range Agents() {
+		if a.Missing {
+			ws := a.Workspace
+			if ws == "" {
+				ws = "an unknown workspace"
+			}
+			lines = append(lines, fmt.Sprintf("orphaned LaunchAgent %s ticks %s, which no longer holds an aeon.toml; remove it with aeon daemon uninstall --orphans", a.Plist, ws))
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // RemoveLegacy unloads and removes the fixed-label LaunchAgent an install before
@@ -321,6 +439,9 @@ func SameWorkspace(a, b string) bool {
 func Status(workspace string) string {
 	out := status(Label(workspace), PlistPath(workspace))
 	if note := LegacyNote(workspace); note != "" {
+		out += "\n" + note
+	}
+	if note := OrphanNote(); note != "" {
 		out += "\n" + note
 	}
 	return out
