@@ -14,6 +14,7 @@ import (
 
 	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/merge3"
+	"github.com/aeonfun/aeon-next/internal/pack"
 	"github.com/aeonfun/aeon-next/internal/scaffold"
 	"github.com/aeonfun/aeon-next/internal/secrets"
 	"github.com/aeonfun/aeon-next/internal/setup"
