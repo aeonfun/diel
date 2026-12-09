@@ -317,6 +317,26 @@ type Agent struct {
 	// Missing is set when the workspace or its aeon.toml is gone: the agent
 	// still ticks (launchd recreates the log folder) but has nothing to run.
 	Missing bool
+	// Unmounted is set with Missing when the workspace sits on a volume
+	// (/Volumes/<name>) that is not mounted now: the workspace may come back
+	// when the disk is plugged in, so the agent is not an orphan to remove.
+	Unmounted bool
+}
+
+// volumesRoot is where macOS mounts external volumes (a test points it at a
+// temp folder).
+var volumesRoot = "/Volumes"
+
+// unmountedVolume reports whether ws is on a volume under volumesRoot whose
+// mount point does not exist, so the volume is not mounted.
+func unmountedVolume(ws string) bool {
+	rel, err := filepath.Rel(volumesRoot, ws)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return false
+	}
+	name := strings.Split(rel, string(filepath.Separator))[0]
+	_, err = os.Stat(filepath.Join(volumesRoot, name))
+	return os.IsNotExist(err)
 }
 
 // Agents lists the per-workspace LaunchAgents in this user's LaunchAgents
@@ -337,25 +357,37 @@ func Agents() []Agent {
 		}
 		if _, err := os.Stat(filepath.Join(a.Workspace, "aeon.toml")); a.Workspace == "" || err != nil {
 			a.Missing = true
+			a.Unmounted = a.Workspace != "" && unmountedVolume(a.Workspace)
 		}
 		out = append(out, a)
 	}
 	return out
 }
 
-// RemoveOrphans unloads and removes every agent whose workspace is gone.
-func RemoveOrphans() ([]Agent, error) {
-	var gone []Agent
+// RemoveOrphans unloads and removes every agent whose workspace is gone. An
+// agent whose workspace is on a volume that is not mounted is kept and
+// returned in skipped: the workspace may only be unplugged.
+func RemoveOrphans() (gone, skipped []Agent, err error) {
 	for _, a := range Agents() {
 		if !a.Missing {
 			continue
 		}
+		if a.Unmounted {
+			skipped = append(skipped, a)
+			continue
+		}
 		if err := remove(a.Label, a.Plist); err != nil && !os.IsNotExist(err) {
-			return gone, err
+			return gone, skipped, err
 		}
 		gone = append(gone, a)
 	}
-	return gone, nil
+	return gone, skipped, nil
+}
+
+// UnmountedNote says an agent was kept because its workspace's volume is not
+// mounted, and how to remove it if the volume is gone for good.
+func UnmountedNote(a Agent) string {
+	return fmt.Sprintf("kept %s: it ticks %s, on a volume that is not mounted now; if that disk is gone for good, delete the plist (launchctl bootout gui/%d %s first)", a.Plist, a.Workspace, os.Getuid(), a.Plist)
 }
 
 // OrphanNote names agents whose workspace is gone and how to remove them, or
@@ -363,6 +395,10 @@ func RemoveOrphans() ([]Agent, error) {
 func OrphanNote() string {
 	var lines []string
 	for _, a := range Agents() {
+		if a.Unmounted {
+			lines = append(lines, fmt.Sprintf("LaunchAgent %s ticks %s, on a volume that is not mounted now; aeon daemon uninstall --orphans keeps it", a.Plist, a.Workspace))
+			continue
+		}
 		if a.Missing {
 			ws := a.Workspace
 			if ws == "" {

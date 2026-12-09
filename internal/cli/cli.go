@@ -3575,6 +3575,7 @@ func daemonUsage(w io.Writer) {
                         --legacy also removes the shared fun.aeon.aeon
                         agent an install before v0.2.3 wrote; --orphans
                         removes every agent whose workspace is gone
+                        (one on an unmounted /Volumes disk is kept)
   status                report whether it is installed and loaded, and any
                         orphaned agent whose workspace is gone
   trust-config          accept a pulled change to aeon.toml's security
@@ -3633,15 +3634,18 @@ func cmdDaemon(args []string) int {
 			return 0
 		}
 		if slices.Contains(args[1:], "--orphans") {
-			gone, err := daemon.RemoveOrphans()
+			gone, skipped, err := daemon.RemoveOrphans()
 			for _, a := range gone {
 				fmt.Println("removed orphaned", a.Plist, "(ticked", a.Workspace+")")
+			}
+			for _, a := range skipped {
+				fmt.Println(daemon.UnmountedNote(a))
 			}
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				return 1
 			}
-			if len(gone) == 0 {
+			if len(gone) == 0 && len(skipped) == 0 {
 				fmt.Println("no orphaned LaunchAgent found")
 			}
 			return 0

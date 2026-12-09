@@ -177,12 +177,53 @@ func TestInstallKeepsEachWorkspace(t *testing.T) {
 	if note := OrphanNote(); !strings.Contains(note, pb) {
 		t.Fatalf("orphan note %q does not name %s", note, pb)
 	}
-	gone, err := RemoveOrphans()
+	gone, _, err := RemoveOrphans()
 	if err != nil || len(gone) != 1 || gone[0].Plist != pb {
 		t.Fatalf("RemoveOrphans = %+v, %v", gone, err)
 	}
 	if _, err := os.Stat(pb); !os.IsNotExist(err) {
 		t.Fatalf("orphan plist still there: %v", err)
+	}
+}
+
+// An agent whose workspace sits on a volume that is not mounted is not an
+// orphan: the disk may only be unplugged. uninstall --orphans keeps it and
+// says so, and still removes one whose volume is mounted but whose workspace
+// is gone.
+func TestRemoveOrphansKeepsUnmountedVolume(t *testing.T) {
+	fakeHome(t)
+	vols, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := volumesRoot
+	volumesRoot = vols
+	t.Cleanup(func() { volumesRoot = orig })
+	if err := os.MkdirAll(filepath.Join(vols, "Here"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	unplugged := filepath.Join(vols, "Gone", "ws")
+	deleted := filepath.Join(vols, "Here", "ws")
+	for _, ws := range []string{unplugged, deleted} {
+		if err := os.MkdirAll(filepath.Dir(PlistPath(ws)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(PlistPath(ws), []byte(Plist("/bin/aeon", ws, "", 60)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if note := OrphanNote(); !strings.Contains(note, "not mounted") || !strings.Contains(note, PlistPath(deleted)) {
+		t.Fatalf("orphan note %q should name the deleted one and the unmounted one as kept", note)
+	}
+	gone, skipped, err := RemoveOrphans()
+	if err != nil || len(gone) != 1 || gone[0].Plist != PlistPath(deleted) {
+		t.Fatalf("removed %+v, %v; want only %s", gone, err, PlistPath(deleted))
+	}
+	if len(skipped) != 1 || skipped[0].Plist != PlistPath(unplugged) || !strings.Contains(UnmountedNote(skipped[0]), "not mounted") {
+		t.Fatalf("skipped %+v, want %s", skipped, PlistPath(unplugged))
+	}
+	if _, err := os.Stat(PlistPath(unplugged)); err != nil {
+		t.Fatalf("the agent on the unmounted volume was removed: %v", err)
 	}
 }
 
