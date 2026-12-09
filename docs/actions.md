@@ -193,7 +193,12 @@ What a tick on Actions keeps when it runs long:
   all run. Without `queue: max` (a workflow from before v0.7.3 that you have
   not updated, or GitHub Enterprise Server, which may not have the key)
   GitHub keeps only one waiting run: each newer dispatch, tick or ping
-  cancels the one already waiting, so space out dispatches there. actionlint
+  cancels the one already waiting, so space out dispatches there. Ticks and
+  pings queue too: each one that arrives during a long run starts after it
+  and is billed (two jobs, a minute each). That is runner minutes only:
+  `run-due` pulls first, so it sees the cron entries the run before it
+  pushed and finds nothing due again; it only does the housekeeping (approvals,
+  sends, retries) and any slot that came while it waited. actionlint
   1.7.12 does not know the `queue` key yet and reports it; GitHub accepts it.
 - **Skips are recorded, not failures.** A skill a gate refuses before it
   starts (a `runtime = "local"` skill dispatched here, a critical skill's
