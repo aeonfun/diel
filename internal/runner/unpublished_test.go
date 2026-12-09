@@ -628,3 +628,32 @@ func TestIngestUnpublishedKeepsMainOnAnOutputConflict(t *testing.T) {
 		t.Fatalf("the run record and the tick's latest.md must reach origin:\n%s", out)
 	}
 }
+
+// A sync that pushed a pending run's commit settles it and pushes the
+// settled record, instead of leaving it pending for a reconcile whose commit
+// then stays unpushed.
+func TestSettlePushedCommitsAndPushes(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	cfg, _, remote, _ := strandedTick(t)
+	ws := cfg.WorkspaceDir
+	store := ledger.New(ws)
+	now := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
+	if err := store.Save(&ledger.Record{ID: "run_late", Skill: "heartbeat", Status: ledger.StatusCompleted, Publish: ledger.PublishPending, CommitSHA: "abc", CreatedAt: now, CompletedAt: &now}); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, ws, "add", "memory/events/run_late.json")
+	runGit(t, ws, "commit", "-q", "-m", "run_late")
+	deps := Deps{Git: gitpub.Git{}, Notify: skipNotify{}, Now: func() time.Time { return now }}
+	if err := SyncWorkspace(context.Background(), cfg, deps); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := store.Load("run_late"); err != nil || r.Publish != ledger.PublishPublished {
+		t.Fatalf("after sync publish = %v (%v), want published", r.Publish, err)
+	}
+	if out := runGit(t, remote, "show", "HEAD:memory/events/run_late.json"); !strings.Contains(out, `"published"`) {
+		t.Fatalf("the settled record must be pushed:\n%s", out)
+	}
+	if ahead, _, _ := gitpub.AheadBehind(ws); ahead != 0 {
+		t.Fatalf("%d commit(s) left unpushed", ahead)
+	}
+}

@@ -491,9 +491,9 @@ Scheduling:
   aeon heartbeat [tick]                            # run one self-directed loop iteration if due
   aeon watchdog
   aeon daemon install [--no-load] [--force] | uninstall [--legacy] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
-  aeon reconcile [--no-git]
+  aeon reconcile [--no-git]                        # settle stuck runs, retry the outbox, commit and push (--no-git: neither)
   aeon circuit [status] | reset <skill> [--no-git]   # skills with a failure streak or paused by the circuit breaker; end a streak once fixed
-  aeon sync                                        # pull (settling any conflict), then push
+  aeon sync                                        # pull (settling any conflict), push, then mark published the runs that push carried
   aeon pull                                        # pull only: bring this workspace up to origin, never push
   aeon fetch <run-id>                              # download a GitHub Actions run's dir (trace, transcript) so logs, trace and tui show it
   aeon fetch --unpublished                         # apply and push the commits Actions ticks could not push (unpublished-* artifacts)
@@ -1906,6 +1906,14 @@ func cmdReconcile(args []string) int {
 			return 1
 		}
 		fmt.Printf("stuck=%d partial=%d retried=%d outbox_delivered=%d\n", stuck, partial, retried, delivered)
+		// The reconcile commit goes to origin like a tick's (PushPending is
+		// off on Actions, where the workflow's sync step pushes).
+		if !opts.NoGit {
+			if _, err := runner.PushPending(ctx, cfg, runner.Defaults()); err != nil {
+				fmt.Fprintf(os.Stderr, "reconcile: committed, not pushed (aeon sync pushes it): %v\n", err)
+				return 1
+			}
+		}
 		return 0
 	})
 }
@@ -2732,7 +2740,7 @@ func cmdSync() int {
 		}
 		ctx, stop := interruptible()
 		defer stop()
-		if err := runner.PushWorkspace(ctx, cfg, runner.Defaults()); err != nil {
+		if err := runner.SyncWorkspace(ctx, cfg, runner.Defaults()); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}

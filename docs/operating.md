@@ -12,7 +12,7 @@ aeon grants                # the [grants.*] in force, with expiry and capabiliti
 aeon resources             # model tiers and tool servers, with their health
 aeon health                # skill health ranking
 aeon usage [--since 7d|2w|24h] [--by skill|provider|model|day] [--json]
-aeon reconcile [--no-git]  # settle stuck runs and retry the outbox now
+aeon reconcile [--no-git]  # settle stuck runs and retry the outbox now, commit and push it (--no-git: neither)
 aeon watchdog              # kill a wedged run and clear the lock
 aeon circuit [status] | reset <skill>   # failure streaks and paused skills; end one streak now
 aeon evidence claim|add|list|show   # claims and the evidence for and against them; status is derived from the entries

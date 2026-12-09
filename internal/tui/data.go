@@ -379,7 +379,7 @@ func syncCmd(cfg *config.File) tea.Cmd {
 		if gitpub.OriginURL(cfg.WorkspaceDir) == "" {
 			return actionMsg{status: "nothing to sync: no git remote named origin"}
 		}
-		if err := runner.PushWorkspace(context.Background(), cfg, runner.Defaults()); err != nil {
+		if err := runner.SyncWorkspace(context.Background(), cfg, runner.Defaults()); err != nil {
 			return actionMsg{status: "sync: " + err.Error(), isErr: true}
 		}
 		return actionMsg{status: "synced"}

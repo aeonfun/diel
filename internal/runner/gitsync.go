@@ -69,6 +69,35 @@ func PushWorkspace(ctx context.Context, cfg *config.File, deps Deps) error {
 	return nil
 }
 
+// SyncWorkspace is `aeon sync`: PushWorkspace, then SettlePushed, so a run
+// whose commit that push carried no longer shows as publish pending.
+func SyncWorkspace(ctx context.Context, cfg *config.File, deps Deps) error {
+	if err := PushWorkspace(ctx, cfg, deps); err != nil {
+		return err
+	}
+	_, err := SettlePushed(ctx, cfg, deps)
+	return err
+}
+
+// SettlePushed marks published the pending records whose run commit is now on
+// origin (settlePublished), commits them and pushes that commit, so the
+// settled records do not wait for a reconcile and its unpushed commit. It
+// returns how many it settled. A workspace with no origin settles nothing.
+func SettlePushed(ctx context.Context, cfg *config.File, deps Deps) (int, error) {
+	deps = deps.withDefaults()
+	n := settlePublished(cfg, ledger.New(cfg.WorkspaceDir), deps.Git)
+	if n == 0 {
+		return 0, nil
+	}
+	if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{"memory/events"}, "aeon: settle published"); err != nil {
+		return n, err
+	}
+	if !canPush(deps.Git, cfg.WorkspaceDir) {
+		return n, nil
+	}
+	return n, PushWorkspace(ctx, cfg, deps)
+}
+
 // PushPending pushes engine commits a tick left unpushed (Maintain's reconcile
 // commit when no skill published after it). Off Actions only: there the
 // workflow's sync step owns the push. It reports whether there was anything
