@@ -910,6 +910,12 @@ type cannedRuns struct {
 	err  error
 }
 
+// disabledRuns is a run list on a repo with GitHub Actions turned off: the
+// list answers 404 and the permissions say enabled false.
+type disabledRuns struct{ cannedRuns }
+
+func (disabledRuns) ActionsEnabled(context.Context, string) (bool, error) { return false, nil }
+
 func (c cannedRuns) WorkflowRunsPage(_ context.Context, _, _ string, page, _ int) ([]gitpub.WorkflowRun, error) {
 	if c.err != nil || page > 1 {
 		return nil, c.err
@@ -1406,6 +1412,11 @@ func TestOwnerTickFindingsOperatorMachine(t *testing.T) {
 	got = ownerTickFindings(cfg, now, with(cannedRuns{runs: runs}))
 	if has(got, "warn", "") || !has(got, "ok", "Actions run list") {
 		t.Fatalf("on-time ticks must summarise quietly: %v", got)
+	}
+	// Actions turned off on the repo: said plainly, not as a 404.
+	got = ownerTickFindings(cfg, now, with(disabledRuns{cannedRuns{err: errors.New("workflow runs: http 404: {\"message\":\"Not Found\"}")}}))
+	if !has(got, "warn", "GitHub Actions is disabled for o/r") || has(got, "warn", "404") {
+		t.Fatalf("disabled Actions: %v", got)
 	}
 	// No token: nothing to say. Local owner: nothing either.
 	if got := ownerTickFindings(cfg, now, func(context.Context) (gitpub.RunLister, bool) { return nil, false }); len(got) != 0 {

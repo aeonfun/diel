@@ -406,6 +406,22 @@ var operatorRuns = func(ctx context.Context) (gitpub.RunLister, bool) {
 	return gitpub.TokenRuns{Token: strings.TrimSpace(string(out))}, true
 }
 
+// actionsDisabledFinding says plainly when GitHub Actions is turned off for
+// repo, which is why its run list answered 404 or no tick arrived: nothing
+// runs there, scheduled or by hand. nil when it is on or cannot be read.
+func actionsDisabledFinding(ctx context.Context, l gitpub.RunLister, repo string) []Finding {
+	r, ok := l.(interface {
+		ActionsEnabled(context.Context, string) (bool, error)
+	})
+	if !ok {
+		return nil
+	}
+	if on, err := r.ActionsEnabled(ctx, repo); err != nil || on {
+		return nil
+	}
+	return []Finding{{"warn", fmt.Sprintf("GitHub Actions is disabled for %s (Settings > Actions > General), so no scheduled tick, update check or dispatched run happens there: enable it, or set [scheduler] owner = \"local\" and run the schedule on this machine (`aeon daemon install`)", repo)}}
+}
+
 // ownerTicksTimeout bounds the whole operator-machine run list read (gh auth
 // token and every page): doctor must not hang on a slow or missing network.
 var ownerTicksTimeout = 5 * time.Second
@@ -453,6 +469,9 @@ func ownerTickFindings(cfg *config.File, now time.Time, lister func(context.Cont
 		if errors.As(err, &ue) || errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
 			return nil
 		}
+		if f := actionsDisabledFinding(ctx, l, repo); f != nil {
+			return f
+		}
 		return []Finding{{"warn", fmt.Sprintf("Actions scheduler ticks: could not read the run list of %s: %v", repo, err)}}
 	}
 	if planned := plannedTicks(crons, now.Add(-recentTickWindow), now); planned >= 3 {
@@ -463,6 +482,9 @@ func ownerTickFindings(cfg *config.File, now time.Time, lister func(context.Cont
 			}
 		}
 		if arrived == 0 {
+			if f := actionsDisabledFinding(ctx, l, repo); f != nil {
+				return f
+			}
 			return []Finding{{"warn", fmt.Sprintf("no Actions tick arrived in the last %s, though the workflow plans %d (from the Actions run list of %s): GitHub is not firing the schedule; check the workflow is enabled on the default branch, or add a repository_dispatch aeon-ping pinger", hoursText(recentTickWindow), planned, repo)}}
 		}
 	}
