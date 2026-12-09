@@ -1,6 +1,7 @@
 package update
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,11 +12,14 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/gitpub"
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/merge3"
 	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/aeon-next/internal/secrets"
 	"github.com/aeonfun/aeon-next/internal/setup"
 	"github.com/aeonfun/aeon-next/internal/version"
 )
@@ -78,11 +82,24 @@ func legacyPath(ws, root, p string) string {
 
 // MigrateReport is what `aeon update migrate` did, or would do.
 type MigrateReport struct {
-	Changed   []string // workspace paths written or removed
-	Steps     []string // what was done, one line each
-	Secrets   []string // "MINIAEON_X -> AEON_X" repo secrets to set again
-	Manual    []string // what only the operator can do
-	Committed bool
+	Changed []string // workspace paths written or removed
+	Steps   []string // what was done, one line each
+	Secrets []string // "MINIAEON_X -> AEON_X" repo secrets to set again
+	// SecretsRepo is the GitHub repo whose secret list Secrets was checked
+	// against ("" = not checked: Secrets is every name the old workflow
+	// reads, set or not), and SecretsNote why it could not be checked.
+	SecretsRepo string
+	SecretsNote string
+	Manual      []string // what only the operator can do
+	Committed   bool
+}
+
+// repoSecrets lists the names of the Actions secrets set on a GitHub repo
+// (a variable for tests).
+var repoSecrets = func(repo string) (map[string]bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return secrets.GHRepoSecrets(ctx, repo)
 }
 
 var oldSecretRe = regexp.MustCompile(`secrets\.(MINIAEON_[A-Z0-9_]+)\b`)
@@ -283,6 +300,10 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	for _, c := range clashes {
 		rep.Manual = append(rep.Manual, fmt.Sprintf("aeon.toml %s has both %s and AEON_%s: %s was left as is and AEON_%s is the one used; delete the %s line", c[0], c[1], strings.TrimPrefix(c[1], "MINIAEON_"), c[1], strings.TrimPrefix(c[1], "MINIAEON_"), c[1]))
 	}
+	if out, n := renameLegacyComments(newCfg); n > 0 {
+		newCfg = out
+		rep.Steps = append(rep.Steps, fmt.Sprintf("aeon.toml: %d comment line(s) moved to today's names (MINIAEON_* -> AEON_*, `miniaeon ...` commands -> `aeon ...`)", n))
+	}
 	sourceMoves := LegacyRepo(cfg.Actions.SourceRepo)
 	ref := ""
 	if !version.Dev() {
@@ -330,8 +351,30 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		rep.Steps = append(rep.Steps, "removed "+NoticeFile+" (the last update announced was from the old repo)")
 	}
 
+	// The secrets really set on the repo, when gh can list them: the old
+	// workflow names every secret it could read, most of them never set.
+	if repo := gitpub.OriginRepo(ws); repo != "" && strings.Contains(gitpub.OriginURL(ws), "github.com") {
+		if have, err := repoSecrets(repo); err != nil {
+			rep.SecretsNote = err.Error()
+		} else {
+			rep.SecretsRepo = repo
+			for n := range secretSet {
+				if !have[n] {
+					delete(secretSet, n)
+				}
+			}
+			for n := range have {
+				if strings.HasPrefix(n, "MINIAEON_") {
+					secretSet[n] = true
+				}
+			}
+		}
+	}
 	for _, s := range sortedKeys(secretSet) {
 		rep.Secrets = append(rep.Secrets, s+" -> AEON_"+strings.TrimPrefix(s, "MINIAEON_"))
+	}
+	if secretSet["MINIAEON_SOURCE_TOKEN"] || slices.Contains(renamedKeys, "MINIAEON_SOURCE_TOKEN") || sourceMoves {
+		rep.Manual = append(rep.Manual, "AEON_SOURCE_TOKEN must now read "+DefaultRepo+" (private for now; a fine-grained token with Contents: Read on it), and the first update also reads "+lockBaseRepo(newLock)+" for the old templates: a MiniAeon source token scoped to the old repo only will not do. Put such a token in pass, point [secrets.pass] AEON_SOURCE_TOKEN in aeon.toml at it, and set the repo secret with `aeon secrets push AEON_SOURCE_TOKEN`")
 	}
 	if pinged {
 		rep.Manual = append(rep.Manual, "the workflow's repository_dispatch type is now aeon-ping (was miniaeon-ping): anything outside this repo that pings it (a cron service, another repo's workflow) must send event_type aeon-ping, or it stops starting runs")
@@ -363,7 +406,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		}
 		rep.Steps = append(rep.Steps, fmt.Sprintf("renamed %d MiniAeon reference(s) in %d of your own files (MINIAEON_* -> AEON_*, which is all the engine exports and reads now; miniaeon.yml -> aeon.yml; miniaeon-ping -> aeon-ping): %s", refs, len(refFiles), strings.Join(names, ", ")))
 	}
-	rep.Manual = append(rep.Manual, machineLeftovers(ws)...)
+	rep.Manual = append(rep.Manual, machineLeftovers(ws, cfg.Scheduler.Owner == "actions")...)
 	var envOld []string
 	for _, kv := range os.Environ() {
 		if k, _, _ := strings.Cut(kv, "="); strings.HasPrefix(k, "MINIAEON_") {
@@ -579,7 +622,9 @@ func renameLegacyKeys(text string) (out string, renamed []string, clashes [][2]s
 }
 
 // machineLeftovers lists MiniAeon state on this machine, outside the repo.
-func machineLeftovers(ws string) []string {
+// actionsOnly (the schedule runs on Actions) leaves out the old daemon
+// settings, which only a machine running the schedule ever had.
+func machineLeftovers(ws string, actionsOnly bool) []string {
 	var out []string
 	for _, d := range []string{".miniaeon", ".miniaeon-src"} {
 		if st, err := os.Stat(filepath.Join(ws, d)); err == nil && st.IsDir() {
@@ -591,7 +636,7 @@ func machineLeftovers(ws string) []string {
 		return out
 	}
 	oldEnv := filepath.Join(home, "Library", "Application Support", "miniaeon")
-	if _, err := os.Stat(oldEnv); err == nil {
+	if _, err := os.Stat(oldEnv); err == nil && !actionsOnly {
 		out = append(out, fmt.Sprintf("%q holds the old daemon settings (daemon.env): copy what you still need to %q", oldEnv, filepath.Join(home, "Library", "Application Support", "aeon")))
 	}
 	agents, _ := filepath.Glob(filepath.Join(home, "Library", "LaunchAgents", "fun.aeon.miniaeon.*.plist"))
@@ -618,11 +663,20 @@ func PrintMigrate(w io.Writer, rep MigrateReport, dry bool) {
 	if rep.Committed {
 		fmt.Fprintln(w, "  committed: aeon: migrate from MiniAeon")
 	}
-	if len(rep.Secrets) > 0 {
-		fmt.Fprintln(w, "repo secrets to set again under their new names (GitHub cannot read the old values back; `aeon secrets push --from pass` does it from pass):")
-		for _, s := range rep.Secrets {
-			fmt.Fprintln(w, "  - "+s)
+	switch {
+	case len(rep.Secrets) > 0 && rep.SecretsRepo != "":
+		fmt.Fprintf(w, "repo secrets set on %s to set again under their new names (GitHub cannot read the old values back; `aeon secrets push --from pass` does it from pass):\n", rep.SecretsRepo)
+	case len(rep.Secrets) > 0:
+		why := "this checkout's origin is not on GitHub"
+		if rep.SecretsNote != "" {
+			why = "the repo's secrets could not be listed: " + rep.SecretsNote
 		}
+		fmt.Fprintf(w, "repo secrets the old workflow reads (%s, so set again under the new name only those you had set; `gh secret list` shows them, and `aeon secrets push --from pass` sets them from pass):\n", why)
+	case rep.SecretsRepo != "":
+		fmt.Fprintf(w, "no MINIAEON_* secrets are set on %s: none to set again\n", rep.SecretsRepo)
+	}
+	for _, s := range rep.Secrets {
+		fmt.Fprintln(w, "  - "+s)
 	}
 	for _, m := range rep.Manual {
 		fmt.Fprintln(w, "  to do: "+m)
@@ -639,4 +693,31 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// lockBaseRepo is the repo the first update reads the old templates from.
+func lockBaseRepo(l Lock) string {
+	if l.BaseRepo != "" {
+		return l.BaseRepo
+	}
+	return "aeonfun/miniaeon"
+}
+
+// renameLegacyComments gives aeon.toml's whole-line comments today's names
+// (the secret names, the miniaeon command, MiniAeon), and counts the lines it
+// changed. Settings are never touched here: a comment cannot change what
+// aeon.toml means.
+func renameLegacyComments(text string) (string, int) {
+	lines := strings.Split(text, "\n")
+	n := 0
+	for i, ln := range lines {
+		if !strings.HasPrefix(strings.TrimSpace(ln), "#") {
+			continue
+		}
+		if r := renameLegacyText(ln); r != ln {
+			lines[i] = r
+			n++
+		}
+	}
+	return strings.Join(lines, "\n"), n
 }
