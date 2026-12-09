@@ -157,6 +157,30 @@ it queued. `aeon run <skill>` still works on either machine (a pinned
 runtime is still refused elsewhere, as a skip, not a failure). `doctor`,
 `status` and `due` name the owner.
 
+### Moving the schedule
+
+To move it from Actions to this machine:
+
+1. Set `[scheduler] owner = "local"` in `aeon.toml`, commit and push it
+   (`aeon sync`), so Actions ticks see it and stop running the schedule.
+2. `aeon daemon install` (macOS; on Linux add the cron line or systemd timer
+   it prints). `doctor` warns when the owner is `local` and no daemon is
+   installed here, since then nothing runs the schedule.
+
+To move it to Actions:
+
+1. Set `[scheduler] owner = "actions"` in `aeon.toml`.
+2. `aeon secrets workflow` (maps the enabled skills' secrets and the engine
+   pin) and `aeon secrets push --missing`, then commit and push `aeon.toml`
+   with `.github/workflows/aeon.yml`.
+3. `aeon daemon uninstall` here (or keep it: it then runs only skills with
+   `runtime = "local"`).
+
+A run already going on the old owner finishes there and is not started again
+on the new one. The two share the run history through git, so once the switch
+is pushed and pulled the new owner picks up from the last recorded run of
+each skill (a slot missed in the switch runs once if it is within `catch_up_hours`).
+
 A GitHub instance is a **state-only** repo (skills, memory, `aeon.toml`) whose
 workflow builds aeon from a source repo. It is not a fork of the engine.
 
