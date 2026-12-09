@@ -173,6 +173,12 @@ Error-based fallback remains active and cannot retry a provider the quota check
 already found full. When a run falls back, its scorer follows the selected
 provider instead of using the original provider's scorer pin.
 
+A run is not graded by its own model unless `[models] scorer` says so: when
+the scorer would fall back to a `small` pin that equals the model the run used,
+it moves to the provider's scorer default. Pin `scorer` to one model when you
+compare models in trials, so every run has the same judge. The run record keeps
+the judge as `score_model`.
+
 Claude setup-tokens cannot read the OAuth profile usage endpoint. When omp has
 no reading for the environment token, Aeon Next sends a zero-output request to the configured Anthropic standard model and
 reads its subscription quota headers. This uses a small input prompt (34 input

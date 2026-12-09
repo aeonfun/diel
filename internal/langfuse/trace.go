@@ -616,6 +616,7 @@ func runMetadata(rec *ledger.Record) map[string]any {
 	opt("requested_model", rec.RequestedModel)
 	opt("actual_model", rec.ActualModel)
 	opt("model_swap", rec.ModelSwap)
+	opt("score_model", rec.ScoreModel)
 	opt("cyber_access_program", rec.CyberAccessProgram)
 	opt("fallback_reason", rec.FallbackReason)
 	opt("omp_version", rec.OMPVersion)

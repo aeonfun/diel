@@ -247,6 +247,7 @@ type Record struct {
 	Usage             Usage      `json:"usage"`
 	ScoreUsage        *Usage     `json:"score_usage,omitempty"`   // what the scorer spent grading this run, kept apart from the run's own Usage
 	ScoreBilling      string     `json:"score_billing,omitempty"` // how the scorer's credential pays, as Attempt.Billing
+	ScoreModel        string     `json:"score_model,omitempty"`   // the judge model, so a score can be told apart from a self-judged one
 	Quota             *Quota     `json:"quota,omitempty"`         // subscription usage read by the usage gate before the run
 	Error             string     `json:"error,omitempty"`
 	ScopeViolations   []string   `json:"scope_violations,omitempty"`

@@ -30,6 +30,9 @@ func TestScorerModelNeverATierWord(t *testing.T) {
 	}{
 		{name: "scorer pin", scorer: "anthropic/claude-haiku-4-5", small: "anthropic/claude-sonnet-5-5", provider: "openai-codex", want: "anthropic/claude-haiku-4-5"},
 		{name: "small pin covers scorer", small: "zai/glm-5.3-flash", provider: "anthropic", want: "zai/glm-5.3-flash"},
+		{name: "small pin equal to the run model is not a self-judge", small: "openrouter/google/gemini-3.7-flash", provider: "openrouter", actual: "openrouter/google/gemini-3.7-flash", want: config.DefaultModel("openrouter", "scorer")},
+		{name: "scorer pin equal to the run model is kept", scorer: "openrouter/google/gemini-3.7-flash", provider: "openrouter", actual: "openrouter/google/gemini-3.7-flash", want: "openrouter/google/gemini-3.7-flash"},
+		{name: "self-judge kept when the default is the run model", small: "anthropic/claude-haiku-5-5", provider: "anthropic", actual: "anthropic/claude-haiku-5-5", want: "anthropic/claude-haiku-5-5"},
 		{name: "cascaded provider default", provider: "openai-codex", actual: "openai-codex/gpt-6.1-sol", want: config.DefaultModel("openai-codex", "scorer")},
 		{name: "provider from the actual model", actual: "cursor/claude-sonnet-5-5", want: config.DefaultModel("cursor", "scorer")},
 		{name: "uncovered provider uses the actual model", provider: "mistral", actual: "mistral/mistral-medium-latest", want: "mistral/mistral-medium-latest"},
