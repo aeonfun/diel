@@ -178,22 +178,16 @@ jobs:
               echo "::error title=Engine source not readable::could not fetch $SRC_REPO${SRC_REF:+@$SRC_REF}: $why. ${AEON_SOURCE_HINT:-} Also check [actions] source_repo and source_ref (aeon source set)."
               exit 1
             }
-            if printf '%s' "$SRC_REF" | grep -Eq '^[0-9a-f]{40}$'; then
-              # `aeon update` on the edge channel pins a commit, which
-              # clone --branch cannot take: fetch that one commit by id.
-              git init -q "$SRC"
-              GIT_CONFIG_COUNT=1 \
-                GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
-                GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" \
-                git -C "$SRC" fetch -q --depth 1 "https://github.com/${SRC_REPO}.git" "$SRC_REF" || fetch_failed
-              git -C "$SRC" checkout -q --detach FETCH_HEAD
-            else
-              GIT_CONFIG_COUNT=1 \
-                GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
-                GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" \
-                git clone --depth 1 ${SRC_REF:+--branch "$SRC_REF"} \
-                "https://github.com/${SRC_REPO}.git" "$SRC" || fetch_failed
-            fi
+            # fetch takes a branch, a tag and a commit id alike, as the
+            # launcher does. clone --branch cannot take a commit id (the edge
+            # channel pins one), and on an annotated release tag it warns
+            # "refs/tags/... is not a commit!"; fetch peels the tag quietly.
+            git init -q "$SRC"
+            GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" \
+              git -C "$SRC" fetch -q --depth 1 "https://github.com/${SRC_REPO}.git" "${SRC_REF:-HEAD}" || fetch_failed
+            git -C "$SRC" checkout -q --detach FETCH_HEAD
             SHA="$(git -C "$SRC" rev-parse HEAD)"
             GOMOD="$SRC/go.mod"
           else
@@ -1019,20 +1013,14 @@ jobs:
             echo "::error title=Engine source not readable::could not fetch $ENGINE_PIN for the dispatch job. ${AEON_SOURCE_HINT:-} Also check [actions] source_repo and source_ref (aeon source set)."
             exit 1
           }
-          if printf '%s' "$SRC_REF" | grep -Eq '^[0-9a-f]{40}$'; then
-            git init -q "$SRC"
-            GIT_CONFIG_COUNT=1 \
-              GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
-              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" \
-              git -C "$SRC" fetch -q --depth 1 "https://github.com/${SRC_REPO}.git" "$SRC_REF" || fetch_failed
-            git -C "$SRC" checkout -q --detach FETCH_HEAD
-          else
-            GIT_CONFIG_COUNT=1 \
-              GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
-              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" \
-              git clone --depth 1 ${SRC_REF:+--branch "$SRC_REF"} \
-              "https://github.com/${SRC_REPO}.git" "$SRC" || fetch_failed
-          fi
+          # fetch takes a branch, a tag and a commit id alike, as in the
+          # engine job (no "is not a commit!" warning on an annotated tag).
+          git init -q "$SRC"
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" \
+            git -C "$SRC" fetch -q --depth 1 "https://github.com/${SRC_REPO}.git" "${SRC_REF:-HEAD}" || fetch_failed
+          git -C "$SRC" checkout -q --detach FETCH_HEAD
           echo "ref=$SRC_REF" >> "$GITHUB_OUTPUT"
           # The Go its go.mod asks for, as in the engine job.
           GOVER="$(sed -n 's/^toolchain[[:space:]][[:space:]]*go\([0-9][0-9.]*\)[[:space:]]*$/\1/p' "$SRC/go.mod" 2>/dev/null | head -n1 || true)"

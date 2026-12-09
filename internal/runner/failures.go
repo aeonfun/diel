@@ -167,6 +167,10 @@ const (
 // schedule, a delegate or an event: it runs only by hand with --confirm.
 const criticalUnattendedSkip = "critical skill never runs unattended (schedule, delegate or event): run it by hand with aeon run <skill> --confirm"
 
+// criticalConfirmSkip is the error of a critical skill run by hand without
+// --confirm. ledger.IsPolicySkip lists it, so it is a skip, not a failure.
+const criticalConfirmSkip = "critical skill requires --confirm"
+
 // alertRunFailure tells the operator about an unattended run that failed, or
 // was skipped before omp started, which nothing else reports: a pre-flight skip
 // (missing secrets, grants, auth) or an error that is not a provider's. Without

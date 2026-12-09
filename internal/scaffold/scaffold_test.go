@@ -166,7 +166,7 @@ func TestScaffoldShipsConfigurableSourceRepo(t *testing.T) {
 	// The build step must read source_repo and both branch on it (clone-from) and
 	// keep the self-build fallback. The binary builds to $RUNNER_TEMP so it never
 	// collides with a "aeon/" subdir workspace in the checkout.
-	for _, want := range []string{"source_repo", "git clone", `go build -o "$BIN" ./cmd/aeon`, `BIN="$RUNNER_TEMP/aeon-bin"`} {
+	for _, want := range []string{"source_repo", "fetch -q --depth 1", `go build -o "$BIN" ./cmd/aeon`, `BIN="$RUNNER_TEMP/aeon-bin"`} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("workflow build step missing %q:\n%s", want, s)
 		}
