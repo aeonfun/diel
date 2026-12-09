@@ -93,6 +93,11 @@ func For(f Failure, env Env) string {
 			return fmt.Sprintf("%s rejected %s (expired, revoked or mistyped): create a new key and %s%s",
 				p, keyEnv(p), storeKey(keyEnv(p), env), unpause(p, f.Until))
 		}
+		if d := durableInUse(p, env); d != "" {
+			// `aeon auth login` cannot fix a token the environment hands omp:
+			// it keeps winning over any new login until it is replaced.
+			return fmt.Sprintf("%s rejected the token in %s (expired, revoked or mistyped): %s%s", p, d, replaceToken(p, d), unpause(p, f.Until))
+		}
 		return fmt.Sprintf("%s rejected its login (expired or revoked): %s%s", p, signIn(p, env), unpause(p, f.Until))
 	case omp.ClassAuthMissing:
 		if subscription(p) {
@@ -232,6 +237,30 @@ func signIn(p string, env Env) string {
 	// workflow, so a pushed copy would never reach the run: point at a durable
 	// token, which the workflow does map.
 	return fmt.Sprintf("%s signs in only through the omp vault, which a runner does not keep: on your machine run `aeon auth token anthropic --repo %s` to store a durable %s token (it runs `claude setup-token`) and put a provider with a durable token first in [cascade].order, or run this skill locally", p, env.repo(), auth.TokenSecretName("anthropic"))
+}
+
+// durableInUse is the env var that handed p's durable token to this local
+// run, or "" (none set, or a runner, where signIn already names the token
+// secret). CLAUDE_CODE_OAUTH_TOKEN is named when it is where the token came
+// from, since auth.MapClaudeCodeToken copies it to ANTHROPIC_OAUTH_TOKEN.
+func durableInUse(p string, env Env) string {
+	d := auth.DurableTokenEnv(p)
+	if env.OnActions || d == "" || env.getenv(d) == "" {
+		return ""
+	}
+	if p == "anthropic" && env.getenv(auth.ClaudeCodeTokenEnv) == env.getenv(d) {
+		return auth.ClaudeCodeTokenEnv
+	}
+	return d
+}
+
+// replaceToken says how to replace a rejected durable token held in name.
+func replaceToken(p, name string) string {
+	mint := "mint a new one"
+	if p == "anthropic" {
+		mint = "mint a new one with `claude setup-token`"
+	}
+	return fmt.Sprintf("%s and put it in %s (export it, or `aeon secrets set %s --store daemon`), or unset %s and run `aeon auth login %s`", mint, name, name, name, p)
 }
 
 func storeKey(name string, env Env) string {
