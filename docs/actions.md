@@ -221,7 +221,7 @@ What a tick on Actions keeps when it runs long:
   (`aeon-<branch>`) runs one tick or dispatch at a time, and its `queue: max`
   keeps every run that arrives meanwhile (up to 100) and starts them in
   arrival order, so `gh workflow run aeon.yml -f skill=a`, then `b`, then `c`
-  all run. Without `queue: max` (a workflow from before v0.7.3 that you have
+  all run. Without `queue: max` (an older workflow that you have
   not updated, or GitHub Enterprise Server, which may not have the key)
   GitHub keeps only one waiting run: each newer dispatch, tick or ping
   cancels the one already waiting, so space out dispatches there. Ticks and

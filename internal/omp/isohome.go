@@ -319,7 +319,7 @@ func daemonAlive(dir string) bool {
 	return true
 }
 
-// removeLegacyIsolatedHome removes the pre-0.7.3 shared home
+// removeLegacyIsolatedHome removes the old shared home
 // (<temp dir>/aeon-omp-home/<profile>), whose omp daemon database kept run
 // envs with provider keys, once no daemon runs there. Only a dir this user
 // owns is touched; RemoveAll removes the view's links, never their targets.
