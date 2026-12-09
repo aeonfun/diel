@@ -201,7 +201,13 @@ func Run(cfg *config.File) []Finding {
 			out = append(out, Finding{"ok", fmt.Sprintf("retrieval index: %d docs searchable via aeon recall", n)})
 		}
 	}
-	out = append(out, ownerFindings(cfg, ledger.CurrentExecutor(), daemon.PlistPath(ws))...)
+	// Only macOS has an install doctor can see; elsewhere cron or a systemd
+	// timer ticks the scheduler, and "" says so.
+	plist := ""
+	if runtime.GOOS == "darwin" {
+		plist = daemon.PlistPath(ws)
+	}
+	out = append(out, ownerFindings(cfg, ledger.CurrentExecutor(), plist)...)
 	// Without a readable cron-state the due list would come from an empty
 	// state, where most scheduled skills look due, so it is reported as
 	// unknown instead. Schedule errors do not depend on the state and still show.
@@ -234,6 +240,7 @@ func Run(cfg *config.File) []Finding {
 	out = append(out, langfuseFindings(cfg, time.Now())...)
 	out = append(out, updateFindings(cfg, time.Now())...)
 	out = append(out, workspaceSyncFindings(ws)...)
+	out = append(out, syncStateFindings(ws, time.Now())...)
 	return out
 }
 
@@ -432,6 +439,14 @@ func ownerFindings(cfg *config.File, exec, plist string) []Finding {
 			_, plistErr := os.Stat(plist)
 			if host := gitpub.RemoteHost(origin); wfErr == nil && plistErr == nil && host != "" && !isGitHubRemote(origin) {
 				return []Finding{{"warn", fmt.Sprintf("%s. The Actions workflow is present and the daemon is installed, but origin host %s is not recognized as GitHub: if Actions ticks this repo, set [scheduler] owner in aeon.toml (\"actions\", or \"local\" to keep it here), otherwise this machine and Actions both run the schedule", msg, host)}}
+			}
+		}
+		if exec == "local" && cfg.Scheduler.Owner == "local" {
+			if plist == "" {
+				return []Finding{{"ok", msg + "; make sure cron or a systemd timer runs `aeon run-due` here (see `aeon daemon install`)"}}
+			}
+			if _, err := os.Stat(plist); err != nil {
+				return []Finding{{"warn", "scheduler owner is local (set in aeon.toml) but no daemon is installed here, so no scheduled skill runs: Actions ticks skip them as another machine's. Run `aeon daemon install`, or set [scheduler] owner = \"actions\" and push aeon.toml (docs/actions.md, Moving the schedule)"}}
 			}
 		}
 		return []Finding{{"ok", msg}}

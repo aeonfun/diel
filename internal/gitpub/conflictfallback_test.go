@@ -235,3 +235,37 @@ func TestFastForward(t *testing.T) {
 		t.Fatalf("AheadBehind = %d, %d, %v", a, b, err)
 	}
 }
+
+// Two batches in the same second each get their own directory: the second
+// takes <stamp>-2, so its backup of a path the first also saved does not
+// overwrite the first one, and its manifest lists only its own paths.
+func TestSameSecondConflictBatchesStaySeparate(t *testing.T) {
+	t.Parallel()
+	_, local, other := diverged(t)
+	at := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
+	var dirs []string
+	for i, side := range []string{"one", "two"} {
+		commitFiles(t, other, "other "+side, map[string]string{"output/scan/latest.md": "origin " + side + "\n"})
+		gitPush(t, other)
+		commitFiles(t, local, "local "+side, map[string]string{"output/scan/latest.md": "laptop " + side + "\n"})
+		r := &statesync.Resolver{Now: func() time.Time { return at }}
+		if err := (gitpub.Git{}).PushResolving(local, r.Resolve); err != nil {
+			t.Fatalf("push %d: %v", i, err)
+		}
+		b, ok := r.Batch()
+		if !ok || !reflect.DeepEqual(b.Paths, []string{"output/scan/latest.md"}) {
+			t.Fatalf("batch %d = %+v, %v", i, b, ok)
+		}
+		dirs = append(dirs, b.Dir)
+		gitRun(t, other, "pull", "-q", "--rebase")
+	}
+	if dirs[0] != "memory/conflicts/20261009T120000Z" || dirs[1] != "memory/conflicts/20261009T120000Z-2" {
+		t.Fatalf("batch dirs = %v", dirs)
+	}
+	if got := readFile(t, local, dirs[0]+"/output/scan/latest.md"); got != "laptop one\n" {
+		t.Fatalf("first backup = %q, overwritten by the second batch", got)
+	}
+	if got := readFile(t, local, dirs[1]+"/output/scan/latest.md"); got != "laptop two\n" {
+		t.Fatalf("second backup = %q", got)
+	}
+}
