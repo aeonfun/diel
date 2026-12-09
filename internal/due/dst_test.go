@@ -80,6 +80,35 @@ func TestDSTSpringForwardNotLost(t *testing.T) {
 	}
 }
 
+// Spring forward, asked from inside the shifted hour: a skill that last ran at
+// 03:10 EDT on 2026-03-08 (a hand run) still has that night's 02:30 slot ahead
+// of it, shifted to 03:30. The walk used to start at 03:10 wall time, pass the
+// 02:30 wall slot and land on the next day.
+func TestDSTSpringForwardFromShiftedHour(t *testing.T) {
+	loc := ny(t)
+	sched, err := parseSchedule("30 2 * * *")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ from, want time.Time }{
+		{time.Date(2026, 3, 8, 3, 0, 0, 0, loc), time.Date(2026, 3, 8, 3, 30, 0, 0, loc)},
+		{time.Date(2026, 3, 8, 3, 10, 0, 0, loc), time.Date(2026, 3, 8, 3, 30, 0, 0, loc)},
+		{time.Date(2026, 3, 8, 3, 29, 59, 0, loc), time.Date(2026, 3, 8, 3, 30, 0, 0, loc)},
+		{time.Date(2026, 3, 8, 3, 30, 0, 0, loc), time.Date(2026, 3, 9, 2, 30, 0, 0, loc)},
+		{time.Date(2026, 3, 8, 1, 59, 0, 0, loc), time.Date(2026, 3, 8, 3, 30, 0, 0, loc)},
+		{time.Date(2026, 3, 9, 2, 10, 0, 0, loc), time.Date(2026, 3, 9, 2, 30, 0, 0, loc)},
+	} {
+		if got := sched.Next(c.from); !got.Equal(c.want) {
+			t.Errorf("Next(%s) = %s, want %s", c.from, got, c.want)
+		}
+	}
+	last := time.Date(2026, 3, 8, 3, 10, 0, 0, loc)
+	ran := tickDay(t, "America/New_York", "30 2 * * *", "", last, time.Date(2026, 3, 8, 7, 15, 0, 0, time.UTC), 10*time.Minute, 12)
+	if len(ran) != 1 || !ran[0].Equal(time.Date(2026, 3, 8, 7, 30, 0, 0, time.UTC)) {
+		t.Fatalf("after a 03:10 EDT run: got %v, want one run for the shifted 03:30 EDT slot", ran)
+	}
+}
+
 // An hourly schedule keeps elapsed-time behavior: on the fall-back day it runs
 // in both 01:00 hours.
 func TestDSTHourlyKeepsRepeatedHour(t *testing.T) {

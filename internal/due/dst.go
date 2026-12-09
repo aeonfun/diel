@@ -37,8 +37,12 @@ func (w wallClock) Next(t time.Time) time.Time {
 	// Walk the spec on a clock with no daylight saving (UTC carrying the same
 	// wall-clock fields), then put each wall time back in loc. time.Date picks
 	// the first of a repeated wall time, so the repeat maps to a time at or
-	// before t and is passed over.
-	naive := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), time.UTC)
+	// before t and is passed over. The walk starts one hour before t's wall
+	// time: on the night the clock goes forward, a slot in the skipped hour
+	// (02:30) runs at 03:30, so asked from 03:10 the 02:30 wall slot is still
+	// ahead; starting at 03:10 would pass it and land on the next day. Slots
+	// that come out at or before t are passed over by the r.After(t) check.
+	naive := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), time.UTC).Add(-time.Hour)
 	for i := 0; i < 1000; i++ {
 		naive = w.spec.Next(naive)
 		if naive.IsZero() {
