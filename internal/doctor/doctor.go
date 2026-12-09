@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -345,6 +346,10 @@ var operatorRuns = func(ctx context.Context) (gitpub.RunLister, bool) {
 	return gitpub.TokenRuns{Token: strings.TrimSpace(string(out))}, true
 }
 
+// ownerTicksTimeout bounds the whole operator-machine run list read (gh auth
+// token and every page): doctor must not hang on a slow or missing network.
+var ownerTicksTimeout = 5 * time.Second
+
 // recentTickWindow is how far back ownerTickFindings counts planned cron
 // ticks against arrived ones, so a schedule GitHub never delivers is named
 // within hours instead of after the three-day summary window.
@@ -355,8 +360,9 @@ const recentTickWindow = 6 * time.Hour
 // Actions tick never writes, so missing Actions ticks went unreported. With a
 // token (env or gh login) it reads the workflow's run list from GitHub and
 // judges it like an Actions job does, and warns when none of the cron ticks
-// the workflow planned over the last few hours arrived. Without a token, or
-// off a GitHub origin, it says nothing.
+// the workflow planned over the last few hours arrived. Without a token (no
+// gh, not logged in), off a GitHub origin, or when GitHub cannot be reached
+// within ownerTicksTimeout (offline), it says nothing.
 func ownerTickFindings(cfg *config.File, now time.Time, lister func(context.Context) (gitpub.RunLister, bool)) []Finding {
 	if tickwatch.OnActions() {
 		return nil
@@ -373,7 +379,7 @@ func ownerTickFindings(cfg *config.File, now time.Time, lister func(context.Cont
 		return nil
 	}
 	crons, _ := secrets.ScheduleLines(raw)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), ownerTicksTimeout)
 	defer cancel()
 	l, ok := lister(ctx)
 	if !ok {
@@ -381,6 +387,12 @@ func ownerTickFindings(cfg *config.File, now time.Time, lister func(context.Cont
 	}
 	ticks, _, _, err := tickwatch.FetchRuns(ctx, l, tickwatch.Actions{Repo: repo, Workflow: filepath.Base(secrets.WorkflowPath(cfg.WorkspaceDir))}, tickwatch.SummaryWindow, 8)
 	if err != nil {
+		// Offline or timed out: a network failure is not a finding. An
+		// answer GitHub gave (401, 404) still warns.
+		var ue *url.Error
+		if errors.As(err, &ue) || errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+			return nil
+		}
 		return []Finding{{"warn", fmt.Sprintf("Actions scheduler ticks: could not read the run list of %s: %v", repo, err)}}
 	}
 	if planned := plannedTicks(crons, now.Add(-recentTickWindow), now); planned >= 3 {

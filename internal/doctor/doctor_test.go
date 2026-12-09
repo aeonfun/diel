@@ -3,6 +3,8 @@ package doctor
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1403,10 +1405,36 @@ func TestOwnerTickFindingsOperatorMachine(t *testing.T) {
 	if got := ownerTickFindings(cfg, now, func(context.Context) (gitpub.RunLister, bool) { return nil, false }); len(got) != 0 {
 		t.Fatalf("no token must say nothing: %v", got)
 	}
+	// Offline: a transport error or a GitHub that never answers is skipped
+	// quietly and fast; an answer GitHub gave still warns.
+	if got := ownerTickFindings(cfg, now, with(cannedRuns{err: fmt.Errorf("workflow runs: %w", &url.Error{Op: "Get", URL: "https://api.github.com", Err: errors.New("dial tcp: lookup api.github.com: no such host")})})); len(got) != 0 {
+		t.Fatalf("offline must say nothing: %v", got)
+	}
+	orig := ownerTicksTimeout
+	ownerTicksTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { ownerTicksTimeout = orig })
+	start := time.Now()
+	if got := ownerTickFindings(cfg, now, with(hangingRuns{})); len(got) != 0 {
+		t.Fatalf("a GitHub that never answers must say nothing: %v", got)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("doctor waited %s on a hanging run list", d)
+	}
+	if got := ownerTickFindings(cfg, now, with(cannedRuns{err: errors.New("workflow runs: http 404: Not Found")})); !has(got, "warn", "could not read the run list") {
+		t.Fatalf("a GitHub error answer must warn: %v", got)
+	}
 	cfg.Scheduler.Owner = "local"
 	if got := ownerTickFindings(cfg, now, with(cannedRuns{err: errors.New("must not be called")})); len(got) != 0 {
 		t.Fatalf("a local owner must not read Actions: %v", got)
 	}
+}
+
+// hangingRuns is a run list that answers only when ctx ends.
+type hangingRuns struct{}
+
+func (hangingRuns) WorkflowRunsPage(ctx context.Context, _, _ string, _, _ int) ([]gitpub.WorkflowRun, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
 }
 
 // A critical skill with a schedule is named: the schedule never starts it.
