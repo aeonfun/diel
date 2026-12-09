@@ -142,7 +142,11 @@ func cmdUpdate(args []string) int {
 	}
 	fmt.Printf("Aeon Next update (%s channel, %s)\n", st.Channel, st.Repo)
 	fmt.Printf("  now:  %s\n", update.Display(st.Current))
-	if engineDue {
+	downgrade := engineDue && update.IsTag(target) && update.IsTag(st.Current) && update.Compare(target, st.Current) < 0
+	if downgrade {
+		fmt.Printf("  older: %s (a downgrade from %s)", update.Display(target), update.Display(st.Current))
+		fmt.Println()
+	} else if engineDue {
 		fmt.Printf("  new:  %s", update.Display(target))
 		if st.LatestURL != "" && target == st.Latest {
 			fmt.Printf("  %s", st.LatestURL)
@@ -166,6 +170,9 @@ func cmdUpdate(args []string) int {
 	}
 	if selfDue {
 		fmt.Println("  " + selfLine)
+	}
+	if downgrade && !dry {
+		fmt.Printf("  note: %s is older than %s, so this is a downgrade (`aeon update rollback` undoes it)\n", update.Display(target), update.Display(st.Current))
 	}
 	if !dry && !yes {
 		if !stdinIsTTY() {

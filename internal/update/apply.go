@@ -547,6 +547,23 @@ func newFailures(before, after map[string]bool) []string {
 // refuseDirty stops an update over uncommitted edits to the paths it writes:
 // the merge needs to know which copy is the operator's, and a failed update
 // puts back what was committed. Outside git there is nothing to check.
+// RefuseDirty is refuseDirty over every path an update may write: the owned
+// roots, the files aeon.lock records and the ones this build ships.
+func RefuseDirty(ws string) error {
+	paths := append([]string{}, ownedRoots...)
+	if l, _, err := ReadLock(ws); err == nil {
+		for p := range l.Files {
+			paths = append(paths, p)
+		}
+	}
+	if files, err := scaffold.Managed(ws); err == nil {
+		for _, f := range files {
+			paths = append(paths, f.Path)
+		}
+	}
+	return refuseDirty(ws, paths)
+}
+
 func refuseDirty(ws string, paths []string) error {
 	if !inGit(ws) {
 		return nil

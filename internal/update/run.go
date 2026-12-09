@@ -3,6 +3,7 @@ package update
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -53,6 +54,13 @@ func Run(ctx context.Context, o RunOptions) (Report, error) {
 	}
 	if o.Mode == "" {
 		o.Mode = AutoMode(o.WS)
+	}
+	if !o.DryRun {
+		// Before anything is downloaded: the new engine refuses a dirty
+		// tree too, but only after the download and with a second error line.
+		if err := RefuseDirty(o.WS); err != nil {
+			return Report{}, err
+		}
 	}
 	self := SelfTarget(version.IsRelease())
 	var bin, src string
@@ -130,6 +138,11 @@ func handoff(ctx context.Context, bin, src string, o RunOptions) (Report, error)
 		err = json.Unmarshal(raw, &rep)
 	}
 	if runErr != nil {
+		var ee *exec.ExitError
+		if errors.As(runErr, &ee) {
+			// The new engine printed why it stopped.
+			return rep, errors.New("the update stopped; nothing was changed unless it says otherwise above")
+		}
 		return rep, fmt.Errorf("update failed: %w", runErr)
 	}
 	return rep, err
@@ -258,16 +271,54 @@ func Rollback(ws string, out io.Writer) (reverted string, err error) {
 			return "", fmt.Errorf("no update commit to roll back (none touched %s)", LockFile)
 		}
 		subject, _ := git(ws, "log", "-1", "--format=%s", sha)
-		args := []string{"revert", "--no-edit", sha}
+		// An update PR merged with a merge commit: revert the merge (its
+		// first parent is the branch before the update), which also takes
+		// back the conflict fixes made on the update branch. Reverting just
+		// the update commit conflicted with those fixes.
+		target, mainline := sha, ""
+		merges, _ := git(ws, "rev-list", "--merges", "--ancestry-path", "--reverse", sha+"..HEAD")
+		for _, m := range strings.Fields(merges) {
+			// The merge that brought the update in: its first parent does
+			// not have it yet (a later merge, such as a pull, does).
+			if _, err := git(ws, "merge-base", "--is-ancestor", sha, m+"^1"); err != nil {
+				target, mainline = m, "1"
+				break
+			}
+		}
+		if by, _ := git(ws, "log", "-1", "--format=%h", "--grep", "This reverts commit "+target, target+"..HEAD"); by != "" {
+			// Rolled back already (or reverted by hand): only an engine
+			// swap may be left to undo.
+			done, from, err := RollbackEngines(ws)
+			for _, d := range done {
+				fmt.Fprintf(out, "engine %s back to %s\n", d, Display(from))
+			}
+			if err == nil && len(done) == 0 {
+				fmt.Fprintf(out, "nothing to roll back: %s was already reverted by %s\n", subject, by)
+			}
+			return "", err
+		}
+		args := []string{"revert", "--no-edit"}
+		if mainline != "" {
+			args = append(args, "-m", mainline)
+		}
+		args = append(args, target)
 		if email, _ := git(ws, "config", "user.email"); email == "" && os.Getenv("GIT_COMMITTER_EMAIL") == "" {
 			args = append([]string{"-c", "user.name=aeon", "-c", "user.email=aeon@users.noreply.github.com"}, args...)
 		}
 		if _, err := git(ws, args...); err != nil {
+			conflicted, _ := git(ws, "diff", "--name-only", "--diff-filter=U")
 			_, _ = git(ws, "revert", "--abort")
-			return "", fmt.Errorf("revert %s: %w", sha[:7], err)
+			hand := "git revert " + target[:7]
+			if mainline != "" {
+				hand = "git revert -m 1 " + target[:7]
+			}
+			if conflicted != "" {
+				return "", fmt.Errorf("%s does not revert cleanly: later commits changed %s. Nothing was rolled back (the engine binary too); revert it by hand with `%s`, settle the conflicts, then run `aeon update rollback` again for the binary", subject, strings.Join(strings.Fields(conflicted), ", "), hand)
+			}
+			return "", fmt.Errorf("revert %s: %w", target[:7], err)
 		}
 		reverted = subject
-		fmt.Fprintf(out, "reverted %s (%s)\n", sha[:7], subject)
+		fmt.Fprintf(out, "reverted %s (%s)\n", target[:7], subject)
 	}
 	done, from, err := RollbackEngines(ws)
 	for _, d := range done {

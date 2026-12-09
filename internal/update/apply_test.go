@@ -666,3 +666,44 @@ func TestSummaryCountsPackConflicts(t *testing.T) {
 		t.Fatalf("summary:\n%s", s)
 	}
 }
+
+// An update merged as a PR (with a conflict fix on the branch) rolls back by
+// reverting the merge; a second rollback says there is nothing left.
+func TestRollbackMergedUpdatePRAndTwice(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "t")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "t@example.com")
+	}
+	ws := t.TempDir()
+	gitT(t, ws, "init", "-q", "-b", "main")
+	write(t, filepath.Join(ws, LockFile), "{\"version\":\"v1\"}\n")
+	write(t, filepath.Join(ws, "aeon.yml"), "a\nb\nc\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "v1")
+	gitT(t, ws, "checkout", "-qb", "aeon-update")
+	write(t, filepath.Join(ws, LockFile), "{\"version\":\"v2\"}\n")
+	write(t, filepath.Join(ws, "aeon.yml"), "a\n<<<<<<< yours\nb\n=======\nB\n>>>>>>> new\nc\n")
+	gitT(t, ws, "commit", "-qam", UpdateCommitPrefix+"v2")
+	write(t, filepath.Join(ws, "aeon.yml"), "a\nB\nc\n")
+	gitT(t, ws, "commit", "-qam", "settle conflicts")
+	gitT(t, ws, "checkout", "-q", "main")
+	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge update", "aeon-update")
+	var out strings.Builder
+	if _, err := Rollback(ws, &out); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+	if got := read(t, filepath.Join(ws, "aeon.yml")); got != "a\nb\nc\n" {
+		t.Fatalf("aeon.yml after rollback:\n%s", got)
+	}
+	if got := read(t, filepath.Join(ws, LockFile)); !strings.Contains(got, "v1") {
+		t.Fatalf("lock after rollback: %s", got)
+	}
+	out.Reset()
+	if _, err := Rollback(ws, &out); err != nil || !strings.Contains(out.String(), "nothing to roll back") {
+		t.Fatalf("second rollback: %v %q", err, out.String())
+	}
+}
