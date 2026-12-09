@@ -32,8 +32,13 @@ const DefaultRepo = "aeonfun/aeon-next"
 // Lock is aeon.lock.
 type Lock struct {
 	// Version is the tag or full commit the files came from; "" when unknown.
-	Version   string            `json:"version"`
-	Repo      string            `json:"repo"`
+	Version string `json:"version"`
+	Repo    string `json:"repo"`
+	// BaseRepo is where Version's templates live when that is not Repo: a
+	// lock migrated from MiniAeon keeps its last MiniAeon commit as the
+	// merge base, and that commit is only in the old repo (now an archive).
+	// The next update reads the base there and drops the field.
+	BaseRepo  string            `json:"base_repo,omitempty"`
 	Channel   string            `json:"channel,omitempty"`
 	UpdatedAt string            `json:"updated_at,omitempty"`
 	Files     map[string]string `json:"files"`
@@ -96,8 +101,12 @@ func InitLock(ws string, cfg *config.File) error {
 	}
 	for _, f := range files {
 		// init keeps a file that was already there, so only a file that is
-		// this build's template on disk is recorded as shipped.
-		if disk, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(f.Path))); err == nil && merge3.Hash(disk) == merge3.Hash(f.Content) {
+		// this build's template on disk is recorded as shipped. The workflow's
+		// managed regions (engine pin, schedule, skill secrets) are written
+		// from aeon.toml right after scaffolding, so they do not count: a
+		// workflow left out here had no merge base, and its first update
+		// conflicted on every line.
+		if disk, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(f.Path))); err == nil && scaffold.SameOutsideRegions(disk, f.Content) {
 			l.Files[f.Path] = merge3.Hash(f.Content)
 		}
 	}

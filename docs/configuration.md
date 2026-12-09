@@ -13,7 +13,7 @@ ones. Loading is lenient: a key no setting reads is ignored, and
 | Section | Keys |
 | --- | --- |
 | `[omp]` | `provider` (`auto`), `profile` (`aeon`), `binary` (`omp`) |
-| `[scheduler]` | `timezone` (`UTC`), `tick_seconds` (300), `catch_up_hours` (12), `circuit_fails` (3), `circuit_pause_hours` (6), `stuck_after_minutes` (45), `tick_silence_minutes` (120; negative turns it off), `lock_skip_alert_ticks` (30; negative turns it off), `daily_cost_cap_usd`, `cost_cap_basis` (`billed`: only API-key usage counts toward the daily caps; `list` also counts subscription runs at list price), `max_run_cost_usd`, `max_tool_calls`, `max_turns` (0 turns a cap off), `owner` (`actions` or `local`, see [Actions](actions.md)) |
+| `[scheduler]` | `timezone` (`UTC`), `tick_seconds` (300), `catch_up_hours` (12), `circuit_fails` (3), `circuit_pause_hours` (6), `stuck_after_minutes` (45), `tick_silence_minutes` (120; negative turns it off), `lock_skip_alert_ticks` (30; negative turns it off), `daily_cost_cap_usd`, `cost_cap_basis` (`billed`: only API-key usage counts toward the daily caps; `list` also counts subscription runs at list price), `max_run_cost_usd`, `max_tool_calls`, `max_turns` (0 turns a cap off), `owner` (`actions` or `local`, see [Actions](actions.md); to switch, [Moving the schedule](actions.md#moving-the-schedule)) |
 | `[models]` | `top`, `standard`, `small`, `scorer` (empty = the provider's default), `max_output_tokens`; `[models.thinking]` per tier |
 | `[cascade]` | `order`, `usage_threshold_percent` (0 disables proactive switching), `on` (`unavailable`, `rate_limited`, `quota_exceeded`, `timeout`, `auth`; `refusal` opt-in) |
 | `[subscriptions.<name>]` | `provider`, `renewal_date`, `renewal_time`, `timezone` (the scheduler's), `usage_target_percent` (80), `reserve_percent` (10), `allow_unknown_usage` (false) |
@@ -34,7 +34,10 @@ ones. Loading is lenient: a key no setting reads is ignored, and
 Each skill also has a `skills/<name>/skill.toml` manifest. The fields it shares
 with `[skills.<name>]` (runtime, model, role, risk, write_scope, on_missed_run,
 on, when, requires, min_score, allow_downgrade, approval, merge_method,
-timeout_minutes) are defaults that `aeon.toml` overrides. These live only in
+timeout_minutes) are defaults that `aeon.toml` overrides, except `risk`:
+`aeon.toml` can make a skill's risk stricter than its `skill.toml`, never
+looser, so a skill whose new version asks for `critical` gets it on an updated
+workspace whose `aeon.toml` still says `high`. These live only in
 the manifest: `name`, `entrypoint`, `capabilities`, `tools`, `secrets` (a
 trailing `?` marks one optional), `toolchain`, `external_scratch`,
 `required_tool_work`, `violation_keep`, `refusal_keep` (paths a run the
@@ -59,7 +62,32 @@ needs grants narrowed to targets), critical (every run needs `--confirm`, and
 a schedule, delegate or event never starts it);
 `write_scope` none, own-memory, shared-memory, skills, config,
 global-instructions, workspace, external, computer-use; `on_missed_run`
-catch_up, skip_stale, run_latest_only.
+catch_up, skip_stale, run_latest_only (see below).
+
+### Missed runs: `on_missed_run` and `catch_up_hours`
+
+A slot is missed when no tick ran while it was due (the Mac slept, the daemon
+was off, GitHub dropped a tick). A skill never runs once per missed slot: the
+next tick runs it at most once, for its latest slot.
+
+- `catch_up` (the default): if a slot came since the skill last ran and is no
+  older than `catch_up_hours` (12), the next tick runs it once. A skill that
+  missed only slots older than the window waits for its next slot.
+- `skip_stale`: missed slots are dropped. The next tick runs the skill only
+  when its latest slot is fresh: inside `catch_up_hours` like `catch_up`, and
+  no more than two intervals old (so two hours for an hourly skill). A daily
+  or weekly skill whose slot is older than `catch_up_hours` waits for its next
+  slot. Use it for work whose result is worthless late.
+- `run_latest_only`: runs once when its latest slot (up to 48 hours back) has
+  not run yet, however far back the skill last ran; `catch_up_hours` does not
+  apply. A slot used up by a policy skip (spend cap, usage gate) counts as run.
+
+`[scheduler] timezone` is the clock schedules are read in. A schedule with
+fixed hours (`30 1 * * *`) runs once a day across daylight saving changes:
+when the clock goes back it runs the first time 01:30 comes, and when the
+clock skips its hour (02:30 on the night the clock goes forward) it runs an
+hour later that night (03:30). A schedule that runs every hour (`0 * * * *`)
+follows elapsed time, so it also runs in the repeated hour.
 
 A few environment variables change the engine itself:
 - `AEON_OMP_PATH` runs that omp binary instead of the pinned build

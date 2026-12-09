@@ -135,3 +135,26 @@ func TestLoadRejectsCodeToolsInComputerUse(t *testing.T) {
 		t.Fatalf("bash stays allowed outside computer use: %v", err)
 	}
 }
+
+// aeon.toml can raise a skill's risk, never lower it below skill.toml's: a
+// pack update that makes a skill critical reaches workspaces whose aeon.toml
+// still carries the old value.
+func TestRiskIsTheStricterOfConfigAndManifest(t *testing.T) {
+	ws := t.TempDir()
+	writeSkill(t, ws, "s", "name = \"s\"\nrisk = \"critical\"\n")
+	writeSkill(t, ws, "m", "name = \"m\"\nrisk = \"medium\"\n")
+	for _, c := range []struct{ name, cfg, want string }{
+		{"s", "high", "critical"},
+		{"s", "", "critical"},
+		{"m", "low", "medium"},
+		{"m", "high", "high"},
+	} {
+		s, err := Load(ws, c.name, config.SkillConfig{Risk: c.cfg})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Risk != c.want {
+			t.Errorf("%s with aeon.toml risk %q: %q, want %q", c.name, c.cfg, s.Risk, c.want)
+		}
+	}
+}

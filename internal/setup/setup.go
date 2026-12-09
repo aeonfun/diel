@@ -183,9 +183,7 @@ func SetActionsSource(dir, repo, ref string) error {
 	if err != nil {
 		return err
 	}
-	t := ensureSection(string(raw), "[actions]")
-	t = setInSection(t, "[actions]", "source_repo", quote(repo))
-	t = setInSection(t, "[actions]", "source_ref", quote(ref))
+	t := ActionsSourceText(string(raw), repo, ref)
 	if err := os.WriteFile(path, []byte(t), 0o644); err != nil {
 		return err
 	}
@@ -197,6 +195,44 @@ func SetActionsSource(dir, repo, ref string) error {
 	}
 	if _, err := SyncEnginePin(dir, EnginePin(repo, ref)); err != nil {
 		return fmt.Errorf("aeon.toml updated, but not the workflow's engine pin: %w", err)
+	}
+	return nil
+}
+
+// ActionsSourceText is aeon.toml text with [actions] source_repo and
+// source_ref set, in place (the section added when missing). It neither
+// validates nor writes: SetActionsSource does both.
+func ActionsSourceText(text, repo, ref string) string {
+	t := ensureSection(text, "[actions]")
+	t = setInSection(t, "[actions]", "source_repo", quote(repo))
+	return setInSection(t, "[actions]", "source_ref", quote(ref))
+}
+
+// UpdateChannelText is aeon.toml text with [update] channel set, in place
+// (the section added when missing).
+func UpdateChannelText(text, channel string) string {
+	t := ensureSection(text, "[update]")
+	return setInSection(t, "[update]", "channel", quote(channel))
+}
+
+// SetUpdateChannel sets [update] channel in aeon.toml, in place, adding the
+// section when it is missing. A write that does not reload cleanly is rolled
+// back.
+func SetUpdateChannel(dir, channel string) error {
+	path := filepath.Join(dir, "aeon.toml")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	t := UpdateChannelText(string(raw), channel)
+	if err := os.WriteFile(path, []byte(t), 0o644); err != nil {
+		return err
+	}
+	if _, err := config.Load(path); err != nil {
+		if rerr := os.WriteFile(path, raw, 0o644); rerr != nil {
+			return fmt.Errorf("channel edit produced an invalid aeon.toml (%v) and restoring the original failed: %w", err, rerr)
+		}
+		return fmt.Errorf("channel edit produced an invalid aeon.toml, left unchanged: %w", err)
 	}
 	return nil
 }

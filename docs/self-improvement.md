@@ -54,7 +54,10 @@ The engine scores runs and writes `memory/skill-health/ranking.md` and
 `skill-health` skill only narrates it: rank, flags, one next step per flag.
 A skill under **Unscored** has no score in the window (quiet all-clear runs
 are not graded), which is not the same as a low score. `evolve` requires
-`skill-health` (it reads its ranking).
+`skill-health` (it reads its ranking): a scheduled run of a skill with
+`requires` is skipped until each required skill has a score of at least
+`min_score` (3), and the skip says `has no score yet` when it was never
+scored. When both are due in one tick, the required skill runs first.
 
 ## Finding new skills
 

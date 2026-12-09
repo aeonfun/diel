@@ -76,4 +76,18 @@ func TestHasMarkers(t *testing.T) {
 	if !HasMarkers([]byte("a\n<<<<<<< yours\nb\n=======\nc\n>>>>>>> new\n")) {
 		t.Fatal("missed a conflict")
 	}
+	if !HasMarkers([]byte("<<<<<<< yours\r\nb\r\n||||||| base\r\nB\r\n=======\r\nc\r\n>>>>>>> new\r\n")) {
+		t.Fatal("missed a diff3 conflict with CRLF lines")
+	}
+	for _, s := range []string{
+		"Git marks a clash with a line like\n<<<<<<< HEAD\nand ends it later.\n",
+		"<<<<<<< a\n>>>>>>> b\n",
+		"<<<<<<< a\n========\n>>>>>>> b\n",
+		"<<<<<<<< a\n=======\n>>>>>>> b\n",
+		">>>>>>> b\n=======\n<<<<<<< a\n",
+	} {
+		if HasMarkers([]byte(s)) {
+			t.Errorf("lookalike counted as a conflict: %q", s)
+		}
+	}
 }

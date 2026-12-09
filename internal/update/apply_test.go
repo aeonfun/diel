@@ -14,6 +14,7 @@ import (
 
 	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/merge3"
+	"github.com/aeonfun/aeon-next/internal/pack"
 	"github.com/aeonfun/aeon-next/internal/scaffold"
 	"github.com/aeonfun/aeon-next/internal/secrets"
 	"github.com/aeonfun/aeon-next/internal/setup"
@@ -579,5 +580,239 @@ func TestApplyRefusesAnOutboundModeTheWorkflowDoesNotPin(t *testing.T) {
 func TestRollbackNonGitNothingToDo(t *testing.T) {
 	if _, err := Rollback(t.TempDir(), io.Discard); err == nil || !strings.Contains(err.Error(), "nothing to roll back") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// A workspace initialized before init recorded the workflow (its engine pin
+// made it differ from the template): the lock has no entry for it, and the
+// first update used to conflict on every line. The old template is the base
+// when the workflow matches it outside the managed regions, and the regions
+// themselves (pin, schedule, secrets) never conflict, even next to a line
+// the new template changed.
+func TestApplyMergesAPinnedWorkflowTheLockDoesNotRecord(t *testing.T) {
+	f := newFixture(t, false)
+	const wfRel = ".github/workflows/aeon.yml"
+	const oldLine = "  # The [security] outbound mode, as `aeon secrets workflow` last wrote"
+	tmpl := filepath.Join(f.srcRoot, filepath.FromSlash(scaffold.TemplatesDir), "workflows-aeon.yml")
+	body := read(t, tmpl)
+	if !strings.Contains(body, oldLine) {
+		t.Fatal("template line moved")
+	}
+	write(t, tmpl, strings.Replace(body, oldLine, "  # OLD COMMENT LINE", 1))
+	gitT(t, f.srcRoot, "commit", "-qam", "old workflow")
+	gitT(t, f.srcRoot, "tag", "-f", "v0.1.0")
+	base, err := scaffold.ManagedFrom(os.DirFS(filepath.Join(f.srcRoot, filepath.FromSlash(scaffold.TemplatesDir))), f.ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(f.ws, filepath.FromSlash(wfRel))
+	for _, m := range base {
+		if m.Path == wfRel {
+			write(t, p, string(m.Content))
+		}
+	}
+	if _, err := setup.SyncEnginePin(f.ws, "o/r@v0.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	l, _, _ := ReadLock(f.ws)
+	delete(l.Files, wfRel)
+	if err := WriteLock(f.ws, l); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, f.ws, "add", "-A")
+	gitT(t, f.ws, "commit", "-qm", "field workspace")
+	rep, err := Apply(context.Background(), f.opts(ModeHere))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := actions(rep)[wfRel]; a != merge3.Update {
+		t.Fatalf("workflow action %s, want update (conflicts %v)", a, rep.Conflicts)
+	}
+	got := read(t, p)
+	if strings.Contains(got, "<<<<<<<") || strings.Contains(got, "OLD COMMENT LINE") || !strings.Contains(got, oldLine) {
+		t.Fatalf("workflow not updated cleanly:\n%s", got)
+	}
+	if pin, _, _ := setup.WorkflowEnginePin(f.ws); pin != "o/r@v0.2.0" {
+		t.Errorf("engine pin %q", pin)
+	}
+}
+
+// init records the workflow it wrote even though the engine pin was filled
+// in right after scaffolding.
+func TestInitLockRecordsThePinnedWorkflow(t *testing.T) {
+	ws := t.TempDir()
+	if err := scaffold.MustInit(ws, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := setup.SyncEnginePin(ws, "o/r@v1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := InitLock(ws, nil); err != nil {
+		t.Fatal(err)
+	}
+	l, _, _ := ReadLock(ws)
+	if l.Files[".github/workflows/aeon.yml"] == "" {
+		t.Fatal("aeon.lock does not record the workflow")
+	}
+}
+
+// The conflicts line counts pack skill files too.
+func TestSummaryCountsPackConflicts(t *testing.T) {
+	rep := Report{
+		Files: []FileChange{{Path: "AGENTS.md", Action: merge3.Conflict}},
+		Packs: []pack.UpdateResult{{Name: "security", Changed: true, Conflicts: []string{"skills/bounty-radar/SKILL.md"}}},
+	}
+	if s := Summary(rep); !strings.Contains(s, "conflicts (2): AGENTS.md, skills/bounty-radar/SKILL.md") {
+		t.Fatalf("summary:\n%s", s)
+	}
+}
+
+// An update merged as a PR (with a conflict fix on the branch) rolls back by
+// reverting the merge; a second rollback says there is nothing left.
+func TestRollbackMergedUpdatePRAndTwice(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "t")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "t@example.com")
+	}
+	ws := t.TempDir()
+	gitT(t, ws, "init", "-q", "-b", "main")
+	write(t, filepath.Join(ws, LockFile), "{\"version\":\"v1\"}\n")
+	write(t, filepath.Join(ws, "aeon.yml"), "a\nb\nc\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "v1")
+	gitT(t, ws, "checkout", "-qb", "aeon-update")
+	write(t, filepath.Join(ws, LockFile), "{\"version\":\"v2\"}\n")
+	write(t, filepath.Join(ws, "aeon.yml"), "a\n<<<<<<< yours\nb\n=======\nB\n>>>>>>> new\nc\n")
+	gitT(t, ws, "commit", "-qam", UpdateCommitPrefix+"v2")
+	write(t, filepath.Join(ws, "aeon.yml"), "a\nB\nc\n")
+	gitT(t, ws, "commit", "-qam", "settle conflicts")
+	gitT(t, ws, "checkout", "-q", "main")
+	// An unrelated PR merged into main while the update PR was open: it
+	// sits on main's first-parent line too and must not be picked.
+	gitT(t, ws, "checkout", "-qb", "side")
+	write(t, filepath.Join(ws, "side.txt"), "side\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "side work")
+	gitT(t, ws, "checkout", "-q", "main")
+	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge side", "side")
+	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge update", "aeon-update")
+	var out strings.Builder
+	if _, err := Rollback(ws, &out); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+	if got := read(t, filepath.Join(ws, "aeon.yml")); got != "a\nb\nc\n" {
+		t.Fatalf("aeon.yml after rollback:\n%s", got)
+	}
+	if got := read(t, filepath.Join(ws, LockFile)); !strings.Contains(got, "v1") {
+		t.Fatalf("lock after rollback: %s", got)
+	}
+	if got := read(t, filepath.Join(ws, "side.txt")); got != "side\n" {
+		t.Fatalf("rollback undid the side merge: %q", got)
+	}
+	out.Reset()
+	if _, err := Rollback(ws, &out); err != nil || !strings.Contains(out.String(), "nothing to roll back") {
+		t.Fatalf("second rollback: %v %q", err, out.String())
+	}
+}
+
+// An update made in place on main, then a feature branch that merged main
+// (picking the update up) and was merged back: rollback reverts the update
+// commit only, never the feature merge (that would undo main's other work).
+func TestRollbackIgnoresLaterMergeOfMain(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "t")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "t@example.com")
+	}
+	ws := t.TempDir()
+	gitT(t, ws, "init", "-q", "-b", "main")
+	write(t, filepath.Join(ws, LockFile), "{\"version\":\"v1\"}\n")
+	write(t, filepath.Join(ws, "other.txt"), "base\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "v1")
+	gitT(t, ws, "checkout", "-qb", "feat")
+	write(t, filepath.Join(ws, "feat.txt"), "feat\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "feat work")
+	gitT(t, ws, "checkout", "-q", "main")
+	write(t, filepath.Join(ws, "other.txt"), "teammate\n")
+	gitT(t, ws, "commit", "-qam", "teammate change")
+	write(t, filepath.Join(ws, LockFile), "{\"version\":\"v2\"}\n")
+	gitT(t, ws, "commit", "-qam", UpdateCommitPrefix+"v2")
+	gitT(t, ws, "checkout", "-q", "feat")
+	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge main into feat", "main")
+	gitT(t, ws, "checkout", "-q", "main")
+	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge feat", "feat")
+	var out strings.Builder
+	if _, err := Rollback(ws, &out); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+	if got := read(t, filepath.Join(ws, "other.txt")); got != "teammate\n" {
+		t.Fatalf("rollback undid the teammate's change: other.txt = %q\n%s", got, out.String())
+	}
+	if got := read(t, filepath.Join(ws, "feat.txt")); got != "feat\n" {
+		t.Fatalf("rollback undid the feature: %q", got)
+	}
+	if got := read(t, filepath.Join(ws, LockFile)); !strings.Contains(got, "v1") {
+		t.Fatalf("lock after rollback: %s", got)
+	}
+}
+
+// A lock migrated from MiniAeon names a version that only its old repo has
+// (BaseRepo): the base is read there, so an edited file still merges.
+func TestApplyReadsBaseFromBaseRepo(t *testing.T) {
+	f := newFixture(t, false)
+	l, _, _ := ReadLock(f.ws)
+	l.Repo, l.BaseRepo = "o/new", "o/r"
+	if err := WriteLock(f.ws, l); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, f.ws, "commit", "-qam", "migrated lock")
+	o := f.opts(ModeHere)
+	o.Repo = "o/new"
+	rep, err := Apply(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := actions(rep)[agents]; got != merge3.Merged {
+		t.Fatalf("%s: %s, want merged (the base from o/r)", agents, got)
+	}
+	if l, _, _ := ReadLock(f.ws); l.BaseRepo != "" {
+		t.Fatalf("the new lock still names a base repo: %+v", l)
+	}
+}
+
+// The catalog commit comes only from a source dir that is itself a git
+// checkout, never from a parent repo the dir happens to sit in.
+func TestRepoHeadOnlyAtRepoRoot(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "t")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "t@example.com")
+	}
+	parent := t.TempDir()
+	gitT(t, parent, "init", "-q", "-b", "main")
+	write(t, filepath.Join(parent, "src", "x.txt"), "x\n")
+	gitT(t, parent, "add", "-A")
+	gitT(t, parent, "commit", "-qm", "parent")
+	head := gitT(t, parent, "rev-parse", "HEAD")
+	if got := repoHead(context.Background(), filepath.Join(parent, "src")); got != "" {
+		t.Fatalf("a folder inside another repo got that repo's HEAD %s", got)
+	}
+	if got := repoHead(context.Background(), parent); got != head {
+		t.Fatalf("repo root head %q, want %s", got, head)
+	}
+	if got := repoHead(context.Background(), t.TempDir()); got != "" {
+		t.Fatalf("plain dir head %q", got)
 	}
 }

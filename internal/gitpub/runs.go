@@ -35,13 +35,26 @@ const runListBodyLimit = 16 << 20
 // actions: read (the instance template grants it to github.token). The call is
 // bounded by ctx and by the client's own timeout.
 func (Git) WorkflowRunsPage(ctx context.Context, repo, workflow string, page, perPage int) ([]WorkflowRun, error) {
+	return workflowRunsPage(ctx, githubToken(), repo, workflow, page, perPage)
+}
+
+// TokenRuns is a RunLister that reads with its own token instead of the env
+// ones: an operator machine's `gh auth token`, which doctor uses to read the
+// Actions run list of a repo whose schedule Actions owns.
+type TokenRuns struct{ Token string }
+
+// WorkflowRunsPage is Git.WorkflowRunsPage with t.Token.
+func (t TokenRuns) WorkflowRunsPage(ctx context.Context, repo, workflow string, page, perPage int) ([]WorkflowRun, error) {
+	return workflowRunsPage(ctx, t.Token, repo, workflow, page, perPage)
+}
+
+func workflowRunsPage(ctx context.Context, token, repo, workflow string, page, perPage int) ([]WorkflowRun, error) {
 	if strings.Count(repo, "/") != 1 || strings.HasPrefix(repo, "/") || strings.HasSuffix(repo, "/") {
 		return nil, fmt.Errorf("workflow runs: repo %q is not owner/name", repo)
 	}
 	if workflow == "" {
 		return nil, fmt.Errorf("workflow runs: no workflow file")
 	}
-	token := githubToken()
 	if token == "" {
 		return nil, fmt.Errorf("workflow runs: no GH_TOKEN/GITHUB_TOKEN/GH_GLOBAL in env")
 	}

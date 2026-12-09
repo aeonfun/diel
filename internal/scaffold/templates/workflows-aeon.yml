@@ -43,9 +43,16 @@ on:
   # pull_request:
   #   types: [opened, synchronize, edited]
 
+# One tick at a time per branch. queue: max keeps every run that arrives while
+# one is going (up to 100 wait, then run in arrival order): with GitHub's
+# default (queue: single) only one run may wait, and each newer dispatch, tick
+# or ping silently cancelled the one already waiting, so back-to-back
+# `gh workflow run aeon.yml -f skill=...` dispatches lost all but the last.
+# queue: max cannot be combined with cancel-in-progress: true.
 concurrency:
   group: aeon-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: write
@@ -261,7 +268,7 @@ jobs:
           # binary reports the release it is.
           LDFLAGS=""
           case "${ENGINE_REF:-}" in
-            v[0-9]*) LDFLAGS="-X github.com/aeonfun/aeon-next/internal/version.Semver=${ENGINE_REF#v}" ;;
+            v[0-9]*) LDFLAGS="-X github.com/aeonfun/aeon-next/internal/version.Semver=${ENGINE_REF#v} -X github.com/aeonfun/aeon-next/internal/version.Tagged=true" ;;
           esac
           if [ "$ENGINE_PIN" != self ]; then
             ( cd "$RUNNER_TEMP/aeon-src" && go build -ldflags "$LDFLAGS" -o "$BIN" ./cmd/aeon )
@@ -1051,7 +1058,7 @@ jobs:
           SRC="$RUNNER_TEMP/dispatch-src"
           LDFLAGS=""
           case "$SRC_REF" in
-            v[0-9]*) LDFLAGS="-X github.com/aeonfun/aeon-next/internal/version.Semver=${SRC_REF#v}" ;;
+            v[0-9]*) LDFLAGS="-X github.com/aeonfun/aeon-next/internal/version.Semver=${SRC_REF#v} -X github.com/aeonfun/aeon-next/internal/version.Tagged=true" ;;
           esac
           (cd "$SRC" && go build -ldflags "$LDFLAGS" -o "$RUNNER_TEMP/aeon-dispatch" ./cmd/aeon)
           rm -rf "$SRC"

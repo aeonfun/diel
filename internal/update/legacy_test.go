@@ -1,0 +1,247 @@
+package update
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/merge3"
+	"github.com/aeonfun/aeon-next/internal/scaffold"
+)
+
+// A MiniAeon-era workspace is detected (update refuses it) and migrate moves
+// it to today's names: lock renamed and repointed, old launcher and
+// workflows gone, [actions], [update] and pass names moved, the old update
+// notice dropped, and the repo secrets to set again listed.
+func TestMigrateMiniAeonWorkspace(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "t")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "t@example.com")
+	}
+	ws := t.TempDir()
+	gitT(t, ws, "init", "-q", "-b", "main")
+	if err := scaffold.MustInit(ws, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"aeon", ".github/workflows/aeon.yml", ".github/workflows/aeon-secrets.yml"} {
+		if err := os.Remove(filepath.Join(ws, filepath.FromSlash(p))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wf := "on: push\n# miniaeon:engine-source begin\nENGINE_PIN: \"aeonfun/miniaeon@9dac9dc\"\n# miniaeon:engine-source end\nenv:\n  K: ${{ secrets.MINIAEON_SOURCE_TOKEN }}\n  W: $MINIAEON_WORKSPACE\n"
+	write(t, filepath.Join(ws, ".github/workflows/miniaeon.yml"), wf)
+	write(t, filepath.Join(ws, "miniaeon"), "#!/bin/sh\n")
+	write(t, filepath.Join(ws, NoticeFile), "{\"key\":\"6a3b60b\"}\n")
+	cfg := read(t, filepath.Join(ws, "aeon.toml"))
+	cfg = strings.Replace(cfg, "source_repo = \"\"", "source_repo = \"aeonfun/miniaeon\"", 1)
+	cfg += "\n[update]\nchannel = \"edge\"\n\n[secrets.pass]\nMINIAEON_SOURCE_TOKEN = \"api/x\"\n"
+	write(t, filepath.Join(ws, "aeon.toml"), cfg)
+	write(t, filepath.Join(ws, "miniaeon.lock"), `{"version":"9dac9dc","repo":"aeonfun/miniaeon","channel":"edge","files":{"miniaeon":"`+merge3.Hash([]byte("#!/bin/sh\n"))+`","AGENTS.md":"x",".github/workflows/miniaeon.yml":"y"}}`+"\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "miniaeon workspace")
+
+	c, err := config.Load(filepath.Join(ws, "aeon.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found := Legacy(ws, c); len(found) < 3 {
+		t.Fatalf("legacy found %v", found)
+	}
+	rep, err := Migrate(ws, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Committed {
+		t.Fatalf("not committed: %+v", rep)
+	}
+	for _, p := range []string{"miniaeon", "miniaeon.lock", ".github/workflows/miniaeon.yml", NoticeFile} {
+		if _, err := os.Stat(filepath.Join(ws, filepath.FromSlash(p))); !os.IsNotExist(err) {
+			t.Errorf("%s still there", p)
+		}
+	}
+	l, ok, _ := ReadLock(ws)
+	if !ok || l.Repo != DefaultRepo || l.Channel != "stable" || l.Files["AGENTS.md"] != "x" || l.Files["aeon"] != "" || l.Files[".github/workflows/aeon.yml"] != "" {
+		t.Fatalf("lock %+v", l)
+	}
+	c, err = config.Load(filepath.Join(ws, "aeon.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Actions.SourceRepo != DefaultRepo || c.UpdateChannel() != "stable" {
+		t.Fatalf("aeon.toml source %q channel %q", c.Actions.SourceRepo, c.UpdateChannel())
+	}
+	if !strings.Contains(read(t, filepath.Join(ws, "aeon.toml")), "AEON_SOURCE_TOKEN = \"api/x\"") {
+		t.Fatal("pass name not renamed")
+	}
+	if strings.Join(rep.Secrets, ",") != "MINIAEON_SOURCE_TOKEN -> AEON_SOURCE_TOKEN" {
+		t.Fatalf("secrets %v", rep.Secrets)
+	}
+	if found := Legacy(ws, c); len(found) != 0 {
+		t.Fatalf("still legacy: %v", found)
+	}
+	if st := gitT(t, ws, "status", "--porcelain"); st != "" {
+		t.Fatalf("not all committed:\n%s", st)
+	}
+}
+
+// legacyWS is a MiniAeon-era workspace: old launcher, lock, workflow, pass
+// names and update notice. extraPass is added under [secrets.pass]. In git
+// when inRepo, with everything committed.
+func legacyWS(t *testing.T, inRepo bool, extraPass string) string {
+	t.Helper()
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "t")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "t@example.com")
+	}
+	ws := t.TempDir()
+	if inRepo {
+		gitT(t, ws, "init", "-q", "-b", "main")
+	}
+	if err := scaffold.MustInit(ws, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"aeon", ".github/workflows/aeon.yml", ".github/workflows/aeon-secrets.yml"} {
+		if err := os.Remove(filepath.Join(ws, filepath.FromSlash(p))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wf := "on: push\n# miniaeon:engine-source begin\nENGINE_PIN: \"aeonfun/miniaeon@9dac9dc\"\n# miniaeon:engine-source end\nenv:\n  K: ${{ secrets.MINIAEON_SOURCE_TOKEN }}\n"
+	write(t, filepath.Join(ws, ".github/workflows/miniaeon.yml"), wf)
+	write(t, filepath.Join(ws, "miniaeon"), "#!/bin/sh\n")
+	write(t, filepath.Join(ws, NoticeFile), "{\"key\":\"6a3b60b\"}\n")
+	cfg := read(t, filepath.Join(ws, "aeon.toml"))
+	cfg = strings.Replace(cfg, "source_repo = \"\"", "source_repo = \"aeonfun/miniaeon\"", 1)
+	cfg += "\n[update]\nchannel = \"edge\"\n\n[secrets.pass]\nMINIAEON_SOURCE_TOKEN = \"api/x\"\n" + extraPass
+	write(t, filepath.Join(ws, "aeon.toml"), cfg)
+	write(t, filepath.Join(ws, "miniaeon.lock"), `{"version":"9dac9dc47674081094663c8d3a617f3ff230bfdd","repo":"aeonfun/miniaeon","channel":"edge","files":{"miniaeon":"`+merge3.Hash([]byte("#!/bin/sh\n"))+`","AGENTS.md":"x",".github/workflows/miniaeon.yml":"`+merge3.Hash([]byte(wf))+`"}}`+"\n")
+	if inRepo {
+		gitT(t, ws, "add", "-A")
+		gitT(t, ws, "commit", "-qm", "miniaeon workspace")
+	}
+	return ws
+}
+
+// legacySnap reads the files migrate may touch.
+func legacySnap(t *testing.T, ws string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, p := range []string{"miniaeon", "miniaeon.lock", LockFile, "aeon.toml", ".github/workflows/miniaeon.yml", ".github/workflows/aeon.yml", NoticeFile} {
+		if b, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(p))); err == nil {
+			out[p] = string(b)
+		}
+	}
+	return out
+}
+
+// Uncommitted edits to the legacy launcher, workflow or lock are refused
+// before anything is removed.
+func TestMigrateRefusesDirtyLegacyFiles(t *testing.T) {
+	for _, p := range []string{"miniaeon", ".github/workflows/miniaeon.yml", "miniaeon.lock", NoticeFile} {
+		ws := legacyWS(t, true, "")
+		edited := read(t, filepath.Join(ws, filepath.FromSlash(p))) + "# my edit\n"
+		if strings.HasSuffix(p, ".lock") {
+			edited = strings.Replace(edited, `"channel":"edge"`, `"channel":"beta"`, 1)[:len(edited)-len("# my edit\n")]
+		}
+		write(t, filepath.Join(ws, filepath.FromSlash(p)), edited)
+		before := legacySnap(t, ws)
+		if _, err := Migrate(ws, false); err == nil || !strings.Contains(err.Error(), "commit or stash") {
+			t.Fatalf("%s edited: migrate %v", p, err)
+		}
+		if after := legacySnap(t, ws); !reflect.DeepEqual(before, after) {
+			t.Fatalf("%s edited: migrate wrote before refusing", p)
+		}
+	}
+}
+
+// Outside git there is no history to fall back on: every file migrate
+// removes or rewrites is kept as <name>.miniaeon.bak, and it says so.
+func TestMigrateOutsideGitKeepsBackups(t *testing.T) {
+	ws := legacyWS(t, false, "")
+	write(t, filepath.Join(ws, "miniaeon"), "#!/bin/sh\necho mine\n")
+	before := legacySnap(t, ws)
+	rep, err := Migrate(ws, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := strings.Join(rep.Steps, "\n")
+	if strings.Contains(steps, "git history") {
+		t.Fatalf("claims git history outside git:\n%s", steps)
+	}
+	if !strings.Contains(steps, "miniaeon.miniaeon.bak") {
+		t.Fatalf("no backup named:\n%s", steps)
+	}
+	for _, p := range []string{"miniaeon", "miniaeon.lock", ".github/workflows/miniaeon.yml", "aeon.toml", NoticeFile} {
+		if got := read(t, filepath.Join(ws, filepath.FromSlash(p))+".miniaeon.bak"); got != before[p] {
+			t.Errorf("%s.miniaeon.bak = %q, want the old copy", p, got)
+		}
+	}
+}
+
+// A pass name whose AEON_ form is already there is left alone (and said so)
+// rather than renamed into a duplicate key that breaks aeon.toml.
+func TestMigrateSkipsSecretNameCollision(t *testing.T) {
+	ws := legacyWS(t, true, "MINIAEON_X = \"api/old\"\nAEON_X = \"api/new\"\n")
+	rep, err := Migrate(ws, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := config.Load(filepath.Join(ws, "aeon.toml"))
+	if err != nil {
+		t.Fatalf("aeon.toml after migrate: %v", err)
+	}
+	if c.Actions.SourceRepo != DefaultRepo {
+		t.Fatalf("source %q", c.Actions.SourceRepo)
+	}
+	cfg := read(t, filepath.Join(ws, "aeon.toml"))
+	if !strings.Contains(cfg, "MINIAEON_X = \"api/old\"") || !strings.Contains(cfg, "AEON_SOURCE_TOKEN = \"api/x\"") {
+		t.Fatalf("aeon.toml:\n%s", cfg)
+	}
+	if !strings.Contains(strings.Join(rep.Manual, "\n"), "MINIAEON_X") {
+		t.Fatalf("collision not reported: %v", rep.Manual)
+	}
+}
+
+// A write that fails part way puts back everything migrate already changed.
+func TestMigrateRollsBackOnWriteFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
+	ws := legacyWS(t, true, "")
+	before := legacySnap(t, ws)
+	mem := filepath.Join(ws, filepath.Dir(filepath.FromSlash(NoticeFile)))
+	if err := os.Chmod(mem, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(mem, 0o755)
+	if _, err := Migrate(ws, false); err == nil {
+		t.Fatal("migrate went through a read-only memory/")
+	}
+	if after := legacySnap(t, ws); !reflect.DeepEqual(before, after) {
+		t.Fatalf("half migrated:\nbefore %v\nafter  %v", before, after)
+	}
+	if st := gitT(t, ws, "status", "--porcelain"); st != "" {
+		t.Fatalf("left changes:\n%s", st)
+	}
+}
+
+// The migrated lock keeps the MiniAeon commit as the merge base and names
+// the archive it lives in, so the first update can read its templates.
+func TestMigrateKeepsMiniAeonBase(t *testing.T) {
+	ws := legacyWS(t, true, "")
+	if _, err := Migrate(ws, false); err != nil {
+		t.Fatal(err)
+	}
+	l, _, _ := ReadLock(ws)
+	if l.Version != "9dac9dc47674081094663c8d3a617f3ff230bfdd" || l.BaseRepo != "aeonfun/miniaeon" || l.Repo != DefaultRepo {
+		t.Fatalf("lock %+v", l)
+	}
+}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/merge3"
+	"github.com/aeonfun/aeon-next/internal/setup"
 	"github.com/aeonfun/aeon-next/internal/update"
 	"github.com/aeonfun/aeon-next/internal/version"
 )
@@ -23,6 +24,21 @@ func updateFindings(cfg *config.File, now time.Time) []Finding {
 		return nil
 	}
 	var out []Finding
+	if found := update.Legacy(ws, cfg); len(found) > 0 {
+		out = append(out, Finding{"warn", update.LegacyAdvice(found)})
+	}
+	for _, d := range []string{".miniaeon", ".miniaeon-src"} {
+		if st, err := os.Stat(filepath.Join(ws, d)); err == nil && st.IsDir() {
+			out = append(out, Finding{"warn", d + "/ is MiniAeon's local state, which Aeon Next never reads (it uses .aeon/): delete it once you have migrated"})
+		}
+	}
+	if l, ok, _ := update.ReadLock(ws); ok && l.Repo != "" && !update.LegacyRepo(l.Repo) {
+		if repo := strings.TrimSpace(cfg.Actions.SourceRepo); repo != "" && !strings.EqualFold(repo, l.Repo) {
+			if _, _, pinned := setup.WorkflowEnginePin(ws); !pinned {
+				out = append(out, Finding{"warn", fmt.Sprintf("%s says the engine comes from %s but [actions] source_repo says %s, and no workflow pin settles it: `aeon update` follows %s. Run `aeon source set <owner/repo>` to pick one", update.LockFile, l.Repo, repo, l.Repo)})
+			}
+		}
+	}
 	if p, ok := update.LoadPending(ws); ok {
 		out = append(out, Finding{"warn", fmt.Sprintf("update to %s is waiting on conflicts in %s: fix them, then `aeon update continue` (or `aeon update abort`)", update.Display(p.To), strings.Join(p.Conflicts, ", "))})
 	}
