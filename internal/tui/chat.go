@@ -65,6 +65,7 @@ var slashCmds = []slashCmd{
 	{"/doctor", "", "config and environment diagnostics"},
 	{"/selfcheck", "", "readiness criteria pass/fail"},
 	{"/resources", "", "capability, pack, and model registry"},
+	{"/model", "", "the provider and model each tier runs on, and how to switch"},
 	{"/grants", "", "capability grants and catalog"},
 	{"/compute", "[status|stop|resume|log]", "computer-use status; stop is an instant kill switch, resume asks first"},
 	{"/computer-use", "", "alias of /compute"},
@@ -375,6 +376,15 @@ func (m model) execSlash(line string) (tea.Model, tea.Cmd) {
 		return m.openOverlay(overlaySelfcheck, "selfcheck - readiness", "")
 	case "/resources":
 		return m.openOverlay(overlayResources, "resources - registry", "")
+	case "/model":
+		if len(fields) != 1 {
+			m.logErr("usage: /model (switch with [omp] provider and [models] in aeon.toml, or /run <skill> --model provider/model)")
+			break
+		}
+		for _, ln := range modelSummary(m.cfg) {
+			m.chatLog = append(m.chatLog, dimStyle.Render(ln))
+		}
+		m.refreshChatVP()
 	case "/grants":
 		return m.openOverlay(overlayGrants, "grants - capabilities", "")
 	case "/compute", "/computer-use", "/intentions", "/intend", "/wake", "/tick", "/source", "/retry-outbox":

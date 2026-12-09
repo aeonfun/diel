@@ -223,6 +223,36 @@ func skRating(r *float64) string {
 	return fmt.Sprintf("%.1f", *r)
 }
 
+// modelSummary is what /model prints: the provider runs use and the model
+// each tier resolves to (the same rows as /resources, read without running
+// omp), then how to switch.
+func modelSummary(cfg *config.File) []string {
+	if cfg == nil {
+		return []string{"no config loaded"}
+	}
+	p := auth.CanonicalProvider(cfg.OMP.Provider)
+	head := "provider " + p
+	if p == "auto" {
+		if a := skAutoProvider(cfg); a != "" {
+			head = "provider auto: " + a + " (the login this machine has)"
+		} else {
+			head = "provider auto: no login found here"
+		}
+	}
+	if len(cfg.Cascade.Order) > 0 {
+		head += "; fallbacks " + strings.Join(cfg.Cascade.Order, ", ")
+	}
+	out := []string{head}
+	for _, r := range registry.Build(registry.Inputs{Cfg: cfg, HasCred: skHasCred(cfg), AutoProvider: skAutoProvider(cfg)}) {
+		if r.Kind == "model" {
+			out = append(out, fmt.Sprintf("  %-9s %s (%s)", r.Name, r.Detail, r.Health))
+		}
+	}
+	return append(out,
+		"switch for good: set [omp] provider or [models] top/standard/small/scorer in aeon.toml (or ask here to change them)",
+		"switch one run: /run <skill> --model provider/model")
+}
+
 // skAutoProvider is the provider [omp] provider = "auto" resolves to, read
 // without running omp (auth.AutoProviderLocal), so unset tiers show the
 // defaults a run takes, as `aeon resources` does, instead of "unresolved".
