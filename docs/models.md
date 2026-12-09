@@ -131,6 +131,16 @@ and a success lifts the pause. `aeon provider` lists pauses with their fix;
 the family names above (`quota_exceeded`, `auth`, `unavailable`), which cover
 the finer classes, or a finer name to narrow it. `refusal` is in no default
 family and off by default; `aeon doctor` lists recent refusals.
+A run whose time ran out while omp was still retrying a 429 or a 5xx (its
+retry saga never recovered) is recorded as that `rate_limited` or
+`unavailable`, not as a `timeout`, and is no longer told to raise
+`--timeout`. The provider is paused only for a sustained pattern: two or more
+retries, or a provider-requested wait of a minute or more; a single retried
+blip at the very end of a slow run is labeled but not paused. When the
+cascade has another provider to try, omp may spend at most a third of the
+attempt's time (at least 30s) retrying a 429 or 5xx storm: the attempt then
+ends as that failure and the next provider runs with the time that is left. A 429 whose `Retry-After` is longer than the whole
+run leaves no trace in omp's stream and still reads as a `timeout`.
 
 ### Switch subscriptions before they fill up
 

@@ -73,6 +73,32 @@ func Family(class string) string {
 	return class
 }
 
+// whileRetrying is how Parse names the error an open retry saga was waiting
+// out when the run stopped ("Retry cancelled (while retrying: 429 ...)").
+const whileRetrying = "(while retrying: "
+
+// retriedClass classifies the error an open retry saga was retrying when the
+// run's time ran out, and returns it only when it is a provider that could not
+// serve (rate limited or unavailable); "" otherwise.
+func retriedClass(s string) string {
+	i := strings.Index(s, whileRetrying)
+	if i < 0 {
+		return ""
+	}
+	inner := strings.TrimSuffix(strings.TrimSpace(s[i+len(whileRetrying):]), ")")
+	if strings.Contains(inner, whileRetrying) || strings.TrimSpace(inner) == "" {
+		return ""
+	}
+	switch c := Classify(errors.New(inner)); Family(c) {
+	case ClassRateLimited, ClassUnavailable:
+		if c == ClassModelNotFound {
+			return ""
+		}
+		return c
+	}
+	return ""
+}
+
 // Classify reads an omp failure as one class. Order matters, first match wins:
 // a credential problem is checked before any quota wording (an auth error body
 // can mention billing), and a prepaid-credit signal before the 429 it can
@@ -106,9 +132,17 @@ func Classify(err error) string {
 		// fine for other work, so it is never paused, and it is read before
 		// the auth and status cases the 403 body could match.
 		return ClassRefusal
-	case strings.Contains(s, "retry cancelled"):
-		// omp cancels a retry saga when --max-time fires during its backoff; the
-		// error it was retrying is context, the run ran out of time.
+	case strings.Contains(s, "retry cancelled"), strings.Contains(s, "deadline exceeded") && strings.Contains(s, whileRetrying):
+		// omp cancels a retry saga when --max-time fires during its backoff, or
+		// ends the retried turn with "Deadline exceeded" while the saga is still
+		// open. The run ran out of time waiting on a provider that was still
+		// failing: a rate limit or an unavailable provider is what it hit, so
+		// the provider is paused and the cascade gets its turn instead of the
+		// operator being told to raise the timeout. Any other retried error
+		// (or none named) leaves it a timeout.
+		if c := retriedClass(s); c != "" {
+			return c
+		}
 		return ClassTimeout
 	case strings.Contains(s, "oauth token refresh failed"):
 		// omp 18.8: every OAuth credential for the provider failed to refresh

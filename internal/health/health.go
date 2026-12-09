@@ -301,7 +301,10 @@ func flagsCell(r Row) string {
 	return "-"
 }
 
-func Refresh(workspace string) ([]Row, error) {
+// Compute ranks the workspace's skills from its ledger without writing
+// anything: the read for a caller that does not hold the run lock (a live run
+// would see ranking.* change under it and be blamed for it).
+func Compute(workspace string) ([]Row, error) {
 	store := ledger.New(workspace)
 	recs, err := store.List()
 	if err != nil {
@@ -311,7 +314,16 @@ func Refresh(workspace string) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows := Rank(recs, cron)
+	return Rank(recs, cron), nil
+}
+
+// Refresh is Compute that also writes memory/skill-health/ranking.*. The caller
+// holds the workspace run lock.
+func Refresh(workspace string) ([]Row, error) {
+	rows, err := Compute(workspace)
+	if err != nil {
+		return nil, err
+	}
 	if err := Write(workspace, rows); err != nil {
 		return rows, err
 	}

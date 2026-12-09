@@ -164,7 +164,12 @@ func (Exec) Stream(ctx context.Context, req StreamRequest, emit func(StreamEvent
 	cmd.Dir = req.Workspace
 	cmd.Env = BuildEnv(os.Environ(), req.EnvSpec)
 	cmd.Env = append(cmd.Env, req.ExtraEnv...)
-	if home := isolatedHome(req.Profile); home != "" {
+	home, scrubHome, err := isolatedHome(req.Profile, req.Workspace)
+	if err != nil {
+		return Result{}, err
+	}
+	defer scrubHome()
+	if home != "" {
 		cmd.Env = setEnv(cmd.Env, "HOME", home)
 	}
 	cmd.Env = withNativesDir(cmd.Env)
@@ -290,7 +295,7 @@ func readStream(r io.Reader, onLine func([]byte)) error {
 // JSONL goes through RedactJSONL (deltas split across events); any other file
 // is masked as text. Symlinks are refused, never followed.
 func redactSessionFiles(dir string, secrets []string) error {
-	if dir == "" || len(secrets) == 0 {
+	if dir == "" {
 		return nil
 	}
 	if _, err := os.Lstat(dir); os.IsNotExist(err) {

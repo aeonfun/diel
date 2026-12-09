@@ -133,8 +133,8 @@ func TestConsoleElapsedFrozenAndInterruptedLabel(t *testing.T) {
 		t.Fatalf("an interrupted run should read interrupted, got:\n%s", body)
 	}
 	started := time.Now()
-	if runStatusLabel(&ledger.Record{Status: ledger.StatusCompleted, SkillSuccess: &no, Error: "omp exit 1", Deadline: &started}) != ledger.StatusCompleted {
-		t.Fatal("a plain failure is not interrupted")
+	if runStatusLabel(&ledger.Record{Status: ledger.StatusCompleted, SkillSuccess: &no, Error: "omp exit 1", Deadline: &started}) != ledger.StatusFailed {
+		t.Fatal("a plain failure is not interrupted, and reads failed, not completed")
 	}
 	if got := runStatusLabel(&ledger.Record{Status: ledger.StatusCompleted, SkillSuccess: &no, Error: "not signed in to any model provider"}); got != ledger.StatusSkipped {
 		t.Fatalf("a run refused before it started reads %q, want skipped", got)

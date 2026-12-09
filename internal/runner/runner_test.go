@@ -438,6 +438,10 @@ func TestHeartbeatScope(t *testing.T) {
 	if rec.SkillSuccess == nil || *rec.SkillSuccess {
 		t.Fatal("skill should not succeed with scope violation")
 	}
+	// A run failed by its violations alone says so; error used to be null.
+	if !strings.Contains(rec.Error, "broke its write scope") || !strings.Contains(rec.Error, "aeon.toml") {
+		t.Fatalf("error = %q, want the violation named", rec.Error)
+	}
 	result, rerr := os.ReadFile(rec.ResultFile(root))
 	if rerr != nil || !strings.Contains(string(result), "# Rejected Aeon Next result") || !strings.Contains(string(result), "Final status:** failed") {
 		t.Fatalf("rejected result = %q, %v", result, rerr)
@@ -2602,6 +2606,13 @@ func TestDeadlineHintCoversMaxTimeStops(t *testing.T) {
 	}
 	if got := deadlineHint(errors.New("Request timed out"), 30*time.Minute, false, false); got != "" {
 		t.Fatalf("a provider timeout got a hint: %q", got)
+	}
+	// A 429/503 storm the run's time ran out on is the provider's failure:
+	// a longer --timeout is not the remedy.
+	for _, msg := range []string{"omp exit 1: Deadline exceeded (while retrying: 429 fake error 429)", "omp exit 1: Deadline exceeded (while retrying: 503 fake error 503)"} {
+		if got := deadlineHint(errors.New(msg), 20*time.Second, true, false); got != "" {
+			t.Fatalf("%s: hint = %q, want none", msg, got)
+		}
 	}
 }
 

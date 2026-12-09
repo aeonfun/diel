@@ -99,7 +99,16 @@ func Loop(cfg *config.File, in io.Reader, out io.Writer) error {
 		case "s", "status":
 			continue
 		case "h", "health":
-			rows, err := health.Refresh(cfg.WorkspaceDir)
+			// ranking.* is saved only under the run lock: a run in flight
+			// would fail its scope check for files it never wrote.
+			var rows []health.Row
+			_, release, ok, err := runner.AcquireRunLockToken(cfg.WorkspaceDir, time.Now())
+			if err == nil && ok {
+				rows, err = health.Refresh(cfg.WorkspaceDir)
+				release()
+			} else if err == nil {
+				rows, err = health.Compute(cfg.WorkspaceDir)
+			}
 			if err != nil {
 				fmt.Fprintln(out, err)
 				continue

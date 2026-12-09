@@ -13,7 +13,7 @@ Telegram 200 is not skill success.
 
 A run's budget is `--timeout`, else `[skills.<name>] timeout_minutes`, else the
 skill's `timeout_minutes`, else 10 minutes (5 for a `small` skill), capped at
-120 minutes except for `--timeout`; on Actions it is also cut to what the job
+120 minutes except for `--timeout` (at least 1s); on Actions it is also cut to what the job
 has left. omp gets it as `$AEON_RUN_DEADLINE` (UTC, RFC 3339) and
 `$AEON_RUN_TIMEOUT_MINUTES`, so a long skill paces itself to the real
 limit.
@@ -34,7 +34,21 @@ own record there and is not reported twice.
 Write scope is a post-run integrity check, not a sandbox. Default `own-memory`
 (`output/<skill>/`, `memory/skills/<skill>/`, `memory/<skill>/`, that run's
 event `memory/events/<run-id>.json`, and `memory/logs/`); illegal writes are
-reverted after the fact. The omp child gets an allowlist, not the whole
+reverted after the fact. No change to `aeon.toml` made while a local run is
+in flight is ever applied silently, whoever made it: the file is restored as
+the run started, and the changed version is held under `held/` beside
+`daemon.env` (outside the workspace, where no run writes, and unreadable to
+a sandboxed run). `aeon status` and
+`aeon doctor` list it, an alert goes to the notification channel if one is
+set up, and you apply it with `aeon daemon trust-config --held` (refused if
+`aeon.toml` changed again since; `--drop-held` discards it). Who made the
+edit only decides blame: when one of the run's tool calls (omp's log of every
+call and its arguments) names `aeon.toml`, or a `.toml` from a shell command,
+the run wrote it, which is a scope violation and fails the run; so does a
+changed `aeon.toml` that no longer loads. Otherwise,
+including a run with no tool log (a `bash` runtime skill), the run is not
+blamed and its record says "operator edit held" in `config_edit`. On Actions
+any `aeon.toml` write stays a plain violation. The omp child gets an allowlist, not the whole
 environment: provider keys for the resolved provider, `GH_TOKEN` only when the
 skill declares `repository_read`/`repository_write` and that capability is
 granted, plus the env names a skill lists in `skill.toml` `secrets`. GitHub, git
@@ -64,7 +78,20 @@ set CLAUDE_CODE_OAUTH_TOKEN`). Telegram and Slack secrets never reach omp. The
 canonical result is written to `output/<skill>/`; channels render from that
 file. Skills never send messages themselves.
 
-omp runs with an isolated `$HOME`, but a skill's shell can still name your
+omp runs with an isolated `$HOME`: a private dir per workspace, profile and
+real home, under `$XDG_RUNTIME_DIR/aeon-omp` on Linux when set, else
+`<temp dir>/aeon-omp-<uid>`. That parent must be yours and mode 0700; if
+another user created it or it is open to others, the run is refused (remove it,
+or point `TMPDIR` at a private dir) rather than run with a home someone else
+can plant files in. omp's daemon database there (it holds the run's env,
+provider key included) is removed when the run ends (after waiting a few
+seconds for omp's daemon to exit), or by the next run in any workspace if the
+daemon was still up. Under the sandbox the whole parent is unreadable and only
+the run's own home is reopened, so a run never reads another workspace's
+daemon state. A home whose `.omp` a run replaced with a link (say, to your
+real `~/.omp`) is rebuilt, never cleaned through the link, and dotfiles a run
+leaves at the top of its home (`.bashrc`, `.gitconfig`, `.curlrc`, `.config/`)
+are removed before the next run. A skill's shell can still name your
 real one (`HOME=/Users/you gh auth token`, `security find-generic-password`,
 `pass show`, mail through `/usr/sbin/sendmail`). On macOS, `[sandbox] mode =
 "macos"` launches omp, and every tool and MCP server it starts, under
@@ -73,7 +100,11 @@ gets an empty config dir of its own), `~/.ssh`, `~/.password-store`, `~/.gnupg`,
 `~/Library/Keychains`, `~/Library/Cookies`, `~/.netrc`, `~/.git-credentials`,
 the other agents' logins (`~/.claude`, `~/.codex`, `~/.gemini`, `~/.cursor`),
 cloud and registry tokens (`~/.aws`, `~/.azure`, `~/.docker`, `~/.kube`,
-`~/.railway`, `~/.vercel`, `~/.npmrc`, `~/.pypirc` and similar), the browsers'
+`~/.railway`, `~/.vercel`, `~/.npmrc`, `~/.pypirc` and similar), shell and
+REPL histories (`~/.zsh_history`, `~/.bash_history`, `~/.local/share/fish`,
+`~/.python_history`, `~/.ipython`, `~/.local/state`, hishtory and McFly,
+`$HISTFILE`, `$ZDOTDIR/.zsh_history` and similar, where a pasted `export TOKEN=...`
+often sits), the browsers'
 profiles and the `[computer_use] profile_dir`, denies running `security`, `ssh`, `scp`, `sftp`,
 `ssh-add`, `git-credential-osxkeychain`, `pass`, `gpg`, `sendmail` and `mail`,
 denies connecting to the ssh agent (`$SSH_AUTH_SOCK` and macOS's own launchd
@@ -109,7 +140,11 @@ MCP server needs your keychain or ssh). `doctor` shows which skills get the
 sandbox and why. Where an explicit mode cannot apply (another OS, an Actions
 run, or a shell already inside `sandbox-exec`, which macOS will not nest) the
 run proceeds without it and its record says `sandbox: unsupported: ...`, unless
-`[sandbox] required = true`, which refuses the run instead. A local computer-use run is never sandboxed:
+`[sandbox] required = true`, which refuses the run instead. `required` guards
+an explicit mode only: with no mode set, off macOS there is no sandbox to
+require, so the run goes on unsandboxed, its record says `sandbox: none: ...`
+and `doctor` warns; set `[sandbox] mode = "macos"` to have such runs refused.
+A local computer-use run is never sandboxed:
 Chrome's own sandbox cannot start inside `sandbox-exec`, and Aeon Next does not
 turn Chrome's sandbox off, so use a remote `computer_use` backend for a skill
 that must stay sandboxed. Because of that, a `computer_use` skill may not

@@ -21,6 +21,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/capability"
 	"github.com/aeonfun/aeon-next/internal/computeruse"
 	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/configtrust"
 	"github.com/aeonfun/aeon-next/internal/daemon"
 	"github.com/aeonfun/aeon-next/internal/due"
 	"github.com/aeonfun/aeon-next/internal/gitpub"
@@ -155,6 +156,9 @@ func Run(cfg *config.File) []Finding {
 		return out
 	}
 	out = append(out, skillLoadFindings(ws, cfg)...)
+	out = append(out, badRecordFindings(ws)...)
+	out = append(out, writableFindings(ws)...)
+	out = append(out, circuitFindings(cfg, time.Now().UTC())...)
 	out = append(out, skillManifestKeyFindings(ws)...)
 	out = append(out, computerUseFindings(cfg, list)...)
 	out = append(out, mcpServerRefFindings(cfg, list)...)
@@ -258,6 +262,11 @@ func Run(cfg *config.File) []Finding {
 	out = append(out, updateFindings(cfg, time.Now())...)
 	out = append(out, workspaceSyncFindings(ws)...)
 	out = append(out, syncStateFindings(ws, time.Now())...)
+	// An aeon.toml edit made during a run is reverted and held, never applied
+	// silently; it waits here until the operator applies or drops it.
+	for _, w := range configtrust.HeldBrief(ws) {
+		out = append(out, Finding{"warn", w})
+	}
 	return out
 }
 
@@ -1061,6 +1070,9 @@ func sandboxFindings(cfg *config.File, list []*skill.Skill, goos string) []Findi
 			onActions = append(onActions, s.Name)
 		}
 	}
+	if len(unsupported) == 0 && cfg.Sandbox.Required && goos != "darwin" {
+		out = append(out, Finding{"warn", fmt.Sprintf("[sandbox] required = true has no effect on %s: no [sandbox] mode is set and the default sandbox is macOS only, so runs here are not sandboxed. Set [sandbox] mode = \"macos\" to refuse them here instead, or drop required.", goos)})
+	}
 	if len(unsupported) > 0 {
 		if cfg.Sandbox.Required {
 			out = append(out, Finding{"error", fmt.Sprintf("%s, and [sandbox] required = true, so every run of %s is refused here", why, strings.Join(unsupported, ", "))})
@@ -1831,6 +1843,71 @@ func skillLoadFindings(ws string, cfg *config.File) []Finding {
 			out = append(out, Finding{"error", fmt.Sprintf("skill %s is enabled but does not load (%v); run-due never schedules it", p.Name, p.Err)})
 		} else {
 			out = append(out, Finding{"warn", fmt.Sprintf("skill %s does not load (%v); it cannot run until fixed", p.Name, p.Err)})
+		}
+	}
+	return out
+}
+
+// writableFindings checks that a run can write the folders every run writes
+// (the same list runner.WorkspaceWritable checks before a run): a read-only
+// memory/ or .aeon used to pass doctor and fail each run on a raw permission
+// error. A folder not made yet is checked through the nearest one that
+// exists, which is where it would be created. Nothing is left behind.
+func writableFindings(ws string) []Finding {
+	for _, rel := range []string{".aeon", "memory", "memory/events"} {
+		dir := filepath.Join(ws, filepath.FromSlash(rel))
+		for {
+			if _, err := os.Stat(dir); err == nil || dir == ws || filepath.Dir(dir) == dir {
+				break
+			}
+			dir = filepath.Dir(dir)
+		}
+		f, err := os.CreateTemp(dir, ".aeon-write-check-")
+		if err != nil {
+			why := err.Error()
+			var pe *os.PathError
+			if errors.As(err, &pe) {
+				why = pe.Err.Error()
+			}
+			return []Finding{{"error", fmt.Sprintf("cannot write %s (%s): check the folder's permissions; every run fails until it is writable", rel, why)}}
+		}
+		name := f.Name()
+		_ = f.Close()
+		_ = os.Remove(name)
+	}
+	return nil
+}
+
+// badRecordFindings names the run records that no longer decode (truncated,
+// garbled): every listing leaves them out, so without this the run just
+// vanished from status, usage and health.
+func badRecordFindings(ws string) []Finding {
+	store := ledger.New(ws)
+	_, bad, err := store.ListWithErrors()
+	if err != nil {
+		return []Finding{{"warn", "cannot read memory/events: " + err.Error()}}
+	}
+	if w := store.BadRecordsWarning(bad); w != "" {
+		return []Finding{{"warn", w}}
+	}
+	return nil
+}
+
+// circuitFindings names each enabled skill the circuit breaker has paused:
+// it reads as enabled everywhere else and simply never comes due.
+func circuitFindings(cfg *config.File, now time.Time) []Finding {
+	cron, err := ledger.New(cfg.WorkspaceDir).PeekCron()
+	if err != nil {
+		return nil
+	}
+	list, _ := skill.List(cfg.WorkspaceDir, cfg)
+	var out []Finding
+	for _, s := range list {
+		if !s.Enabled {
+			continue
+		}
+		if until, open := due.CircuitOpen(cfg, cron[s.Name], now); open {
+			out = append(out, Finding{"warn", fmt.Sprintf("skill %s is paused by the circuit breaker until %s after %d failed runs in a row; fix the cause (aeon status), then `aeon circuit reset %s`", s.Name, until.Local().Format("2006-01-02 15:04 MST"), cron[s.Name].ConsecutiveFails, s.Name)})
 		}
 	}
 	return out

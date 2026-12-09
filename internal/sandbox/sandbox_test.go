@@ -18,12 +18,26 @@ func TestMacOSProfile(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	o := DefaultOptions(home, []string{"PATH=" + bin, "GH_CONFIG_DIR=/opt/op-gh", "XDG_CONFIG_HOME=/opt/xdg"})
+	o := DefaultOptions(home, []string{"PATH=" + bin, "GH_CONFIG_DIR=/opt/op-gh", "XDG_CONFIG_HOME=/opt/xdg", "HISTFILE=/opt/hist/custom_history", "ZDOTDIR=/opt/zdot"})
 	p := MacOSProfile(o)
 	for _, want := range []string{
 		"(version 1)\n(allow default)",
 		`(subpath "` + filepath.Join(home, ".config/gh") + `")`,
 		`(subpath "` + filepath.Join(home, ".ssh") + `")`,
+		`(subpath "` + filepath.Join(home, ".zsh_history") + `")`,
+		`(subpath "` + filepath.Join(home, ".local/share/fish") + `")`,
+		`(subpath "/opt/hist/custom_history")`,
+		`(subpath "/opt/zdot/.zsh_history")`,
+		`(subpath "/opt/zdot/.zhistory")`,
+		`(subpath "` + filepath.Join(home, ".zhistory") + `")`,
+		`(subpath "` + filepath.Join(home, ".ipython") + `")`,
+		`(subpath "` + filepath.Join(home, ".local/state") + `")`,
+		`(subpath "` + filepath.Join(home, ".hishtory") + `")`,
+		`(subpath "` + filepath.Join(home, ".local/share/mcfly") + `")`,
+		`(subpath "` + filepath.Join(home, "Library/Application Support/McFly") + `")`,
+		`(subpath "` + filepath.Join(home, ".Rhistory") + `")`,
+		`(subpath "` + filepath.Join(home, ".mongosh") + `")`,
+		`(subpath "` + filepath.Join(home, ".dbshell") + `")`,
 		`(subpath "` + filepath.Join(home, ".password-store") + `")`,
 		`(subpath "` + filepath.Join(home, ".gnupg") + `")`,
 		`(subpath "` + filepath.Join(home, "Library/Keychains") + `")`,
@@ -239,11 +253,18 @@ func TestSandboxDeniesDeliberateCredentialAccess(t *testing.T) {
 	ws := filepath.Join(home, "ws")
 	bin := filepath.Join(home, "toolbin")
 	secrets := map[string]string{
-		".config/gh/hosts.yml":                "github.com:\n  oauth_token: gho_fake\n",
-		".ssh/id_ed25519":                     "fake key\n",
-		".netrc":                              "machine github.com password fake\n",
-		".git-credentials":                    "https://x:fake@github.com\n",
-		"Library/Keychains/login.keychain-db": "fake keychain\n",
+		".config/gh/hosts.yml":                    "github.com:\n  oauth_token: gho_fake\n",
+		".ssh/id_ed25519":                         "fake key\n",
+		".netrc":                                  "machine github.com password fake\n",
+		".git-credentials":                        "https://x:fake@github.com\n",
+		"Library/Keychains/login.keychain-db":     "fake keychain\n",
+		".zsh_history":                            ": 1:0;export H1=fake_token\n",
+		".bash_history":                           "export H2=fake_token\n",
+		".local/share/fish/fish_history":          "- cmd: export H3=fake_token\n",
+		".zhistory":                               ": 1:0;export H4=fake_token\n",
+		".ipython/profile_default/history.sqlite": "export H5=fake_token\n",
+		".local/state/zsh/history":                ": 1:0;export H6=fake_token\n",
+		".hishtory/.hishtory.db":                  "export H7=fake_token\n",
 	}
 	for rel, body := range secrets {
 		p := filepath.Join(home, rel)

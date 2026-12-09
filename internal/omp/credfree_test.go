@@ -113,7 +113,10 @@ func TestChildEnvWithCleanupKeepsTheConfigHomeUntilCleanup(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	isolateOMPResolution(t)
 	req := Request{EnvSpec: EnvSpec{Providers: []string{"anthropic"}, GitHub: true, NoOutbound: true}}
-	env, cleanup := ChildEnvWithCleanup(req)
+	env, cleanup, err := ChildEnvWithCleanup(req)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := envMap(env)["GH_CONFIG_DIR"]
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		t.Fatalf("GH_CONFIG_DIR %q should exist before cleanup (stat err %v)", dir, err)

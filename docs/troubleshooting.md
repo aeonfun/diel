@@ -77,7 +77,11 @@ It does not touch an omp you installed yourself. If you set
 Fix: a schedule is 5 fields: minute, hour, day of month, month, day of week.
 Times are in `[scheduler] timezone` (UTC unless you set it). Also check the
 skill is on: `aeon skills` lists each skill, whether it is enabled and when
-it runs next. A disabled skill only runs by hand.
+it runs next. A disabled skill only runs by hand. ON `paused` means the
+circuit breaker stopped it after failed runs in a row (the line under the
+table says until when; `aeon due` and `aeon doctor` say it too), and
+`broken` means its folder or `skill.toml` does not load (the load error is
+on the row).
 
 ## A provider name Aeon Next does not know
 
@@ -165,6 +169,18 @@ Pick one and add it. Either way `run-due` needs your provider login or API key
 in its environment; `loginctl enable-linger "$USER"` keeps a systemd timer
 running while you are logged out. On Linux there is also no local sandbox and
 no stuck-run watchdog; GitHub Actions works the same as on macOS.
+
+## A run is refused before it starts
+
+```
+run: another run holds this workspace (pid 4242 on mac, since 2026-12-09 02:30:16, run run_20261209T023016Z_digest_5bc0e2 (digest)); retry when it ends - a crashed holder is reclaimed on the next attempt
+run: cannot write memory/events (permission denied): check the folder's permissions
+```
+
+The first names the run holding the workspace lock: wait for it, or stop
+that pid if it is stuck (`aeon watchdog`). A holder that died is reclaimed
+by the next run, which says so and marks the dead run `partial`. The second
+means the folder is not writable by you; `aeon doctor` reports the same.
 
 ## Still stuck
 

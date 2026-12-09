@@ -33,6 +33,12 @@ piped (stdout not a terminal) or with `--json` it prints the run's JSON
 record. `run-due` and `run-event` take the same `--no-git`; `run-event` also
 takes `--no-score` and `--no-notify`.
 
+A record's `status` is where the run is in its life (`completed` = the engine
+finished it); whether the skill worked is `skill_success`. `aeon status`, the
+TUI and the printed record's `display_status` combine both: `failed` for a
+finished run whose skill failed, `skipped` for one a gate, refusal or provider
+limit skipped, `interrupted` for one that was stopped.
+
 - A `<run-id>` is the full id `status` prints, its hash tail (the short id
   the TUI shows, such as `f9bd7b`), or any prefix of either that only one run
   starts with (status, logs, trace, resume, choose, react, approve, langfuse
@@ -41,7 +47,10 @@ takes `--no-score` and `--no-notify`.
   before the engine started past `stuck_after_minutes` is marked `lost` and
   re-dispatched under the same idempotency key (at most 3 times); one stuck
   while running is marked `partial` and left for you (`resume`, or `logs` and
-  `run`).
+  `run`). A run whose process died (killed, machine stopped) does not wait
+  for that window: the next run or tick that takes the workspace lock sees the
+  holder is gone, says so on stderr, and marks it `partial` with a
+  `crashed:` error at once.
 - `watchdog` is the out-of-process backstop for a run so wedged the in-process
   reconcile cannot fire: it kills the run holding the lock once its lease is
   150 minutes old, or 30 minutes past the step deadline the run set, and

@@ -25,11 +25,18 @@ const minPartial = 8
 // it on: JSON-string escaped, URL escaped, and base64 at each byte alignment.
 // Values come from SecretValues, which drops anything shorter than 8 bytes
 // (4 for a skill-declared secret), so this cannot blank short ordinary text.
+// A value printed in pieces is masked too (redactPieces), and so is any
+// credential with a well-known token shape (RedactKnownTokens), injected or
+// not: a token a skill fetched from a page would otherwise reach the result,
+// the notification and the trace in the clear.
 func RedactString(vals []string, s string) string {
-	if s == "" || len(vals) == 0 {
+	if s == "" {
 		return s
 	}
-	return redactForms(secretForms(vals), s)
+	if len(vals) > 0 {
+		s = redactPieces(redactForms(secretForms(vals), s), vals)
+	}
+	return RedactKnownTokens(s)
 }
 
 func redactForms(forms []string, s string) string {
@@ -95,7 +102,9 @@ func (r *streamRedactor) drain(final bool) string {
 		out.WriteByte(r.pending[0])
 		r.pending = r.pending[1:]
 	}
-	return out.String()
+	// Known token shapes are masked within what is emitted; one split across
+	// two text events is not (the trace and the result are, whole).
+	return RedactKnownTokens(out.String())
 }
 
 // RedactJSONL masks the injected credentials in omp's --mode json stream before
@@ -110,7 +119,7 @@ func (r *streamRedactor) drain(final bool) string {
 // is masked. Only lines that change are re-encoded; the rest stay byte for
 // byte as omp wrote them.
 func RedactJSONL(vals []string, raw []byte) []byte {
-	if len(raw) == 0 || len(vals) == 0 {
+	if len(raw) == 0 {
 		return raw
 	}
 	forms := secretForms(vals)
@@ -134,7 +143,7 @@ func RedactJSONL(vals []string, raw []byte) []byte {
 			continue
 		}
 		isUpdate := bytes.Contains(body, []byte(`"message_update"`))
-		if !isUpdate && !bytes.Contains(body, []byte(`"message_start"`)) && !mayHold(body, forms, edges) {
+		if !isUpdate && !bytes.Contains(body, []byte(`"message_start"`)) && !mayHold(body, forms, edges) && !mayHoldKnownToken(string(body)) {
 			continue
 		}
 		dec := json.NewDecoder(bytes.NewReader(body))
@@ -142,7 +151,7 @@ func RedactJSONL(vals []string, raw []byte) []byte {
 		var ev any
 		if dec.Decode(&ev) != nil {
 			// Not an event (a stray diagnostic line): mask whole values only.
-			lines[i] = []byte(redactForms(forms, string(line)))
+			lines[i] = []byte(RedactKnownTokens(redactForms(forms, string(line))))
 			continue
 		}
 		events[i] = &parsed{ev: ev}
@@ -185,7 +194,7 @@ func RedactJSONL(vals []string, raw []byte) []byte {
 		}
 		var changed bool
 		p.ev = walkStrings(p.ev, func(s string) string {
-			r := redactEdges(redactForms(forms, s), edges)
+			r := RedactKnownTokens(redactPieces(redactEdges(redactForms(forms, s), edges), vals))
 			if r != s {
 				changed = true
 			}
@@ -198,7 +207,7 @@ func RedactJSONL(vals []string, raw []byte) []byte {
 		enc := json.NewEncoder(&buf)
 		enc.SetEscapeHTML(false)
 		if enc.Encode(p.ev) != nil {
-			lines[i] = []byte(redactForms(forms, string(lines[i])))
+			lines[i] = []byte(RedactKnownTokens(redactForms(forms, string(lines[i]))))
 			continue
 		}
 		out := bytes.TrimRight(buf.Bytes(), "\n")
@@ -283,6 +292,7 @@ func overlapMasks(parts []string, forms, edges []string) [][][2]int {
 			hits = append(hits, [2]int{len(joined) - n, len(joined)})
 		}
 	}
+	hits = append(hits, knownTokenRanges(joined)...)
 	out := make([][][2]int, len(parts))
 	for _, h := range hits {
 		for i := range parts {

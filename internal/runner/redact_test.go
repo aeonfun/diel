@@ -46,7 +46,7 @@ func TestScrubFilesRedactsKeptFilesOnly(t *testing.T) {
 		{Path: kept, Kind: "modified", Allowed: true},
 		{Path: reverted, Kind: "modified", Allowed: false},
 	}
-	scrubFiles(root, changes, []string{"sekret-longvalue-9999"})
+	scrubFiles(root, changes, []string{"sekret-longvalue-9999"}, nil)
 
 	keptBody, _ := os.ReadFile(filepath.Join(root, kept))
 	if strings.Contains(string(keptBody), "sekret-longvalue-9999") {
@@ -59,6 +59,45 @@ func TestScrubFilesRedactsKeptFilesOnly(t *testing.T) {
 	revBody, _ := os.ReadFile(filepath.Join(root, reverted))
 	if !strings.Contains(string(revBody), "sekret-longvalue-9999") {
 		t.Fatalf("out-of-scope file should be untouched: %q", revBody)
+	}
+}
+
+// A token shape the file already held before the run is the operator's own
+// text (a doc quoting an example key) and stays; a new one the run wrote is
+// masked, and a binary file is never rewritten.
+func TestScrubFilesKeepsPreRunTokensAndSkipsBinary(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	const oldKey, newKey = "AKIAABCDEFGHIJKLMNOP", "AKIAQRSTUVWXYZ234567"
+	doc := filepath.Join("output", "x", "doc.md")
+	bin := filepath.Join("output", "x", "blob.bin")
+	prior := map[string][]byte{
+		doc: []byte("example: " + oldKey + "\n"),
+		bin: {0, 1, 2},
+	}
+	mustWrite(t, filepath.Join(root, doc), "example: "+oldKey+"\nleaked: "+newKey+"\n")
+	binBody := append([]byte{0, 1, 2, 0xff}, []byte(newKey)...)
+	if err := os.WriteFile(filepath.Join(root, bin), binBody, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	changes := []scope.Change{
+		{Path: doc, Kind: "modified", Allowed: true},
+		{Path: bin, Kind: "modified", Allowed: true},
+	}
+	got := scrubFiles(root, changes, nil, func(rel string) []byte { return prior[rel] })
+
+	body, _ := os.ReadFile(filepath.Join(root, doc))
+	if !strings.Contains(string(body), oldKey) {
+		t.Fatalf("pre-run example key was masked: %q", body)
+	}
+	if strings.Contains(string(body), newKey) {
+		t.Fatalf("key the run wrote was not masked: %q", body)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, bin)); string(b) != string(binBody) {
+		t.Fatalf("binary file rewritten: %q", b)
+	}
+	if len(got) != 1 || got[0].Path != doc {
+		t.Fatalf("scrubbed = %+v, want only %s", got, doc)
 	}
 }
 

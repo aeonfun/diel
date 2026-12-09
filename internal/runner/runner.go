@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/aeonfun/aeon-next/internal/agenthistory"
 	"github.com/aeonfun/aeon-next/internal/auth"
@@ -23,6 +25,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/channels"
 	"github.com/aeonfun/aeon-next/internal/computeruse"
 	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/configtrust"
 	"github.com/aeonfun/aeon-next/internal/daemon"
 	"github.com/aeonfun/aeon-next/internal/due"
 	"github.com/aeonfun/aeon-next/internal/envelope"
@@ -650,7 +653,10 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 					return finishSkip(store, rec, now, sk.Name, "sandbox cannot apply: "+conflict, true)
 				}
 				var cleanup func()
-				sandboxProfile, cleanup, err = sandbox.WriteProfile(sandbox.MacOSProfile(withProfileDeny(sandboxOptions(home, cfg.WorkspaceDir, os.Environ()), cfg, home)))
+				var o sandbox.Options
+				if o, err = withOmpHomes(withProfileDeny(sandboxOptions(home, cfg.WorkspaceDir, os.Environ()), cfg, home), auth.Profile(cfg), cfg.WorkspaceDir); err == nil {
+					sandboxProfile, cleanup, err = sandbox.WriteProfile(sandbox.MacOSProfile(o))
+				}
 				defer cleanup()
 			}
 			if err == nil {
@@ -681,6 +687,12 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		} else {
 			rec.Sandbox = mode
 		}
+	} else if cfg.Sandbox.Required && runtime.GOOS != "darwin" && cfg.Skill(sk.Name).Sandbox != sandbox.ModeOff {
+		// required = true guards an explicit mode; with none set, the default
+		// sandbox is macOS-only, so here it is off and required has nothing to
+		// require. It used to pass in silence; the record and doctor say so.
+		rec.Sandbox = "none: [sandbox] required = true, but no [sandbox] mode is set and the default sandbox is macOS only, so this " + runtime.GOOS + " run is not sandboxed"
+		fmt.Fprintf(os.Stderr, "warning: %s: %s\n", rec.ID, rec.Sandbox)
 	}
 	if opts.Scheduled && len(sk.Requires) > 0 {
 		recs, err := store.List()
@@ -825,7 +837,12 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	// The model is told the same list with the run id left as envelope.RunRef, so
 	// the system prompt is identical across runs and the provider can cache it.
 	// The post-run scope check below uses allow, the real list.
-	promptAllow := append(scope.Allowed(sk.WriteScope, sk.Name, envelope.RunRef), permWrite...)
+	// The run's own event record is left out: the engine writes it, and
+	// listing it as memory/events/$AEON_RUN_ID.json led a model to create that
+	// literal file, a violation that failed the whole run.
+	promptAllow := append(slices.DeleteFunc(scope.Allowed(sk.WriteScope, sk.Name, envelope.RunRef), func(p string) bool {
+		return p == "memory/events/"+envelope.RunRef+".json"
+	}), permWrite...)
 	// The last run's follow-up request is cleared first, so a request this run
 	// writes always shows in the scope diff as added, even when its bytes match
 	// the last one (an unchanged file would read as no request at all).
@@ -835,6 +852,9 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	// unchanged and backs up only bytes the engine's vault lacks; its manifest
 	// lets the next run revert this one's out-of-scope writes if it is killed
 	// before the check below (recoverCrashedRuns).
+	// aeon.toml as the run starts: an edit made while the run is in flight is
+	// reverted and held against these bytes (holdConfigEdit).
+	startConfig := configBase(cfg.WorkspaceDir)
 	snap, err := takeRunSnapshot(cfg.WorkspaceDir, rec.ID, rec.ParentRunID, allow)
 	if err != nil {
 		return finishSkip(store, rec, now, sk.Name, "snapshot init: "+err.Error(), true)
@@ -1249,7 +1269,10 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	if len(servers) > 0 && !isFake(deps.OMP) {
 		// The env's per-run dirs (the empty config home) stay until the run
 		// returns, so a probed server sees the same live dirs omp's will.
-		env, cleanupEnv := omp.ChildEnvWithCleanup(ompReq)
+		env, cleanupEnv, envErr := omp.ChildEnvWithCleanup(ompReq)
+		if envErr != nil {
+			return finishSkip(store, rec, now, sk.Name, envErr.Error(), true)
+		}
 		defer cleanupEnv()
 		cuServer := cuServerNames(cfg, approvedTools)
 		for i, srv := range servers {
@@ -1658,10 +1681,22 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		return rec, err
 	}
 	changes := scope.Diff(before, after, allow)
+	cfgHold, cfgHeld := holdConfigEdit(cfg.WorkspaceDir, rec.ID, startConfig, changes, variantTraces, deps.Now())
+	if cfgHeld {
+		rec.ConfigEdit = cfgHold.Note
+		fmt.Fprintf(os.Stderr, "aeon: %s: %s\n", rec.ID, cfgHold.Note)
+		if !cfgHold.Blamed {
+			alertConfigHeld(ctx, cfg, deps, rec.ID, cfgHold.Note, deps.Now())
+		}
+	}
 	rec.FollowUp = readFollowUp(cfg, sk, changes, persistVals, deps.followUp, ledger.StartedByHand(rec), shadowMode)
 	// Read now, before any revert, so a failed run's notes are kept too.
 	runNoteList, runNoteDropped := readNotes(cfg.WorkspaceDir, sk.Name, changes, secretVals)
 	viol := scope.Violations(changes)
+	if cfgHeld && !cfgHold.Blamed {
+		// Reverted and held like any aeon.toml change, but not this run's.
+		viol = dropViolation(viol, "modified:"+configFile)
+	}
 	// Changes to the engine-owned paths scope.Take skips were already undone
 	// as each omp invocation exited (runGuard); they count as violations too.
 	viol = append(viol, guard.viol...)
@@ -2040,7 +2075,14 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	// Mask any injected credential a skill wrote into a kept, committed file
 	// (output/, memory/skills/<skill>/, logs). texts[] above already covered the
 	// rendered notify body; this catches side files before git and channels.
-	acceptScrubbed(settled, scrubFiles(cfg.WorkspaceDir, changes, secretVals))
+	scrubbed := scrubFiles(cfg.WorkspaceDir, changes, secretVals, func(rel string) []byte {
+		b, _ := backup.Read(rel)
+		return b
+	})
+	for _, f := range scrubbed {
+		rec.ScrubbedFiles = append(rec.ScrubbedFiles, f.Path)
+	}
+	acceptScrubbed(settled, scrubbed)
 
 	// A skill can self-report that it failed or only partially covered its job
 	// with a reserved terminal line (AEON_STATUS: fail|partial). Without it
@@ -2104,6 +2146,17 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		if keptOnly != "" {
 			rec.Error = skillSkipPrefix + "wrote only its declared skip state (" + keptOnly + "): " + rec.Error
 		}
+	}
+	// A run failed by its scope violations alone used to keep error null, so
+	// the record said it failed without saying why.
+	if !skillOK && rec.Error == "" && len(viol) > 0 {
+		shown := viol
+		if len(shown) > 5 {
+			shown = append(slices.Clone(shown[:5]), fmt.Sprintf("and %d more", len(viol)-5))
+		}
+		// The same words the failure alert and the heartbeat used to make up
+		// for the missing error (failures.go, heartbeat/loop.go).
+		rec.Error = "the run broke its write scope and its result was rejected: " + strings.Join(shown, ", ") + " (those writes were reverted)"
 	}
 	for _, note := range childNotes {
 		rec.Error = appendErr(rec.Error, redactSecrets(secretVals, note))
@@ -2794,6 +2847,9 @@ func onActions() bool {
 func sandboxOptions(home, workspace string, env []string) sandbox.Options {
 	o := sandbox.DefaultOptions(home, env)
 	o.ReadDeny = append(o.ReadDeny, daemon.SecretPaths(workspace)...)
+	// Held aeon.toml edits are kept unredacted beside daemon.env, which falls
+	// back into the workspace's .aeon when there is no user config dir.
+	o.ReadDeny = append(o.ReadDeny, configtrust.HeldDir(workspace))
 	o.WriteDeny = slices.DeleteFunc(o.WriteDeny, func(p string) bool {
 		return within(p, workspace) || within(p, os.TempDir())
 	})
@@ -2802,6 +2858,25 @@ func sandboxOptions(home, workspace string, env []string) sandbox.Options {
 		o.WriteDenyRegex = nil
 	}
 	return o
+}
+
+// withOmpHomes denies reads of the parent of every isolated omp home (one per
+// workspace and profile, each holding its omp daemon's database with the env
+// of the runs it served, provider key included) and reopens only this run's
+// own home, so a sandboxed skill cannot read another workspace's daemon state.
+func withOmpHomes(o sandbox.Options, profile, workspace string) (sandbox.Options, error) {
+	base, home, err := omp.IsolatedHomeFor(profile, workspace)
+	if err != nil {
+		return o, err
+	}
+	if base == "" {
+		return o, nil
+	}
+	o.ReadDeny = append(o.ReadDeny, base)
+	if home != "" {
+		o.WriteAllow = append(o.WriteAllow, home)
+	}
+	return o, nil
 }
 
 // withProfileDeny adds the computer-use browser profile to o's read denies.
@@ -3021,9 +3096,10 @@ func publishPush(ctx context.Context, cfg *config.File, deps Deps) error {
 	return PushWorkspace(ctx, cfg, deps)
 }
 
-// redactSecrets masks every injected credential value found in s, raw or in
-// its JSON, URL or base64 spelling (omp.RedactString). Values are pre-filtered
-// to len >= 8 by omp.SecretValues so this cannot blank short text.
+// redactSecrets masks every injected credential value found in s, raw, in its
+// JSON, URL or base64 spelling, or printed in pieces, plus any credential with
+// a well-known token shape (omp.RedactString). Values are pre-filtered to
+// len >= 8 by omp.SecretValues so this cannot blank short text.
 func redactSecrets(vals []string, s string) string {
 	return omp.RedactString(vals, s)
 }
@@ -3132,33 +3208,44 @@ func pruneRevertedQuarantines(workspace string, keep int) error {
 }
 
 // scrubFiles rewrites each kept (in-scope, non-deleted) changed file with any
-// injected credential masked, so a leaked secret never reaches git or a public
-// push. It runs after the output writes and before the commit. A kept change
+// injected credential, and any well-known token shape, masked, so a leaked secret never reaches git or a public
+// push. It runs after the output writes and before the commit. A token shape
+// the file already held before the run (prior returns its pre-run bytes: a doc
+// quoting an example key, a test fixture) is the operator's own text and is
+// left as it was; an injected value is masked wherever it sits. A binary file
+// (NUL byte or not UTF-8) is skipped: a masked span would change its length
+// and corrupt it. A kept change
 // can be a symlink the skill wrote in its own tree, so only a regular file
 // under real directories is read, and the rewrite never follows a link: a
 // link to a file elsewhere is neither scrubbed nor overwritten through. Each
 // rewrite is returned with the content hash before and after it, so the
 // publish check can tell the engine's own rewrite from a later one.
-func scrubFiles(root string, changes []scope.Change, vals []string) []scrubbedFile {
-	if len(vals) == 0 {
-		return nil
-	}
+func scrubFiles(root string, changes []scope.Change, vals []string, prior func(rel string) []byte) []scrubbedFile {
 	var out []scrubbedFile
 	for _, c := range changes {
 		if !c.Allowed || c.Kind == "deleted" {
 			continue
 		}
 		b, _, err := scope.ReadFileNoFollow(root, c.Path)
-		if err != nil {
+		if err != nil || binaryContent(b) {
 			continue
 		}
-		if red := redactSecrets(vals, string(b)); red != string(b) {
+		var keep map[string]bool
+		if c.Kind == "modified" && prior != nil {
+			keep = omp.KnownTokens(string(prior(c.Path)))
+		}
+		if red := omp.RedactStringKeeping(vals, string(b), keep); red != string(b) {
 			if _, err := scope.WriteFileNoFollow(root, c.Path, []byte(red)); err == nil {
 				out = append(out, scrubbedFile{Path: c.Path, From: sha256Hex(b), To: sha256Hex([]byte(red))})
 			}
 		}
 	}
 	return out
+}
+
+// binaryContent reports whether b is not text: a NUL byte or invalid UTF-8.
+func binaryContent(b []byte) bool {
+	return bytes.IndexByte(b, 0) >= 0 || !utf8.Valid(b)
 }
 
 // verifyResult refuses a canonical result whose on-disk bytes no longer match
@@ -3413,6 +3500,13 @@ func invokeOMP(ctx context.Context, cfg *config.File, sk *skill.Skill, rec *ledg
 		if err := deps.guard.pin(); err != nil {
 			return omp.Result{}, err
 		}
+		// With a provider left to cascade to, omp may not spend the whole
+		// budget retrying a 429 or 503 storm: past the cap the attempt ends as
+		// that provider failure and the cascade gets the time that is left.
+		req.RetryCap = 0
+		if (cfg.Cascade.Allows(omp.ClassRateLimited) || cfg.Cascade.Allows(omp.ClassUnavailable)) && cascadeLeft(cfg, order, tried, deps.Now()) {
+			req.RetryCap = omp.RetryCapFor(req.MaxTime)
+		}
 		attStart := time.Now().UTC()
 		result, err := deps.OMP.Run(ctx, req)
 		attEnd := time.Now().UTC()
@@ -3466,11 +3560,14 @@ func invokeOMP(ctx context.Context, cfg *config.File, sk *skill.Skill, rec *ledg
 		reason := omp.Classify(err)
 		att.Reason = reason
 		rec.AttemptLog = append(rec.AttemptLog, att)
-		// A pause is recorded under a concrete provider; "auto" names none.
-		// A provider with no key or login at all is not paused: the pause is
-		// for a provider that failed, and one never set up would otherwise
-		// stay paused for hours after the key is added.
-		if p := auth.CanonicalProvider(rec.Provider); providerLimited(reason) && p != "" && p != "auto" && !noCredentialAtAll(cfg, deps, p, reason) {
+		// A pause is recorded under a concrete provider; "auto" names none. A
+		// single retried 429 or 503 the run's deadline cut short (RetryBlip)
+		// is labeled as that failure but is no sustained pattern: a long, slow
+		// run that met one blip at its very end does not pause the provider.
+		// A provider with no key or login at all is not paused either: the
+		// pause is for a provider that failed, and one never set up would
+		// otherwise stay paused for hours after the key is added.
+		if p := auth.CanonicalProvider(rec.Provider); providerLimited(reason) && p != "" && p != "auto" && !result.RetryBlip && !noCredentialAtAll(cfg, deps, p, reason) {
 			now := deps.Now()
 			if perr := providerpause.Set(cfg.WorkspaceDir, p, reason, providerpause.Until(err.Error(), reason, now), now); perr != nil {
 				fmt.Fprintf(os.Stderr, "provider pause: %v\n", perr)
@@ -3523,6 +3620,25 @@ func invokeOMP(ctx context.Context, cfg *config.File, sk *skill.Skill, rec *ledg
 		req.Model = sk.HintedModel(next, sel)
 		req.EnvSpec.Providers = providersFor(cfg, next)
 	}
+}
+
+// cascadeLeft reports whether order still holds a provider the cascade could
+// try (not tried yet, not paused); nextCascade decides which.
+func cascadeLeft(cfg *config.File, order []string, tried map[string]bool, now time.Time) bool {
+	if len(order) == 0 {
+		return false
+	}
+	for _, p := range order {
+		p = auth.CanonicalProvider(p)
+		if p == "" || p == "auto" || tried[p] {
+			continue
+		}
+		if _, paused := providerpause.Check(cfg.WorkspaceDir, p, now); paused {
+			continue
+		}
+		return true
+	}
+	return false
 }
 
 func nextCascade(cfg *config.File, order []string, tried map[string]bool, deps Deps, tier string) (provider, selector string) {
@@ -5022,6 +5138,12 @@ func deadlineHint(runErr error, maxTime time.Duration, fromFlag, jobCapped bool)
 	}
 	s := strings.ToLower(runErr.Error())
 	if !strings.Contains(s, "deadline exceeded") && !strings.Contains(s, "context deadline") && !strings.Contains(s, "stopped at --max-time") {
+		return ""
+	}
+	// Time ran out while the provider was still rate limiting or down (omp's
+	// retry saga was open): more time is not the fix, so the remedy for the
+	// provider failure speaks instead.
+	if c := omp.Classify(runErr); c != "" && c != omp.ClassTimeout {
 		return ""
 	}
 	if jobCapped {

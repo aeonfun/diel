@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/omp"
 	"golang.org/x/sys/unix"
 )
@@ -118,6 +119,9 @@ func AcquireRunLockToken(workspace string, now time.Time) (token string, release
 	path := filepath.Join(dir, "run.lock")
 	rpath := filepath.Join(dir, "reclaim.lock")
 
+	// orphansLive: this acquire ended a dead holder's omp tree, which may have
+	// written until now (recoverCrashedRuns).
+	orphansLive := false
 	// acquire attempts the atomic create-if-absent. ok=false with nil error means
 	// the lock already exists.
 	acquire := func() (string, func(), bool, error) {
@@ -157,7 +161,7 @@ func AcquireRunLockToken(workspace string, now time.Time) (token string, release
 			// Holding the lock, nothing else runs here: revert what a run
 			// killed mid-flight wrote out of scope before anything adopts it
 			// as a baseline, and sweep the scratch killed runs left.
-			recoverCrashedRuns(workspace)
+			recoverCrashedRuns(workspace, orphansLive)
 			sweepStaleScratch(workspace, time.Now())
 			return tok, func() {
 				stopTree()
@@ -194,7 +198,15 @@ func AcquireRunLockToken(workspace string, now time.Time) (token string, release
 	if !lockReclaimable(path, now) {
 		return "", nil, false, nil
 	}
-	if note := orphanReapNote(reapDeadHolderTree(workspace, path)); note != "" {
+	// The reclaim used to be silent; say whose lock it was.
+	if pid, host, acquired, _ := readLockInfo(filepath.Join(path, "info")); pid > 0 {
+		fmt.Fprintf(os.Stderr, "aeon: reclaimed the run lock from a dead holder (pid %d on %s, held since %s)\n", pid, host, acquired.Local().Format("2006-01-02 15:04:05"))
+	} else {
+		fmt.Fprintln(os.Stderr, "aeon: reclaimed a stale run lock")
+	}
+	reaped := reapDeadHolderTree(workspace, path)
+	orphansLive = reaped > 0
+	if note := orphanReapNote(reaped); note != "" {
 		fmt.Fprint(os.Stderr, note)
 	}
 	if err := os.RemoveAll(path); err != nil {
@@ -644,4 +656,69 @@ func lockHolderDead(lockPath string) bool {
 		return false
 	}
 	return !processAlive(pid)
+}
+
+// LockHolder describes who holds the workspace run lock, for a refusal
+// message: the pid, host and when it took the lock (.aeon/run.lock/info),
+// and the run still marked running in the ledger, if any. It returns "" when
+// nothing is known. "another run holds this workspace" alone left the
+// operator to guess which run, skill or process to wait for.
+func LockHolder(workspace string) string {
+	pid, host, acquired, _ := readLockInfo(filepath.Join(workspace, ".aeon", "run.lock", "info"))
+	var parts []string
+	if pid > 0 {
+		p := fmt.Sprintf("pid %d", pid)
+		if host != "" {
+			p += " on " + host
+		}
+		if !acquired.IsZero() {
+			p += ", since " + acquired.Local().Format("2006-01-02 15:04:05")
+		}
+		parts = append(parts, p)
+	}
+	if list, err := ledger.New(workspace).List(); err == nil {
+		for _, r := range list {
+			if r.Status == ledger.StatusRunning {
+				parts = append(parts, "run "+r.ID+" ("+r.Skill+")")
+				break
+			}
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// writableDirs are the workspace folders every run writes: the lock and run
+// scratch (.aeon), its record (memory/events) and memory around it.
+var writableDirs = []string{".aeon", "memory", "memory/events"}
+
+// WorkspaceWritable checks that a run can write the folders it needs, by
+// creating and removing a file in each. A read-only memory/ used to get as
+// far as printing a "planned" record for a run that was never saved, then a
+// raw "open .../memory/events/.tmp-...: permission denied". The error is one
+// plain line naming the folder.
+func WorkspaceWritable(workspace string) error {
+	for _, rel := range writableDirs {
+		dir := filepath.Join(workspace, filepath.FromSlash(rel))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("cannot write %s (%s): check the folder's permissions", rel, plainErr(err))
+		}
+		f, err := os.CreateTemp(dir, ".aeon-write-check-")
+		if err != nil {
+			return fmt.Errorf("cannot write %s (%s): check the folder's permissions", rel, plainErr(err))
+		}
+		name := f.Name()
+		_ = f.Close()
+		_ = os.Remove(name)
+	}
+	return nil
+}
+
+// plainErr is the bare reason of a path error ("permission denied"), without
+// the operation and temp path around it.
+func plainErr(err error) string {
+	var pe *os.PathError
+	if errors.As(err, &pe) {
+		return pe.Err.Error()
+	}
+	return err.Error()
 }

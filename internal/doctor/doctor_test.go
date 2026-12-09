@@ -187,6 +187,12 @@ func TestSandboxFindings(t *testing.T) {
 	if f := sandboxFindings(cfg, list, "linux"); len(f) != 0 {
 		t.Fatalf("no recommendation off macOS:\n%s", msgs(f))
 	}
+	// required = true with no mode guards nothing off macOS: say so.
+	cfg.Sandbox.Required = true
+	if f := sandboxFindings(cfg, list, "linux"); !has(f, "warn", "required = true has no effect on linux") {
+		t.Fatalf("a required sandbox with no mode off macOS must be named:\n%s", msgs(f))
+	}
+	cfg.Sandbox.Required = false
 	// With sandbox-exec, outbound off turns it on by default: nothing to
 	// recommend. Outbound on keeps it opt-in, so the recommendation returns.
 	pinSandboxExec(t, true)

@@ -51,6 +51,11 @@ type Request struct {
 	PathPrepend string
 	// Limits stops the run mid-flight once a bound is crossed.
 	Limits Limits
+	// RetryCap, when set, ends the attempt once omp has spent that long
+	// retrying a rate limit or an unavailable provider (RetryCapFor), so the
+	// runner's cascade still has time to try another provider. 0: omp
+	// retries until --max-time.
+	RetryCap time.Duration
 	// ExtraCost, when set, is spend made outside omp's stream that still
 	// counts toward Limits.MaxCostUSD: the nested engine runs a skill started
 	// from its shell, which report only to the parent's run dir. It returns the
@@ -99,6 +104,11 @@ type Result struct {
 	// failed (refreshCatalog); empty when it worked or was not needed. The run
 	// still went ahead.
 	CatalogRefresh string
+	// RetryBlip is true when the run ran out of time inside a short retry
+	// saga (one retry, no long provider-requested wait): a single 429 or 503
+	// at the very end of a slow run. It is still labeled as that provider
+	// failure, but it is no sustained pattern, so the provider is not paused.
+	RetryBlip bool
 }
 
 // Usage aliases the shared token/cost accounting type. omp produces it by
@@ -191,6 +201,10 @@ func (Exec) Run(ctx context.Context, req Request) (Result, error) {
 	}
 	defer stop()
 	m := newMeter(req.Limits, stop)
+	var rw *retryWatch
+	if req.RetryCap > 0 {
+		rw = newRetryWatch(req.RetryCap, stop)
+	}
 	if req.ExtraCost != nil {
 		base := req.ExtraCost()
 		m.extra = func() float64 { return max(req.ExtraCost()-base, 0) }
@@ -206,7 +220,10 @@ func (Exec) Run(ctx context.Context, req Request) (Result, error) {
 	cmd.Stdout = io.MultiWriter(&stdout, m, groups)
 	cmd.Stderr = &stderr
 	var cleanupEnv func()
-	cmd.Env, cleanupEnv = ChildEnvWithCleanup(req)
+	cmd.Env, cleanupEnv, err = ChildEnvWithCleanup(req)
+	if err != nil {
+		return Result{}, err
+	}
 	defer cleanupEnv()
 	catalogNote := refreshCatalog(ctx, path, cmd.Env, req.Profile, req.Model)
 	capHome, cleanupCap, note, err := outputCapHome(ctx, path, cmd.Env, req)
@@ -242,6 +259,9 @@ func (Exec) Run(ctx context.Context, req Request) (Result, error) {
 	// repeated progress snapshots; the meter and the group tracker see all of it.
 	stored := newUpdateCoalescer(io.MultiWriter(&stdout, live))
 	outs := []io.Writer{stored, m, groups}
+	if rw != nil {
+		outs = append(outs, rw)
+	}
 	// The live progress view, when asked for, reads the raw stream (before the
 	// coalescer thins it) and renders to req.Progress, masking with the
 	// start-of-run set. The final trace is masked more fully at run end.
@@ -284,6 +304,11 @@ func (Exec) Run(ctx context.Context, req Request) (Result, error) {
 	res.Metered, limitErr = m.finish()
 	if limitErr != nil {
 		return res, limitErr
+	}
+	if capped := rw.result(); capped != "" && parent.Err() == nil {
+		res.StopReason = capped
+		res.RetryBlip = false
+		return res, errors.New(capped)
 	}
 	if err != nil {
 		cause := perr
@@ -368,16 +393,24 @@ func finalAnswerError(secrets []string, res Result, perr error, stderr string, m
 // a view of the real ~/.omp scoped to the run's profile (isolatedHome) keeps
 // auth/profile working while hiding every operator MCP source. The workspace .omp/mcp.json the runner writes is read
 // from the run cwd, not $HOME, so a skill that declares its own servers still
-// gets them. Best-effort: on failure the run proceeds without isolation.
+// gets them. Best-effort when ~/.omp is missing (no view to build); a home
+// dir that is not private to this user is refused (ChildEnvWithCleanup).
 func ChildEnv(req Request) []string {
-	env, cleanup := ChildEnvWithCleanup(req)
+	env, cleanup, err := ChildEnvWithCleanup(req)
+	if err != nil {
+		return nil
+	}
 	cleanup()
 	return env
 }
 
 // ChildEnvWithCleanup is ChildEnv with the per-run dirs kept until the caller
 // runs the returned cleanup, once every process started with the env has exited.
-func ChildEnvWithCleanup(req Request) ([]string, func()) {
+// The cleanup also scrubs the isolated home's omp daemon state (which holds
+// the run's env, provider key included) once that daemon has exited. It fails,
+// rather than fall back to the operator's real $HOME, when the isolated home's
+// parent dir is not private to this user (isolatedHome).
+func ChildEnvWithCleanup(req Request) ([]string, func(), error) {
 	env := BuildEnv(os.Environ(), req.EnvSpec)
 	cleanup := func() {}
 	if noStoredCredentials(env, req.EnvSpec) {
@@ -398,10 +431,17 @@ func ChildEnvWithCleanup(req Request) ([]string, func()) {
 	if dir := selfBinDir(req.Workspace); dir != "" {
 		env = prependPath(env, dir)
 	}
-	if home := isolatedHome(req.Profile); home != "" {
-		env = setEnv(env, "HOME", home)
+	home, scrub, err := isolatedHome(req.Profile, req.Workspace)
+	if err != nil {
+		cleanup()
+		return nil, func() {}, err
 	}
-	return withNativesDir(env), cleanup
+	if home != "" {
+		env = setEnv(env, "HOME", home)
+		inner := cleanup
+		cleanup = func() { inner(); scrub() }
+	}
+	return withNativesDir(env), cleanup, nil
 }
 
 // withNativesDir points omp's native addon loader at the operator's real
@@ -492,71 +532,6 @@ func reapProcessGroup(cmd *exec.Cmd, groups *groupTracker) {
 		_ = syscall.Kill(-g, syscall.SIGKILL)
 	}
 	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-}
-
-// isolatedHome returns (creating once per profile) a directory suitable as
-// $HOME for an omp run on profile. Its .omp is a view of the operator's real
-// ~/.omp holding only what omp reads for that profile (see linkOmpView), so omp
-// resolves its profile and credential vault normally while finding none of the
-// operator's home-level MCP discovery configs, and a skill's shell finds no
-// other vault through ~ (issue #350). Each profile gets its own home so
-// concurrent runs on different profiles never see each other's vault. Returns
-// "" (no isolation) if the real ~/.omp is missing or the layout cannot be
-// prepared.
-func isolatedHome(profile string) string {
-	profile = ompProfile(profile)
-	if strings.ContainsRune(profile, filepath.Separator) || strings.HasPrefix(profile, ".") {
-		return "" // not a profile omp accepts; omp rejects the run itself
-	}
-	realHome, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	base := filepath.Join(os.TempDir(), "aeon-omp-home")
-	name := profile
-	if name == "" {
-		name = "default"
-	}
-	iso := filepath.Join(base, name)
-	// A delegated child's aeon process is spawned by the parent's omp, which
-	// already runs with HOME=iso. Re-entering isolation here would compute
-	// realOmp as iso/.omp - the view itself - and link it to itself, so the
-	// child's omp hits ELOOP on every ~/.omp read. The top-level run already
-	// built the view from the operator's real ~/.omp; a nested run on the same
-	// profile reuses it untouched.
-	if filepath.Clean(realHome) == iso {
-		return iso
-	}
-	realOmp := filepath.Join(realHome, ".omp")
-	// A child of an isolated or max_output_tokens run inherits that run's
-	// temporary $HOME; link the operator's real ~/.omp it records, not the
-	// temporary view.
-	if raw, err := os.ReadFile(filepath.Join(realHome, capHomeMarker)); err == nil {
-		if p := strings.TrimSpace(string(raw)); p != "" {
-			realOmp = p
-		}
-	}
-	if _, err := os.Stat(realOmp); err != nil {
-		return ""
-	}
-	if err := os.MkdirAll(iso, 0o700); err != nil {
-		return ""
-	}
-	// Before #350 the shared home linked the whole ~/.omp at base/.omp.
-	if fi, err := os.Lstat(filepath.Join(base, ".omp")); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-		_ = os.Remove(filepath.Join(base, ".omp"))
-	}
-	marker := filepath.Join(iso, capHomeMarker)
-	if raw, err := os.ReadFile(marker); err != nil || strings.TrimSpace(string(raw)) != realOmp {
-		if err := os.WriteFile(marker, []byte(realOmp+"\n"), 0o600); err != nil {
-			return ""
-		}
-	}
-	if err := linkOmpView(realOmp, filepath.Join(iso, ".omp"), profile); err != nil {
-		return ""
-	}
-	linkCompilerCaches(operatorHome(realOmp), iso)
-	return iso
 }
 
 // compilerCacheDirs are the home-relative dirs where Solidity toolchains keep
@@ -815,6 +790,11 @@ func version(path string) string {
 }
 
 func formatDuration(d time.Duration) string {
+	if d > 0 && d < time.Second {
+		// omp's --max-time counts whole seconds and rejects "0s"; a cascade
+		// attempt left with a fraction of a second still gets a valid flag.
+		return "1s"
+	}
 	if d < time.Minute {
 		return fmt.Sprintf("%ds", int(d.Seconds()))
 	}

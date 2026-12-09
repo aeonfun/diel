@@ -125,3 +125,21 @@ func TestDeferForBudgetKeepsTheSkillDue(t *testing.T) {
 		t.Fatalf("a deferred skill must stay due, due = %v", got)
 	}
 }
+
+// omp's --max-time counts whole seconds: a sub-second --timeout used to start
+// the run and fail on omp's raw `Invalid --max-time value: "0s"`.
+func TestParseRunTimeout(t *testing.T) {
+	for _, bad := range []string{"900ms", "1ns", "0s", "-5m", "soon"} {
+		if _, err := ParseRunTimeout(bad); err == nil {
+			t.Fatalf("--timeout %s accepted", bad)
+		}
+	}
+	if _, err := ParseRunTimeout("900ms"); err == nil || !strings.Contains(err.Error(), "shortest is 1s") {
+		t.Fatalf("sub-second error = %v", err)
+	}
+	for in, want := range map[string]time.Duration{"1s": time.Second, "90m": 90 * time.Minute, "10h": 10 * time.Hour} {
+		if d, err := ParseRunTimeout(in); err != nil || d != want {
+			t.Fatalf("%s = %v, %v", in, d, err)
+		}
+	}
+}

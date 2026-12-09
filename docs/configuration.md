@@ -28,7 +28,7 @@ ones. Loading is lenient: a key no setting reads is ignored, and
 | `[telemetry.langfuse]` | `enabled`, `host`, `content` (`full`) |
 | `[secrets]` | `pass_prefix` (the instance's pass folder; `secrets init` sets it); `[secrets.pass]` maps a name to a pass entry (see [Secrets](secrets.md)) |
 | `[update]` | `channel` (`stable`), `check` (true) |
-| `[sandbox]` | `mode` (unset: `macos` on a local macOS run while outbound is not on, else off; `off`; `macos`; `linux` is reserved), `required` (false) |
+| `[sandbox]` | `mode` (unset: `macos` on a local macOS run while outbound is not on, else off; `off`; `macos`; `linux` is reserved), `required` (false: true skips a run whose sandbox cannot apply; it guards an explicit `mode` or the macOS default, so with no `mode` set a non-macOS run goes unsandboxed, with a warning on its record and in `doctor`) |
 | `[security]` | `outbound` (`off`; `on` lets skills contact third parties; `approve` sends staged drafts after operator approval, see [Outbound switch](runs.md#outbound-switch-security)), `outbound_dry_run` (false) |
 
 Each skill also has a `skills/<name>/skill.toml` manifest. The fields it shares

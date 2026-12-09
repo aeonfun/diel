@@ -494,7 +494,7 @@ Scheduling:
   aeon wake [now|set <duration|HH:MM> [reason]]     # show, clear, or set the next heartbeat wake
   aeon heartbeat [tick]                            # run one self-directed loop iteration if due
   aeon watchdog
-  aeon daemon install [--no-load] [--force] | uninstall [--legacy|--orphans] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
+  aeon daemon install [--no-load] [--force] | uninstall [--legacy|--orphans] | status | trust-config [--held|--drop-held]   # this workspace's scheduler LaunchAgent (macOS)
   aeon reconcile [--no-git]                        # settle stuck runs, retry the outbox, commit and push (--no-git: neither)
   aeon circuit [status] | reset <skill> [--no-git]   # skills with a failure streak or paused by the circuit breaker; end a streak once fixed
   aeon sync                                        # pull (settling any conflict), push, then mark published the runs that push carried
@@ -967,9 +967,9 @@ func cmdRun(args []string) int {
 				return 2
 			}
 			i++
-			d, err := time.ParseDuration(args[i])
-			if err != nil || d <= 0 {
-				fmt.Fprintf(os.Stderr, "--timeout %q: want a positive duration (e.g. 90m, 10h)\n", args[i])
+			d, err := runner.ParseRunTimeout(args[i])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
 				return 2
 			}
 			opts.Timeout = d
@@ -988,13 +988,17 @@ func cmdRun(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	if err := runner.WorkspaceWritable(cfg.WorkspaceDir); err != nil {
+		fmt.Fprintln(os.Stderr, "run: "+err.Error())
+		return 1
+	}
 	lockToken, release, ok, err := runner.AcquireRunLockToken(cfg.WorkspaceDir, time.Now())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	if !ok {
-		fmt.Fprintln(os.Stderr, "run: another run holds this workspace; retry - a crashed holder is reclaimed on the next attempt")
+		fmt.Fprintln(os.Stderr, "run: "+lockBusyMessage(cfg.WorkspaceDir))
 		return 1
 	}
 	defer release()
@@ -1825,7 +1829,7 @@ func cmdHeartbeat(args []string) int {
 		return 1
 	}
 	if !ok {
-		fmt.Fprintln(os.Stderr, "heartbeat: another run holds this workspace; retry - a crashed holder is reclaimed on the next attempt")
+		fmt.Fprintln(os.Stderr, "heartbeat: "+lockBusyMessage(cfg.WorkspaceDir))
 		return 1
 	}
 	defer release()
@@ -1968,9 +1972,9 @@ func cmdResume(args []string) int {
 				return 2
 			}
 			i++
-			d, err := time.ParseDuration(args[i])
-			if err != nil || d <= 0 {
-				fmt.Fprintf(os.Stderr, "--timeout %q: want a positive duration (e.g. 90m, 10h)\n", args[i])
+			d, err := runner.ParseRunTimeout(args[i])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
 				return 2
 			}
 			opts.Timeout = d
@@ -2212,6 +2216,7 @@ func cmdDue(args []string) int {
 	} else {
 		printDueItems(os.Stdout, items, now)
 	}
+	printCircuitPaused(os.Stdout, circuitPaused(cfg, now))
 	if line, owns := ownerLine(cfg); !owns {
 		fmt.Println(line)
 	}
@@ -2392,10 +2397,13 @@ func cmdStatus(args []string) int {
 		printRecord(rec)
 		return 0
 	}
-	list, err := store.List()
+	list, bad, err := store.ListWithErrors()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	if w := store.BadRecordsWarning(bad); w != "" {
+		defer fmt.Println("warning: " + w)
 	}
 	printTickSummary(cfg.WorkspaceDir)
 	line, _ := ownerLine(cfg)
@@ -2408,6 +2416,9 @@ func cmdStatus(args []string) int {
 	// What otherwise reaches only a notification channel: Actions commits
 	// that would not apply, and notifications that gave up.
 	for _, w := range doctor.SyncStateBrief(cfg.WorkspaceDir, time.Now()) {
+		fmt.Println("warning: " + w)
+	}
+	for _, w := range configtrust.HeldBrief(cfg.WorkspaceDir) {
 		fmt.Println("warning: " + w)
 	}
 	if len(list) == 0 {
@@ -2736,20 +2747,68 @@ func cmdSkills(args []string) int {
 	// Size the name and scope columns to the longest value so a long skill
 	// name (preference-profile) or scope (shared-memory) does not shift every
 	// later column on its row.
+	// A skill that does not load (a bad skill.toml, an [skills.<name>] entry
+	// with no folder) used to be left out without a word; doctor named it,
+	// but `aeon skills` is where an operator looks for it.
+	problems := skill.LoadProblems(cfg.WorkspaceDir, cfg)
+	paused := circuitPaused(cfg, time.Now().UTC())
 	nameW, scopeW := 16, 12
 	for _, s := range list {
 		nameW = max(nameW, len(s.Name))
 		scopeW = max(scopeW, len(s.WriteScope))
+	}
+	for _, p := range problems {
+		nameW = max(nameW, len(p.Name))
 	}
 	fmt.Printf("%-*s %-8s %-16s %-*s %-10s %s\n", nameW, "SKILL", "ON", "SCHEDULE", scopeW, "SCOPE", "MODEL", "TOOLS")
 	for _, s := range list {
 		on := "no"
 		if s.Enabled {
 			on = "yes"
+			if _, ok := paused[s.Name]; ok {
+				on = "paused"
+			}
 		}
 		fmt.Printf("%-*s %-8s %-16s %-*s %-10s %s\n", nameW, s.Name, on, empty(s.Schedule), scopeW, s.WriteScope, s.Model, strings.Join(s.Tools, ","))
 	}
+	for _, p := range problems {
+		fmt.Printf("%-*s %-8s %-16s %-*s %-10s %s\n", nameW, p.Name, "broken", empty(cfg.Skill(p.Name).Schedule), scopeW, "-", "-", "load error: "+p.Err.Error())
+	}
+	printCircuitPaused(os.Stdout, paused)
 	return 0
+}
+
+// circuitPaused maps each enabled skill the circuit breaker has paused to the
+// time the pause ends. Only `aeon circuit status` used to show it, so a
+// paused skill read as ON in `aeon skills` and simply never came due.
+func circuitPaused(cfg *config.File, now time.Time) map[string]time.Time {
+	cron, err := ledger.New(cfg.WorkspaceDir).PeekCron()
+	if err != nil {
+		return nil
+	}
+	list, _ := skill.List(cfg.WorkspaceDir, cfg)
+	out := map[string]time.Time{}
+	for _, s := range list {
+		if !s.Enabled {
+			continue
+		}
+		if until, open := due.CircuitOpen(cfg, cron[s.Name], now); open {
+			out[s.Name] = until
+		}
+	}
+	return out
+}
+
+// printCircuitPaused names each paused skill, when it resumes, and the reset.
+func printCircuitPaused(w io.Writer, paused map[string]time.Time) {
+	names := make([]string, 0, len(paused))
+	for name := range paused {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		fmt.Fprintf(w, "%s: paused by the circuit breaker until %s (failed too many times in a row); `aeon circuit reset %s` resumes it now\n", name, paused[name].Local().Format("2006-01-02 15:04 MST"), name)
+	}
 }
 
 func cmdDoctor() int {
@@ -2930,12 +2989,29 @@ func cmdHealth() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	rows, err := health.Refresh(cfg.WorkspaceDir)
+	// memory/skill-health/ranking.* is written only under the run lock: a run
+	// in flight would see the files change and fail its scope check for them.
+	// While a run holds the workspace the ranking is shown, not saved.
+	_, release, ok, err := runner.AcquireRunLockToken(cfg.WorkspaceDir, time.Now())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	var rows []health.Row
+	if ok {
+		defer release()
+		rows, err = health.Refresh(cfg.WorkspaceDir)
+	} else {
+		rows, err = health.Compute(cfg.WorkspaceDir)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	fmt.Print(health.Markdown(rows))
+	if !ok {
+		fmt.Fprintln(os.Stderr, "health: a run holds this workspace; ranking shown, not saved (the run refreshes it when it ends)")
+	}
 	return 0
 }
 
@@ -3656,7 +3732,12 @@ func daemonUsage(w io.Writer) {
   trust-config          accept a pulled change to aeon.toml's security
                         settings (outbound, sandbox, grants, secrets, runtime,
                         maintenance, tools, owner); until then no local run
-                        starts, since a skill run on Actions can push aeon.toml`)
+                        starts, since a skill run on Actions can push aeon.toml
+  trust-config --held   apply the newest aeon.toml edit held from a run: any
+                        change to aeon.toml made while a local run was in
+                        flight is reverted and held, never applied silently
+                        (aeon status and doctor list it); --drop-held discards
+                        every held edit`)
 }
 
 func cmdDaemon(args []string) int {
@@ -3673,7 +3754,7 @@ func cmdDaemon(args []string) int {
 			return 0
 		}
 	}
-	allowed := map[string][]string{"status": nil, "uninstall": {"--legacy", "--orphans"}, "install": {"--no-load", "--force"}, "trust-config": nil}
+	allowed := map[string][]string{"status": nil, "uninstall": {"--legacy", "--orphans"}, "install": {"--no-load", "--force"}, "trust-config": {"--held", "--drop-held"}}
 	if flags, ok := allowed[args[0]]; ok {
 		if pos, _, err := splitArgs(args[1:], flags...); err != nil || len(pos) > 0 {
 			if err != nil {
@@ -3691,6 +3772,34 @@ func cmdDaemon(args []string) int {
 		return 0
 	case "trust-config":
 		ws := daemonWorkspace()
+		if slices.Contains(args[1:], "--drop-held") {
+			list, _ := configtrust.PendingHeld(ws)
+			if err := configtrust.DropHeld(ws); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			fmt.Printf("dropped %d held aeon.toml edit(s); aeon.toml is unchanged\n", len(list))
+			return 0
+		}
+		if slices.Contains(args[1:], "--held") {
+			h, err := configtrust.ApplyHeld(ws)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			if h.RunID == "" {
+				fmt.Println("no aeon.toml edit is held")
+				return 0
+			}
+			fmt.Println("applied the aeon.toml edit held from run", h.RunID)
+			// A held edit can change security settings too: those are the
+			// operator's own now, so no pull hold should block them.
+			if _, err := configtrust.Trust(ws); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			return 0
+		}
 		changed, err := configtrust.Trust(ws)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -4436,9 +4545,32 @@ func authProfileFlag(args []string, cfg *config.File) string {
 	return provider
 }
 
+// lockBusyMessage is the refusal when another process holds the run lock,
+// naming the holder (runner.LockHolder) when it is known.
+func lockBusyMessage(workspace string) string {
+	msg := "another run holds this workspace"
+	if h := runner.LockHolder(workspace); h != "" {
+		msg += " (" + h + ")"
+	}
+	return msg + "; retry when it ends - a crashed holder is reclaimed on the next attempt"
+}
+
 func printRecord(r *ledger.Record) {
-	b, _ := json.MarshalIndent(r, "", "  ")
+	b, _ := json.MarshalIndent(withDisplayStatus(r), "", "  ")
 	fmt.Println(string(b))
+}
+
+// withDisplayStatus is the record as printed: every stored field plus
+// display_status (ledger.DisplayStatus), so a refused or failed run does not
+// read as just "completed". The file on disk is not changed.
+func withDisplayStatus(r *ledger.Record) any {
+	if r == nil {
+		return r
+	}
+	return struct {
+		*ledger.Record
+		DisplayStatus string `json:"display_status"`
+	}{r, ledger.DisplayStatus(r)}
 }
 
 // skillFailed reports whether a run's skill body failed. A nil record or a nil

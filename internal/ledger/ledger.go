@@ -261,8 +261,10 @@ type Record struct {
 	OutboundAttempts  []string   `json:"outbound_attempts,omitempty"` // tool calls that tried to reach a third party while [security] outbound = "off"
 	Unmasked          string     `json:"unmasked,omitempty"`          // why saved omp logins could not be masked from the run's output (no sqlite3)
 	FallbackReason    string     `json:"fallback_reason,omitempty"`
-	Remedy            string     `json:"remedy,omitempty"` // what the operator should do about a provider failure the run hit
-	Caveat            string     `json:"caveat,omitempty"` // partial-coverage note a skill self-reported (AEON_STATUS: partial): a declared tool was missing or a scan truncated, so the result is not full coverage
+	Remedy            string     `json:"remedy,omitempty"`         // what the operator should do about a provider failure the run hit
+	ConfigEdit        string     `json:"config_edit,omitempty"`    // an aeon.toml edit made during the run: reverted and held for the operator, and who it was blamed on
+	ScrubbedFiles     []string   `json:"scrubbed_files,omitempty"` // kept files the engine rewrote with a credential masked before the commit
+	Caveat            string     `json:"caveat,omitempty"`         // partial-coverage note a skill self-reported (AEON_STATUS: partial): a declared tool was missing or a scan truncated, so the result is not full coverage
 	Attempts          int        `json:"attempts,omitempty"`
 	ProposalURL       string     `json:"proposal_url,omitempty"`
 	ProposalSHA       string     `json:"proposal_sha,omitempty"`     // head of ProposalURL when a skill registered it for approval
@@ -633,9 +635,38 @@ func (s *Store) Load(id string) (*Record, error) {
 	}
 	var r Record
 	if err := json.Unmarshal(raw, &r); err != nil {
-		return nil, err
+		return nil, badRecordError(s.Path(id), err)
 	}
 	return &r, nil
+}
+
+// badRecordError names the file a run record failed to decode from, so a
+// truncated or garbled record is not just "unexpected end of JSON input".
+func badRecordError(path string, err error) error {
+	return fmt.Errorf("run record %s is unreadable (%w); restore it from git or delete it", path, err)
+}
+
+// BadRecordsWarning is one plain line naming the run records ListWithErrors
+// could not decode, for the footer of a listing (aeon status, usage) and
+// doctor, or "" when there are none. A corrupt record used to drop its run
+// from every listing without a word.
+func (s *Store) BadRecordsWarning(bad []BadRecord) string {
+	if len(bad) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(bad))
+	for i, b := range bad {
+		if i == 3 {
+			parts = append(parts, fmt.Sprintf("and %d more", len(bad)-3))
+			break
+		}
+		rel, err := filepath.Rel(s.Root, s.Path(b.ID))
+		if err != nil {
+			rel = s.Path(b.ID)
+		}
+		parts = append(parts, fmt.Sprintf("%s (%v)", filepath.ToSlash(rel), b.Err))
+	}
+	return fmt.Sprintf("%d run record(s) could not be read and are left out: %s; restore them from git or delete them", len(bad), strings.Join(parts, ", "))
 }
 
 // Resolve finds the run an operator named on the command line: the exact id
@@ -756,6 +787,15 @@ func listDir(dir string) ([]*Record, []BadRecord, error) {
 func (s *Store) List() ([]*Record, error) {
 	recs, _, err := s.ListWithErrors()
 	return recs, err
+}
+
+// PeekCron reads the cron rollup for display only: a missing file is empty,
+// and one that does not parse is an error, never rebuilt here (LoadCron
+// rewrites it), so a read-only command such as doctor or `aeon skills`
+// changes nothing on disk.
+func (s *Store) PeekCron() (map[string]CronEntry, error) {
+	m, _, err := s.readCron()
+	return m, err
 }
 
 // ErrCronUnparseable wraps the error for a cron-state.json that exists but is
@@ -941,16 +981,31 @@ func Interrupted(rec *Record) bool {
 	return strings.Contains(e, "interrupt") || strings.Contains(e, "cancel")
 }
 
+// StatusFailed is the status shown, never stored, for a run the engine
+// finished whose skill did not succeed (skill_success false, not a skip).
+const StatusFailed = "failed"
+
 // DisplayStatus is rec's status for a person to read: StatusInterrupted for a
-// run that was stopped, StatusSkipped for one that never started, else the
-// stored status. The stored status stays completed, which the cron reducer
-// and health ranking read. The CLI and the TUI show the same word.
+// run that was stopped, StatusSkipped for one that never started or that a
+// policy skipped (a refusal, a provider limit or pause, a gate), StatusFailed
+// for one that finished with skill_success false, else the stored status. The
+// stored status stays completed (the engine finished the run), which the cron
+// reducer and health ranking read; a refused or provider-failed run used to
+// show as "completed" beside its error. The CLI and the TUI show the same
+// word, and `aeon run --json` / `aeon status <id>` print it as
+// display_status.
 func DisplayStatus(rec *Record) string {
 	if Interrupted(rec) {
 		return StatusInterrupted
 	}
 	if NotStarted(rec) {
 		return StatusSkipped
+	}
+	if rec.Status == StatusCompleted && rec.SkillSuccess != nil && !*rec.SkillSuccess {
+		if IsPolicySkip(rec.Error) {
+			return StatusSkipped
+		}
+		return StatusFailed
 	}
 	return rec.Status
 }
