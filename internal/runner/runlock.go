@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/omp"
 	"golang.org/x/sys/unix"
 )
@@ -655,4 +656,69 @@ func lockHolderDead(lockPath string) bool {
 		return false
 	}
 	return !processAlive(pid)
+}
+
+// LockHolder describes who holds the workspace run lock, for a refusal
+// message: the pid, host and when it took the lock (.aeon/run.lock/info),
+// and the run still marked running in the ledger, if any. It returns "" when
+// nothing is known. "another run holds this workspace" alone left the
+// operator to guess which run, skill or process to wait for.
+func LockHolder(workspace string) string {
+	pid, host, acquired, _ := readLockInfo(filepath.Join(workspace, ".aeon", "run.lock", "info"))
+	var parts []string
+	if pid > 0 {
+		p := fmt.Sprintf("pid %d", pid)
+		if host != "" {
+			p += " on " + host
+		}
+		if !acquired.IsZero() {
+			p += ", since " + acquired.Local().Format("2006-01-02 15:04:05")
+		}
+		parts = append(parts, p)
+	}
+	if list, err := ledger.New(workspace).List(); err == nil {
+		for _, r := range list {
+			if r.Status == ledger.StatusRunning {
+				parts = append(parts, "run "+r.ID+" ("+r.Skill+")")
+				break
+			}
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// writableDirs are the workspace folders every run writes: the lock and run
+// scratch (.aeon), its record (memory/events) and memory around it.
+var writableDirs = []string{".aeon", "memory", "memory/events"}
+
+// WorkspaceWritable checks that a run can write the folders it needs, by
+// creating and removing a file in each. A read-only memory/ used to get as
+// far as printing a "planned" record for a run that was never saved, then a
+// raw "open .../memory/events/.tmp-...: permission denied". The error is one
+// plain line naming the folder.
+func WorkspaceWritable(workspace string) error {
+	for _, rel := range writableDirs {
+		dir := filepath.Join(workspace, filepath.FromSlash(rel))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("cannot write %s (%s): check the folder's permissions", rel, plainErr(err))
+		}
+		f, err := os.CreateTemp(dir, ".aeon-write-check-")
+		if err != nil {
+			return fmt.Errorf("cannot write %s (%s): check the folder's permissions", rel, plainErr(err))
+		}
+		name := f.Name()
+		_ = f.Close()
+		_ = os.Remove(name)
+	}
+	return nil
+}
+
+// plainErr is the bare reason of a path error ("permission denied"), without
+// the operation and temp path around it.
+func plainErr(err error) string {
+	var pe *os.PathError
+	if errors.As(err, &pe) {
+		return pe.Err.Error()
+	}
+	return err.Error()
 }

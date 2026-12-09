@@ -146,6 +146,7 @@ func Run(cfg *config.File) []Finding {
 	}
 	out = append(out, skillLoadFindings(ws, cfg)...)
 	out = append(out, badRecordFindings(ws)...)
+	out = append(out, writableFindings(ws)...)
 	out = append(out, circuitFindings(cfg, time.Now().UTC())...)
 	out = append(out, skillManifestKeyFindings(ws)...)
 	out = append(out, computerUseFindings(cfg, list)...)
@@ -1704,6 +1705,36 @@ func skillLoadFindings(ws string, cfg *config.File) []Finding {
 		}
 	}
 	return out
+}
+
+// writableFindings checks that a run can write the folders every run writes
+// (the same list runner.WorkspaceWritable checks before a run): a read-only
+// memory/ or .aeon used to pass doctor and fail each run on a raw permission
+// error. A folder not made yet is checked through the nearest one that
+// exists, which is where it would be created. Nothing is left behind.
+func writableFindings(ws string) []Finding {
+	for _, rel := range []string{".aeon", "memory", "memory/events"} {
+		dir := filepath.Join(ws, filepath.FromSlash(rel))
+		for {
+			if _, err := os.Stat(dir); err == nil || dir == ws || filepath.Dir(dir) == dir {
+				break
+			}
+			dir = filepath.Dir(dir)
+		}
+		f, err := os.CreateTemp(dir, ".aeon-write-check-")
+		if err != nil {
+			why := err.Error()
+			var pe *os.PathError
+			if errors.As(err, &pe) {
+				why = pe.Err.Error()
+			}
+			return []Finding{{"error", fmt.Sprintf("cannot write %s (%s): check the folder's permissions; every run fails until it is writable", rel, why)}}
+		}
+		name := f.Name()
+		_ = f.Close()
+		_ = os.Remove(name)
+	}
+	return nil
 }
 
 // badRecordFindings names the run records that no longer decode (truncated,

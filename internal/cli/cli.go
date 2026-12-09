@@ -979,13 +979,17 @@ func cmdRun(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	if err := runner.WorkspaceWritable(cfg.WorkspaceDir); err != nil {
+		fmt.Fprintln(os.Stderr, "run: "+err.Error())
+		return 1
+	}
 	lockToken, release, ok, err := runner.AcquireRunLockToken(cfg.WorkspaceDir, time.Now())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	if !ok {
-		fmt.Fprintln(os.Stderr, "run: another run holds this workspace; retry - a crashed holder is reclaimed on the next attempt")
+		fmt.Fprintln(os.Stderr, "run: "+lockBusyMessage(cfg.WorkspaceDir))
 		return 1
 	}
 	defer release()
@@ -1810,7 +1814,7 @@ func cmdHeartbeat(args []string) int {
 		return 1
 	}
 	if !ok {
-		fmt.Fprintln(os.Stderr, "heartbeat: another run holds this workspace; retry - a crashed holder is reclaimed on the next attempt")
+		fmt.Fprintln(os.Stderr, "heartbeat: "+lockBusyMessage(cfg.WorkspaceDir))
 		return 1
 	}
 	defer release()
@@ -4383,6 +4387,16 @@ func authProfileFlag(args []string, cfg *config.File) string {
 		}
 	}
 	return provider
+}
+
+// lockBusyMessage is the refusal when another process holds the run lock,
+// naming the holder (runner.LockHolder) when it is known.
+func lockBusyMessage(workspace string) string {
+	msg := "another run holds this workspace"
+	if h := runner.LockHolder(workspace); h != "" {
+		msg += " (" + h + ")"
+	}
+	return msg + "; retry when it ends - a crashed holder is reclaimed on the next attempt"
 }
 
 func printRecord(r *ledger.Record) {

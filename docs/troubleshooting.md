@@ -158,6 +158,18 @@ in its environment; `loginctl enable-linger "$USER"` keeps a systemd timer
 running while you are logged out. On Linux there is also no local sandbox and
 no stuck-run watchdog; GitHub Actions works the same as on macOS.
 
+## A run is refused before it starts
+
+```
+run: another run holds this workspace (pid 4242 on mac, since 2026-12-09 02:30:16, run run_20261209T023016Z_digest_5bc0e2 (digest)); retry when it ends - a crashed holder is reclaimed on the next attempt
+run: cannot write memory/events (permission denied): check the folder's permissions
+```
+
+The first names the run holding the workspace lock: wait for it, or stop
+that pid if it is stuck (`aeon watchdog`). A holder that died is reclaimed
+by the next run, which says so and marks the dead run `partial`. The second
+means the folder is not writable by you; `aeon doctor` reports the same.
+
 ## Still stuck
 
 Open an issue at https://github.com/aeonfun/aeon-next/issues with

@@ -50,3 +50,22 @@ func TestDoctorNamesOpenCircuitAndCorruptRecord(t *testing.T) {
 		t.Fatalf("bad record findings = %+v", got)
 	}
 }
+
+// A read-only memory/ passed doctor and failed every run on a raw error.
+func TestDoctorNamesUnwritableFolder(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes anywhere")
+	}
+	ws := t.TempDir()
+	if f := writableFindings(ws); len(f) != 0 {
+		t.Fatalf("fresh dir: %+v", f)
+	}
+	mem := filepath.Join(ws, "memory")
+	if err := os.MkdirAll(mem, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(mem, 0o755) })
+	if f := writableFindings(ws); len(f) != 1 || f[0].Level != "error" || !strings.Contains(f[0].Msg, "cannot write memory (permission denied)") {
+		t.Fatalf("read-only memory: %+v", f)
+	}
+}
