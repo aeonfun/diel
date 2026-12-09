@@ -691,6 +691,14 @@ func TestRollbackMergedUpdatePRAndTwice(t *testing.T) {
 	write(t, filepath.Join(ws, "aeon.yml"), "a\nB\nc\n")
 	gitT(t, ws, "commit", "-qam", "settle conflicts")
 	gitT(t, ws, "checkout", "-q", "main")
+	// An unrelated PR merged into main while the update PR was open: it
+	// sits on main's first-parent line too and must not be picked.
+	gitT(t, ws, "checkout", "-qb", "side")
+	write(t, filepath.Join(ws, "side.txt"), "side\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "side work")
+	gitT(t, ws, "checkout", "-q", "main")
+	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge side", "side")
 	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge update", "aeon-update")
 	var out strings.Builder
 	if _, err := Rollback(ws, &out); err != nil {
@@ -702,8 +710,57 @@ func TestRollbackMergedUpdatePRAndTwice(t *testing.T) {
 	if got := read(t, filepath.Join(ws, LockFile)); !strings.Contains(got, "v1") {
 		t.Fatalf("lock after rollback: %s", got)
 	}
+	if got := read(t, filepath.Join(ws, "side.txt")); got != "side\n" {
+		t.Fatalf("rollback undid the side merge: %q", got)
+	}
 	out.Reset()
 	if _, err := Rollback(ws, &out); err != nil || !strings.Contains(out.String(), "nothing to roll back") {
 		t.Fatalf("second rollback: %v %q", err, out.String())
+	}
+}
+
+// An update made in place on main, then a feature branch that merged main
+// (picking the update up) and was merged back: rollback reverts the update
+// commit only, never the feature merge (that would undo main's other work).
+func TestRollbackIgnoresLaterMergeOfMain(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "t")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "t@example.com")
+	}
+	ws := t.TempDir()
+	gitT(t, ws, "init", "-q", "-b", "main")
+	write(t, filepath.Join(ws, LockFile), "{\"version\":\"v1\"}\n")
+	write(t, filepath.Join(ws, "other.txt"), "base\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "v1")
+	gitT(t, ws, "checkout", "-qb", "feat")
+	write(t, filepath.Join(ws, "feat.txt"), "feat\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "feat work")
+	gitT(t, ws, "checkout", "-q", "main")
+	write(t, filepath.Join(ws, "other.txt"), "teammate\n")
+	gitT(t, ws, "commit", "-qam", "teammate change")
+	write(t, filepath.Join(ws, LockFile), "{\"version\":\"v2\"}\n")
+	gitT(t, ws, "commit", "-qam", UpdateCommitPrefix+"v2")
+	gitT(t, ws, "checkout", "-q", "feat")
+	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge main into feat", "main")
+	gitT(t, ws, "checkout", "-q", "main")
+	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge feat", "feat")
+	var out strings.Builder
+	if _, err := Rollback(ws, &out); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+	if got := read(t, filepath.Join(ws, "other.txt")); got != "teammate\n" {
+		t.Fatalf("rollback undid the teammate's change: other.txt = %q\n%s", got, out.String())
+	}
+	if got := read(t, filepath.Join(ws, "feat.txt")); got != "feat\n" {
+		t.Fatalf("rollback undid the feature: %q", got)
+	}
+	if got := read(t, filepath.Join(ws, LockFile)); !strings.Contains(got, "v1") {
+		t.Fatalf("lock after rollback: %s", got)
 	}
 }

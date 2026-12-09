@@ -276,11 +276,19 @@ func Rollback(ws string, out io.Writer) (reverted string, err error) {
 		// back the conflict fixes made on the update branch. Reverting just
 		// the update commit conflicted with those fixes.
 		target, mainline := sha, ""
-		merges, _ := git(ws, "rev-list", "--merges", "--ancestry-path", "--reverse", sha+"..HEAD")
+		// Only merges on this branch's own first-parent line count: a
+		// feature branch that merged main (picking the update up) and was
+		// merged back is not the update PR, and reverting it with -m 1
+		// would undo every change of main it carried.
+		merges, _ := git(ws, "rev-list", "--first-parent", "--merges", "--reverse", sha+"..HEAD")
 		for _, m := range strings.Fields(merges) {
 			// The merge that brought the update in: its first parent does
-			// not have it yet (a later merge, such as a pull, does).
-			if _, err := git(ws, "merge-base", "--is-ancestor", sha, m+"^1"); err != nil {
+			// not have it yet (a later merge, such as a pull, does) and its
+			// second parent does.
+			if _, err := git(ws, "merge-base", "--is-ancestor", sha, m+"^1"); err == nil {
+				continue
+			}
+			if _, err := git(ws, "merge-base", "--is-ancestor", sha, m+"^2"); err == nil {
 				target, mainline = m, "1"
 				break
 			}
