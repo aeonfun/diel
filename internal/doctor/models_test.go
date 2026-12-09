@@ -318,6 +318,27 @@ func TestCyberFindings(t *testing.T) {
 		}
 	})
 
+	t.Run("hint for a provider the instance never runs on is not a pin", func(t *testing.T) {
+		stubCatalog(t, cat, nil)
+		stubCyberAccess(t, access, nil)
+		cfg := loadWorkspace(t)
+		cfg.OMP.Provider = "openrouter"
+		writeSecuritySkill(t, cfg, "vuln-scanner", "standard", true, false)
+		man := filepath.Join(cfg.WorkspaceDir, "skills", "vuln-scanner", "skill.toml")
+		raw, _ := os.ReadFile(man)
+		stale := append(raw, "[model_hints]\nopenai-codex = \"openai-codex/gpt-5-gone\"\n"...)
+		if err := os.WriteFile(man, stale, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if f := modelFindings(cfg); has(f, "warn", "model_hints.openai-codex") {
+			t.Fatalf("an openrouter instance never runs the codex hint, want no finding:\n%s", msgs(f))
+		}
+		cfg.Cascade.Order = []string{"openrouter", "openai-codex"}
+		if f := modelFindings(cfg); !has(f, "warn", "model_hints.openai-codex") {
+			t.Fatalf("codex in [cascade].order runs the hint, want it checked:\n%s", msgs(f))
+		}
+	})
+
 	t.Run("other skills and providers are not checked", func(t *testing.T) {
 		stubCatalog(t, cat, nil)
 		calls := stubCyberAccess(t, access, nil)

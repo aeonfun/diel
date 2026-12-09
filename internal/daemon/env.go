@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/aeonfun/aeon-next/internal/gitsafe"
 )
@@ -311,8 +312,20 @@ func LoadEnv(workspace string) error {
 		if err := os.Setenv(k, v); err != nil {
 			return fmt.Errorf("daemon.env %s: %w", k, err)
 		}
+		loadedKeys.Store(k, v)
 	}
 	return nil
+}
+
+// loadedKeys are the names LoadEnv set from daemon.env in this process.
+var loadedKeys sync.Map
+
+// FromDaemonEnv reports whether LoadEnv set k from daemon.env (rather than it
+// coming from the shell), so status output can name where a key came from.
+// A key changed after LoadEnv set it no longer counts as daemon.env's.
+func FromDaemonEnv(k string) bool {
+	v, ok := loadedKeys.Load(k)
+	return ok && os.Getenv(k) == v
 }
 
 // CommittedEngineState lists what git tracks under the workspace's .aeon/

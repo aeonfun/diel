@@ -42,7 +42,7 @@ func failedAttempts(workspace string, rec *ledger.Record, now time.Time) []remed
 			continue
 		}
 		p := auth.CanonicalProvider(a.Provider)
-		f := remedy.Failure{Class: a.Reason, Provider: p, Model: a.Model}
+		f := remedy.Failure{Class: a.Reason, Provider: p, Model: a.Model, ModelFlag: rec.ModelOverride}
 		if p == "openai-codex" {
 			// The access program extension adds it to every codex request
 			// of the run, so each codex attempt carried it.

@@ -573,7 +573,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		}
 	}
 	if !isFake(deps.OMP) && !auth.HasAuth(cfg) {
-		return finishSkip(store, rec, now, sk.Name, remedy.NotSignedIn+": "+remedy.NoCredentials(remedy.Current()), true)
+		return finishSkip(store, rec, now, sk.Name, remedy.NotSignedIn+": "+remedy.NoCredentialsFor(cfg.OMP.Provider, remedy.Current()), true)
 	}
 	secretExtra, missingSecrets := skill.SecretEnv(sk.Secrets)
 	if shadowMode {
@@ -731,6 +731,11 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 
 	runModel := rec.RequestedModel
 	if !isFake(deps.OMP) {
+		// A --model prefix no table and no omp catalog knows is a typo: omp
+		// would fail on it with its own advice, billed as a subscription run.
+		if rec.ModelOverride && unknownSelectorProvider(cfg, rec.RequestedProvider) {
+			return finishSkip(store, rec, now, sk.Name, noLoginMessage(rec.RequestedProvider), true)
+		}
 		provider, selector, _ := auth.ResolveRunModel(cfg, sk.Model)
 		if provider != "" && provider != "auto" {
 			rec.Provider = provider
@@ -752,6 +757,11 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 				// provider it has no key for. Say that, not the tier rule.
 				if provider != "" && provider != "auto" && !hasLogin(cfg, deps, provider) {
 					return finishSkip(store, rec, now, sk.Name, noLoginMessage(provider), true)
+				}
+				// A login that lists no models at all is the likelier cause
+				// than the tier rule: a stale or mistyped key.
+				if provider != "" && provider != "auto" && auth.ProviderModelCount(cfg, provider) == 0 {
+					return finishSkip(store, rec, now, sk.Name, unusableLoginMessage(provider, runModel), true)
 				}
 				return finishSkip(store, rec, now, sk.Name, "allow_downgrade=false and no model for requested tier "+runModel, true)
 			}
@@ -3527,7 +3537,10 @@ func invokeOMP(ctx context.Context, cfg *config.File, sk *skill.Skill, rec *ledg
 		// single retried 429 or 503 the run's deadline cut short (RetryBlip)
 		// is labeled as that failure but is no sustained pattern: a long, slow
 		// run that met one blip at its very end does not pause the provider.
-		if p := auth.CanonicalProvider(rec.Provider); providerLimited(reason) && p != "" && p != "auto" && !result.RetryBlip {
+		// A provider with no key or login at all is not paused either: the
+		// pause is for a provider that failed, and one never set up would
+		// otherwise stay paused for hours after the key is added.
+		if p := auth.CanonicalProvider(rec.Provider); providerLimited(reason) && p != "" && p != "auto" && !result.RetryBlip && !noCredentialAtAll(cfg, deps, p, reason) {
 			now := deps.Now()
 			if perr := providerpause.Set(cfg.WorkspaceDir, p, reason, providerpause.Until(err.Error(), reason, now), now); perr != nil {
 				fmt.Fprintf(os.Stderr, "provider pause: %v\n", perr)
@@ -3885,6 +3898,11 @@ func githubGranted(cfg *config.File, sk *skill.Skill, now time.Time) bool {
 }
 
 func providersFor(cfg *config.File, current string) []string {
+	// A model that names omp's own openai, google or minimax provider gets that
+	// provider's key, not the key of the login the alias table maps it to.
+	if raw := strings.ToLower(strings.TrimSpace(current)); omp.SelectorOnlyProvider(raw) {
+		return []string{raw}
+	}
 	cur := auth.CanonicalProvider(current)
 	if cur != "" && cur != "auto" {
 		return []string{cur}
@@ -4671,7 +4689,7 @@ func scoreVariant(ctx context.Context, cfg *config.File, deps Deps, secretVals [
 		OperatorRating: reactionRankOf(rec),
 		OperatorBy:     reactionByOf(rec),
 	})
-	addScoreUsage(rec, scoreModel, rep.Usage)
+	addScoreUsage(rec, scoreModel, rep)
 	if p := auth.SelectorProvider(scoreModel); p != "" {
 		rec.ScoreBilling = billingFor(p, os.Getenv)
 	} else {
@@ -5127,11 +5145,44 @@ func stagingFailed(store *ledger.Store, rec *ledger.Record, stageErr error, prop
 
 // noLoginMessage is the error for a run whose provider has no credential.
 func noLoginMessage(provider string) string {
+	if !auth.KnownProvider(provider) {
+		return "unknown provider " + provider + ": `aeon auth providers` lists the ones Aeon Next knows; fix [omp] provider (or the --model prefix)"
+	}
 	msg := "no " + provider + " login: "
 	if keys := omp.ProviderEnvKeys(provider); len(keys) > 0 {
 		msg += "set " + keys[0] + " or "
 	}
 	return msg + "run `aeon auth login " + provider + "`"
+}
+
+// unknownSelectorProvider reports whether p, the provider prefix of a model
+// selector, is no provider Aeon Next knows, no omp selector-only id, and not
+// in the omp catalog (a custom provider in omp's models.yml is). The catalog
+// is read only when the tables do not know p.
+func unknownSelectorProvider(cfg *config.File, p string) bool {
+	p = strings.ToLower(strings.TrimSpace(p))
+	if p == "" || auth.KnownProvider(p) || omp.SelectorOnlyProvider(p) || omp.DeclaresProvider(p) {
+		return false
+	}
+	return auth.ProviderModelCount(cfg, p) == 0
+}
+
+// unusableLoginMessage is the error for a run whose provider has a login or
+// key that omp lists no models for: the credential is most likely invalid,
+// expired or for another account, not a tier problem.
+func unusableLoginMessage(provider, tier string) string {
+	cred := "its login"
+	for _, k := range omp.ProviderEnvKeys(provider) {
+		if os.Getenv(k) != "" {
+			cred = k
+			break
+		}
+	}
+	fix := "run `aeon auth login " + provider + "` again"
+	if cred != "its login" {
+		fix = "replace " + cred
+	}
+	return fmt.Sprintf("no model for tier %s: omp lists no %s models with %s, so it is likely invalid or expired: %s, or pin [models] %s to a provider/model id you can run", tier, provider, cred, fix, tier)
 }
 
 // providerLimitedPrefix marks a run that failed on a provider rate limit, an
@@ -5155,6 +5206,13 @@ const refusalSkipPrefix = "provider refused: "
 // its declared skip state (wroteDeclaredSkip). Like a provider limit, the
 // ledger counts it but not as a skill failure (ledger.IsPolicySkip).
 const skillSkipPrefix = "skill skip: "
+
+// noCredentialAtAll reports whether an auth_missing failure on p is only the
+// absence of any key or login for it here, rather than a credential omp could
+// not use.
+func noCredentialAtAll(cfg *config.File, deps Deps, p, class string) bool {
+	return class == omp.ClassAuthMissing && !hasLogin(cfg, deps, p)
+}
 
 func providerLimited(class string) bool {
 	return providerpause.Pauses(class)

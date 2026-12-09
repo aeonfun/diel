@@ -75,9 +75,16 @@ Named secrets only, never the whole store:
 - Provider (subscription, preferred): `CLAUDE_CODE_OAUTH_TOKEN` (mapped to `ANTHROPIC_OAUTH_TOKEN`)
 - More subscriptions (durable tokens from `aeon auth token <provider> --repo o/n`):
   `AEON_TOKEN_OPENAI_CODEX`, `AEON_TOKEN_XAI_OAUTH`, `AEON_TOKEN_CURSOR`,
-  `AEON_TOKEN_ZAI`, `AEON_TOKEN_QWEN_PORTAL`
+  `AEON_TOKEN_QWEN_PORTAL` (the pinned omp reads no Z.ai durable token, so
+  `AEON_TOKEN_ZAI` does not sign Z.ai in; use `ZAI_API_KEY`)
 - Provider API keys (cascade fallback): `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`,
-  `OPENAI_API_KEY`, `XAI_API_KEY`, `GEMINI_API_KEY`
+  `XAI_API_KEY`
+- Keys only for a pinned model of their vendor: `OPENAI_API_KEY` and
+  `GEMINI_API_KEY` are the platform keys omp's `openai` and `google` providers
+  read, used only by a model pinned as `openai/...` or `google/...`. They are
+  not a ChatGPT (`openai-codex`) or Gemini CLI (`google-gemini-cli`) login, so
+  they do nothing as a `[cascade].order` entry or for auto; ChatGPT needs
+  `aeon auth login openai-codex` or `AEON_TOKEN_OPENAI_CODEX`
 - Engine source (required while `source_repo` is a private repo, which
   `aeonfun/aeon-next` is for now, see the note below): `AEON_SOURCE_TOKEN` (else
   `GH_OPERATOR_TOKEN`; never `GH_GLOBAL`), a token that can READ that engine

@@ -3,6 +3,7 @@ package auth
 import (
 	"encoding/json"
 	"errors"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -326,10 +327,11 @@ func TestDurableTokenEnv(t *testing.T) {
 	if got := DurableTokenEnv("openrouter"); got != "" {
 		t.Fatalf("openrouter has no durable-token env, got %q", got)
 	}
-	// Z.ai and Qwen also expose a durable OAuth bearer omp reads; the alias
-	// resolves before lookup (glm -> zai, qwen -> qwen-portal).
-	if got := DurableTokenEnv("glm"); got != "ZAI_OAUTH_TOKEN" {
-		t.Fatalf("zai durable env: %q", got)
+	// Qwen also exposes a durable OAuth bearer omp reads; the alias resolves
+	// before lookup (qwen -> qwen-portal). omp v18.8.3 reads no
+	// ZAI_OAUTH_TOKEN, so zai (glm) has none.
+	if got := DurableTokenEnv("glm"); got != "" {
+		t.Fatalf("zai durable env: %q, want none", got)
 	}
 	if got := DurableTokenEnv("qwen"); got != "QWEN_OAUTH_TOKEN" {
 		t.Fatalf("qwen durable env: %q", got)
@@ -446,5 +448,61 @@ func TestParseCyberPrograms(t *testing.T) {
 	}
 	if got, err := parseCyberPrograms([]byte("\n")); err != nil || len(got) != 0 {
 		t.Fatalf("empty result: got %v, %v", got, err)
+	}
+}
+
+// TestClaudeCodeTokenDoesNotMoveAuto: a CLAUDE_CODE_OAUTH_TOKEN kept in the
+// shell for Claude Code only makes anthropic usable. auto stays on the login or
+// key the instance already has, and picks anthropic only when the token is the
+// sole credential. An ANTHROPIC_OAUTH_TOKEN the operator set keeps its rank.
+func TestClaudeCodeTokenDoesNotMoveAuto(t *testing.T) {
+	clearProviderEnv(t)
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-shell")
+	MapClaudeCodeToken()
+	if !ClaudeCodeTokenMapped() {
+		t.Fatal("ClaudeCodeTokenMapped = false after the mapping")
+	}
+	codex := []Subscription{{Provider: "openai-codex", Name: "ChatGPT"}}
+	if got := preferredProvider(foldDurableAuthed(codex, DurableAuthed())); got != "openai-codex" {
+		t.Fatalf("auto with a codex login and CLAUDE_CODE_OAUTH_TOKEN -> %q, want openai-codex", got)
+	}
+	if got := preferredProvider(foldDurableAuthed(nil, DurableAuthed())); got != "anthropic" {
+		t.Fatalf("auto with only CLAUDE_CODE_OAUTH_TOKEN -> %q, want anthropic", got)
+	}
+	t.Setenv("OPENROUTER_API_KEY", "sk-or")
+	if got := autoEnvProvider(os.Getenv); got != "openrouter" {
+		t.Fatalf("auto env with OPENROUTER_API_KEY and CLAUDE_CODE_OAUTH_TOKEN -> %q, want openrouter", got)
+	}
+	t.Setenv("OPENROUTER_API_KEY", "")
+	if got := autoEnvProvider(os.Getenv); got != "anthropic" {
+		t.Fatalf("auto env with only CLAUDE_CODE_OAUTH_TOKEN -> %q, want anthropic", got)
+	}
+	// An operator's own ANTHROPIC_OAUTH_TOKEN is a real anthropic login.
+	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "sk-ant-oat01-own")
+	if ClaudeCodeTokenMapped() {
+		t.Fatal("an ANTHROPIC_OAUTH_TOKEN the operator set counts as the mapped one")
+	}
+	if got := preferredProvider(foldDurableAuthed(codex, DurableAuthed())); got != "anthropic" {
+		t.Fatalf("auto with a codex login and ANTHROPIC_OAUTH_TOKEN -> %q, want anthropic", got)
+	}
+}
+
+// TestMapClaudeCodeToken: a setup-token kept as CLAUDE_CODE_OAUTH_TOKEN signs
+// in locally as ANTHROPIC_OAUTH_TOKEN (what omp reads), and one already set in
+// ANTHROPIC_OAUTH_TOKEN wins.
+func TestMapClaudeCodeToken(t *testing.T) {
+	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-local")
+	MapClaudeCodeToken()
+	if got := os.Getenv("ANTHROPIC_OAUTH_TOKEN"); got != "sk-ant-oat01-local" {
+		t.Fatalf("ANTHROPIC_OAUTH_TOKEN = %q", got)
+	}
+	if !DurableAuthed()["anthropic"] {
+		t.Fatal("anthropic not durable-authed after the mapping")
+	}
+	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "sk-ant-oat01-own")
+	MapClaudeCodeToken()
+	if got := os.Getenv("ANTHROPIC_OAUTH_TOKEN"); got != "sk-ant-oat01-own" {
+		t.Fatalf("an explicit ANTHROPIC_OAUTH_TOKEN was replaced: %q", got)
 	}
 }

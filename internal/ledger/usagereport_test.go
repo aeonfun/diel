@@ -163,3 +163,32 @@ func TestTraceReportShowsTurns(t *testing.T) {
 		t.Fatalf("a brief trace must not list turns:\n%s", brief)
 	}
 }
+
+// A subscription run's cost is list price nobody is billed: its row says so in
+// SUB, rather than reading as an exact, billed cost with EST 0%.
+func TestUsageReportMarksSubscriptionCost(t *testing.T) {
+	at := time.Date(2026, 10, 6, 6, 0, 0, 0, time.UTC)
+	recs := []*Record{
+		{ID: "s", Skill: "a", Provider: "anthropic", CompletedAt: &at, Usage: Usage{InputTokens: 10, CostUSD: 0.05},
+			AttemptLog: []Attempt{{Provider: "anthropic", Billing: BillingSubscription, Usage: &Usage{InputTokens: 10, CostUSD: 0.05}}}},
+		{ID: "k", Skill: "b", Provider: "openrouter", CompletedAt: &at, Usage: Usage{InputTokens: 10, CostUSD: 0.01},
+			AttemptLog: []Attempt{{Provider: "openrouter", Usage: &Usage{InputTokens: 10, CostUSD: 0.01}}}},
+	}
+	rep, err := BuildUsageReport(recs, at.Add(-time.Hour), "provider", time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]UsageRow{}
+	for _, r := range rep.Rows {
+		got[r.Key] = r
+	}
+	if a := got["anthropic"]; a.SubscriptionPct != 100 || !near(a.SubscriptionUSD, 0.05) {
+		t.Fatalf("anthropic = %+v", a)
+	}
+	if o := got["openrouter"]; o.SubscriptionPct != 0 {
+		t.Fatalf("openrouter = %+v", o)
+	}
+	if txt := rep.Text(); !strings.Contains(txt, " SUB ") || !strings.Contains(txt, "100%") {
+		t.Fatalf("text:\n%s", txt)
+	}
+}

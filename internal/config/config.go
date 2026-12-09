@@ -820,6 +820,12 @@ func (f *File) Validate() error {
 	if f.Scheduler.MaxToolCalls < 0 || f.Scheduler.MaxTurns < 0 || f.Scheduler.MaxRunCostUSD < 0 {
 		return fmt.Errorf("[scheduler] max_tool_calls, max_turns and max_run_cost_usd must not be negative")
 	}
+	if f.Scheduler.DailyCostCapUSD < 0 {
+		return fmt.Errorf("[scheduler] daily_cost_cap_usd must not be negative (0 turns the cap off)")
+	}
+	if f.Heartbeat.DailyCostCapUSD < 0 {
+		return fmt.Errorf("[heartbeat] daily_cost_cap_usd must not be negative (0 means only the [scheduler] cap applies)")
+	}
 	if f.Models.MaxOutputTokens < 0 {
 		return fmt.Errorf("[models] max_output_tokens must not be negative")
 	}

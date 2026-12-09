@@ -17,6 +17,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/pricing"
+	"github.com/aeonfun/aeon-next/internal/score"
 	"github.com/aeonfun/aeon-next/internal/skill"
 	"github.com/aeonfun/aeon-next/internal/usage"
 )
@@ -453,5 +454,30 @@ func TestStoppedAttemptBeforeReplyCostsNothing(t *testing.T) {
 	worked := omp.Result{Usage: unknown, Metered: omp.Metered{Turns: 3, ToolCalls: 4}}
 	if got := stoppedUsage("claude-haiku-5-5", worked, killed, true); got.CostUSD != pricing.FallbackRunUSD {
 		t.Errorf("stopped after work: %+v, want the fallback", got)
+	}
+}
+
+// TestScorerCallThatNeverRanCostsNothing: a scorer call omp failed before any
+// turn (here a flag omp rejected, exit 2) reported no usage. It is recorded as
+// unknown usage costing 0, not the fixed fallback, so it cannot trip
+// daily_cost_cap_usd. A scorer call that did start a turn keeps the fallback.
+func TestScorerCallThatNeverRanCostsNothing(t *testing.T) {
+	rec := &ledger.Record{}
+	addScoreUsage(rec, "openrouter/google/gemini-flash", score.Report{
+		Usage: omp.Usage{Unknown: true},
+		Error: "omp exit 2: --no-tools cannot be combined with --extension",
+		Call:  &score.Call{},
+	})
+	if rec.ScoreUsage == nil || rec.ScoreUsage.CostUSD != 0 || rec.ScoreUsage.PricedAs != "" {
+		t.Fatalf("score usage for a call that never ran = %+v, want cost 0", rec.ScoreUsage)
+	}
+	ran := &ledger.Record{}
+	addScoreUsage(ran, "openrouter/google/gemini-flash", score.Report{
+		Usage: omp.Usage{Unknown: true},
+		Error: "omp exit 1: stream ended",
+		Call:  &score.Call{Raw: []byte(`{"type":"turn_start"}`)},
+	})
+	if ran.ScoreUsage == nil || ran.ScoreUsage.PricedAs != pricing.FallbackRun {
+		t.Fatalf("score usage for a call that ran a turn = %+v, want the fallback", ran.ScoreUsage)
 	}
 }

@@ -45,3 +45,8 @@ install, uninstall), `/secrets` (status only), `/history`, `/approvals poll`
 and `/usage --since <window>`. `/run-due` performs a full scheduler tick;
 `/run-due-skills` queues only the due skills. `secrets set`, `init` and `push`
 and `format` stay CLI-only.
+
+`/model` prints the provider runs use (what `auto` resolves to on this machine)
+and the model each tier runs on, then how to switch: `[omp] provider` and
+`[models]` in `aeon.toml` (or ask the chat to change them) for good, or
+`/run <skill> --model provider/model` for one run.

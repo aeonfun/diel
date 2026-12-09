@@ -21,8 +21,32 @@ func TestRunFailsFirstWithoutALogin(t *testing.T) {
 		t.Fatalf("want the login failure first:\n%s", msgs(f))
 	}
 	hasAuth = func(*config.File) bool { return true }
-	if f := Run(cfg); has(f, "error", "not signed in") {
+	prevLogin := hasLogin
+	t.Cleanup(func() { hasLogin = prevLogin })
+	hasLogin = func(*config.File, string) bool { return true }
+	if f := Run(cfg); has(f, "error", "not signed in") || has(f, "error", "key or login") {
 		t.Fatalf("a login clears it:\n%s", msgs(f))
+	}
+}
+
+// A login to another provider does not clear doctor when [omp] provider names
+// one with no key: every run goes there and is refused.
+func TestRunFailsWhenTheNamedProviderHasNoLogin(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	stubCatalog(t, nil, errors.New("omp not installed"))
+	cfg := loadWorkspace(t)
+	cfg.OMP.Provider = "openrouter"
+	prev, prevLogin := hasAuth, hasLogin
+	t.Cleanup(func() { hasAuth, hasLogin = prev, prevLogin })
+	hasAuth = func(*config.File) bool { return true } // an anthropic token
+	hasLogin = func(_ *config.File, p string) bool { return p == "anthropic" }
+	f := Run(cfg)
+	if len(f) == 0 || !has(f[:1], "error", "no openrouter key or login") || !has(f[:1], "error", "OPENROUTER_API_KEY") {
+		t.Fatalf("want the openrouter failure first:\n%s", msgs(f))
+	}
+	cfg.OMP.Provider = "anthropic"
+	if f := Run(cfg); has(f, "error", "key or login") {
+		t.Fatalf("anthropic login clears it:\n%s", msgs(f))
 	}
 }
 

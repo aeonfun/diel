@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"os"
 	"testing"
 
 	"github.com/aeonfun/aeon-next/internal/config"
@@ -177,10 +178,46 @@ func clearProviderEnv(t *testing.T) {
 			t.Setenv(k, "")
 		}
 	}
+	for _, id := range omp.SelectorProviderIDs() {
+		for _, k := range omp.SelectorEnvKeys(id) {
+			t.Setenv(k, "")
+		}
+	}
 	for _, id := range KnownProviders() {
 		if k := DurableTokenEnv(id); k != "" {
 			t.Setenv(k, "")
 		}
+	}
+}
+
+// TestSelectorKeyOnlyInstanceCanRun: an instance whose only key is
+// OPENAI_API_KEY, GEMINI_API_KEY or MINIMAX_API_KEY, with a model pinned as
+// that vendor's openai/..., google/... or minimax/..., passes the pre-run
+// credential check (HasAuth) and the per-provider one (HasLogin), while auto
+// still picks no login from that key alone.
+func TestSelectorKeyOnlyInstanceCanRun(t *testing.T) {
+	for _, c := range []struct{ key, pin string }{
+		{"OPENAI_API_KEY", "openai/gpt-5.5"},
+		{"GEMINI_API_KEY", "google/gemini-3-pro"},
+		{"MINIMAX_API_KEY", "minimax/MiniMax-M3"},
+	} {
+		t.Run(c.key, func(t *testing.T) {
+			clearProviderEnv(t)
+			t.Setenv(c.key, "k-test")
+			cfg := noCatalog(t)
+			cfg.OMP.Provider = "auto"
+			cfg.Models.Standard = c.pin
+			if !HasAuth(cfg) {
+				t.Fatalf("HasAuth with only %s = false, want true (a pinned %s runs on it)", c.key, c.pin)
+			}
+			p, _, _ := ResolveRunModel(cfg, "standard")
+			if !HasLogin(cfg, p) {
+				t.Fatalf("HasLogin(%q) with only %s = false", p, c.key)
+			}
+			if got := autoEnvProvider(os.Getenv); got == "openai-codex" || got == "google-gemini-cli" || got == "minimax-code" {
+				t.Fatalf("auto picked %q from %s alone", got, c.key)
+			}
+		})
 	}
 }
 
@@ -204,5 +241,22 @@ func TestResolveRunModelAutoEnvKey(t *testing.T) {
 		return ""
 	}); got != "anthropic" {
 		t.Errorf("auto with anthropic and openrouter keys -> %q, want anthropic (preferred order)", got)
+	}
+}
+
+// TestAutoEnvIgnoresKeysTheLoginDoesNotRead: OPENAI_API_KEY is not a ChatGPT
+// (openai-codex) login and CURSOR_API_KEY is not a cursor one (omp v18.8.3
+// reads neither for those), so with an OpenRouter key also set auto runs
+// OpenRouter, and with them alone nothing is signed in.
+func TestAutoEnvIgnoresKeysTheLoginDoesNotRead(t *testing.T) {
+	env := map[string]string{"OPENAI_API_KEY": "sk-x", "CURSOR_API_KEY": "c", "KIMI_API_KEY": "k"}
+	get := func(k string) string { return env[k] }
+	if got := autoEnvProvider(get); got == "openai-codex" || got == "cursor" || got == "kimi-code" {
+		t.Fatalf("auto picked %q from a key its omp login does not read", got)
+	}
+	env["OPENROUTER_API_KEY"] = "sk-or"
+	delete(env, "KIMI_API_KEY")
+	if got := autoEnvProvider(get); got != "openrouter" {
+		t.Fatalf("auto with OPENAI_API_KEY and OPENROUTER_API_KEY -> %q, want openrouter", got)
 	}
 }

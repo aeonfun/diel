@@ -14,7 +14,8 @@ var UsageGroups = []string{"skill", "provider", "model", "day"}
 
 // UsageRow is one group's totals in a UsageReport. CostUSD is what the runs
 // themselves cost; EstimatedUSD is the part of it Aeon Next priced rather than
-// omp reported; ScorerUSD is what grading them cost on top.
+// omp reported; SubscriptionUSD is the part run on a subscription, a list
+// price estimate nobody is billed; ScorerUSD is what grading them cost on top.
 type UsageRow struct {
 	Key          string  `json:"key"`
 	Runs         int     `json:"runs"`
@@ -26,7 +27,10 @@ type UsageRow struct {
 	CostUSD      float64 `json:"cost_usd"`
 	EstimatedUSD float64 `json:"estimated_usd"`
 	EstimatedPct float64 `json:"estimated_pct"`
-	ScorerUSD    float64 `json:"scorer_usd"`
+	// SubscriptionUSD is the part of CostUSD that ran on a subscription.
+	SubscriptionUSD float64 `json:"subscription_usd"`
+	SubscriptionPct float64 `json:"subscription_pct"`
+	ScorerUSD       float64 `json:"scorer_usd"`
 }
 
 // QuotaReading is the latest subscription used percent the usage gate read for
@@ -57,6 +61,7 @@ type UsageReport struct {
 type usagePart struct {
 	provider, model string
 	u               Usage
+	sub             bool // ran on a subscription, so CostUSD is list price
 }
 
 func usageParts(r *Record) []usagePart {
@@ -69,7 +74,7 @@ func usageParts(r *Record) []usagePart {
 	if metered {
 		out := make([]usagePart, 0, len(r.AttemptLog))
 		for _, a := range r.AttemptLog {
-			out = append(out, usagePart{provider: a.Provider, model: a.Model, u: *a.Usage})
+			out = append(out, usagePart{provider: a.Provider, model: a.Model, u: *a.Usage, sub: a.Billing == BillingSubscription})
 		}
 		return out
 	}
@@ -77,7 +82,7 @@ func usageParts(r *Record) []usagePart {
 	if model == "" {
 		model = r.RequestedModel
 	}
-	return []usagePart{{provider: r.Provider, model: model, u: r.Usage}}
+	return []usagePart{{provider: r.Provider, model: model, u: r.Usage, sub: r.attemptsOnSubscription()}}
 }
 
 // invokedModel reports whether a run reached a model at all. A skip (spend
@@ -146,14 +151,14 @@ func BuildUsageReport(recs []*Record, since time.Time, by string, loc *time.Loca
 				counted[g.Key] = true
 				g.Runs++
 			}
-			addUsage(g, p.u)
+			addUsage(g, p)
 		}
 		if r.ScoreUsage != nil {
 			row(keyOf(parts[len(parts)-1])).ScorerUSD += r.ScoreUsage.CostUSD
 		}
 		rep.Total.Runs++
 		for _, p := range parts {
-			addUsage(&rep.Total, p.u)
+			addUsage(&rep.Total, p)
 		}
 		if r.ScoreUsage != nil {
 			rep.Total.ScorerUSD += r.ScoreUsage.CostUSD
@@ -192,7 +197,11 @@ func validUsageGroup(by string) bool {
 	return false
 }
 
-func addUsage(g *UsageRow, u Usage) {
+func addUsage(g *UsageRow, p usagePart) {
+	u := p.u
+	if p.sub {
+		g.SubscriptionUSD += u.CostUSD
+	}
 	g.InputTokens += u.InputTokens
 	g.OutputTokens += u.OutputTokens
 	g.CacheRead += u.CacheRead
@@ -208,6 +217,7 @@ func finishRow(g *UsageRow) {
 	g.CacheHitPct, _ = u.CacheHitPct()
 	if g.CostUSD > 0 {
 		g.EstimatedPct = g.EstimatedUSD * 100 / g.CostUSD
+		g.SubscriptionPct = g.SubscriptionUSD * 100 / g.CostUSD
 	}
 }
 
@@ -229,21 +239,22 @@ func (r UsageReport) Text() string {
 			if g.InputTokens+g.CacheRead+g.CacheCreate > 0 {
 				hit = fmt.Sprintf("%.0f%%", g.CacheHitPct)
 			}
-			est := "-"
+			est, sub := "-", "-"
 			if g.CostUSD > 0 {
 				est = fmt.Sprintf("%.0f%%", g.EstimatedPct)
+				sub = fmt.Sprintf("%.0f%%", g.SubscriptionPct)
 			}
-			fmt.Fprintf(&b, "%-*s %5d %8s %8s %8s %8s %5s %10s %5s %9s\n", width, clip(g.Key, width), g.Runs,
+			fmt.Fprintf(&b, "%-*s %5d %8s %8s %8s %8s %5s %10s %5s %5s %9s\n", width, clip(g.Key, width), g.Runs,
 				usage.FormatTokens(g.InputTokens), usage.FormatTokens(g.OutputTokens),
 				usage.FormatTokens(g.CacheRead), usage.FormatTokens(g.CacheCreate), hit,
-				fmt.Sprintf("$%.4f", g.CostUSD), est, fmt.Sprintf("$%.4f", g.ScorerUSD))
+				fmt.Sprintf("$%.4f", g.CostUSD), est, sub, fmt.Sprintf("$%.4f", g.ScorerUSD))
 		}
-		fmt.Fprintf(&b, "%-*s %5s %8s %8s %8s %8s %5s %10s %5s %9s\n", width, strings.ToUpper(r.By), "RUNS", "IN", "OUT", "CACHE_R", "CACHE_W", "HIT", "COST", "EST", "SCORER")
+		fmt.Fprintf(&b, "%-*s %5s %8s %8s %8s %8s %5s %10s %5s %5s %9s\n", width, strings.ToUpper(r.By), "RUNS", "IN", "OUT", "CACHE_R", "CACHE_W", "HIT", "COST", "EST", "SUB", "SCORER")
 		for _, g := range r.Rows {
 			line(g)
 		}
 		line(r.Total)
-		fmt.Fprintf(&b, "\nspend (runs + scorer): $%.4f at list price, $%.4f of it billed to API keys (subscription runs are estimates)\n", r.Total.CostUSD+r.Total.ScorerUSD, r.BilledUSD)
+		fmt.Fprintf(&b, "\nspend (runs + scorer): $%.4f at list price, $%.4f of it billed to API keys (SUB is the share run on a subscription, priced at list price but not billed; EST the share Aeon Next priced itself)\n", r.Total.CostUSD+r.Total.ScorerUSD, r.BilledUSD)
 	}
 	if len(r.Quota) > 0 {
 		b.WriteString("\nsubscription used (latest reading):\n")

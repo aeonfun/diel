@@ -113,7 +113,8 @@ func TestLive_A23_UnknownModelIsModelNotFound(t *testing.T) {
 }
 
 // TestLive_A24_MissingKeyIsAuthMissing: a cascade provider with no key at all
-// must read as auth_missing, pause it, and say to set the key or drop it from
+// must read as auth_missing, not pause it (a pause is for a provider that
+// failed, not one never set up), and say to set the key or drop it from
 // [cascade].order.
 func TestLive_A24_MissingKeyIsAuthMissing(t *testing.T) {
 	if strings.TrimSpace(os.Getenv("OPENROUTER_API_KEY")) == "" {
@@ -125,8 +126,8 @@ func TestLive_A24_MissingKeyIsAuthMissing(t *testing.T) {
 	if got.class != omp.ClassAuthMissing {
 		t.Fatalf("class = %q, want auth_missing (error %q)", got.class, got.errText)
 	}
-	if !got.paused || got.pause != omp.ClassAuthMissing {
-		t.Errorf("mistral pause = %q (paused=%v), want auth_missing", got.pause, got.paused)
+	if got.paused {
+		t.Errorf("mistral paused (%q) with no key at all", got.pause)
 	}
 	if !strings.Contains(got.remedy, "MISTRAL_API_KEY") || !strings.Contains(got.remedy, "remove mistral from [cascade].order") {
 		t.Errorf("remedy = %q", got.remedy)

@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/aeonfun/aeon-next/internal/config"
@@ -533,7 +534,16 @@ func profileCredentials(cfg *config.File) ([]Subscription, error) {
 // HasLogin reports whether provider has a credential a run can use: a
 // provider key or durable token in the environment, or an enabled row in the
 // profile vault (a login seeded on a CI runner). Credential data is never read.
+//
+// A selector-only id (openai, google, minimax, from a model pinned as
+// openai/...) counts its own API key (OPENAI_API_KEY...), the key such a run
+// gets, before the alias maps it to the vendor's subscription login.
 func HasLogin(cfg *config.File, provider string) bool {
+	for _, k := range omp.SelectorEnvKeys(provider) {
+		if os.Getenv(k) != "" {
+			return true
+		}
+	}
 	p := CanonicalProvider(provider)
 	if p == "" || p == "auto" {
 		return false
@@ -642,7 +652,11 @@ func foldDurableAuthed(subs []Subscription, durable map[string]bool) []Subscript
 	}
 	sort.Strings(extra)
 	for _, p := range extra {
-		subs = append(subs, Subscription{Provider: p, Name: p + " (durable token)"})
+		name := p + " (durable token)"
+		if p == "anthropic" && claudeCodeOnly(os.Getenv) {
+			name = ClaudeCodeRowName
+		}
+		subs = append(subs, Subscription{Provider: p, Name: name})
 	}
 	return subs
 }
@@ -664,6 +678,26 @@ func Models(cfg *config.File) ([]Model, error) {
 		return nil, err
 	}
 	return ParseModels(raw)
+}
+
+// ProviderModelCount is how many models the omp catalog lists for provider,
+// or -1 when the catalog cannot be read. Zero with a login in place means omp
+// could not use that login to list anything: a stale or mistyped credential.
+func ProviderModelCount(cfg *config.File, provider string) int {
+	models, err := Models(cfg)
+	if err != nil {
+		return -1
+	}
+	// omp's own ids, not aliases: "xai" (API) models do not make an
+	// xai-oauth login usable.
+	p := CanonicalProvider(provider)
+	n := 0
+	for _, m := range models {
+		if strings.ToLower(m.Provider) == p {
+			n++
+		}
+	}
+	return n
 }
 
 // CodexAccessProgram is the codex cyber access program security work needs:
@@ -1029,14 +1063,14 @@ func sqlNullable(s *string) string {
 // does not expire for ~1yr. This is the CI/production login that does not rot:
 // the vault seed carries a refresh token that gets revoked on rotation, so a
 // stateless runner restoring an old refresh token eventually dies (invalid_grant).
+// Only bearers the pinned omp reads are listed: omp v18.8.3 reads no
+// ZAI_OAUTH_TOKEN, so zai has none.
 var durableTokenEnv = map[string]string{
-	"anthropic":       "ANTHROPIC_OAUTH_TOKEN",
-	"openai-codex":    "OPENAI_CODEX_OAUTH_TOKEN",
-	"xai-oauth":       "XAI_OAUTH_TOKEN",
-	"cursor":          "CURSOR_ACCESS_TOKEN",
-	"zai":             "ZAI_OAUTH_TOKEN",
-	"zai-coding-plan": "ZAI_OAUTH_TOKEN",
-	"qwen-portal":     "QWEN_OAUTH_TOKEN",
+	"anthropic":    "ANTHROPIC_OAUTH_TOKEN",
+	"openai-codex": "OPENAI_CODEX_OAUTH_TOKEN",
+	"xai-oauth":    "XAI_OAUTH_TOKEN",
+	"cursor":       "CURSOR_ACCESS_TOKEN",
+	"qwen-portal":  "QWEN_OAUTH_TOKEN",
 }
 
 // DurableTokenEnv returns the env var carrying a provider's durable OAuth bearer,
@@ -1044,6 +1078,56 @@ var durableTokenEnv = map[string]string{
 func DurableTokenEnv(provider string) string {
 	return durableTokenEnv[CanonicalProvider(provider)]
 }
+
+// ClaudeCodeTokenEnv is where `claude setup-token` users and the Actions
+// workflow keep the Claude subscription setup-token. omp reads only
+// ANTHROPIC_OAUTH_TOKEN, so MapClaudeCodeToken copies it across.
+const ClaudeCodeTokenEnv = "CLAUDE_CODE_OAUTH_TOKEN"
+
+// claudeCodeMapped is set once MapClaudeCodeToken has copied
+// CLAUDE_CODE_OAUTH_TOKEN into ANTHROPIC_OAUTH_TOKEN in this process.
+var claudeCodeMapped atomic.Bool
+
+// MapClaudeCodeToken sets ANTHROPIC_OAUTH_TOKEN from CLAUDE_CODE_OAUTH_TOKEN
+// when only the latter is set (the shell or daemon.env), the same mapping the
+// Actions workflow makes, so a headless machine signs in to Claude with a
+// setup-token the way a runner does. An ANTHROPIC_OAUTH_TOKEN already set wins.
+//
+// The mapped token only makes anthropic usable: a run on provider anthropic
+// (or claude), or auto when it is the only credential. It does not move auto
+// off a login or key the instance already runs on (many people keep the var in
+// their shell for Claude Code itself), see ClaudeCodeTokenMapped.
+func MapClaudeCodeToken() {
+	if strings.TrimSpace(os.Getenv("ANTHROPIC_OAUTH_TOKEN")) != "" {
+		return
+	}
+	if v := strings.TrimSpace(os.Getenv(ClaudeCodeTokenEnv)); v != "" {
+		_ = os.Setenv("ANTHROPIC_OAUTH_TOKEN", v)
+		claudeCodeMapped.Store(true)
+	}
+}
+
+// ClaudeCodeTokenMapped reports whether this process's ANTHROPIC_OAUTH_TOKEN
+// is the copy MapClaudeCodeToken made of CLAUDE_CODE_OAUTH_TOKEN, not one the
+// operator set.
+func ClaudeCodeTokenMapped() bool {
+	if !claudeCodeMapped.Load() {
+		return false
+	}
+	v := strings.TrimSpace(os.Getenv("ANTHROPIC_OAUTH_TOKEN"))
+	return v != "" && v == strings.TrimSpace(os.Getenv(ClaudeCodeTokenEnv))
+}
+
+// claudeCodeOnly reports whether anthropic's only env credential is the
+// mapped CLAUDE_CODE_OAUTH_TOKEN (no ANTHROPIC_API_KEY): auto then ranks it
+// after every other login and key.
+func claudeCodeOnly(getenv func(string) string) bool {
+	return ClaudeCodeTokenMapped() && strings.TrimSpace(getenv("ANTHROPIC_API_KEY")) == ""
+}
+
+// ClaudeCodeRowName names the auth list row of an anthropic login that is only
+// the mapped CLAUDE_CODE_OAUTH_TOKEN.
+const ClaudeCodeRowName = "anthropic (CLAUDE_CODE_OAUTH_TOKEN)"
 
 // DurableAuthed reports providers whose durable OAuth-token env var is set in the
 // current process environment. These authenticate omp without a vault grant.
@@ -1359,6 +1443,26 @@ func AutoProvider(cfg *config.File) string {
 	return autoEnvProvider(os.Getenv)
 }
 
+// AutoProviderLocal is AutoProvider without the live `omp usage` call, for
+// views that must not run omp (the TUI): a durable token or provider key in the
+// environment, else an enabled login row in the profile vault.
+func AutoProviderLocal(cfg *config.File) string {
+	p := autoEnvProvider(os.Getenv)
+	if p != "" && (p != "anthropic" || !claudeCodeOnly(os.Getenv)) {
+		return p
+	}
+	// Only the mapped CLAUDE_CODE_OAUTH_TOKEN (or nothing) in the environment:
+	// a vault login the instance already has wins over it.
+	creds, _ := profileCredentials(cfg)
+	switch len(creds) {
+	case 0:
+		return p
+	case 1:
+		return CanonicalProvider(creds[0].Provider)
+	}
+	return CanonicalProvider(preferredProvider(creds))
+}
+
 // autoEnvProvider picks among the providers with a key in the environment:
 // the one in the preferred order first, then one with a default model table
 // entry, then the first by id.
@@ -1372,6 +1476,11 @@ func autoEnvProvider(getenv func(string) string) string {
 	have := map[string]bool{}
 	for _, p := range env {
 		have[CanonicalProvider(p)] = true
+	}
+	// A Claude Code setup-token alone does not take auto off another key.
+	if len(have) > 1 && have["anthropic"] && claudeCodeOnly(getenv) {
+		delete(have, "anthropic")
+		env = slices.DeleteFunc(env, func(p string) bool { return CanonicalProvider(p) == "anthropic" })
 	}
 	for _, p := range providerOrder {
 		if have[p] {
@@ -1392,11 +1501,20 @@ var providerOrder = []string{"anthropic", "openai-codex", "cursor", "kimi-code",
 func preferredProvider(subs []Subscription) string {
 	have := map[string]bool{}
 	for _, s := range subs {
+		// The mapped CLAUDE_CODE_OAUTH_TOKEN ranks after every other login.
+		if s.Name == ClaudeCodeRowName && len(subs) > 1 {
+			continue
+		}
 		have[s.Provider] = true
 	}
 	for _, p := range providerOrder {
 		if have[p] {
 			return p
+		}
+	}
+	for _, s := range subs {
+		if have[s.Provider] {
+			return s.Provider
 		}
 	}
 	return subs[0].Provider
