@@ -18,12 +18,15 @@ func TestMacOSProfile(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	o := DefaultOptions(home, []string{"PATH=" + bin, "GH_CONFIG_DIR=/opt/op-gh", "XDG_CONFIG_HOME=/opt/xdg"})
+	o := DefaultOptions(home, []string{"PATH=" + bin, "GH_CONFIG_DIR=/opt/op-gh", "XDG_CONFIG_HOME=/opt/xdg", "HISTFILE=/opt/hist/custom_history"})
 	p := MacOSProfile(o)
 	for _, want := range []string{
 		"(version 1)\n(allow default)",
 		`(subpath "` + filepath.Join(home, ".config/gh") + `")`,
 		`(subpath "` + filepath.Join(home, ".ssh") + `")`,
+		`(subpath "` + filepath.Join(home, ".zsh_history") + `")`,
+		`(subpath "` + filepath.Join(home, ".local/share/fish") + `")`,
+		`(subpath "/opt/hist/custom_history")`,
 		`(subpath "` + filepath.Join(home, ".password-store") + `")`,
 		`(subpath "` + filepath.Join(home, ".gnupg") + `")`,
 		`(subpath "` + filepath.Join(home, "Library/Keychains") + `")`,
@@ -244,6 +247,9 @@ func TestSandboxDeniesDeliberateCredentialAccess(t *testing.T) {
 		".netrc":                              "machine github.com password fake\n",
 		".git-credentials":                    "https://x:fake@github.com\n",
 		"Library/Keychains/login.keychain-db": "fake keychain\n",
+		".zsh_history":                        ": 1:0;export H1=fake_token\n",
+		".bash_history":                       "export H2=fake_token\n",
+		".local/share/fish/fish_history":      "- cmd: export H3=fake_token\n",
 	}
 	for rel, body := range secrets {
 		p := filepath.Join(home, rel)

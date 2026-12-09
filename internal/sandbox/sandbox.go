@@ -182,6 +182,30 @@ var credentialPaths = []string{
 	"Library/Application Support/Code/User/globalStorage",
 	"Library/Group Containers/2BUA8C4S2C.com.1password",
 	"Library/Containers/com.maxgoedjen.Secretive.SecretAgent",
+	// Shell and REPL histories: an operator's `export TOKEN=...` or a pasted
+	// key lands there, and a skill reading it would carry the value into its
+	// result, trace and scorer prompt (none of which mask an undeclared value).
+	".zsh_history",
+	".zsh_sessions",
+	".bash_history",
+	".bash_sessions",
+	".sh_history",
+	".history",
+	".histfile",
+	".local/share/fish",
+	".config/fish/fish_history",
+	".python_history",
+	".node_repl_history",
+	".psql_history",
+	".mysql_history",
+	".sqlite_history",
+	".rediscli_history",
+	".irb_history",
+	".pry_history",
+	".lesshst",
+	".local/share/atuin",
+	".local/share/nushell",
+	"Library/Application Support/nushell",
 }
 
 // persistencePaths are the places under $HOME where a write runs code later,
@@ -277,6 +301,8 @@ func DefaultOptions(home string, env []string) Options {
 		add(&o.ReadDeny, filepath.Join(x, "gh"))
 	}
 	add(&o.ReadDeny, m["GH_CONFIG_DIR"])
+	// A history kept off the default path (HISTFILE in the engine's env).
+	add(&o.ReadDeny, m["HISTFILE"])
 	for _, p := range fixedExecDeny {
 		add(&o.ExecDeny, p)
 	}
