@@ -697,6 +697,11 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 				if provider != "" && provider != "auto" && !hasLogin(cfg, deps, provider) {
 					return finishSkip(store, rec, now, sk.Name, noLoginMessage(provider), true)
 				}
+				// A login that lists no models at all is the likelier cause
+				// than the tier rule: a stale or mistyped key.
+				if provider != "" && provider != "auto" && auth.ProviderModelCount(cfg, provider) == 0 {
+					return finishSkip(store, rec, now, sk.Name, unusableLoginMessage(provider, runModel), true)
+				}
 				return finishSkip(store, rec, now, sk.Name, "allow_downgrade=false and no model for requested tier "+runModel, true)
 			}
 			runModel = "" // let omp auto-select rather than pass a bare tier keyword
@@ -4990,11 +4995,32 @@ func stagingFailed(store *ledger.Store, rec *ledger.Record, stageErr error, prop
 
 // noLoginMessage is the error for a run whose provider has no credential.
 func noLoginMessage(provider string) string {
+	if !auth.KnownProvider(provider) {
+		return "unknown provider " + provider + ": `aeon auth providers` lists the ones Aeon Next knows; fix [omp] provider (or the --model prefix)"
+	}
 	msg := "no " + provider + " login: "
 	if keys := omp.ProviderEnvKeys(provider); len(keys) > 0 {
 		msg += "set " + keys[0] + " or "
 	}
 	return msg + "run `aeon auth login " + provider + "`"
+}
+
+// unusableLoginMessage is the error for a run whose provider has a login or
+// key that omp lists no models for: the credential is most likely invalid,
+// expired or for another account, not a tier problem.
+func unusableLoginMessage(provider, tier string) string {
+	cred := "its login"
+	for _, k := range omp.ProviderEnvKeys(provider) {
+		if os.Getenv(k) != "" {
+			cred = k
+			break
+		}
+	}
+	fix := "run `aeon auth login " + provider + "` again"
+	if cred != "its login" {
+		fix = "replace " + cred
+	}
+	return fmt.Sprintf("no model for tier %s: omp lists no %s models with %s, so it is likely invalid or expired: %s, or pin [models] %s to a provider/model id you can run", tier, provider, cred, fix, tier)
 }
 
 // providerLimitedPrefix marks a run that failed on a provider rate limit, an

@@ -666,6 +666,26 @@ func Models(cfg *config.File) ([]Model, error) {
 	return ParseModels(raw)
 }
 
+// ProviderModelCount is how many models the omp catalog lists for provider,
+// or -1 when the catalog cannot be read. Zero with a login in place means omp
+// could not use that login to list anything: a stale or mistyped credential.
+func ProviderModelCount(cfg *config.File, provider string) int {
+	models, err := Models(cfg)
+	if err != nil {
+		return -1
+	}
+	// omp's own ids, not aliases: "xai" (API) models do not make an
+	// xai-oauth login usable.
+	p := CanonicalProvider(provider)
+	n := 0
+	for _, m := range models {
+		if strings.ToLower(m.Provider) == p {
+			n++
+		}
+	}
+	return n
+}
+
 // CodexAccessProgram is the codex cyber access program security work needs:
 // codex refuses it without one (code=cyber_policy). omp sends
 // access_programs.cyber by itself only when its model cache lists the
