@@ -85,6 +85,11 @@ func TestCrashedRunWritesRevertedOnNextAcquire(t *testing.T) {
 	if rec.ScopeOK == nil || *rec.ScopeOK || len(rec.ScopeViolations) == 0 {
 		t.Fatalf("record does not show the revert: %+v", rec)
 	}
+	// The dead run is ended at once, not left "running" for the 45-minute
+	// stuck window.
+	if rec.Status != ledger.StatusPartial || rec.CompletedAt == nil || !strings.Contains(rec.Error, "crashed:") || rec.SkillSuccess == nil || *rec.SkillSuccess {
+		t.Fatalf("dead run not marked crashed: status %s, error %q", rec.Status, rec.Error)
+	}
 	if _, err := os.Stat(manifestPath(state, id)); !os.IsNotExist(err) {
 		t.Fatal("dead run's manifest left behind")
 	}

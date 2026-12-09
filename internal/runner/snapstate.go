@@ -322,8 +322,41 @@ func recoverCrashedRuns(workspace string, orphansLive bool) {
 		}
 	}
 	for _, m := range dead {
+		markCrashedRun(workspace, m.RunID, m.PID, time.Now().UTC())
 		_ = os.Remove(manifestPath(dir, m.RunID))
 	}
+}
+
+// markCrashedRun ends the record of a run whose process is known dead (its
+// holder is gone and this acquire took the workspace over). It used to stay
+// "running" until ReconcileStuck's 45-minute stuck window, though the reclaim
+// already knew. Like ReconcileStuck's torn tail it is partial, not lost: the
+// run may have had side effects, so it is never re-dispatched by itself.
+func markCrashedRun(workspace, runID string, pid int, now time.Time) {
+	store := ledger.New(workspace)
+	rec, err := store.Load(runID)
+	if err != nil {
+		return
+	}
+	switch rec.Status {
+	case ledger.StatusPlanned, ledger.StatusDispatched, ledger.StatusAcknowledged, ledger.StatusRunning:
+	default:
+		return
+	}
+	rec.Status = ledger.StatusPartial
+	rec.Error = appendErr(fmt.Sprintf("crashed: the run's process (pid %d) died mid-run (killed, or the machine stopped) and the next run reclaimed its lock; replay unsafe, check its writes and re-run it by hand", pid), rec.Error)
+	rec.SkillSuccess = ledger.Bool(false)
+	rec.Notify = ledger.NotifySkipped
+	rec.ScoreStatus = ledger.ScoreSkipped
+	if rec.Publish == ledger.PublishPending {
+		rec.Publish = ledger.PublishSkipped
+	}
+	rec.CompletedAt = &now
+	if err := store.Save(rec); err != nil {
+		return
+	}
+	_ = store.TouchCron(rec.Skill, rec)
+	fmt.Fprintf(os.Stderr, "aeon: run %s (pid %d) died mid-run; marked it partial\n", runID, pid)
 }
 
 func revertCrashed(workspace, dir string, base *snapManifest, allow []string, cutoff time.Time) (viol, kept []string, err error) {

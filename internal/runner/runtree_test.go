@@ -447,7 +447,8 @@ func TestReclaimReportsTheGroupsItEnded(t *testing.T) {
 	if release != nil {
 		defer release()
 	}
-	if want := "aeon: ended 2 orphaned omp group(s) left by the previous run\n"; out != want {
-		t.Fatalf("stderr = %q, want %q", out, want)
+	// The reclaim names the dead holder first, then the groups it ended.
+	if want := "aeon: ended 2 orphaned omp group(s) left by the previous run\n"; !strings.HasPrefix(out, "aeon: reclaimed the run lock from a dead holder (pid ") || !strings.HasSuffix(out, want) {
+		t.Fatalf("stderr = %q, want the reclaim line then %q", out, want)
 	}
 }

@@ -197,6 +197,12 @@ func AcquireRunLockToken(workspace string, now time.Time) (token string, release
 	if !lockReclaimable(path, now) {
 		return "", nil, false, nil
 	}
+	// The reclaim used to be silent; say whose lock it was.
+	if pid, host, acquired, _ := readLockInfo(filepath.Join(path, "info")); pid > 0 {
+		fmt.Fprintf(os.Stderr, "aeon: reclaimed the run lock from a dead holder (pid %d on %s, held since %s)\n", pid, host, acquired.Local().Format("2006-01-02 15:04:05"))
+	} else {
+		fmt.Fprintln(os.Stderr, "aeon: reclaimed a stale run lock")
+	}
 	reaped := reapDeadHolderTree(workspace, path)
 	orphansLive = reaped > 0
 	if note := orphanReapNote(reaped); note != "" {
