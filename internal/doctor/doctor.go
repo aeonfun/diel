@@ -145,6 +145,8 @@ func Run(cfg *config.File) []Finding {
 		return out
 	}
 	out = append(out, skillLoadFindings(ws, cfg)...)
+	out = append(out, badRecordFindings(ws)...)
+	out = append(out, circuitFindings(cfg, time.Now().UTC())...)
 	out = append(out, skillManifestKeyFindings(ws)...)
 	out = append(out, computerUseFindings(cfg, list)...)
 	out = append(out, mcpServerRefFindings(cfg, list)...)
@@ -1696,6 +1698,41 @@ func skillLoadFindings(ws string, cfg *config.File) []Finding {
 			out = append(out, Finding{"error", fmt.Sprintf("skill %s is enabled but does not load (%v); run-due never schedules it", p.Name, p.Err)})
 		} else {
 			out = append(out, Finding{"warn", fmt.Sprintf("skill %s does not load (%v); it cannot run until fixed", p.Name, p.Err)})
+		}
+	}
+	return out
+}
+
+// badRecordFindings names the run records that no longer decode (truncated,
+// garbled): every listing leaves them out, so without this the run just
+// vanished from status, usage and health.
+func badRecordFindings(ws string) []Finding {
+	store := ledger.New(ws)
+	_, bad, err := store.ListWithErrors()
+	if err != nil {
+		return []Finding{{"warn", "cannot read memory/events: " + err.Error()}}
+	}
+	if w := store.BadRecordsWarning(bad); w != "" {
+		return []Finding{{"warn", w}}
+	}
+	return nil
+}
+
+// circuitFindings names each enabled skill the circuit breaker has paused:
+// it reads as enabled everywhere else and simply never comes due.
+func circuitFindings(cfg *config.File, now time.Time) []Finding {
+	cron, err := ledger.New(cfg.WorkspaceDir).LoadCron()
+	if err != nil {
+		return nil
+	}
+	list, _ := skill.List(cfg.WorkspaceDir, cfg)
+	var out []Finding
+	for _, s := range list {
+		if !s.Enabled {
+			continue
+		}
+		if until, open := due.CircuitOpen(cfg, cron[s.Name], now); open {
+			out = append(out, Finding{"warn", fmt.Sprintf("skill %s is paused by the circuit breaker until %s after %d failed runs in a row; fix the cause (aeon status), then `aeon circuit reset %s`", s.Name, until.Local().Format("2006-01-02 15:04 MST"), cron[s.Name].ConsecutiveFails, s.Name)})
 		}
 	}
 	return out

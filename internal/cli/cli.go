@@ -2125,6 +2125,7 @@ func cmdDue(args []string) int {
 	} else {
 		printDueItems(os.Stdout, items, now)
 	}
+	printCircuitPaused(os.Stdout, circuitPaused(cfg, now))
 	if line, owns := ownerLine(cfg); !owns {
 		fmt.Println(line)
 	}
@@ -2305,10 +2306,13 @@ func cmdStatus(args []string) int {
 		printRecord(rec)
 		return 0
 	}
-	list, err := store.List()
+	list, bad, err := store.ListWithErrors()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	if w := store.BadRecordsWarning(bad); w != "" {
+		defer fmt.Println("warning: " + w)
 	}
 	printTickSummary(cfg.WorkspaceDir)
 	line, _ := ownerLine(cfg)
@@ -2644,20 +2648,68 @@ func cmdSkills(args []string) int {
 	// Size the name and scope columns to the longest value so a long skill
 	// name (preference-profile) or scope (shared-memory) does not shift every
 	// later column on its row.
+	// A skill that does not load (a bad skill.toml, an [skills.<name>] entry
+	// with no folder) used to be left out without a word; doctor named it,
+	// but `aeon skills` is where an operator looks for it.
+	problems := skill.LoadProblems(cfg.WorkspaceDir, cfg)
+	paused := circuitPaused(cfg, time.Now().UTC())
 	nameW, scopeW := 16, 12
 	for _, s := range list {
 		nameW = max(nameW, len(s.Name))
 		scopeW = max(scopeW, len(s.WriteScope))
+	}
+	for _, p := range problems {
+		nameW = max(nameW, len(p.Name))
 	}
 	fmt.Printf("%-*s %-8s %-16s %-*s %-10s %s\n", nameW, "SKILL", "ON", "SCHEDULE", scopeW, "SCOPE", "MODEL", "TOOLS")
 	for _, s := range list {
 		on := "no"
 		if s.Enabled {
 			on = "yes"
+			if _, ok := paused[s.Name]; ok {
+				on = "paused"
+			}
 		}
 		fmt.Printf("%-*s %-8s %-16s %-*s %-10s %s\n", nameW, s.Name, on, empty(s.Schedule), scopeW, s.WriteScope, s.Model, strings.Join(s.Tools, ","))
 	}
+	for _, p := range problems {
+		fmt.Printf("%-*s %-8s %-16s %-*s %-10s %s\n", nameW, p.Name, "broken", empty(cfg.Skill(p.Name).Schedule), scopeW, "-", "-", "load error: "+p.Err.Error())
+	}
+	printCircuitPaused(os.Stdout, paused)
 	return 0
+}
+
+// circuitPaused maps each enabled skill the circuit breaker has paused to the
+// time the pause ends. Only `aeon circuit status` used to show it, so a
+// paused skill read as ON in `aeon skills` and simply never came due.
+func circuitPaused(cfg *config.File, now time.Time) map[string]time.Time {
+	cron, err := ledger.New(cfg.WorkspaceDir).LoadCron()
+	if err != nil {
+		return nil
+	}
+	list, _ := skill.List(cfg.WorkspaceDir, cfg)
+	out := map[string]time.Time{}
+	for _, s := range list {
+		if !s.Enabled {
+			continue
+		}
+		if until, open := due.CircuitOpen(cfg, cron[s.Name], now); open {
+			out[s.Name] = until
+		}
+	}
+	return out
+}
+
+// printCircuitPaused names each paused skill, when it resumes, and the reset.
+func printCircuitPaused(w io.Writer, paused map[string]time.Time) {
+	names := make([]string, 0, len(paused))
+	for name := range paused {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		fmt.Fprintf(w, "%s: paused by the circuit breaker until %s (failed too many times in a row); `aeon circuit reset %s` resumes it now\n", name, paused[name].Local().Format("2006-01-02 15:04 MST"), name)
+	}
 }
 
 func cmdDoctor() int {

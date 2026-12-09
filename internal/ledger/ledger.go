@@ -633,9 +633,38 @@ func (s *Store) Load(id string) (*Record, error) {
 	}
 	var r Record
 	if err := json.Unmarshal(raw, &r); err != nil {
-		return nil, err
+		return nil, badRecordError(s.Path(id), err)
 	}
 	return &r, nil
+}
+
+// badRecordError names the file a run record failed to decode from, so a
+// truncated or garbled record is not just "unexpected end of JSON input".
+func badRecordError(path string, err error) error {
+	return fmt.Errorf("run record %s is unreadable (%w); restore it from git or delete it", path, err)
+}
+
+// BadRecordsWarning is one plain line naming the run records ListWithErrors
+// could not decode, for the footer of a listing (aeon status, usage) and
+// doctor, or "" when there are none. A corrupt record used to drop its run
+// from every listing without a word.
+func (s *Store) BadRecordsWarning(bad []BadRecord) string {
+	if len(bad) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(bad))
+	for i, b := range bad {
+		if i == 3 {
+			parts = append(parts, fmt.Sprintf("and %d more", len(bad)-3))
+			break
+		}
+		rel, err := filepath.Rel(s.Root, s.Path(b.ID))
+		if err != nil {
+			rel = s.Path(b.ID)
+		}
+		parts = append(parts, fmt.Sprintf("%s (%v)", filepath.ToSlash(rel), b.Err))
+	}
+	return fmt.Sprintf("%d run record(s) could not be read and are left out: %s; restore them from git or delete them", len(bad), strings.Join(parts, ", "))
 }
 
 // Resolve finds the run an operator named on the command line: the exact id

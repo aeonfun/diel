@@ -51,10 +51,15 @@ func cmdUsage(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	recs, err := ledger.New(cfg.WorkspaceDir).List()
+	store := ledger.New(cfg.WorkspaceDir)
+	recs, bad, err := store.ListWithErrors()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	// On stderr, so --json stays one document.
+	if w := store.BadRecordsWarning(bad); w != "" {
+		fmt.Fprintln(os.Stderr, "warning: "+w+" (their usage is not counted)")
 	}
 	loc := runner.Zone(cfg.Scheduler.Timezone)
 	rep, err := ledger.BuildUsageReport(recs, time.Now().In(loc).Add(-since), by, loc)

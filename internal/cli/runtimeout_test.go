@@ -13,6 +13,9 @@ func TestRunRejectsBadTimeout(t *testing.T) {
 		{"x", "--timeout", "ten"},
 		{"x", "--timeout", "0s"},
 		{"x", "--timeout", "-5m"},
+		// omp's --max-time counts whole seconds: these reached it as "0s".
+		{"x", "--timeout", "900ms"},
+		{"x", "--timeout", "1ns"},
 	} {
 		code, stderr := captureStderr(t, func() int { return cmdRun(args) })
 		if code != 2 {

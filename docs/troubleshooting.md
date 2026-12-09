@@ -65,7 +65,11 @@ It does not touch an omp you installed yourself. If you set
 Fix: a schedule is 5 fields: minute, hour, day of month, month, day of week.
 Times are in `[scheduler] timezone` (UTC unless you set it). Also check the
 skill is on: `aeon skills` lists each skill, whether it is enabled and when
-it runs next. A disabled skill only runs by hand.
+it runs next. A disabled skill only runs by hand. ON `paused` means the
+circuit breaker stopped it after failed runs in a row (the line under the
+table says until when; `aeon due` and `aeon doctor` say it too), and
+`broken` means its folder or `skill.toml` does not load (the load error is
+on the row).
 
 ## A provider name Aeon Next does not know
 
