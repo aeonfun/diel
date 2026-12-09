@@ -40,6 +40,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/pack"
 	"github.com/aeonfun/aeon-next/internal/profile"
 	"github.com/aeonfun/aeon-next/internal/registry"
+	"github.com/aeonfun/aeon-next/internal/remedy"
 	"github.com/aeonfun/aeon-next/internal/retrieval"
 	"github.com/aeonfun/aeon-next/internal/rise"
 	"github.com/aeonfun/aeon-next/internal/runner"
@@ -741,21 +742,26 @@ func bareInitRefusal() string {
 
 // printFirstRunSteps prints the numbered commands from a fresh workspace to
 // its first run: cd into it, sign in when needed, run heartbeat.
-func printFirstRunSteps(w io.Writer, dir string, loggedIn bool) {
+func printFirstRunSteps(w io.Writer, dir, provider string, loggedIn bool) {
 	var steps [][2]string
 	if dir != "." {
 		steps = append(steps, [2]string{"cd " + dir, ""})
 	}
 	if !loggedIn {
-		steps = append(steps, [2]string{"aeon auth login", "sign in to Claude, ChatGPT, Grok..."})
+		cmd, why := remedy.SignInStep(provider)
+		steps = append(steps, [2]string{cmd, why})
 	}
 	steps = append(steps, [2]string{"aeon run heartbeat", "a small first run that checks it all works"})
+	width := 24
+	for _, s := range steps {
+		width = max(width, len(s[0])+1)
+	}
 	for i, s := range steps {
 		if s[1] == "" {
 			fmt.Fprintf(w, "  %d. %s\n", i+1, s[0])
 			continue
 		}
-		fmt.Fprintf(w, "  %d. %-24s %s\n", i+1, s[0], s[1])
+		fmt.Fprintf(w, "  %d. %-*s %s\n", i+1, width, s[0], s[1])
 	}
 }
 
@@ -763,7 +769,7 @@ func printFirstRunSteps(w io.Writer, dir string, loggedIn bool) {
 // sign in, run, then the optional pieces.
 func printInitNext(w io.Writer, dir string, cfg *config.File, loggedIn bool) {
 	fmt.Fprintln(w, "Next, to a first run:")
-	printFirstRunSteps(w, dir, loggedIn)
+	printFirstRunSteps(w, dir, cfg.OMP.Provider, loggedIn)
 	fmt.Fprintln(w, "Then: write what it should work on in STRATEGY.md, turn on more skills with aeon pack enable <skill> (aeon skills lists them), and run aeon doctor if something looks wrong.")
 	fmt.Fprintln(w, "Optional: aeon secrets init keeps your keys in pass (an encrypted store) and in step with GitHub.")
 	engine := "this repo's own source"
@@ -860,14 +866,14 @@ func interactiveInit(dir string, in *bufio.Reader) int {
 	fmt.Println("\n8. First run")
 	if !loggedIn {
 		fmt.Println("  skipped: not signed in to an AI yet. Next:")
-		printFirstRunSteps(os.Stdout, dir, false)
+		printFirstRunSteps(os.Stdout, dir, cfg.OMP.Provider, false)
 		return 0
 	}
 	if askYes(in, os.Stdout, "  run heartbeat now?", true, false) {
 		return initFirstRun(dir)
 	}
 	fmt.Println("  later:")
-	printFirstRunSteps(os.Stdout, dir, true)
+	printFirstRunSteps(os.Stdout, dir, cfg.OMP.Provider, true)
 	return 0
 }
 

@@ -102,6 +102,29 @@ func TestUnknownUsageAndNoCredentials(t *testing.T) {
 	}
 }
 
+// An instance pinned to an API-key provider is told to set that key, not to
+// sign in to Claude; a named subscription is told to sign in to it.
+func TestNoCredentialsForNamesTheProvider(t *testing.T) {
+	if got := NoCredentialsFor("openrouter", env(false, nil)); !strings.Contains(got, "aeon secrets set OPENROUTER_API_KEY --store daemon") || strings.Contains(got, "ANTHROPIC") {
+		t.Errorf("openrouter local = %q", got)
+	}
+	if got := NoCredentialsFor("openrouter", env(true, nil)); !strings.Contains(got, "OPENROUTER_API_KEY repo secret") {
+		t.Errorf("openrouter actions = %q", got)
+	}
+	if got := NoCredentialsFor("openai-codex", env(false, nil)); !strings.Contains(got, "aeon auth login openai-codex") {
+		t.Errorf("codex local = %q", got)
+	}
+	if got := NoCredentialsFor("auto", env(false, nil)); got != NoCredentials(env(false, nil)) {
+		t.Errorf("auto = %q", got)
+	}
+	if cmd, _ := SignInStep("openrouter"); cmd != "aeon secrets set OPENROUTER_API_KEY --store daemon" {
+		t.Errorf("SignInStep(openrouter) = %q", cmd)
+	}
+	if cmd, _ := SignInStep("auto"); cmd != "aeon auth login" {
+		t.Errorf("SignInStep(auto) = %q", cmd)
+	}
+}
+
 func TestActionable(t *testing.T) {
 	for class, want := range map[string]bool{
 		"auth_invalid": true, "auth_missing": true, "subscription_exhausted": true, "credits_exhausted": true,

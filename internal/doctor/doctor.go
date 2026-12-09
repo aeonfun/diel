@@ -54,7 +54,7 @@ func Run(cfg *config.File) []Finding {
 	ws := cfg.WorkspaceDir
 	// First, since it is the one thing that stops every run.
 	if !hasAuth(cfg) {
-		out = append(out, Finding{"error", remedy.NotSignedIn + ", so every run is refused: " + remedy.NoCredentials(remedy.Current())})
+		out = append(out, Finding{"error", remedy.NotSignedIn + ", so every run is refused: " + remedy.NoCredentialsFor(cfg.OMP.Provider, remedy.Current())})
 	}
 	out = append(out, sqliteFindings(omp.HasSQLite(), omp.SQLiteInstall)...)
 	need := []string{"aeon.toml", "AGENTS.md", "STRATEGY.md", "skills/heartbeat/SKILL.md"}

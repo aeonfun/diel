@@ -181,6 +181,39 @@ func NoCredentials(env Env) string {
 	return fmt.Sprintf("no provider secret reached this runner: on your machine run `aeon auth token anthropic --repo %s` to store the %s secret (it runs `claude setup-token`), or add another provider's secret and map it in .github/workflows/aeon.yml", env.repo(), auth.TokenSecretName("anthropic"))
 }
 
+// NoCredentialsFor is NoCredentials for an instance whose [omp] provider is
+// provider: a named API-key provider (openrouter) needs its key, not a Claude
+// sign-in, and a named subscription its own login. "auto" and an unknown id
+// keep the general advice.
+func NoCredentialsFor(provider string, env Env) string {
+	p := auth.CanonicalProvider(provider)
+	if p == "auto" || !auth.KnownProvider(p) {
+		return NoCredentials(env)
+	}
+	if subscription(p) {
+		return signIn(p, env)
+	}
+	k := keyEnv(p)
+	if env.OnActions {
+		return fmt.Sprintf("no %s key reached this runner: add the %s repo secret (`aeon secrets set %s`) and map it in .github/workflows/aeon.yml", p, k, k)
+	}
+	return fmt.Sprintf("[omp] provider = %q needs %s: export it, or keep it for this instance with `aeon secrets set %s --store daemon` (reads the key on stdin)", p, k, k)
+}
+
+// SignInStep is the first-run step that gives an instance on provider a
+// credential: the command and what it does.
+func SignInStep(provider string) (cmd, why string) {
+	p := auth.CanonicalProvider(provider)
+	if p == "auto" || !auth.KnownProvider(p) {
+		return "aeon auth login", "sign in to Claude, ChatGPT, Grok..."
+	}
+	if subscription(p) {
+		return "aeon auth login " + p, "sign in to " + p
+	}
+	k := keyEnv(p)
+	return "aeon secrets set " + k + " --store daemon", "paste your " + p + " API key (or export " + k + ")"
+}
+
 // signIn is how to replace a subscription login: locally a fresh sign-in, on
 // Actions a durable token (or a re-exported vault login) pushed as the secret
 // the workflow maps.

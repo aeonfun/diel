@@ -532,7 +532,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		}
 	}
 	if !isFake(deps.OMP) && !auth.HasAuth(cfg) {
-		return finishSkip(store, rec, now, sk.Name, remedy.NotSignedIn+": "+remedy.NoCredentials(remedy.Current()), true)
+		return finishSkip(store, rec, now, sk.Name, remedy.NotSignedIn+": "+remedy.NoCredentialsFor(cfg.OMP.Provider, remedy.Current()), true)
 	}
 	secretExtra, missingSecrets := skill.SecretEnv(sk.Secrets)
 	if shadowMode {
