@@ -3,6 +3,7 @@ package runner
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -18,6 +19,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/pricing"
 	"github.com/aeonfun/aeon-next/internal/providerpause"
 	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/aeon-next/internal/score"
 	"github.com/aeonfun/aeon-next/internal/usage"
 )
 
@@ -125,9 +127,21 @@ func billingFor(p string, getenv func(string) string) string {
 
 // addScoreUsage prices one scorer call at its model and adds it to the run's
 // score_usage, kept apart from the run's own usage so a run's cost and its
-// grading cost can be told apart, while SpendSince still counts both.
-func addScoreUsage(rec *ledger.Record, model string, u omp.Usage) {
-	p := pricing.Apply(model, u)
+// grading cost can be told apart, while SpendSince still counts both. A scorer
+// call that failed before it reached the model (omp rejected its flags, no
+// credential, the provider turned it away) costs 0 like any other attempt that
+// never ran (attemptUsage), not the fixed unknown-usage fallback, so it does not
+// trip daily_cost_cap_usd.
+func addScoreUsage(rec *ledger.Record, model string, rep score.Report) {
+	res := omp.Result{Usage: rep.Usage}
+	if rep.Call != nil {
+		res.RawJSONL = rep.Call.Raw
+	}
+	var err error
+	if rep.Error != "" {
+		err = errors.New(rep.Error)
+	}
+	p := *attemptUsage(model, res, err)
 	if rec.ScoreUsage != nil {
 		p = usage.Sum([]usage.Usage{*rec.ScoreUsage, p})
 	}

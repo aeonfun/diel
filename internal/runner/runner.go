@@ -4535,7 +4535,7 @@ func scoreVariant(ctx context.Context, cfg *config.File, deps Deps, secretVals [
 		OperatorRating: reactionRankOf(rec),
 		OperatorBy:     reactionByOf(rec),
 	})
-	addScoreUsage(rec, scoreModel, rep.Usage)
+	addScoreUsage(rec, scoreModel, rep)
 	if p := auth.SelectorProvider(scoreModel); p != "" {
 		rec.ScoreBilling = billingFor(p, os.Getenv)
 	} else {
