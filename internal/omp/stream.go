@@ -295,7 +295,7 @@ func readStream(r io.Reader, onLine func([]byte)) error {
 // JSONL goes through RedactJSONL (deltas split across events); any other file
 // is masked as text. Symlinks are refused, never followed.
 func redactSessionFiles(dir string, secrets []string) error {
-	if dir == "" || len(secrets) == 0 {
+	if dir == "" {
 		return nil
 	}
 	if _, err := os.Lstat(dir); os.IsNotExist(err) {

@@ -133,4 +133,14 @@ disagrees with aeon.toml, and `doctor` warns about a missing or unmapped
 secret. A secret a skill lists but the workflow does not map is dropped
 silently on Actions when it is optional, so keep the block current. Every
 value a skill lists is masked from what a run writes or sends from 4 bytes
-(other credentials from 8).
+(other credentials from 8), and so is a run of half the value or more (at
+least 12 bytes) at its start or end, so a value echoed in two halves keeps at
+most half readable; a slice from its middle or a split into three or more
+short pieces is not caught. Credentials with a well-known shape are masked
+too even when no skill declared them (a token read from a page or a file):
+GitHub (`ghp_`, `gho_`, `github_pat_`...), OpenRouter (`sk-or-v1-`),
+Anthropic (`sk-ant-`), OpenAI project keys, AWS key ids (`AKIA`, `ASIA`),
+Slack tokens (`xoxb-`...) and webhooks, Google API keys, Stripe live keys,
+GitLab, npm, Hugging Face, Groq, xAI and Telegram bot tokens, and private key
+blocks. That covers the result, notifications, git commits, traces, the
+scorer prompt and the Langfuse export.

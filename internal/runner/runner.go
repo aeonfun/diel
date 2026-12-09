@@ -2967,9 +2967,10 @@ func publishPush(ctx context.Context, cfg *config.File, deps Deps) error {
 	return PushWorkspace(ctx, cfg, deps)
 }
 
-// redactSecrets masks every injected credential value found in s, raw or in
-// its JSON, URL or base64 spelling (omp.RedactString). Values are pre-filtered
-// to len >= 8 by omp.SecretValues so this cannot blank short text.
+// redactSecrets masks every injected credential value found in s, raw, in its
+// JSON, URL or base64 spelling, or printed in pieces, plus any credential with
+// a well-known token shape (omp.RedactString). Values are pre-filtered to
+// len >= 8 by omp.SecretValues so this cannot blank short text.
 func redactSecrets(vals []string, s string) string {
 	return omp.RedactString(vals, s)
 }
@@ -3078,7 +3079,7 @@ func pruneRevertedQuarantines(workspace string, keep int) error {
 }
 
 // scrubFiles rewrites each kept (in-scope, non-deleted) changed file with any
-// injected credential masked, so a leaked secret never reaches git or a public
+// injected credential, and any well-known token shape, masked, so a leaked secret never reaches git or a public
 // push. It runs after the output writes and before the commit. A kept change
 // can be a symlink the skill wrote in its own tree, so only a regular file
 // under real directories is read, and the rewrite never follows a link: a
@@ -3086,9 +3087,6 @@ func pruneRevertedQuarantines(workspace string, keep int) error {
 // rewrite is returned with the content hash before and after it, so the
 // publish check can tell the engine's own rewrite from a later one.
 func scrubFiles(root string, changes []scope.Change, vals []string) []scrubbedFile {
-	if len(vals) == 0 {
-		return nil
-	}
 	var out []scrubbedFile
 	for _, c := range changes {
 		if !c.Allowed || c.Kind == "deleted" {
