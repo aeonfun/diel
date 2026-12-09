@@ -490,7 +490,7 @@ Scheduling:
   aeon wake [now|set <duration|HH:MM> [reason]]     # show, clear, or set the next heartbeat wake
   aeon heartbeat [tick]                            # run one self-directed loop iteration if due
   aeon watchdog
-  aeon daemon install [--no-load] [--force] | uninstall [--legacy|--orphans] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
+  aeon daemon install [--no-load] [--force] | uninstall [--legacy|--orphans] | status | trust-config [--held|--drop-held]   # this workspace's scheduler LaunchAgent (macOS)
   aeon reconcile [--no-git]                        # settle stuck runs, retry the outbox, commit and push (--no-git: neither)
   aeon circuit [status] | reset <skill> [--no-git]   # skills with a failure streak or paused by the circuit breaker; end a streak once fixed
   aeon sync                                        # pull (settling any conflict), push, then mark published the runs that push carried
@@ -2409,6 +2409,9 @@ func cmdStatus(args []string) int {
 	for _, w := range doctor.SyncStateBrief(cfg.WorkspaceDir, time.Now()) {
 		fmt.Println("warning: " + w)
 	}
+	for _, w := range configtrust.HeldBrief(cfg.WorkspaceDir) {
+		fmt.Println("warning: " + w)
+	}
 	if len(list) == 0 {
 		fmt.Println("no runs")
 		return 0
@@ -3731,7 +3734,12 @@ func daemonUsage(w io.Writer) {
   trust-config          accept a pulled change to aeon.toml's security
                         settings (outbound, sandbox, grants, secrets, runtime,
                         maintenance, tools, owner); until then no local run
-                        starts, since a skill run on Actions can push aeon.toml`)
+                        starts, since a skill run on Actions can push aeon.toml
+  trust-config --held   apply the newest aeon.toml edit held from a run: any
+                        change to aeon.toml made while a local run was in
+                        flight is reverted and held, never applied silently
+                        (aeon status and doctor list it); --drop-held discards
+                        every held edit`)
 }
 
 func cmdDaemon(args []string) int {
@@ -3748,7 +3756,7 @@ func cmdDaemon(args []string) int {
 			return 0
 		}
 	}
-	allowed := map[string][]string{"status": nil, "uninstall": {"--legacy", "--orphans"}, "install": {"--no-load", "--force"}, "trust-config": nil}
+	allowed := map[string][]string{"status": nil, "uninstall": {"--legacy", "--orphans"}, "install": {"--no-load", "--force"}, "trust-config": {"--held", "--drop-held"}}
 	if flags, ok := allowed[args[0]]; ok {
 		if pos, _, err := splitArgs(args[1:], flags...); err != nil || len(pos) > 0 {
 			if err != nil {
@@ -3766,6 +3774,34 @@ func cmdDaemon(args []string) int {
 		return 0
 	case "trust-config":
 		ws := daemonWorkspace()
+		if slices.Contains(args[1:], "--drop-held") {
+			list, _ := configtrust.PendingHeld(ws)
+			if err := configtrust.DropHeld(ws); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			fmt.Printf("dropped %d held aeon.toml edit(s); aeon.toml is unchanged\n", len(list))
+			return 0
+		}
+		if slices.Contains(args[1:], "--held") {
+			h, err := configtrust.ApplyHeld(ws)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			if h.RunID == "" {
+				fmt.Println("no aeon.toml edit is held")
+				return 0
+			}
+			fmt.Println("applied the aeon.toml edit held from run", h.RunID)
+			// A held edit can change security settings too: those are the
+			// operator's own now, so no pull hold should block them.
+			if _, err := configtrust.Trust(ws); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			return 0
+		}
 		changed, err := configtrust.Trust(ws)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

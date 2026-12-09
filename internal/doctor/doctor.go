@@ -21,6 +21,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/capability"
 	"github.com/aeonfun/aeon-next/internal/computeruse"
 	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/configtrust"
 	"github.com/aeonfun/aeon-next/internal/daemon"
 	"github.com/aeonfun/aeon-next/internal/due"
 	"github.com/aeonfun/aeon-next/internal/gitpub"
@@ -253,6 +254,11 @@ func Run(cfg *config.File) []Finding {
 	out = append(out, updateFindings(cfg, time.Now())...)
 	out = append(out, workspaceSyncFindings(ws)...)
 	out = append(out, syncStateFindings(ws, time.Now())...)
+	// An aeon.toml edit made during a run is reverted and held, never applied
+	// silently; it waits here until the operator applies or drops it.
+	for _, w := range configtrust.HeldBrief(ws) {
+		out = append(out, Finding{"warn", w})
+	}
 	return out
 }
 

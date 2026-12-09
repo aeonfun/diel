@@ -262,7 +262,7 @@ type Record struct {
 	Unmasked          string     `json:"unmasked,omitempty"`          // why saved omp logins could not be masked from the run's output (no sqlite3)
 	FallbackReason    string     `json:"fallback_reason,omitempty"`
 	Remedy            string     `json:"remedy,omitempty"`      // what the operator should do about a provider failure the run hit
-	ConfigEdit        string     `json:"config_edit,omitempty"` // an aeon.toml edit made during the run that was kept (not the run's write), and why
+	ConfigEdit        string     `json:"config_edit,omitempty"` // an aeon.toml edit made during the run: reverted and held for the operator, and who it was blamed on
 	Caveat            string     `json:"caveat,omitempty"`      // partial-coverage note a skill self-reported (AEON_STATUS: partial): a declared tool was missing or a scan truncated, so the result is not full coverage
 	Attempts          int        `json:"attempts,omitempty"`
 	ProposalURL       string     `json:"proposal_url,omitempty"`

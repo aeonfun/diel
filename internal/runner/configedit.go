@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/aeonfun/aeon-next/internal/configtrust"
 	"github.com/aeonfun/aeon-next/internal/omp"
@@ -15,14 +17,14 @@ import (
 // configFile is the workspace config an operator edits by hand.
 const configFile = "aeon.toml"
 
-// configFingerprint is the security fingerprint of the workspace's aeon.toml
-// as the run starts (configtrust.Fingerprint), or nil when it cannot be read.
-func configFingerprint(workspace string) map[string]string {
-	f, err := configtrust.Load(workspace)
+// configBase is aeon.toml's bytes as the run starts, or nil when it cannot
+// be read: what a held edit is made against (holdConfigEdit).
+func configBase(workspace string) []byte {
+	b, err := os.ReadFile(filepath.Join(workspace, configFile))
 	if err != nil {
 		return nil
 	}
-	return configtrust.Fingerprint(f)
+	return b
 }
 
 // readOnlyTools are omp tools that cannot write a file: a call to one that
@@ -56,65 +58,87 @@ func runWroteConfig(traces [][]byte) bool {
 	return false
 }
 
-// keepConfigEdit handles aeon.toml modified while a local run was in flight.
-// The bug it fixes is the operator's hand edit during a run being reverted
-// and blamed on the run (a scope violation that failed it). A skill writing
-// aeon.toml outside its declared scope is still a violation, so the edit is
-// told apart by the run's write log (runWroteConfig over the omp traces):
+// configHold is what holdConfigEdit did with an aeon.toml changed during a
+// local run.
+type configHold struct {
+	// Note is for the run's log and record (ConfigEdit).
+	Note string
+	// Blamed is true when the run's own tool call named aeon.toml: the change
+	// stays a scope violation. False: the violation is dropped, the run is not
+	// failed for it.
+	Blamed bool
+	// Path is the held copy.
+	Path string
+}
+
+// holdConfigEdit handles aeon.toml modified while a local run was in flight.
+// No such change is ever applied: the file is reverted to how the run found
+// it (the ordinary scope revert, since the change stays disallowed) and the
+// changed version is saved aside as a held edit (configtrust.HoldEdit) the
+// operator applies with one command (configtrust.HeldCommand). That is the
+// whole file, so nothing - [telemetry] hosts, [omp] binary, a skill's cron -
+// slips past a security-only view, and it holds whether or not the run has a
+// tool log to read.
+//
+// The run's write log (runWroteConfig over the omp traces) decides only who
+// is blamed:
 //
 //   - a tool call of the run names aeon.toml (or a .toml from a shell): the
-//     run wrote it; nothing is kept, the violation stands and is reverted.
-//   - no tool call does: the operator (or another process) made the edit. It
-//     is kept and not counted against the run.
-//   - no trace to read (a bash-runtime skill, no omp stream): the two cannot
-//     be told apart. The edit is kept, as the operator's would be, and the
-//     run record says so (ConfigEdit), so it is never silent.
+//     run wrote it; the scope violation stands and fails the run.
+//   - no tool call does, or the run has no tool log at all (a bash-runtime
+//     skill): the run is not blamed, and the record says "operator edit
+//     held" with how it was told.
 //
-// Whatever is kept never widens what a later run gets on its own: an edit
-// that changes a security setting (configtrust: grants, secrets, outbound,
-// sandbox, a skill's runtime, scope or permissions...) records the same hold
-// a pulled change does, so no run starts until the operator reviews it and
-// runs `aeon daemon trust-config`. An aeon.toml that no longer parses, a
-// deleted or replaced one, and any edit on Actions (no operator there) stay
-// violations as before. It returns a note for the run's log and record, or ""
-// when aeon.toml was not kept.
-func keepConfigEdit(workspace string, changes []scope.Change, before map[string]string, traces [][]byte) string {
-	if onActions() || before == nil {
-		return ""
+// A deleted or replaced aeon.toml (nothing to hold) and any edit on Actions
+// (no operator there to apply it) stay plain violations as before. ok is
+// false when there was nothing to hold.
+func holdConfigEdit(workspace, runID string, base []byte, changes []scope.Change, traces [][]byte, now time.Time) (h configHold, ok bool) {
+	if onActions() || base == nil {
+		return h, false
 	}
-	i := -1
-	for n, c := range changes {
+	found := false
+	for _, c := range changes {
 		if filepath.ToSlash(c.Path) == configFile && c.Kind == "modified" && !c.Allowed {
-			i = n
+			found = true
 			break
 		}
 	}
-	if i < 0 {
-		return ""
+	if !found {
+		return h, false
 	}
-	if fi, err := os.Lstat(filepath.Join(workspace, configFile)); err != nil || !fi.Mode().IsRegular() {
-		return ""
+	p := filepath.Join(workspace, configFile)
+	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
+		return h, false
 	}
-	if runWroteConfig(traces) {
-		return ""
-	}
-	f, err := configtrust.Load(workspace)
+	data, err := os.ReadFile(p)
 	if err != nil {
-		return ""
+		return h, false
 	}
-	changes[i].Allowed = true
-	who := "no tool call of this run wrote it, so it is the operator's edit"
-	if !hasToolStream(traces) {
-		who = "this run has no tool log to tell an operator edit from the skill's own write"
+	h.Blamed = runWroteConfig(traces)
+	why := "no tool call of this run wrote it"
+	switch {
+	case h.Blamed:
+		why = "a tool call of this run wrote it"
+	case !hasToolStream(traces):
+		why = "this run has no tool log, so it is not blamed"
 	}
-	changed := configtrust.Changed(before, configtrust.Fingerprint(f))
-	if len(changed) == 0 {
-		return "aeon.toml changed during the run (" + who + "; no security setting); kept, not counted against the run"
+	path, err := configtrust.HoldEdit(workspace, runID, configtrust.SumBytes(base), data, h.Blamed, why, now)
+	if err != nil {
+		h.Note = fmt.Sprintf("aeon.toml changed during the run (%s); restored as the run started, but the changed version could not be held (%v): it is kept under .aeon/%s/reverted", why, err, runID)
+		return h, true
 	}
-	if err := configtrust.AfterPull(workspace, before); err != nil {
-		return fmt.Sprintf("aeon.toml changed during the run (%s), including security settings (%s); kept, but no run starts until you review it and run `aeon daemon trust-config`", who, strings.Join(changed, ", "))
+	h.Path = path
+	if h.Blamed {
+		h.Note = fmt.Sprintf("aeon.toml changed by this run (%s): scope violation, restored as the run started; the changed version is held at %s (apply only if you want it: `%s`)", why, path, configtrust.HeldCommand)
+	} else {
+		h.Note = fmt.Sprintf("operator edit held: aeon.toml changed during the run (%s); restored as the run started and your version held at %s; apply it with `%s`", why, path, configtrust.HeldCommand)
 	}
-	return ""
+	return h, true
+}
+
+// dropViolation removes kind:path from viol.
+func dropViolation(viol []string, kindPath string) []string {
+	return slices.DeleteFunc(viol, func(v string) bool { return v == kindPath })
 }
 
 // hasToolStream reports whether any trace is an omp JSONL stream at all.

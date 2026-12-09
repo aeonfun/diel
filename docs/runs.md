@@ -34,17 +34,19 @@ own record there and is not reported twice.
 Write scope is a post-run integrity check, not a sandbox. Default `own-memory`
 (`output/<skill>/`, `memory/skills/<skill>/`, `memory/<skill>/`, that run's
 event `memory/events/<run-id>.json`, and `memory/logs/`); illegal writes are
-reverted after the fact. An edit to `aeon.toml` during a local run that the
-run did not make is kept: when none of the run's tool calls (omp's log of
-every call and its arguments) names `aeon.toml`, or a `.toml` from a shell
-command, the edit is yours, so it is not counted against the run or
-reverted. A skill that writes `aeon.toml` outside its scope is still a
-violation, reverted, and fails the run. A run with no tool log (a `bash`
-runtime skill) cannot be told apart, so the edit is kept and the record says
-so in `config_edit`. Any kept edit that changes a security setting (grants,
-secrets, outbound, sandbox, a skill's runtime, scope or permissions) is held
-like a pulled change: no run starts until you review it and run `aeon daemon
-trust-config`. The omp child gets an allowlist, not the whole
+reverted after the fact. No change to `aeon.toml` made while a local run is
+in flight is ever applied silently, whoever made it: the file is restored as
+the run started, and the changed version is held under `held/` beside
+`daemon.env` (outside the workspace, where no run writes). `aeon status` and
+`aeon doctor` list it, an alert goes to the notification channel if one is
+set up, and you apply it with `aeon daemon trust-config --held` (refused if
+`aeon.toml` changed again since; `--drop-held` discards it). Who made the
+edit only decides blame: when one of the run's tool calls (omp's log of every
+call and its arguments) names `aeon.toml`, or a `.toml` from a shell command,
+the run wrote it, which is a scope violation and fails the run. Otherwise,
+including a run with no tool log (a `bash` runtime skill), the run is not
+blamed and its record says "operator edit held" in `config_edit`. On Actions
+any `aeon.toml` write stays a plain violation. The omp child gets an allowlist, not the whole
 environment: provider keys for the resolved provider, `GH_TOKEN` only when the
 skill declares `repository_read`/`repository_write` and that capability is
 granted, plus the env names a skill lists in `skill.toml` `secrets`. GitHub, git

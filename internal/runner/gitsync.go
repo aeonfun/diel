@@ -13,6 +13,7 @@ import (
 
 	"github.com/aeonfun/aeon-next/internal/channels"
 	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/configtrust"
 	"github.com/aeonfun/aeon-next/internal/daemon"
 	"github.com/aeonfun/aeon-next/internal/gitpub"
 	"github.com/aeonfun/aeon-next/internal/ledger"
@@ -205,6 +206,15 @@ func alertOutboundConflicts(ctx context.Context, cfg *config.File, deps Deps, no
 	var suffix [4]byte
 	_, _ = rand.Read(suffix[:])
 	sendSyncAlert(ctx, cfg, deps, outboundConflictPrefix+now.UTC().Format("20060102T150405Z")+"-"+hex.EncodeToString(suffix[:]), title, body, now)
+}
+
+// alertConfigHeld tells the operator that an aeon.toml edit made during a run
+// was reverted and held (holdConfigEdit), and the one command that applies
+// it. Status and doctor list it too until it is applied or dropped.
+func alertConfigHeld(ctx context.Context, cfg *config.File, deps Deps, runID, note string, now time.Time) {
+	title := "aeon.toml edit held (not applied)"
+	body := note + "\n\nNothing changed in aeon.toml: it was restored as the run started. Review the held file, then `" + configtrust.HeldCommand + "` to apply it, or `aeon daemon trust-config --drop-held` to discard it."
+	sendSyncAlert(ctx, cfg, deps, "config-held-"+runID, title, body, now)
 }
 
 // sendSyncAlert queues and sends one sync alert through the durable outbox,
