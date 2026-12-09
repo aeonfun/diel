@@ -421,8 +421,8 @@ var operatorRuns = func(ctx context.Context) (gitpub.RunLister, bool) {
 }
 
 // actionsDisabledFinding says plainly when GitHub Actions is turned off for
-// repo, which is why its run list answered 404 or no tick arrived: nothing
-// runs there, scheduled or by hand. nil when it is on or cannot be read.
+// repo: nothing runs there, scheduled or by hand, whatever its run list
+// says. nil when it is on or cannot be read.
 func actionsDisabledFinding(ctx context.Context, l gitpub.RunLister, repo string) []Finding {
 	r, ok := l.(interface {
 		ActionsEnabled(context.Context, string) (bool, error)
@@ -488,6 +488,12 @@ func ownerTickFindings(cfg *config.File, now time.Time, lister func(context.Cont
 		}
 		return []Finding{{"warn", fmt.Sprintf("Actions scheduler ticks: could not read the run list of %s: %v", repo, err)}}
 	}
+	// The run list of a repo with Actions off can still answer (an empty
+	// list, or old runs), and a dispatch-only workflow plans no tick to miss:
+	// ask GitHub whether Actions is on every time.
+	if f := actionsDisabledFinding(ctx, l, repo); f != nil {
+		return f
+	}
 	if planned := plannedTicks(crons, now.Add(-recentTickWindow), now); planned >= 3 {
 		arrived := 0
 		for _, t := range ticks {
@@ -496,9 +502,6 @@ func ownerTickFindings(cfg *config.File, now time.Time, lister func(context.Cont
 			}
 		}
 		if arrived == 0 {
-			if f := actionsDisabledFinding(ctx, l, repo); f != nil {
-				return f
-			}
 			return []Finding{{"warn", fmt.Sprintf("no Actions tick arrived in the last %s, though the workflow plans %d (from the Actions run list of %s): GitHub is not firing the schedule; check the workflow is enabled on the default branch, or add a repository_dispatch aeon-ping pinger", hoursText(recentTickWindow), planned, repo)}}
 		}
 	}

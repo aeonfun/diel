@@ -356,6 +356,9 @@ func TestMigrateLeavesIgnoredFiles(t *testing.T) {
 			if strings.Contains(manual, ".omp/log.jsonl") || strings.Contains(manual, ".aeon-src/") {
 				t.Errorf("ignored dir contents listed: %v", rep.Manual)
 			}
+			if !strings.Contains(manual, "left them as they are, but they still use") || strings.Contains(manual, "left it as is") {
+				t.Errorf("several ignored files read as one: %v", rep.Manual)
+			}
 		}
 	}
 }

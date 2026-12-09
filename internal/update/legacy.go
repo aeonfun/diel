@@ -424,7 +424,11 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		return rep, err
 	}
 	if len(ignoredRefs) > 0 {
-		rep.Manual = append(rep.Manual, "git ignores "+strings.Join(ignoredRefs, ", ")+", so migrate left it as is, but it still uses MiniAeon names (MINIAEON_*, miniaeon.yml or miniaeon-ping): rename them to AEON_*, aeon.yml and aeon-ping yourself")
+		left := "left it as is, but it still uses"
+		if len(ignoredRefs) > 1 {
+			left = "left them as they are, but they still use"
+		}
+		rep.Manual = append(rep.Manual, "git ignores "+strings.Join(ignoredRefs, ", ")+", so migrate "+left+" MiniAeon names (MINIAEON_*, miniaeon.yml or miniaeon-ping): rename them to AEON_*, aeon.yml and aeon-ping yourself")
 	}
 	if len(refFiles) > 0 {
 		var names []string
