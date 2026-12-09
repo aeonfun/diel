@@ -63,6 +63,10 @@ func TestSkillsDueStatusShowBrokenPausedAndCorrupt(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "memory/events/"+corrupt+".json") || !strings.Contains(out, "could not be read") {
 		t.Fatalf("status does not name the corrupt record: exit %d\n%s", code, out)
 	}
+	code, out = captureStdout(t, func() int { return cmdStatus([]string{"run_c"}) })
+	if code != 0 || !strings.Contains(out, `"display_status": "failed"`) || !strings.Contains(out, `"status": "completed"`) {
+		t.Fatalf("status <id> of a failed run: exit %d\n%s", code, out)
+	}
 	code, stderr := captureStderr(t, func() int { return cmdStatus([]string{corrupt}) })
 	if code != 1 || !strings.Contains(stderr, corrupt+".json") {
 		t.Fatalf("status <id> on a corrupt record: exit %d, %q", code, stderr)

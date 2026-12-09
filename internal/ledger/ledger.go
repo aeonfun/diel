@@ -971,16 +971,31 @@ func Interrupted(rec *Record) bool {
 	return strings.Contains(e, "interrupt") || strings.Contains(e, "cancel")
 }
 
+// StatusFailed is the status shown, never stored, for a run the engine
+// finished whose skill did not succeed (skill_success false, not a skip).
+const StatusFailed = "failed"
+
 // DisplayStatus is rec's status for a person to read: StatusInterrupted for a
-// run that was stopped, StatusSkipped for one that never started, else the
-// stored status. The stored status stays completed, which the cron reducer
-// and health ranking read. The CLI and the TUI show the same word.
+// run that was stopped, StatusSkipped for one that never started or that a
+// policy skipped (a refusal, a provider limit or pause, a gate), StatusFailed
+// for one that finished with skill_success false, else the stored status. The
+// stored status stays completed (the engine finished the run), which the cron
+// reducer and health ranking read; a refused or provider-failed run used to
+// show as "completed" beside its error. The CLI and the TUI show the same
+// word, and `aeon run --json` / `aeon status <id>` print it as
+// display_status.
 func DisplayStatus(rec *Record) string {
 	if Interrupted(rec) {
 		return StatusInterrupted
 	}
 	if NotStarted(rec) {
 		return StatusSkipped
+	}
+	if rec.Status == StatusCompleted && rec.SkillSuccess != nil && !*rec.SkillSuccess {
+		if IsPolicySkip(rec.Error) {
+			return StatusSkipped
+		}
+		return StatusFailed
 	}
 	return rec.Status
 }

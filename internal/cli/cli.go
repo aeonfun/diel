@@ -4386,8 +4386,21 @@ func authProfileFlag(args []string, cfg *config.File) string {
 }
 
 func printRecord(r *ledger.Record) {
-	b, _ := json.MarshalIndent(r, "", "  ")
+	b, _ := json.MarshalIndent(withDisplayStatus(r), "", "  ")
 	fmt.Println(string(b))
+}
+
+// withDisplayStatus is the record as printed: every stored field plus
+// display_status (ledger.DisplayStatus), so a refused or failed run does not
+// read as just "completed". The file on disk is not changed.
+func withDisplayStatus(r *ledger.Record) any {
+	if r == nil {
+		return r
+	}
+	return struct {
+		*ledger.Record
+		DisplayStatus string `json:"display_status"`
+	}{r, ledger.DisplayStatus(r)}
 }
 
 // skillFailed reports whether a run's skill body failed. A nil record or a nil
