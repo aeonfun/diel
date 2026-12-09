@@ -1,6 +1,7 @@
 package update
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -155,7 +156,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 	}
 	// The base is looked up where the engine comes from now, then where the
 	// lock says it came from (`aeon source set` moves the first).
-	base := &baseTree{ws: ws, repos: uniq(o.Repo, lock.Repo), ref: baseRef}
+	base := &baseTree{ws: ws, repos: uniq(o.Repo, lock.Repo, lock.BaseRepo), ref: baseRef}
 	defer base.close()
 	hashes := lock.Files
 	if !haveLock {
@@ -206,7 +207,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		if shipped {
 			theirs = nf.Content
 		}
-		r, err := merge3.Decide(ctx, merge3.Input{
+		in := merge3.Input{
 			Ours: ours, Theirs: theirs, BaseHash: hashes[p],
 			Base: func() ([]byte, bool) {
 				files, ok := base.files(ctx)
@@ -217,9 +218,19 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 				return b, ok
 			},
 			OursLabel: "yours", BaseLabel: "aeon " + Display(baseRef), TheirsLabel: "aeon " + Display(o.To),
-		})
+		}
+		oursRegions := managedSides(ctx, &in, base, p)
+		r, err := merge3.Decide(ctx, in)
 		if err != nil {
 			return rep, fmt.Errorf("%s: %w", p, err)
+		}
+		if oursRegions != nil && r.Action.Changes() && r.Content != nil {
+			// The managed regions go back as they were; the sync steps below
+			// rewrite them from aeon.toml.
+			r.Content = scaffold.WithRegions(r.Content, oursRegions)
+			if bytes.Equal(r.Content, ours) {
+				r = merge3.Result{Action: merge3.Same}
+			}
 		}
 		if r.Action == merge3.Same {
 			continue
@@ -362,17 +373,22 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		return fail(err)
 	}
 	if !o.NoPacks {
-		src := o.SourceDir
+		src, srcCommit := o.SourceDir, ""
+		if src != "" {
+			// The commit the catalog packs come from, recorded in
+			// packs/lock.json (without it the next update reads "local").
+			srcCommit = repoHead(ctx, src)
+		}
 		for _, e := range packLock.Packs {
 			if src == "" && pack.CatalogSource(e.Source) != "" && o.To != "" {
 				fmt.Fprintf(o.Out, "fetching %s@%s for the catalog packs\n", o.Repo, Display(o.To))
-				dir, _, err := FetchSource(ctx, o.Repo, o.To)
+				dir, commit, err := FetchSource(ctx, o.Repo, o.To)
 				if err != nil {
 					rep.Notes = append(rep.Notes, "catalog packs not updated: "+err.Error())
 					src = "-"
 				} else {
 					defer os.RemoveAll(dir)
-					src = dir
+					src, srcCommit = dir, commit
 				}
 			}
 			if src == "-" && pack.CatalogSource(e.Source) != "" {
@@ -382,7 +398,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 			if catalog == "-" {
 				catalog = ""
 			}
-			res, err := pack.Update(ctx, ws, e.Name, pack.UpdateOptions{CatalogRoot: catalog, EngineRepo: o.Repo, EngineRef: o.To, TheirsLabel: "pack " + e.Name + " (aeon " + Display(o.To) + ")", InstallOptions: pack.InstallOptions{NonInteractive: true}})
+			res, err := pack.Update(ctx, ws, e.Name, pack.UpdateOptions{CatalogRoot: catalog, CatalogCommit: srcCommit, EngineRepo: o.Repo, EngineRef: o.To, TheirsLabel: "pack " + e.Name + " (aeon " + Display(o.To) + ")", InstallOptions: pack.InstallOptions{NonInteractive: true}})
 			if err != nil {
 				rep.Notes = append(rep.Notes, "pack "+e.Name+" not updated: "+err.Error())
 				continue
@@ -457,6 +473,48 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 	}
 }
 
+// managedSides sets aside the managed regions of a workflow (engine pin,
+// outbound mode, schedule, skill secrets) before the merge: they are written
+// from aeon.toml, so they differ from the template in every workspace, and
+// left in they made the merge conflict on the lines around them (or, with no
+// base recorded, on the whole file). Ours and the base take the new
+// template's region bodies; the operator's are returned to be put back after
+// the merge. A base the lock does not record (a workspace initialized before
+// init recorded the workflow) is the old version's template when the file
+// matches it outside the regions. nil when the file has no regions.
+func managedSides(ctx context.Context, in *merge3.Input, base *baseTree, p string) map[string][]string {
+	if in.Ours == nil || in.Theirs == nil || !scaffold.HasRegions(in.Theirs) {
+		return nil
+	}
+	mine, ok := scaffold.Regions(in.Ours)
+	if !ok || len(mine) == 0 {
+		return nil
+	}
+	tr, ok := scaffold.Regions(in.Theirs)
+	if !ok {
+		return nil
+	}
+	orig := in.Ours
+	in.Ours = scaffold.WithRegions(orig, tr)
+	if in.BaseHash != "" && merge3.Hash(in.Ours) == in.BaseHash {
+		return mine
+	}
+	files, ok := base.files(ctx)
+	if !ok {
+		return mine
+	}
+	b, ok := files[p]
+	if !ok {
+		return mine
+	}
+	if (in.BaseHash != "" && merge3.Hash(b) == in.BaseHash) || (in.BaseHash == "" && scaffold.SameOutsideRegions(orig, b)) {
+		bn := scaffold.WithRegions(b, tr)
+		in.BaseHash = merge3.Hash(bn)
+		in.Base = func() ([]byte, bool) { return bn, true }
+	}
+	return mine
+}
+
 // checkHook is an extra post-update check, for tests.
 var checkHook func(ws string) error
 
@@ -489,6 +547,23 @@ func newFailures(before, after map[string]bool) []string {
 // refuseDirty stops an update over uncommitted edits to the paths it writes:
 // the merge needs to know which copy is the operator's, and a failed update
 // puts back what was committed. Outside git there is nothing to check.
+// RefuseDirty is refuseDirty over every path an update may write: the owned
+// roots, the files aeon.lock records and the ones this build ships.
+func RefuseDirty(ws string) error {
+	paths := append([]string{}, ownedRoots...)
+	if l, _, err := ReadLock(ws); err == nil {
+		for p := range l.Files {
+			paths = append(paths, p)
+		}
+	}
+	if files, err := scaffold.Managed(ws); err == nil {
+		for _, f := range files {
+			paths = append(paths, f.Path)
+		}
+	}
+	return refuseDirty(ws, paths)
+}
+
 func refuseDirty(ws string, paths []string) error {
 	if !inGit(ws) {
 		return nil
@@ -690,7 +765,19 @@ func Summary(rep Report) string {
 	line("removed", merge3.Remove)
 	line("merged with your edits", merge3.Merged)
 	line("kept your version", merge3.Keep)
-	line("conflicts", merge3.Conflict)
+	// Pack skill files in conflict count too: the closing line lists them,
+	// and a count that left them out read as fewer files to fix.
+	conflicts := append([]string{}, counts[merge3.Conflict]...)
+	for _, p := range rep.Packs {
+		for _, c := range p.Conflicts {
+			if !slices.Contains(conflicts, c) {
+				conflicts = append(conflicts, c)
+			}
+		}
+	}
+	if len(conflicts) > 0 {
+		fmt.Fprintf(&b, "- conflicts (%d): %s\n", len(conflicts), clipList(conflicts, 12))
+	}
 	if rep.Pin != "" {
 		fmt.Fprintf(&b, "- engine pin: %s\n", rep.Pin)
 	}
@@ -845,4 +932,24 @@ func ClearPending(ws string) error {
 		return nil
 	}
 	return err
+}
+
+// repoHead is the commit checked out in dir when dir is the root of a git
+// checkout, else "": a plain folder inside some other repo would report that
+// repo's HEAD, which says nothing about where its files came from.
+func repoHead(ctx context.Context, dir string) string {
+	top, err := gitIn(ctx, dir, false, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return ""
+	}
+	a, err1 := filepath.EvalSymlinks(strings.TrimSpace(top))
+	b, err2 := filepath.EvalSymlinks(dir)
+	if err1 != nil || err2 != nil || a != b {
+		return ""
+	}
+	head, err := gitIn(ctx, dir, false, "rev-parse", "HEAD")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(head)
 }

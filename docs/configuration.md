@@ -34,7 +34,10 @@ ones. Loading is lenient: a key no setting reads is ignored, and
 Each skill also has a `skills/<name>/skill.toml` manifest. The fields it shares
 with `[skills.<name>]` (runtime, model, role, risk, write_scope, on_missed_run,
 on, when, requires, min_score, allow_downgrade, approval, merge_method,
-timeout_minutes) are defaults that `aeon.toml` overrides. These live only in
+timeout_minutes) are defaults that `aeon.toml` overrides, except `risk`:
+`aeon.toml` can make a skill's risk stricter than its `skill.toml`, never
+looser, so a skill whose new version asks for `critical` gets it on an updated
+workspace whose `aeon.toml` still says `high`. These live only in
 the manifest: `name`, `entrypoint`, `capabilities`, `tools`, `secrets` (a
 trailing `?` marks one optional), `toolchain`, `external_scratch`,
 `required_tool_work`, `violation_keep`, `refusal_keep` (paths a run the

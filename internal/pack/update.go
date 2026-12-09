@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io/fs"
@@ -9,11 +10,13 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/merge3"
+	"github.com/aeonfun/aeon-next/internal/skill"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -86,6 +89,9 @@ type UpdateOptions struct {
 	// (owner/repo@ref#dir) moves to: the version CatalogRoot holds, or else
 	// the one fetched. Empty keeps what the lock records.
 	EngineRepo, EngineRef string
+	// CatalogCommit is the commit CatalogRoot holds, recorded as the pack's
+	// commit ("" when unknown).
+	CatalogCommit string
 	// DryRun works out the changes without writing anything.
 	DryRun bool
 	// Labels name the sides in conflict markers.
@@ -132,6 +138,11 @@ func Update(ctx context.Context, workspace, name string, opts UpdateOptions) (Up
 		return res, fmt.Errorf("pack %s is not installed", name)
 	}
 	res.From = ent.Commit
+	// A merge over a file still holding the last update's conflict markers
+	// nests them; the operator settles those first.
+	if left := markedFiles(workspace, name, ent.Skills); len(left) > 0 {
+		return res, fmt.Errorf("%s still has conflict markers from the last update: fix the <<<<<<< sections first, then run the update again", strings.Join(left, ", "))
+	}
 	root, commit, src, cleanup, err := updateSource(*ent, opts)
 	if err != nil {
 		return res, err
@@ -165,6 +176,9 @@ func Update(ctx context.Context, workspace, name string, opts UpdateOptions) (Up
 		remove  bool
 	}
 	var writes []write
+	// The skill.toml each skill will have on disk once the writes land, for
+	// the risk notes (a skill without an entry keeps the file it has).
+	finalToml := map[string][]byte{}
 	label := opts.TheirsLabel
 	if label == "" {
 		label = "pack " + name + " " + short(commit)
@@ -219,6 +233,26 @@ func Update(ctx context.Context, workspace, name string, opts UpdateOptions) (Up
 			if r.Action == merge3.Same {
 				continue
 			}
+			if r.Action == merge3.Conflict && strings.HasSuffix(rel, ".toml") {
+				// Conflict markers would make skill.toml unreadable, and the
+				// install below reads it: the whole pack could then never
+				// update while the edit stays. Yours stays, except that a
+				// stricter risk from the pack still lands in it: keeping
+				// yours must never let a pack update fail to raise risk.
+				r = merge3.Result{Action: merge3.Keep}
+				kept := fmt.Sprintf("%s: you and the pack both changed the same lines; yours is kept, the pack's is in packs/%s/skills/%s/%s: copy over what you want from it", wsRel, name, s, filepath.ToSlash(rel))
+				if rel == "skill.toml" {
+					raised, risk, err := keepWithStricterRisk(o, t)
+					if err != nil {
+						return res, fmt.Errorf("%s: you and the pack both changed the same lines and the pack raises its risk, but %v; set risk = %q in your copy (or settle it against packs/%s/skills/%s/skill.toml), then run the update again", wsRel, err, risk, name, s)
+					}
+					if raised != nil {
+						r = merge3.Result{Action: merge3.Merged, Content: raised}
+						kept = fmt.Sprintf("%s: you and the pack both changed the same lines; yours is kept with the pack's stricter risk %q set in it, the pack's is in packs/%s/skills/%s/%s: copy over what else you want from it", wsRel, risk, name, s, filepath.ToSlash(rel))
+					}
+				}
+				res.Notes = append(res.Notes, kept)
+			}
 			res.Files = append(res.Files, FileChange{Path: wsRel, Action: r.Action})
 			switch r.Action {
 			case merge3.Conflict:
@@ -231,6 +265,9 @@ func Update(ctx context.Context, workspace, name string, opts UpdateOptions) (Up
 			if r.Action.Changes() {
 				res.Changed = true
 				writes = append(writes, write{path: filepath.Join(ours, rel), content: r.Content, remove: r.Action == merge3.Remove})
+				if rel == "skill.toml" {
+					finalToml[s] = r.Content
+				}
 			}
 		}
 	}
@@ -240,6 +277,7 @@ func Update(ctx context.Context, workspace, name string, opts UpdateOptions) (Up
 		}
 	}
 	res.Notes = append(res.Notes, grantNotes(workspace, man, skills)...)
+	res.Notes = append(res.Notes, riskNotes(workspace, root, skills, finalToml)...)
 	if src != ent.Source {
 		res.Changed = true
 	} else if commit != "" {
@@ -314,7 +352,7 @@ func updateSource(e Entry, opts UpdateOptions) (root, commit, src string, cleanu
 		es.Ref = firstNonEmpty(opts.EngineRef, es.Ref)
 		src = es.String()
 		if opts.CatalogRoot != "" && CatalogSource(e.Source) != "" {
-			return filepath.Join(opts.CatalogRoot, filepath.FromSlash(es.Dir)), "", src, cleanup, nil
+			return filepath.Join(opts.CatalogRoot, filepath.FromSlash(es.Dir)), opts.CatalogCommit, src, cleanup, nil
 		}
 		root, commit, cleanup, err = fetchEngine(es)
 		return root, commit, src, cleanup, err
@@ -373,6 +411,46 @@ func grantNotes(workspace string, man Manifest, skills []string) []string {
 	return out
 }
 
+// riskNotes reports skills whose skill.toml, as it will be on disk after the
+// update, asks for a stricter risk than their [skills.<name>] block in
+// aeon.toml. The stricter one applies (see skill.StricterRisk); the note says
+// so, so the operator can bring aeon.toml in line. final holds the skill.toml
+// the update writes; a skill without an entry keeps the workspace file, and a
+// skill not installed yet gets the pack's.
+func riskNotes(workspace, root string, skills []string, final map[string][]byte) []string {
+	raw, err := os.ReadFile(filepath.Join(workspace, "aeon.toml"))
+	if err != nil {
+		return nil
+	}
+	var cfg struct {
+		Skills map[string]struct {
+			Risk string `toml:"risk"`
+		} `toml:"skills"`
+	}
+	if toml.Unmarshal(raw, &cfg) != nil {
+		return nil
+	}
+	var out []string
+	for _, s := range skills {
+		raw, ok := final[s]
+		if !ok {
+			raw = readOrNil(filepath.Join(workspace, "skills", s, "skill.toml"))
+		}
+		if raw == nil {
+			raw = readOrNil(filepath.Join(root, "skills", s, "skill.toml"))
+		}
+		var d skillDefaults
+		if raw == nil || toml.Unmarshal(raw, &d) != nil || d.Risk == "" {
+			continue
+		}
+		have := firstNonEmpty(cfg.Skills[s].Risk, "low")
+		if _, ok := cfg.Skills[s]; ok && skill.StricterRisk(have, d.Risk) != have {
+			out = append(out, fmt.Sprintf("skills/%s is now risk %q (aeon.toml says %q); the stricter %q applies, set [skills.%s] risk = %q to match", s, d.Risk, have, d.Risk, s, d.Risk))
+		}
+	}
+	return out
+}
+
 func markVerified(workspace, name string, now time.Time) error {
 	lock, err := LoadLock(workspace)
 	if err != nil {
@@ -385,6 +463,26 @@ func markVerified(workspace, name string, now time.Time) error {
 		}
 	}
 	return saveLock(workspace, lock)
+}
+
+// markedFiles lists the files of the given workspace skills that carry
+// conflict markers. A file still identical to the pack's pristine copy is the
+// pack's own text (say, docs showing git's markers), not a clash left over.
+func markedFiles(workspace, name string, skills []string) []string {
+	var out []string
+	for _, s := range skills {
+		dir := filepath.Join(workspace, "skills", s)
+		for _, rel := range filesUnder(dir) {
+			b := readOrNil(filepath.Join(dir, rel))
+			if b == nil || bytes.Equal(b, readOrNil(filepath.Join(workspace, "packs", name, "skills", s, rel))) {
+				continue
+			}
+			if merge3.HasMarkers(b) {
+				out = append(out, filepath.ToSlash(filepath.Join("skills", s, rel)))
+			}
+		}
+	}
+	return out
 }
 
 // filesUnder lists the files under dir, relative and slash-free of .git.
@@ -463,4 +561,57 @@ func short(c string) string {
 		return "local"
 	}
 	return c
+}
+
+// keepWithStricterRisk is the operator's skill.toml (ours) with the pack's
+// risk (theirs) set in it when the pack's is stricter. raised is nil when
+// ours is already at least as strict. The risk line is rewritten in place
+// (or added before the first table), so comments and the rest of the file
+// stay; the result must parse and carry the new risk, else an error.
+func keepWithStricterRisk(ours, theirs []byte) (raised []byte, risk string, err error) {
+	var o, t skillDefaults
+	if err := toml.Unmarshal(theirs, &t); err != nil || t.Risk == "" {
+		return nil, "", nil
+	}
+	risk = t.Risk
+	if err := toml.Unmarshal(ours, &o); err != nil {
+		return nil, risk, fmt.Errorf("your copy does not parse (%v)", err)
+	}
+	have := firstNonEmpty(o.Risk, "low")
+	if skill.StricterRisk(have, t.Risk) == have {
+		return nil, risk, nil
+	}
+	line := "risk = " + strconv.Quote(t.Risk)
+	lines := strings.SplitAfter(string(ours), "\n")
+	at, replace := -1, false
+	for i, l := range lines {
+		trim := strings.TrimSpace(l)
+		if strings.HasPrefix(trim, "[") {
+			if at < 0 {
+				at = i
+			}
+			break
+		}
+		if k, _, ok := strings.Cut(trim, "="); ok && strings.TrimSpace(k) == "risk" {
+			at, replace = i, true
+			break
+		}
+	}
+	switch {
+	case replace:
+		lines[at] = line + "\n"
+	case at >= 0:
+		lines = slices.Insert(lines, at, line+"\n")
+	default:
+		if n := len(lines); n > 0 && !strings.HasSuffix(lines[n-1], "\n") && lines[n-1] != "" {
+			lines[n-1] += "\n"
+		}
+		lines = append(lines, line+"\n")
+	}
+	out := []byte(strings.Join(lines, ""))
+	var check skillDefaults
+	if err := toml.Unmarshal(out, &check); err != nil || check.Risk != t.Risk {
+		return nil, risk, fmt.Errorf("its risk line could not be set automatically")
+	}
+	return out, risk, nil
 }

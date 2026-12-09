@@ -178,10 +178,29 @@ func File(ctx context.Context, ours, base, theirs []byte, oursLabel, baseLabel, 
 	return nil, false, fmt.Errorf("git merge-file: %v: %s", err, bytes.TrimSpace(stderr.Bytes()))
 }
 
-// HasMarkers reports whether b carries git conflict markers at a line start.
+// HasMarkers reports whether b carries a git conflict: a "<<<<<<<" line, then
+// a "=======" line, then a ">>>>>>>" line, each marker exactly seven
+// characters at a line start. A lone marker-like line (prose about git, a
+// banner of eight) is not one.
 func HasMarkers(b []byte) bool {
+	isMarker := func(line []byte, c byte) bool {
+		line = bytes.TrimRight(line, "\r")
+		if len(line) < 7 || !bytes.Equal(line[:7], bytes.Repeat([]byte{c}, 7)) {
+			return false
+		}
+		if c == '=' {
+			return len(line) == 7
+		}
+		return len(line) == 7 || line[7] == ' '
+	}
+	state := 0
 	for _, line := range bytes.Split(b, []byte("\n")) {
-		if bytes.HasPrefix(line, []byte("<<<<<<< ")) || bytes.HasPrefix(line, []byte(">>>>>>> ")) {
+		switch {
+		case isMarker(line, '<'):
+			state = 1
+		case state == 1 && isMarker(line, '='):
+			state = 2
+		case state == 2 && isMarker(line, '>'):
 			return true
 		}
 	}
