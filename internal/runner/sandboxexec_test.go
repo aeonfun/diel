@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/configtrust"
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/sandbox"
@@ -239,5 +240,32 @@ func TestSandboxDeniesSiblingOmpHomes(t *testing.T) {
 	}
 	if err := read(sibling); err == nil {
 		t.Fatal("a sandboxed run read another workspace's omp daemon state")
+	}
+}
+
+// A held aeon.toml edit is stored unredacted (0600, beside daemon.env): a
+// sandboxed run may not read it, neither in the user config dir nor in the
+// in-workspace fallback used when there is no config dir.
+func TestSandboxDeniesHeldConfigEdits(t *testing.T) {
+	home := sandboxedHome(t)
+	ws := filepath.Join(home, "ws")
+	if err := os.MkdirAll(ws, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []string{home, ""} { // "": no user config dir
+		t.Setenv("HOME", h)
+		held, err := configtrust.HoldEdit(ws, "run-1", "base", []byte("# sk-or-held-secret\n"), false, "test", time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		prof, cleanup, err := sandbox.WriteProfile(sandbox.MacOSProfile(sandboxOptions(home, ws, []string{"PATH=/usr/bin:/bin"})))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command(sandbox.ExecPath, "-f", prof, "/bin/cat", held).CombinedOutput()
+		cleanup()
+		if err == nil || strings.Contains(string(out), "held-secret") {
+			t.Errorf("HOME=%q: a sandboxed run read the held aeon.toml copy %s: %q", h, held, out)
+		}
 	}
 }

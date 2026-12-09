@@ -37,7 +37,8 @@ event `memory/events/<run-id>.json`, and `memory/logs/`); illegal writes are
 reverted after the fact. No change to `aeon.toml` made while a local run is
 in flight is ever applied silently, whoever made it: the file is restored as
 the run started, and the changed version is held under `held/` beside
-`daemon.env` (outside the workspace, where no run writes). `aeon status` and
+`daemon.env` (outside the workspace, where no run writes, and unreadable to
+a sandboxed run). `aeon status` and
 `aeon doctor` list it, an alert goes to the notification channel if one is
 set up, and you apply it with `aeon daemon trust-config --held` (refused if
 `aeon.toml` changed again since; `--drop-held` discards it). Who made the

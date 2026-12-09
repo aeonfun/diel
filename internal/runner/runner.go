@@ -25,6 +25,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/channels"
 	"github.com/aeonfun/aeon-next/internal/computeruse"
 	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/configtrust"
 	"github.com/aeonfun/aeon-next/internal/daemon"
 	"github.com/aeonfun/aeon-next/internal/due"
 	"github.com/aeonfun/aeon-next/internal/envelope"
@@ -2846,6 +2847,9 @@ func onActions() bool {
 func sandboxOptions(home, workspace string, env []string) sandbox.Options {
 	o := sandbox.DefaultOptions(home, env)
 	o.ReadDeny = append(o.ReadDeny, daemon.SecretPaths(workspace)...)
+	// Held aeon.toml edits are kept unredacted beside daemon.env, which falls
+	// back into the workspace's .aeon when there is no user config dir.
+	o.ReadDeny = append(o.ReadDeny, configtrust.HeldDir(workspace))
 	o.WriteDeny = slices.DeleteFunc(o.WriteDeny, func(p string) bool {
 		return within(p, workspace) || within(p, os.TempDir())
 	})
