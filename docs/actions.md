@@ -126,8 +126,10 @@ workflow runs `run-due` 4 minutes after each enabled skill's slot (in UTC; a
 slot on some days only still ticks daily) plus every hour, which picks up
 Telegram approvals, outbox sends, lost-run retries, `when` skills and any slot
 whose own tick GitHub dropped. `aeon doctor` warns when far fewer ticks
-arrive than the cron lines plan, and the tick-silence alert never waits past
-3x the longest planned gap.
+arrive than the cron lines plan (on your own machine too, when the schedule
+owner is `actions`: it reads the workflow's run list with `GH_TOKEN` or your
+`gh` login, and warns at once when none of the last 6 hours' planned ticks
+came), and the tick-silence alert never waits past 3x the longest planned gap.
 `aeon secrets workflow` writes those cron lines between the
 `# aeon:schedule` markers from aeon.toml: run it and push the workflow
 after a schedule change. GitHub bills each tick (two jobs, a whole minute
@@ -183,6 +185,22 @@ paths. Such a child commits but does not push; the parent's push carries it.
 
 
 What a tick on Actions keeps when it runs long:
+
+- **One run at a time, the rest wait.** The workflow's concurrency group
+  (`aeon-<branch>`) runs one tick or dispatch at a time, and its `queue: max`
+  keeps every run that arrives meanwhile (up to 100) and starts them in
+  arrival order, so `gh workflow run aeon.yml -f skill=a`, then `b`, then `c`
+  all run. Without `queue: max` (a workflow from before v0.7.3 that you have
+  not updated, or GitHub Enterprise Server, which may not have the key)
+  GitHub keeps only one waiting run: each newer dispatch, tick or ping
+  cancels the one already waiting, so space out dispatches there. actionlint
+  1.7.12 does not know the `queue` key yet and reports it; GitHub accepts it.
+- **Skips are recorded, not failures.** A skill a gate refuses before it
+  starts (a `runtime = "local"` skill dispatched here, a critical skill's
+  schedule, missing grants, the score gate, the spend cap) gets a run record
+  that is committed and pushed like a run's, with its cron entry, so the slot
+  is used up and `aeon status` shows why. A `runtime = "local"` dispatch is
+  green with a warning annotation; a skill that really fails keeps the job red.
 
 - **Tick budget.** The job exports `AEON_JOB_DEADLINE` (its 130-minute
   timeout less 5 minutes for publishing, room for one skill at the 120-minute

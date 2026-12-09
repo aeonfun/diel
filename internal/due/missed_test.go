@@ -90,3 +90,28 @@ func TestCircuitBreakerResumesAfterPause(t *testing.T) {
 		t.Fatalf("circuit should resume after the pause, got %v", got)
 	}
 }
+
+// TestDueRequiresRunFirst: a due skill another due skill requires is ordered
+// before it, so the dependent's score gate sees this tick's score.
+func TestDueRequiresRunFirst(t *testing.T) {
+	cfg := &config.File{Scheduler: config.Scheduler{Timezone: "UTC", CatchUpHours: 12}}
+	skills := []*skill.Skill{
+		{Name: "alpha", Enabled: true, Schedule: "0 3 * * *"},
+		{Name: "evolve", Enabled: true, Schedule: "0 3 * * *", Requires: []string{"skill-health"}},
+		{Name: "skill-health", Enabled: true, Schedule: "0 3 * * *"},
+		{Name: "zeta", Enabled: true, Schedule: "0 3 * * *", Requires: []string{"alpha"}},
+	}
+	got, err := Skills(cfg, skills, map[string]ledger.CronEntry{}, time.Date(2026, 6, 4, 3, 5, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"alpha", "skill-health", "evolve", "zeta"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+}

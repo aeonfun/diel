@@ -141,7 +141,49 @@ func itemsOn(cfg *config.File, skills []*skill.Skill, cronState map[string]ledge
 		}
 		items = append(items, scheduledItem(s, slot, now))
 	}
-	return items, nil
+	return requiresFirst(items, skills), nil
+}
+
+// requiresFirst orders the due items so a skill named in another due skill's
+// `requires` runs before it in the same tick: the score gate reads the
+// required skill's latest score, so in the plain alphabetical order a
+// dependent (evolve) met its dependency (skill-health) still unscored on
+// every tick they shared. The order is otherwise kept; a requires cycle keeps
+// its members where they were.
+func requiresFirst(items []Item, skills []*skill.Skill) []Item {
+	if len(items) < 2 {
+		return items
+	}
+	requires := map[string][]string{}
+	for _, s := range skills {
+		requires[s.Name] = s.Requires
+	}
+	index := map[string]int{}
+	for i, it := range items {
+		index[it.Name] = i
+	}
+	out := make([]Item, 0, len(items))
+	visiting := map[string]bool{}
+	done := map[string]bool{}
+	var visit func(i int)
+	visit = func(i int) {
+		name := items[i].Name
+		if done[name] || visiting[name] {
+			return
+		}
+		visiting[name] = true
+		for _, req := range requires[name] {
+			if j, ok := index[req]; ok {
+				visit(j)
+			}
+		}
+		done[name] = true
+		out = append(out, items[i])
+	}
+	for i := range items {
+		visit(i)
+	}
+	return out
 }
 
 func scheduledItem(s *skill.Skill, slot, now time.Time) Item {

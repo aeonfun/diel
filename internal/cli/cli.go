@@ -1081,9 +1081,12 @@ func actionsProperty(s string) string {
 }
 
 // runExitCode maps a finished hand run to an exit code and an optional stderr
-// line. A failed run is 1. A runtime skip is 1 too: it is a policy skip for the
-// scheduler, but the operator asked for this run on a machine the skill is
-// pinned away from. Every other policy skip (a provider refusal or limit with
+// line. A failed run is 1. A runtime skip is 1 too on a local machine: it is a
+// policy skip for the scheduler, but the operator asked for this run on a
+// machine the skill is pinned away from. On Actions (a workflow_dispatch of a
+// runtime = "local" skill) it is 0 with a warning annotation: the job records
+// the skip and commits it, and a red job there would read as a failed skill
+// and page like one. Every other policy skip (a provider refusal or limit with
 // nowhere to cascade, a usage gate, a spend cap) is 0: the record carries the
 // reason and nothing is red, so a dispatched security skill the cyber filter
 // refused goes green instead of paging. runOnce still hands back the underlying
@@ -1096,6 +1099,9 @@ func runExitCode(rec *ledger.Record, ctxErr, err error) (int, string) {
 		return 1, ""
 	}
 	if rec != nil && strings.HasPrefix(rec.Error, "runtime:") {
+		if os.Getenv("GITHUB_ACTIONS") == "true" {
+			return 0, "::warning title=" + actionsProperty(rec.Skill+" not run here") + "::" + actionsData(rec.Error+" (recorded as a skip; run it on its machine)")
+		}
 		return 1, rec.Error
 	}
 	// A missing or rejected credential is a policy skip for the scheduler (it

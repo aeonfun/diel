@@ -878,7 +878,7 @@ const CircuitOpenPrefix = "circuit open:"
 // but is not a skill failure. The cron reducer and the health ranking both use
 // it, so they cannot disagree.
 func IsPolicySkip(errText string) bool {
-	for _, p := range []string{"usage gate:", "score gate:", "maintenance disabled", "spend cap:", "provider paused:", "provider limited:", "provider auth:", "provider refused:", "skill skip:", "runtime:", CircuitOpenPrefix, InterruptedPrefix, TickBudgetPrefix} {
+	for _, p := range []string{"usage gate:", "score gate:", "maintenance disabled", "spend cap:", "provider paused:", "provider limited:", "provider auth:", "provider refused:", "skill skip:", "runtime:", "critical skill never runs unattended", CircuitOpenPrefix, InterruptedPrefix, TickBudgetPrefix} {
 		if strings.HasPrefix(errText, p) {
 			return true
 		}
