@@ -118,6 +118,8 @@ max_output_tokens = 8000
 		"version = 1\n[scheduler]\nmax_tool_calls = -1\n",
 		"version = 1\n[scheduler]\nmax_turns = -5\n",
 		"version = 1\n[scheduler]\nmax_run_cost_usd = -0.5\n",
+		"version = 1\n[scheduler]\ndaily_cost_cap_usd = -1\n",
+		"version = 1\n[heartbeat]\ndaily_cost_cap_usd = -1\n",
 		"version = 1\n[skills.feature]\nenabled = true\nmax_turns = -1\n",
 		"version = 1\n[models]\nmax_output_tokens = -1\n",
 		"version = 1\n[skills.feature]\nenabled = true\nmax_output_tokens = -1\n",
