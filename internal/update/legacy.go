@@ -738,10 +738,18 @@ func lockBaseRepo(l Lock) string {
 	return "aeonfun/miniaeon"
 }
 
+// quotedLegacyName is a bare MiniAeon name in quotes in a comment, such as
+// the Langfuse project "miniaeon": the name of something outside the engine,
+// which the rename did not change.
+var quotedLegacyName = regexp.MustCompile(`(?i)"miniaeon"|'miniaeon'`)
+
+// anBefore is "a" in front of a renamed name that now starts with a vowel.
+var anBefore = regexp.MustCompile(`\b([Aa]) (AEON_|aeon\b|Aeon\b)`)
+
 // renameLegacyComments gives aeon.toml's whole-line comments today's names
 // (the secret names, the miniaeon command, MiniAeon), and counts the lines it
-// changed. Settings are never touched here: a comment cannot change what
-// aeon.toml means.
+// changed. A quoted bare name keeps its spelling. Settings are never touched
+// here: a comment cannot change what aeon.toml means.
 func renameLegacyComments(text string) (string, int) {
 	lines := strings.Split(text, "\n")
 	n := 0
@@ -749,8 +757,17 @@ func renameLegacyComments(text string) (string, int) {
 		if !strings.HasPrefix(strings.TrimSpace(ln), "#") {
 			continue
 		}
-		if r := renameLegacyText(ln); r != ln {
-			lines[i] = r
+		keep := quotedLegacyName.FindAllStringIndex(ln, -1)
+		var b strings.Builder
+		at := 0
+		for _, k := range keep {
+			b.WriteString(renameLegacyText(ln[at:k[0]]))
+			b.WriteString(ln[k[0]:k[1]])
+			at = k[1]
+		}
+		b.WriteString(renameLegacyText(ln[at:]))
+		if r := b.String(); r != ln {
+			lines[i] = anBefore.ReplaceAllString(r, "${1}n $2")
 			n++
 		}
 	}

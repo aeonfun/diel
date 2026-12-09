@@ -337,3 +337,33 @@ func TestMigrateNotesTokenCommentsAndActionsOnly(t *testing.T) {
 		}
 	}
 }
+
+// Comment lines from a real MiniAeon instance's aeon.toml (miniaeon-bd): the
+// engine names move, an outside name in quotes (its Langfuse project) stays,
+// and "a MINIAEON_" reads "an AEON_".
+func TestRenameLegacyCommentsRealInstance(t *testing.T) {
+	cases := [][2]string{
+		{"# GitHub origin, else \"local\". `miniaeon run <skill>` works anywhere.", "# GitHub origin, else \"local\". `aeon run <skill>` works anywhere."},
+		{"# A private source_repo needs a MINIAEON_SOURCE_TOKEN secret that can READ", "# A private source_repo needs an AEON_SOURCE_TOKEN secret that can READ"},
+		{"# read-only PAT: export MINIAEON_GH_READ_TOKEN to a fine-grained read-only PAT", "# read-only PAT: export AEON_GH_READ_TOKEN to a fine-grained read-only PAT"},
+		{"# Keys are repo secrets for the Langfuse project \"miniaeon\" (Aaron, 2026-11-04).", "# Keys are repo secrets for the Langfuse project \"miniaeon\" (Aaron, 2026-11-04)."},
+		{"# Langfuse export is on once MINIAEON_LANGFUSE_PUBLIC_KEY and", "# Langfuse export is on once AEON_LANGFUSE_PUBLIC_KEY and"},
+		{"# Where `miniaeon secrets push --from pass` reads each value.", "# Where `aeon secrets push --from pass` reads each value."},
+		{"# MiniAeon never merges it.", "# Aeon Next never merges it."},
+		{"# a miniaeon-bd note, a \"miniaeon\" name and a miniaeon.yml run", "# a miniaeon-bd note, a \"miniaeon\" name and an aeon.yml run"},
+	}
+	var in, want []string
+	for _, c := range cases {
+		in = append(in, c[0])
+		want = append(want, c[1])
+	}
+	in = append(in, "profile = \"miniaeon\"")
+	want = append(want, "profile = \"miniaeon\"")
+	got, n := renameLegacyComments(strings.Join(in, "\n"))
+	if got != strings.Join(want, "\n") {
+		t.Fatalf("renamed:\n%s\nwant:\n%s", got, strings.Join(want, "\n"))
+	}
+	if n != 7 {
+		t.Fatalf("changed lines = %d, want 7", n)
+	}
+}
