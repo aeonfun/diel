@@ -263,7 +263,7 @@ func TestScrubFilesSkipsSymlinks(t *testing.T) {
 	if err := os.Symlink(victim, link); err != nil {
 		t.Fatal(err)
 	}
-	scrubFiles(root, []scope.Change{{Path: "memory/heartbeat/note.md", Kind: "added", Allowed: true}}, []string{"sekret-longvalue-9999"})
+	scrubFiles(root, []scope.Change{{Path: "memory/heartbeat/note.md", Kind: "added", Allowed: true}}, []string{"sekret-longvalue-9999"}, nil)
 	if b, _ := os.ReadFile(victim); string(b) != "holds sekret-longvalue-9999\n" {
 		t.Fatalf("scrubFiles rewrote through a link: %q", b)
 	}

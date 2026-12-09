@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/aeonfun/aeon-next/internal/agenthistory"
 	"github.com/aeonfun/aeon-next/internal/auth"
@@ -2072,7 +2074,14 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	// Mask any injected credential a skill wrote into a kept, committed file
 	// (output/, memory/skills/<skill>/, logs). texts[] above already covered the
 	// rendered notify body; this catches side files before git and channels.
-	acceptScrubbed(settled, scrubFiles(cfg.WorkspaceDir, changes, secretVals))
+	scrubbed := scrubFiles(cfg.WorkspaceDir, changes, secretVals, func(rel string) []byte {
+		b, _ := backup.Read(rel)
+		return b
+	})
+	for _, f := range scrubbed {
+		rec.ScrubbedFiles = append(rec.ScrubbedFiles, f.Path)
+	}
+	acceptScrubbed(settled, scrubbed)
 
 	// A skill can self-report that it failed or only partially covered its job
 	// with a reserved terminal line (AEON_STATUS: fail|partial). Without it
@@ -3196,29 +3205,43 @@ func pruneRevertedQuarantines(workspace string, keep int) error {
 
 // scrubFiles rewrites each kept (in-scope, non-deleted) changed file with any
 // injected credential, and any well-known token shape, masked, so a leaked secret never reaches git or a public
-// push. It runs after the output writes and before the commit. A kept change
+// push. It runs after the output writes and before the commit. A token shape
+// the file already held before the run (prior returns its pre-run bytes: a doc
+// quoting an example key, a test fixture) is the operator's own text and is
+// left as it was; an injected value is masked wherever it sits. A binary file
+// (NUL byte or not UTF-8) is skipped: a masked span would change its length
+// and corrupt it. A kept change
 // can be a symlink the skill wrote in its own tree, so only a regular file
 // under real directories is read, and the rewrite never follows a link: a
 // link to a file elsewhere is neither scrubbed nor overwritten through. Each
 // rewrite is returned with the content hash before and after it, so the
 // publish check can tell the engine's own rewrite from a later one.
-func scrubFiles(root string, changes []scope.Change, vals []string) []scrubbedFile {
+func scrubFiles(root string, changes []scope.Change, vals []string, prior func(rel string) []byte) []scrubbedFile {
 	var out []scrubbedFile
 	for _, c := range changes {
 		if !c.Allowed || c.Kind == "deleted" {
 			continue
 		}
 		b, _, err := scope.ReadFileNoFollow(root, c.Path)
-		if err != nil {
+		if err != nil || binaryContent(b) {
 			continue
 		}
-		if red := redactSecrets(vals, string(b)); red != string(b) {
+		var keep map[string]bool
+		if c.Kind == "modified" && prior != nil {
+			keep = omp.KnownTokens(string(prior(c.Path)))
+		}
+		if red := omp.RedactStringKeeping(vals, string(b), keep); red != string(b) {
 			if _, err := scope.WriteFileNoFollow(root, c.Path, []byte(red)); err == nil {
 				out = append(out, scrubbedFile{Path: c.Path, From: sha256Hex(b), To: sha256Hex([]byte(red))})
 			}
 		}
 	}
 	return out
+}
+
+// binaryContent reports whether b is not text: a NUL byte or invalid UTF-8.
+func binaryContent(b []byte) bool {
+	return bytes.IndexByte(b, 0) >= 0 || !utf8.Valid(b)
 }
 
 // verifyResult refuses a canonical result whose on-disk bytes no longer match

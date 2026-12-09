@@ -130,6 +130,7 @@ func cloneRecord(r *Record) *Record {
 	c.StrippedCaps = slices.Clone(r.StrippedCaps)
 	c.WithheldSecrets = slices.Clone(r.WithheldSecrets)
 	c.OutboundAttempts = slices.Clone(r.OutboundAttempts)
+	c.ScrubbedFiles = slices.Clone(r.ScrubbedFiles)
 	c.Reaction = clonePtr(r.Reaction)
 	c.Approval = clonePtr(r.Approval)
 	c.VariantAScore = clonePtr(r.VariantAScore)

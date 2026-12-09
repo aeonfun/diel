@@ -149,4 +149,8 @@ Anthropic (`sk-ant-`), OpenAI project keys, AWS key ids (`AKIA`, `ASIA`),
 Slack tokens (`xoxb-`...) and webhooks, Google API keys, Stripe live keys,
 GitLab, npm, Hugging Face, Groq, xAI and Telegram bot tokens, and private key
 blocks. That covers the result, notifications, git commits, traces, the
-scorer prompt and the Langfuse export.
+scorer prompt and the Langfuse export. In a file the run changed, a
+well-known shape the file already held before the run (a doc quoting an
+example key, a test fixture) is left as it was, and a binary file is not
+rewritten; each file the engine masked is listed in the run record
+(`scrubbed_files`).

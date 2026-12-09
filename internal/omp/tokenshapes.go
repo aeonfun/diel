@@ -47,6 +47,39 @@ func RedactKnownTokens(s string) string {
 	return knownTokenRe.ReplaceAllString(s, Redacted)
 }
 
+// KnownTokens returns each distinct known token shape found in s.
+func KnownTokens(s string) map[string]bool {
+	if !mayHoldKnownToken(s) {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, m := range knownTokenRe.FindAllString(s, -1) {
+		out[m] = true
+	}
+	return out
+}
+
+// RedactStringKeeping is RedactString that leaves a known token shape in place
+// when keep holds it: a file's own pre-run text (a doc quoting an example key,
+// a test fixture) is not the run's leak. Declared values are always masked.
+func RedactStringKeeping(vals []string, s string, keep map[string]bool) string {
+	if s == "" {
+		return s
+	}
+	if len(vals) > 0 {
+		s = redactPieces(redactForms(secretForms(vals), s), vals)
+	}
+	if !mayHoldKnownToken(s) {
+		return s
+	}
+	return knownTokenRe.ReplaceAllStringFunc(s, func(m string) string {
+		if keep[m] {
+			return m
+		}
+		return Redacted
+	})
+}
+
 func mayHoldKnownToken(s string) bool {
 	for _, h := range knownTokenHints {
 		if strings.Contains(s, h) {
