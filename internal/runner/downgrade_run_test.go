@@ -188,4 +188,23 @@ func TestNoLoginMessage(t *testing.T) {
 	if got := noLoginMessage("openrouter"); !strings.Contains(got, "OPENROUTER_API_KEY") || !strings.Contains(got, "aeon auth login openrouter") {
 		t.Fatalf("noLoginMessage = %q", got)
 	}
+	// A provider id Aeon Next does not know cannot be logged in to.
+	if got := noLoginMessage("nosuchprov"); !strings.Contains(got, "unknown provider nosuchprov") || strings.Contains(got, "aeon auth login") {
+		t.Fatalf("noLoginMessage(unknown) = %q", got)
+	}
+	// A key omp lists no models with is named as the likely cause.
+	t.Setenv("XAI_API_KEY", "xai-fake")
+	if got := unusableLoginMessage("xai-oauth", "small"); !strings.Contains(got, "replace XAI_API_KEY") || !strings.Contains(got, "[models] small") {
+		t.Fatalf("unusableLoginMessage = %q", got)
+	}
+}
+
+// A --model prefix Aeon Next or omp knows is never refused as unknown; the
+// omp catalog is only read for one neither table has.
+func TestUnknownSelectorProviderKnownIDs(t *testing.T) {
+	for _, p := range []string{"openrouter", "anthropic", "openai", "google", "claude", "OpenRouter"} {
+		if unknownSelectorProvider(&config.File{}, p) {
+			t.Errorf("%s refused as unknown", p)
+		}
+	}
 }

@@ -40,6 +40,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/pack"
 	"github.com/aeonfun/aeon-next/internal/profile"
 	"github.com/aeonfun/aeon-next/internal/registry"
+	"github.com/aeonfun/aeon-next/internal/remedy"
 	"github.com/aeonfun/aeon-next/internal/retrieval"
 	"github.com/aeonfun/aeon-next/internal/rise"
 	"github.com/aeonfun/aeon-next/internal/runner"
@@ -74,6 +75,9 @@ func Main(args []string) int {
 	if wd, err := os.Getwd(); err == nil {
 		_ = daemon.LoadEnv(wd)
 	}
+	// A Claude setup-token kept as CLAUDE_CODE_OAUTH_TOKEN (the Actions secret
+	// name) signs in locally too: omp reads it as ANTHROPIC_OAUTH_TOKEN.
+	auth.MapClaudeCodeToken()
 	// Local runs derive a GitHub token from `gh auth token` when none is set,
 	// so a plain `git clone` + run works without exporting GH_TOKEN/GH_GLOBAL.
 	auth.EnsureLocalGitHubToken()
@@ -738,21 +742,26 @@ func bareInitRefusal() string {
 
 // printFirstRunSteps prints the numbered commands from a fresh workspace to
 // its first run: cd into it, sign in when needed, run heartbeat.
-func printFirstRunSteps(w io.Writer, dir string, loggedIn bool) {
+func printFirstRunSteps(w io.Writer, dir, provider string, loggedIn bool) {
 	var steps [][2]string
 	if dir != "." {
 		steps = append(steps, [2]string{"cd " + dir, ""})
 	}
 	if !loggedIn {
-		steps = append(steps, [2]string{"aeon auth login", "sign in to Claude, ChatGPT, Grok..."})
+		cmd, why := remedy.SignInStep(provider)
+		steps = append(steps, [2]string{cmd, why})
 	}
 	steps = append(steps, [2]string{"aeon run heartbeat", "a small first run that checks it all works"})
+	width := 24
+	for _, s := range steps {
+		width = max(width, len(s[0])+1)
+	}
 	for i, s := range steps {
 		if s[1] == "" {
 			fmt.Fprintf(w, "  %d. %s\n", i+1, s[0])
 			continue
 		}
-		fmt.Fprintf(w, "  %d. %-24s %s\n", i+1, s[0], s[1])
+		fmt.Fprintf(w, "  %d. %-*s %s\n", i+1, width, s[0], s[1])
 	}
 }
 
@@ -760,7 +769,7 @@ func printFirstRunSteps(w io.Writer, dir string, loggedIn bool) {
 // sign in, run, then the optional pieces.
 func printInitNext(w io.Writer, dir string, cfg *config.File, loggedIn bool) {
 	fmt.Fprintln(w, "Next, to a first run:")
-	printFirstRunSteps(w, dir, loggedIn)
+	printFirstRunSteps(w, dir, cfg.OMP.Provider, loggedIn)
 	fmt.Fprintln(w, "Then: write what it should work on in STRATEGY.md, turn on more skills with aeon pack enable <skill> (aeon skills lists them), and run aeon doctor if something looks wrong.")
 	fmt.Fprintln(w, "Optional: aeon secrets init keeps your keys in pass (an encrypted store) and in step with GitHub.")
 	engine := "this repo's own source"
@@ -857,14 +866,14 @@ func interactiveInit(dir string, in *bufio.Reader) int {
 	fmt.Println("\n8. First run")
 	if !loggedIn {
 		fmt.Println("  skipped: not signed in to an AI yet. Next:")
-		printFirstRunSteps(os.Stdout, dir, false)
+		printFirstRunSteps(os.Stdout, dir, cfg.OMP.Provider, false)
 		return 0
 	}
 	if askYes(in, os.Stdout, "  run heartbeat now?", true, false) {
 		return initFirstRun(dir)
 	}
 	fmt.Println("  later:")
-	printFirstRunSteps(os.Stdout, dir, true)
+	printFirstRunSteps(os.Stdout, dir, cfg.OMP.Provider, true)
 	return 0
 }
 
@@ -3138,20 +3147,10 @@ func cmdProfile(args []string) int {
 }
 
 // providerCredentialed reports, for a provider id, whether a credential is
-// reachable: a durable/oauth token in the environment, a known API key, or the
-// isolated profile subscription when this is the primary provider. Health is a
+// reachable: a durable/oauth token in the environment, a known API key, or a
+// login for that provider in the isolated profile vault. Health is a
 // real check, not a config claim.
 func providerCredentialed(cfg *config.File) func(string) bool {
-	primary := auth.CanonicalProvider(cfg.OMP.Provider)
-	apiKeyEnv := map[string]string{
-		"anthropic":    "ANTHROPIC_API_KEY",
-		"openrouter":   "OPENROUTER_API_KEY",
-		"bankr":        "BANKR_API_KEY",
-		"openai":       "OPENAI_API_KEY",
-		"openai-codex": "OPENAI_API_KEY",
-		"grok":         "XAI_API_KEY",
-		"xai":          "XAI_API_KEY",
-	}
 	return func(provider string) bool {
 		p := auth.CanonicalProvider(provider)
 		if k := auth.DurableTokenEnv(p); k != "" && os.Getenv(k) != "" {
@@ -3160,13 +3159,12 @@ func providerCredentialed(cfg *config.File) func(string) bool {
 		if k := auth.OAuthEnvKey(p); k != "" && os.Getenv(k) != "" {
 			return true
 		}
-		if k := apiKeyEnv[p]; k != "" && os.Getenv(k) != "" {
+		if len(omp.ProvidersWithCreds([]string{p}, nil)) > 0 {
 			return true
 		}
-		if (p == primary || primary == "" || primary == "auto") && auth.HasAuth(cfg) {
-			return true
-		}
-		return false
+		// A login to some other provider is no credential for this one: the
+		// vault must hold a row for p itself.
+		return auth.HasLogin(cfg, p)
 	}
 }
 
@@ -4218,7 +4216,7 @@ func cmdAuth(args []string) int {
 		// omp's login picker needs a terminal; without one it crashed with a
 		// raw stack trace.
 		if !stdinIsTTY() {
-			fmt.Fprintln(os.Stderr, "auth login needs a terminal (it opens a browser sign-in). On a server or in CI, pipe a durable token instead: aeon auth token <provider> (see aeon auth providers), or set a provider API key.")
+			fmt.Fprintln(os.Stderr, "auth login needs a terminal (it opens a browser sign-in). On a server, make a Claude setup-token with `claude setup-token` on any machine and set it here as CLAUDE_CODE_OAUTH_TOKEN (`aeon secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon`, value on stdin), or set a provider API key such as OPENROUTER_API_KEY. For GitHub Actions, aeon auth token <provider> --repo owner/name stores the token as a repo secret.")
 			return 1
 		}
 		// An unknown id crashed omp with its bundled source and a stack trace.

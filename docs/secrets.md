@@ -77,7 +77,13 @@ aeon secrets push --missing --from pass --pass-prefix api/myinstance
   list`), REPO comes from `gh secret list` (names only, plus the organization's
   secrets the repo can use), WORKFLOW is whether the workflow hands it to the
   run. A name ending in `?` is optional. It exits 1 when a required secret is
-  missing where a skill runs.
+  missing where a skill runs. Each `[cascade].order` provider is listed as an
+  optional login with the command that stores it; for `openai-codex` either
+  `AEON_TOKEN_OPENAI_CODEX` (`aeon auth token`) or the vault login
+  `AEON_OAUTH_OPENAI_CODEX` (`aeon auth push-secret`) counts. Repo secrets
+  left from MiniAeon (`MINIAEON_*`, which Aeon Next never reads) are listed as
+  `leftover:` lines with the `AEON_*` name to store the value under and the
+  `gh secret delete` that removes them; they do not change the exit code.
 - `AEON_SOURCE_TOKEN` must be able to READ the engine source repo
   (`source_repo`), not the instance repo: a fine-grained token must select that
   engine repo with Contents: Read. `status` asks `gh` whether `source_repo` is

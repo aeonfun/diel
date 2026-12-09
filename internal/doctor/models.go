@@ -39,6 +39,23 @@ var autoProviders = func(cfg *config.File) []string {
 	return out
 }
 
+// runProviders are the providers a run here can land on: [omp] provider (each
+// login when it is "auto") and the [cascade] order.
+func runProviders(cfg *config.File) map[string]bool {
+	set := map[string]bool{}
+	if p := auth.CanonicalProvider(cfg.OMP.Provider); p != "" && p != "auto" {
+		set[p] = true
+	} else {
+		for _, p := range autoProviders(cfg) {
+			set[p] = true
+		}
+	}
+	for _, p := range cfg.Cascade.Order {
+		set[auth.CanonicalProvider(p)] = true
+	}
+	return set
+}
+
 // cyberAccess reads the codex cyber access programs per model. A var so tests
 // inject them instead of reading the host's omp model cache.
 var cyberAccess = auth.CyberPrograms
@@ -62,11 +79,18 @@ func modelFindings(cfg *config.File) []Finding {
 	}
 	if list, err := skill.List(cfg.WorkspaceDir, cfg); err == nil {
 		skills = list
+		runs := runProviders(cfg)
 		for _, s := range list {
 			if v := strings.TrimSpace(s.Model); v != "" && !auth.IsTierKeyword(v) {
 				pins = append(pins, modelPin{tier: "standard", val: v, fix: "[skills." + s.Name + "] model"})
 			}
 			for _, p := range sortedKeys(s.ModelHints) {
+				// A hint only applies when a run lands on its provider; a pack
+				// ships hints for several, and one for a provider this
+				// instance never runs on is not a pin that can fail.
+				if !runs[auth.CanonicalProvider(p)] {
+					continue
+				}
 				pins = append(pins, modelPin{tier: s.Model, val: s.ModelHints[p], fix: "skills/" + s.Name + "/skill.toml model_hints." + p})
 			}
 		}

@@ -129,6 +129,11 @@ func recentFailureFindings(cfg *config.File, recs []*ledger.Record, now time.Tim
 				recovered[p] = true
 				continue
 			}
+			// A model the operator typed once with --model is not a pin
+			// to fix; the run already said so.
+			if r.ModelOverride && a.Reason == omp.ClassModelNotFound {
+				continue
+			}
 			key := p + " " + a.Reason
 			if recovered[p] || seen[key] || (!remedy.Actionable(a.Reason) && a.Reason != omp.ClassRefusal) {
 				continue

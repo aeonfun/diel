@@ -51,12 +51,20 @@ type Finding struct {
 // stand in a login instead of reading this machine's.
 var hasAuth = auth.HasAuth
 
+// hasLogin reports whether one provider has a key or login a run can use. A
+// var so tests stand in logins.
+var hasLogin = auth.HasLogin
+
 func Run(cfg *config.File) []Finding {
 	var out []Finding
 	ws := cfg.WorkspaceDir
 	// First, since it is the one thing that stops every run.
 	if !hasAuth(cfg) {
-		out = append(out, Finding{"error", remedy.NotSignedIn + ", so every run is refused: " + remedy.NoCredentials(remedy.Current())})
+		out = append(out, Finding{"error", remedy.NotSignedIn + ", so every run is refused: " + remedy.NoCredentialsFor(cfg.OMP.Provider, remedy.Current())})
+	} else if p := auth.CanonicalProvider(cfg.OMP.Provider); p != "" && p != "auto" && auth.KnownProvider(p) && !hasLogin(cfg, p) {
+		// A login to another provider does not help: every run goes to the
+		// one [omp] provider names.
+		out = append(out, Finding{"error", "no " + p + " key or login, so every run is refused: " + remedy.NoCredentialsFor(p, remedy.Current())})
 	}
 	out = append(out, sqliteFindings(omp.HasSQLite(), omp.SQLiteInstall)...)
 	need := []string{"aeon.toml", "AGENTS.md", "STRATEGY.md", "skills/heartbeat/SKILL.md"}

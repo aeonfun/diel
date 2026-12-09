@@ -84,6 +84,29 @@ model id (`anthropic/claude-sonnet-5:low`); config that sets both a suffix and a
 `thinking` for the same tier or skill is rejected, since `--thinking` would
 silently override the suffix.
 
+## Which provider auto picks
+
+With `[omp] provider = "auto"` (the default) a run goes to a signed-in login
+first (in the order Claude, ChatGPT, Cursor, Kimi, Z.ai, Grok), else the only
+provider whose own key is in the environment (`OPENROUTER_API_KEY`...). Two
+kinds of credential never move auto off what the instance already runs on:
+
+- `OPENAI_API_KEY`, `GEMINI_API_KEY` and `MINIMAX_API_KEY` are the keys of
+  omp's `openai`, `google` and `minimax` API providers, not a ChatGPT, Gemini
+  CLI or MiniMax Code login. They are used only by a model pinned as
+  `openai/...`, `google/...` or `minimax/...` (in `[models]`, a skill's
+  `model`, or `--model`), and such a run is billed as an API-key run: it counts
+  toward `daily_cost_cap_usd`. An instance with only one of these keys runs
+  fine as long as its models are pinned to that vendor.
+- `CLAUDE_CODE_OAUTH_TOKEN` (a `claude setup-token` value many people keep in
+  their shell for Claude Code itself) is handed to omp as
+  `ANTHROPIC_OAUTH_TOKEN`, but it only makes Claude usable: a run on
+  `provider = "anthropic"` (or `claude`), a model pinned as `anthropic/...`,
+  or auto when it is the only credential. With any other login or key present,
+  auto keeps that one. Set `ANTHROPIC_OAUTH_TOKEN` yourself to rank the token
+  like any Claude login. `aeon auth status` names the var and where it came
+  from (`CLAUDE_CODE_OAUTH_TOKEN (daemon.env)` or `(environment)`).
+
 ## When a provider fails
 
 Every failed attempt is classified, and the run record (`remedy`), the
@@ -95,9 +118,9 @@ that provider works again.
 |---|---|---|---|
 | `subscription_exhausted` | Claude or Codex window used up | paused until the reset the error names (max 24h) | nothing; or add another subscription provider to `[cascade].order` |
 | `auth_invalid` | expired or revoked token, `invalid_grant`, bad key | paused 6h | Actions: `aeon auth token anthropic --repo <owner/name>`; local: `aeon auth login <p>`; a key provider: rotate its key |
-| `auth_missing` | no key or login for a cascade provider | paused 6h | set the key or sign in, or remove it from `[cascade].order` |
+| `auth_missing` | no key or login for a cascade provider | not paused when there is no key or login at all (the next run uses a key as soon as it is set); paused 6h when one is there but omp cannot use it | set the key or sign in, or remove it from `[cascade].order` |
 | `credits_exhausted` | OpenRouter 402 or key limit, prepaid credit gone | paused 6h | top up at https://openrouter.ai/settings/credits (or the provider's console) |
-| `model_not_found` | retired or mistyped model id | falls back, no pause | repin `[models]` |
+| `model_not_found` | retired or mistyped model id | falls back, no pause | repin `[models]`; for `aeon run --model`, fix the flag (doctor does not list it) |
 | `rate_limited`, `quota_exceeded`, `unavailable`, `timeout` | transient | paused 10 to 30 min or retried | nothing |
 | `refusal` | the model declined the work under its usage policy (`Refusal (cyber): ...`) | the run fails, no pause; with `refusal` in `[cascade] on` it falls back to the next provider, and if every provider also refuses the run is a policy skip (not a skill failure, no circuit move, no page) | narrow the target or brief, or add another provider to `[cascade].order` and `refusal` to `[cascade] on` |
 
@@ -112,7 +135,9 @@ family and off by default; `aeon doctor` lists recent refusals.
 ### Switch subscriptions before they fill up
 
 Opt in to a quota check before every skill run, including manual runs and
-verifiers. The engine checks each provider's highest reported usage window,
+verifiers. A run with `aeon run --model provider/model` is the exception: it
+goes to the model you named with no quota check or switch (and records no
+reading). The engine checks each provider's highest reported usage window,
 chooses the first provider below the threshold, and records the readings and
 switch reason with the run. At 95% used, 5% remains:
 

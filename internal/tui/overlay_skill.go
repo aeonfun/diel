@@ -10,6 +10,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/envelope"
 	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/pack"
 	"github.com/aeonfun/aeon-next/internal/registry"
 	"github.com/aeonfun/aeon-next/internal/retrieval"
@@ -142,6 +143,7 @@ func loadResources(cfg *config.File) string {
 		Packs:         packs,
 		LookPath:      exec.LookPath,
 		HasCred:       skHasCred(cfg),
+		AutoProvider:  skAutoProvider(cfg),
 		RetrievalDocs: retrievalDocs,
 	})
 
@@ -221,21 +223,54 @@ func skRating(r *float64) string {
 	return fmt.Sprintf("%.1f", *r)
 }
 
+// modelSummary is what /model prints: the provider runs use and the model
+// each tier resolves to (the same rows as /resources, read without running
+// omp), then how to switch.
+func modelSummary(cfg *config.File) []string {
+	if cfg == nil {
+		return []string{"no config loaded"}
+	}
+	p := auth.CanonicalProvider(cfg.OMP.Provider)
+	head := "provider " + p
+	if p == "auto" {
+		if a := skAutoProvider(cfg); a != "" {
+			head = "provider auto: " + a + " (the login this machine has)"
+		} else {
+			head = "provider auto: no login found here"
+		}
+	}
+	if len(cfg.Cascade.Order) > 0 {
+		head += "; fallbacks " + strings.Join(cfg.Cascade.Order, ", ")
+	}
+	out := []string{head}
+	for _, r := range registry.Build(registry.Inputs{Cfg: cfg, HasCred: skHasCred(cfg), AutoProvider: skAutoProvider(cfg)}) {
+		if r.Kind == "model" {
+			out = append(out, fmt.Sprintf("  %-9s %s (%s)", r.Name, r.Detail, r.Health))
+		}
+	}
+	return append(out,
+		"switch for good: set [omp] provider or [models] top/standard/small/scorer in aeon.toml (or ask here to change them)",
+		"switch one run: /run <skill> --model provider/model")
+}
+
+// skAutoProvider is the provider [omp] provider = "auto" resolves to, read
+// without running omp (auth.AutoProviderLocal), so unset tiers show the
+// defaults a run takes, as `aeon resources` does, instead of "unresolved".
+func skAutoProvider(cfg *config.File) string {
+	if cfg == nil {
+		return ""
+	}
+	if p := auth.CanonicalProvider(cfg.OMP.Provider); p != "" && p != "auto" {
+		return ""
+	}
+	return auth.AutoProviderLocal(cfg)
+}
+
 // skHasCred is the read-only credential check for the resource view. It mirrors
 // cli.providerCredentialed's environment probes (durable OAuth token, seeded
-// OAuth blob, known API key) but omits its auth.HasAuth fallback, which shells
-// out to `omp usage` (a live call). The apiKeyEnv map is copied verbatim from
-// cmdResources so behavior matches for the env-credentialed cases.
+// OAuth blob, a key omp reads for the provider) but omits its auth.HasAuth
+// fallback, which shells out to `omp usage` (a live call).
 func skHasCred(cfg *config.File) func(string) bool {
-	apiKeyEnv := map[string]string{
-		"anthropic":    "ANTHROPIC_API_KEY",
-		"openrouter":   "OPENROUTER_API_KEY",
-		"bankr":        "BANKR_API_KEY",
-		"openai":       "OPENAI_API_KEY",
-		"openai-codex": "OPENAI_API_KEY",
-		"grok":         "XAI_API_KEY",
-		"xai":          "XAI_API_KEY",
-	}
 	return func(provider string) bool {
 		p := auth.CanonicalProvider(provider)
 		if k := auth.DurableTokenEnv(p); k != "" && os.Getenv(k) != "" {
@@ -244,7 +279,7 @@ func skHasCred(cfg *config.File) func(string) bool {
 		if k := auth.OAuthEnvKey(p); k != "" && os.Getenv(k) != "" {
 			return true
 		}
-		if k := apiKeyEnv[p]; k != "" && os.Getenv(k) != "" {
+		if len(omp.ProvidersWithCreds([]string{p}, nil)) > 0 {
 			return true
 		}
 		return false

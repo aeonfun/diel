@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/aeonfun/aeon-next/internal/channels"
 	"github.com/aeonfun/aeon-next/internal/computeruse"
@@ -578,5 +579,28 @@ func TestOpsSource(t *testing.T) {
 	c, err := config.Load(m.cfg.Path)
 	if err != nil || c.Actions.SourceRepo != "" {
 		t.Fatalf("aeon.toml after clear: repo %q err %v", c.Actions.SourceRepo, err)
+	}
+}
+
+// /model lists the model each tier resolves to and how to switch, resolving
+// [omp] provider = "auto" from the login in the environment without omp.
+func TestModelSlashShowsResolvedTiers(t *testing.T) {
+	for _, k := range []string{"ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPENAI_CODEX_OAUTH_TOKEN"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "sk-ant-oat01-placeholder")
+	t.Setenv("HOME", t.TempDir())
+	m := newReactModel(t)
+	m.cfg.OMP.Provider = "auto"
+	m.cfg.Models = config.Models{}
+	got, _ := opsSlash(m, "/model")
+	out := ansi.Strip(strings.Join(got.chatLog, "\n"))
+	for _, want := range []string{"provider auto: anthropic", "standard", "anthropic default", "--model provider/model", "[models]"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("/model lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "unresolved") {
+		t.Fatalf("/model left a tier unresolved:\n%s", out)
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aeonfun/aeon-next/internal/auth"
+	"github.com/aeonfun/aeon-next/internal/daemon"
 	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/scaffold"
 )
@@ -133,6 +135,41 @@ func TestAuthRejectsUnknownAndEmptyLogout(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(argv); strings.Contains(string(got), "auth-broker login") || strings.Contains(string(got), "auth-broker logout") {
 		t.Fatalf("omp login/logout ran: %q", got)
+	}
+}
+
+// auth status names a CLAUDE_CODE_OAUTH_TOKEN signed-in anthropic row by that
+// var and by where it was set (daemon.env here), not as ANTHROPIC_OAUTH_TOKEN
+// from the environment.
+func TestWithEnvKeysNamesClaudeCodeTokenSource(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("GITHUB_ACTIONS", "")
+	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
+	ws := t.TempDir()
+	path := daemon.EnvPath(ws)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-daemon\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := daemon.LoadEnv(ws); err != nil {
+		t.Fatal(err)
+	}
+	auth.MapClaudeCodeToken()
+	want := "CLAUDE_CODE_OAUTH_TOKEN (daemon.env)"
+	got := withEnvKeys([]auth.Subscription{{Provider: "anthropic", Name: auth.ClaudeCodeRowName}}, func(string) string { return "" })
+	if len(got) != 1 || got[0].Name != want {
+		t.Fatalf("durable row = %+v, want name %q", got, want)
+	}
+	env := map[string]string{"ANTHROPIC_OAUTH_TOKEN": "sk-ant-oat01-daemon"}
+	got = withEnvKeys(nil, func(k string) string { return env[k] })
+	if len(got) != 1 || got[0].Name != want {
+		t.Fatalf("env row = %+v, want name %q", got, want)
 	}
 }
 

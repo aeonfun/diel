@@ -28,6 +28,9 @@ type Failure struct {
 	// AccessProgram is the codex cyber access program the attempt asked for
 	// (skill.toml cyber_access_program), "" when none was sent.
 	AccessProgram string
+	// ModelFlag is set when the model came from `aeon run --model`, a one-off
+	// flag, not a [models] or skill pin.
+	ModelFlag bool
 }
 
 // Env is where the run happened, which decides how a credential is replaced.
@@ -93,6 +96,11 @@ func For(f Failure, env Env) string {
 			return fmt.Sprintf("%s rejected %s (expired, revoked or mistyped): create a new key and %s%s",
 				p, keyEnv(p), storeKey(keyEnv(p), env), unpause(p, f.Until))
 		}
+		if d := durableInUse(p, env); d != "" {
+			// `aeon auth login` cannot fix a token the environment hands omp:
+			// it keeps winning over any new login until it is replaced.
+			return fmt.Sprintf("%s rejected the token in %s (expired, revoked or mistyped): %s%s", p, d, replaceToken(p, d), unpause(p, f.Until))
+		}
 		return fmt.Sprintf("%s rejected its login (expired or revoked): %s%s", p, signIn(p, env), unpause(p, f.Until))
 	case omp.ClassAuthMissing:
 		if subscription(p) {
@@ -125,6 +133,9 @@ func For(f Failure, env Env) string {
 		model := "the requested model"
 		if f.Model != "" {
 			model = f.Model
+		}
+		if f.ModelFlag {
+			return fmt.Sprintf("%s does not serve %s (retired or mistyped): check the id given to --model; it is a one-off flag, so no pin in aeon.toml needs changing", p, model)
 		}
 		return fmt.Sprintf("%s does not serve %s (retired or mistyped): repin [models] (or the skill's model) to a current id; `aeon doctor` checks the pins", p, model)
 	case omp.ClassRefusal:
@@ -181,6 +192,39 @@ func NoCredentials(env Env) string {
 	return fmt.Sprintf("no provider secret reached this runner: on your machine run `aeon auth token anthropic --repo %s` to store the %s secret (it runs `claude setup-token`), or add another provider's secret and map it in .github/workflows/aeon.yml", env.repo(), auth.TokenSecretName("anthropic"))
 }
 
+// NoCredentialsFor is NoCredentials for an instance whose [omp] provider is
+// provider: a named API-key provider (openrouter) needs its key, not a Claude
+// sign-in, and a named subscription its own login. "auto" and an unknown id
+// keep the general advice.
+func NoCredentialsFor(provider string, env Env) string {
+	p := auth.CanonicalProvider(provider)
+	if p == "auto" || !auth.KnownProvider(p) {
+		return NoCredentials(env)
+	}
+	if subscription(p) {
+		return signIn(p, env)
+	}
+	k := keyEnv(p)
+	if env.OnActions {
+		return fmt.Sprintf("no %s key reached this runner: add the %s repo secret (`aeon secrets set %s`) and map it in .github/workflows/aeon.yml", p, k, k)
+	}
+	return fmt.Sprintf("[omp] provider = %q needs %s: export it, or keep it for this instance with `aeon secrets set %s --store daemon` (reads the key on stdin)", p, k, k)
+}
+
+// SignInStep is the first-run step that gives an instance on provider a
+// credential: the command and what it does.
+func SignInStep(provider string) (cmd, why string) {
+	p := auth.CanonicalProvider(provider)
+	if p == "auto" || !auth.KnownProvider(p) {
+		return "aeon auth login", "sign in to Claude, ChatGPT, Grok..."
+	}
+	if subscription(p) {
+		return "aeon auth login " + p, "sign in to " + p
+	}
+	k := keyEnv(p)
+	return "aeon secrets set " + k + " --store daemon", "paste your " + p + " API key (or export " + k + ")"
+}
+
 // signIn is how to replace a subscription login: locally a fresh sign-in, on
 // Actions a durable token (or a re-exported vault login) pushed as the secret
 // the workflow maps.
@@ -199,6 +243,30 @@ func signIn(p string, env Env) string {
 	// workflow, so a pushed copy would never reach the run: point at a durable
 	// token, which the workflow does map.
 	return fmt.Sprintf("%s signs in only through the omp vault, which a runner does not keep: on your machine run `aeon auth token anthropic --repo %s` to store a durable %s token (it runs `claude setup-token`) and put a provider with a durable token first in [cascade].order, or run this skill locally", p, env.repo(), auth.TokenSecretName("anthropic"))
+}
+
+// durableInUse is the env var that handed p's durable token to this local
+// run, or "" (none set, or a runner, where signIn already names the token
+// secret). CLAUDE_CODE_OAUTH_TOKEN is named when it is where the token came
+// from, since auth.MapClaudeCodeToken copies it to ANTHROPIC_OAUTH_TOKEN.
+func durableInUse(p string, env Env) string {
+	d := auth.DurableTokenEnv(p)
+	if env.OnActions || d == "" || env.getenv(d) == "" {
+		return ""
+	}
+	if p == "anthropic" && env.getenv(auth.ClaudeCodeTokenEnv) == env.getenv(d) {
+		return auth.ClaudeCodeTokenEnv
+	}
+	return d
+}
+
+// replaceToken says how to replace a rejected durable token held in name.
+func replaceToken(p, name string) string {
+	mint := "mint a new one"
+	if p == "anthropic" {
+		mint = "mint a new one with `claude setup-token`"
+	}
+	return fmt.Sprintf("%s and put it in %s (export it, or `aeon secrets set %s --store daemon`), or unset %s and run `aeon auth login %s`", mint, name, name, name, p)
 }
 
 func storeKey(name string, env Env) string {

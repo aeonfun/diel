@@ -768,7 +768,7 @@ func (e *RunError) Error() string {
 // 1" (issue #221). Without a parsed cause, nonempty stderr is the best account,
 // then the process error.
 func runErrorMessage(stderr string, cmdErr, perr error) (cause, detail string) {
-	stderr = strings.TrimSpace(stderr)
+	stderr = strings.TrimSpace(StripCrashDump(stderr))
 	// perr wins only when it carries a real provider cause. The generic
 	// no-text/empty-output sentinels carry none, so a nonzero exit that is
 	// actually a timeout/kill (cmdErr, e.g. "context deadline exceeded", which

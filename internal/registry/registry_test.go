@@ -149,3 +149,25 @@ func TestTableRenders(t *testing.T) {
 		t.Fatalf("missing unproven row:\n%s", out)
 	}
 }
+
+// An alias provider ("claude") resolves unset tiers to its canonical
+// provider's defaults, as a run does, and is listed under the canonical id.
+func TestAliasProviderResolvesTierDefaults(t *testing.T) {
+	cfg := &config.File{}
+	cfg.OMP.Provider = "claude"
+	rs := Build(Inputs{Cfg: cfg, HasCred: func(p string) bool { return p == "anthropic" }})
+	for _, r := range rs {
+		if r.Kind == "model" && r.Name == "standard" && (r.Health != Available || !strings.Contains(r.Detail, "anthropic default")) {
+			t.Fatalf("standard tier = %+v", r)
+		}
+		if r.Kind == "provider" && (r.Name != "anthropic" || r.Health != Available) {
+			t.Fatalf("provider = %+v", r)
+		}
+	}
+	// The same tier on a provider with no login cannot run.
+	for _, r := range Build(Inputs{Cfg: cfg, HasCred: func(string) bool { return false }}) {
+		if r.Kind == "model" && r.Name == "standard" && (r.Health != ApprovalPending || !strings.Contains(r.Detail, "no anthropic login")) {
+			t.Fatalf("standard tier without a login = %+v", r)
+		}
+	}
+}

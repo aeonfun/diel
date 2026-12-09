@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"sort"
 	"strings"
 
 	"github.com/aeonfun/aeon-next/internal/auth"
@@ -96,6 +97,33 @@ func Rows(in StatusInput) []Row {
 		}
 		out = append(out, r)
 	}
+	return out
+}
+
+// Leftover is a repo secret left from MiniAeon, whose MINIAEON_* names Aeon
+// Next never reads.
+type Leftover struct {
+	Name string `json:"name"`
+	// RenameTo is the AEON_* name Aeon Next reads in its place.
+	RenameTo string `json:"rename_to"`
+	// Renamed is true when the repo already has RenameTo, so the leftover
+	// only needs removing.
+	Renamed bool `json:"renamed"`
+}
+
+// Leftovers lists the MINIAEON_* secrets in names (a repo's secret names),
+// sorted.
+func Leftovers(names map[string]bool) []Leftover {
+	var out []Leftover
+	for n := range names {
+		rest, ok := strings.CutPrefix(n, "MINIAEON_")
+		if !ok || rest == "" {
+			continue
+		}
+		to := "AEON_" + rest
+		out = append(out, Leftover{Name: n, RenameTo: to, Renamed: names[to]})
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].Name < out[b].Name })
 	return out
 }
 
