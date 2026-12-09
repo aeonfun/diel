@@ -109,9 +109,12 @@ takes `--no-score` and `--no-notify`.
   holds the workspace. Nothing here starts a run.
 - `outbox` (or `outbox list`) lists notifications not yet delivered. Each is
   retried every tick, and before every `run` and `run-event` (a `--no-notify`
-  run sends nothing), by the executor that queued it (an older, unstamped one by the owner);
-  after 12 failed attempts it moves to `memory/outbox/dead/`, and `outbox retry`
-  puts it (or every dead one) back in the queue.
+  run sends nothing), by the executor that queued it (an older, unstamped one by the owner;
+  the `EXECUTOR` column names it);
+  after 12 failed attempts it moves to `memory/outbox/dead/` (`doctor` warns),
+  and `outbox retry` puts it (or every dead one) back in the queue. An item
+  Actions queued is retried on the next Actions tick once the requeue is
+  pushed, not by a run here.
 - `choose` picks the winning variant of a `choose-best` run and promotes it to
   `output/<skill>/latest.md`; `react <run-id> up|down` records your verdict on
   any run.

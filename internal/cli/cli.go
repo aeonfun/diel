@@ -2046,18 +2046,28 @@ func cmdOutbox(args []string) int {
 		for _, it := range append(append([]channels.OutboxItem{}, pending...), dead...) {
 			w = max(w, len(it.RunID))
 		}
-		fmt.Printf("%-*s %-16s %-8s %-8s %s\n", w, "RUN", "SKILL", "STATE", "ATTEMPTS", "LAST_ERROR")
+		// EXECUTOR is the machine that drains the item: each retries only the
+		// messages it queued.
+		owner, _ := due.Owner(cfg)
+		fmt.Printf("%-*s %-16s %-8s %-8s %-8s %s\n", w, "RUN", "SKILL", "STATE", "EXECUTOR", "ATTEMPTS", "LAST_ERROR")
 		for _, it := range pending {
-			fmt.Printf("%-*s %-16s %-8s %-8d %s\n", w, it.RunID, it.Skill, "pending", it.Attempts, it.LastErr)
+			fmt.Printf("%-*s %-16s %-8s %-8s %-8d %s\n", w, it.RunID, it.Skill, "pending", outboxDrainer(it, owner), it.Attempts, it.LastErr)
 		}
 		for _, it := range dead {
-			fmt.Printf("%-*s %-16s %-8s %-8d %s\n", w, it.RunID, it.Skill, "dead", it.Attempts, it.LastErr)
+			fmt.Printf("%-*s %-16s %-8s %-8s %-8d %s\n", w, it.RunID, it.Skill, "dead", outboxDrainer(it, owner), it.Attempts, it.LastErr)
 		}
 		return 0
 	case "retry":
 		// The outbox lives under memory/, so the move holds the run lock like
 		// every other workspace write.
 		return underRunLock(cfg.WorkspaceDir, "outbox", 1, func() int {
+			dead, err := channels.ListDead(cfg.WorkspaceDir)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			// A requeue stamps an unstamped item with this executor.
+			owner := ledger.CurrentExecutor()
 			if len(args) > 1 {
 				if err := channels.RetryDead(cfg.WorkspaceDir, args[1]); os.IsNotExist(err) {
 					fmt.Fprintf(os.Stderr, "no dead-lettered item for run %s (list them: aeon outbox list)\n", args[1])
@@ -2066,31 +2076,57 @@ func cmdOutbox(args []string) int {
 					fmt.Fprintln(os.Stderr, err)
 					return 1
 				}
-				fmt.Println("requeued", args[1])
+				for _, it := range dead {
+					if it.RunID == args[1] {
+						fmt.Printf("requeued %s; %s\n", args[1], outboxRetryHint(outboxDrainer(it, owner)))
+					}
+				}
 				return 0
-			}
-			dead, err := channels.ListDead(cfg.WorkspaceDir)
-			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				return 1
 			}
 			if len(dead) == 0 {
 				fmt.Println("no dead-lettered items")
 				return 0
 			}
-			n := 0
+			byDrainer := map[string]int{}
 			for _, it := range dead {
 				if err := channels.RetryDead(cfg.WorkspaceDir, it.RunID); err == nil {
-					n++
+					byDrainer[outboxDrainer(it, owner)]++
 				}
 			}
-			fmt.Printf("requeued %d item(s); next run-due or reconcile retries delivery\n", n)
+			for _, ex := range []string{ledger.CurrentExecutor(), "actions", "local"} {
+				if n := byDrainer[ex]; n > 0 {
+					fmt.Printf("requeued %d item(s); %s\n", n, outboxRetryHint(ex))
+					delete(byDrainer, ex)
+				}
+			}
 			return 0
 		})
 	default:
 		fmt.Fprintln(os.Stderr, "usage: aeon outbox list|retry [run-id]")
 		return 2
 	}
+}
+
+// outboxDrainer is the executor that delivers an outbox item (see
+// channels.OutboxItem.DrainsOn): the one that queued it, or the schedule
+// owner for an item from before items were stamped.
+func outboxDrainer(it channels.OutboxItem, owner string) string {
+	if it.Executor != "" {
+		return it.Executor
+	}
+	return owner
+}
+
+// outboxRetryHint says where a requeued item drained by executor ex is sent
+// from: each machine delivers only the messages it queued.
+func outboxRetryHint(ex string) string {
+	if ex == ledger.CurrentExecutor() {
+		return "the next run-due or reconcile here retries delivery"
+	}
+	if ex == "actions" {
+		return "it was queued on Actions, so it is retried on the next Actions tick once this change is pushed (aeon sync); a reconcile here does not send it"
+	}
+	return fmt.Sprintf("it was queued on %s, so it is retried there after a pull, not here", ex)
 }
 
 func cmdDue(args []string) int {
