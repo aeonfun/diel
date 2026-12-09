@@ -32,7 +32,7 @@ func TestCompare(t *testing.T) {
 // TestSourceVersionIsAStableTag: a source build reports version.Tag(), which the
 // update check compares against release tags, so it must parse as a stable one.
 func TestSourceVersionIsAStableTag(t *testing.T) {
-	if tag := version.Tag(); !IsTag(tag) || Prerelease(tag) || Compare(tag, "v0.7.1") <= 0 {
-		t.Fatalf("version.Tag() = %q, want a stable tag newer than v0.7.1", tag)
+	if tag := version.Tag(); !IsTag(tag) || Prerelease(tag) || Compare(tag, "v0.7.2") <= 0 {
+		t.Fatalf("version.Tag() = %q, want a stable tag newer than v0.7.2", tag)
 	}
 }

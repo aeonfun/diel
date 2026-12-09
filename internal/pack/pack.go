@@ -86,7 +86,7 @@ func EnginePin(workspace string) (repo, ref string) {
 var FetchEngine func(ctx context.Context, repo, ref string) (dir, commit string, err error)
 
 // EngineSource is a pack directory inside an engine source repo at one ref. Its
-// lock form is owner/repo@ref#dir ("aeonfun/aeon-next@v0.7.2#examples/research").
+// lock form is owner/repo@ref#dir ("aeonfun/aeon-next@v0.7.3#examples/research").
 type EngineSource struct {
 	Repo, Ref, Dir string
 }
