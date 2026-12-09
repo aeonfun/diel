@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/aeonfun/aeon-next/internal/config"
@@ -84,5 +85,43 @@ func TestNoPassWarningWithoutARepo(t *testing.T) {
 	}
 	if f := secretFindings(cfg, list); has(f, "warn", "not kept in pass") {
 		t.Fatalf("local workspace warned about pass:\n%s", msgs(f))
+	}
+}
+
+// On a machine whose schedule runs on Actions ([scheduler] owner =
+// "actions"), a missing login here is a note, not an error: Actions runs
+// with the repo's secrets. It names the omp profile looked in, and a login
+// omp disabled there.
+func TestMissingLoginIsANoteWhenActionsOwnsTheSchedule(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	stubCatalog(t, nil, errors.New("omp not installed"))
+	cfg := loadWorkspace(t)
+	cfg.OMP.Provider = "openai-codex"
+	cfg.OMP.Profile = "miniaeon"
+	prev, prevLogin, prevDis := hasAuth, hasLogin, disabledLogin
+	t.Cleanup(func() { hasAuth, hasLogin, disabledLogin = prev, prevLogin, prevDis })
+	hasAuth = func(*config.File) bool { return true }
+	hasLogin = func(*config.File, string) bool { return false }
+	disabledLogin = func(*config.File, string) string { return "refresh token revoked" }
+
+	cfg.Scheduler.Owner = "local"
+	f := credentialFindings(cfg)
+	if !has(f, "error", `no openai-codex key or login (omp profile "miniaeon": its openai-codex login there was disabled by omp, refresh token revoked)`) {
+		t.Fatalf("local owner: %s", msgs(f))
+	}
+	cfg.Scheduler.Owner = "actions"
+	f = credentialFindings(cfg)
+	if len(f) != 1 || f[0].Level != "note" || !has(f, "note", "the schedule runs on GitHub Actions") {
+		t.Fatalf("actions owner: %s", msgs(f))
+	}
+	for _, x := range Run(cfg) {
+		if x.Level == "error" && strings.Contains(x.Msg, "key or login") {
+			t.Fatalf("still an error: %s", x.Msg)
+		}
+	}
+	// On the Actions runner itself it stays an error: that run is refused.
+	t.Setenv("GITHUB_ACTIONS", "true")
+	if f := credentialFindings(cfg); !has(f, "error", "every run is refused") {
+		t.Fatalf("on actions: %s", msgs(f))
 	}
 }

@@ -56,17 +56,53 @@ var hasAuth = auth.HasAuth
 // var so tests stand in logins.
 var hasLogin = auth.HasLogin
 
+// disabledLogin is why omp disabled the profile's login for a provider ("" =
+// none disabled). A var so tests stand it in.
+var disabledLogin = auth.DisabledLogin
+
+// scheduledOnActions reports whether this is a machine whose workspace's
+// schedule runs on Actions: its runs use the repo's secrets, so a missing
+// login here only stops a run by hand on this machine.
+func scheduledOnActions(cfg *config.File) bool {
+	if ledger.CurrentExecutor() != "local" {
+		return false
+	}
+	owner, _ := due.Owner(cfg)
+	return owner == "actions"
+}
+
+// credentialFindings is doctor's first check: is there a key or login for
+// the provider every run goes to. An error (every run is refused) on the
+// machine that runs the schedule; a note on a machine whose schedule runs on
+// Actions, where only a run by hand here needs it.
+func credentialFindings(cfg *config.File) []Finding {
+	level, why := "error", ", so every run is refused: "
+	if scheduledOnActions(cfg) {
+		level, why = "note", " on this machine; the schedule runs on GitHub Actions with the repo's secrets, so this only stops a run by hand here: "
+	}
+	if !hasAuth(cfg) {
+		return []Finding{{level, remedy.NotSignedIn + why + remedy.NoCredentialsFor(cfg.OMP.Provider, remedy.Current())}}
+	}
+	p := auth.CanonicalProvider(cfg.OMP.Provider)
+	if p == "" || p == "auto" || !auth.KnownProvider(p) || hasLogin(cfg, p) {
+		return nil
+	}
+	// A login to another provider does not help: every run goes to the one
+	// [omp] provider names. The login is looked up under [omp] profile (a
+	// migrated MiniAeon workspace keeps "miniaeon"), so say which, and
+	// whether omp holds one there it disabled.
+	what := "no " + p + " key or login (omp profile " + strconv.Quote(auth.Profile(cfg))
+	if cause := disabledLogin(cfg, p); cause != "" {
+		what += ": its " + p + " login there was disabled by omp, " + cause
+	}
+	return []Finding{{level, what + ")" + why + remedy.NoCredentialsFor(p, remedy.Current())}}
+}
+
 func Run(cfg *config.File) []Finding {
 	var out []Finding
 	ws := cfg.WorkspaceDir
 	// First, since it is the one thing that stops every run.
-	if !hasAuth(cfg) {
-		out = append(out, Finding{"error", remedy.NotSignedIn + ", so every run is refused: " + remedy.NoCredentialsFor(cfg.OMP.Provider, remedy.Current())})
-	} else if p := auth.CanonicalProvider(cfg.OMP.Provider); p != "" && p != "auto" && auth.KnownProvider(p) && !hasLogin(cfg, p) {
-		// A login to another provider does not help: every run goes to the
-		// one [omp] provider names.
-		out = append(out, Finding{"error", "no " + p + " key or login, so every run is refused: " + remedy.NoCredentialsFor(p, remedy.Current())})
-	}
+	out = append(out, credentialFindings(cfg)...)
 	out = append(out, sqliteFindings(omp.HasSQLite(), omp.SQLiteInstall)...)
 	need := []string{"aeon.toml", "AGENTS.md", "STRATEGY.md", "skills/heartbeat/SKILL.md"}
 	for _, p := range need {
