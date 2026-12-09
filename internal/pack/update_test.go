@@ -211,3 +211,70 @@ func TestPackUpdateAdoptsSameNamedSkill(t *testing.T) {
 		t.Fatalf("v3 update %+v %v, want a normal SKILL.md conflict", res, err)
 	}
 }
+
+// A conflicting skill.toml keeps the operator's copy (markers would make it
+// unreadable and fail the whole pack), and a second update over unresolved
+// markers refuses instead of nesting them.
+func TestPackUpdateTomlConflictAndLeftoverMarkers(t *testing.T) {
+	t.Parallel()
+	src, commit := gitPack(t)
+	commit("v1")
+	url := "file://" + filepath.ToSlash(src)
+	ws, _ := newWorkspace(t)
+	if _, err := InstallWith(ws, url, "", InstallOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	toml := filepath.Join(ws, "skills", "alpha", "skill.toml")
+	mine := "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nmodel = \"small\"\n"
+	mustWriteFile(t, toml, mine)
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nmodel = \"large\"\n")
+	alpha := filepath.Join(ws, "skills", "alpha", "SKILL.md")
+	mustWriteFile(t, alpha, "# mine\nline two\nline three\nline four\n")
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "SKILL.md"), "# theirs\nline two\nline three\nline four\n")
+	commit("v2")
+	ctx := context.Background()
+	res, err := Update(ctx, ws, "p", UpdateOptions{})
+	if err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if b, _ := os.ReadFile(toml); string(b) != mine {
+		t.Fatalf("skill.toml changed:\n%s", b)
+	}
+	if !strings.Contains(strings.Join(res.Notes, "\n"), "skills/alpha/skill.toml: you and the pack both changed") {
+		t.Fatalf("notes %v", res.Notes)
+	}
+	if len(res.Conflicts) != 1 || res.Conflicts[0] != "skills/alpha/SKILL.md" {
+		t.Fatalf("conflicts %v", res.Conflicts)
+	}
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "SKILL.md"), "# theirs v3\nline two\nline three\nline four\n")
+	commit("v3")
+	if _, err := Update(ctx, ws, "p", UpdateOptions{}); err == nil || !strings.Contains(err.Error(), "conflict markers") {
+		t.Fatalf("update over markers: %v", err)
+	}
+	if b, _ := os.ReadFile(alpha); strings.Count(string(b), "<<<<<<<") != 1 {
+		t.Fatalf("markers nested:\n%s", b)
+	}
+}
+
+// A pack whose new version raises a skill's risk says so when aeon.toml
+// still has the old value.
+func TestPackUpdateNotesAStricterRisk(t *testing.T) {
+	t.Parallel()
+	src, commit := gitPack(t)
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nrisk = \"high\"\n")
+	commit("v1")
+	url := "file://" + filepath.ToSlash(src)
+	ws, _ := newWorkspace(t)
+	if _, err := InstallWith(ws, url, "", InstallOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "skill.toml"), "name = \"alpha\"\nentrypoint = \"SKILL.md\"\nrisk = \"critical\"\n")
+	commit("v2")
+	res, err := Update(context.Background(), ws, "p", UpdateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(res.Notes, "\n"), `skills/alpha is now risk "critical" (aeon.toml says "high")`) {
+		t.Fatalf("notes %v", res.Notes)
+	}
+}

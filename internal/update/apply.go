@@ -373,17 +373,22 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		return fail(err)
 	}
 	if !o.NoPacks {
-		src := o.SourceDir
+		src, srcCommit := o.SourceDir, ""
+		if src != "" {
+			// The commit the catalog packs come from, recorded in
+			// packs/lock.json (without it the next update reads "local").
+			srcCommit, _ = gitIn(ctx, src, false, "rev-parse", "HEAD")
+		}
 		for _, e := range packLock.Packs {
 			if src == "" && pack.CatalogSource(e.Source) != "" && o.To != "" {
 				fmt.Fprintf(o.Out, "fetching %s@%s for the catalog packs\n", o.Repo, Display(o.To))
-				dir, _, err := FetchSource(ctx, o.Repo, o.To)
+				dir, commit, err := FetchSource(ctx, o.Repo, o.To)
 				if err != nil {
 					rep.Notes = append(rep.Notes, "catalog packs not updated: "+err.Error())
 					src = "-"
 				} else {
 					defer os.RemoveAll(dir)
-					src = dir
+					src, srcCommit = dir, commit
 				}
 			}
 			if src == "-" && pack.CatalogSource(e.Source) != "" {
@@ -393,7 +398,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 			if catalog == "-" {
 				catalog = ""
 			}
-			res, err := pack.Update(ctx, ws, e.Name, pack.UpdateOptions{CatalogRoot: catalog, EngineRepo: o.Repo, EngineRef: o.To, TheirsLabel: "pack " + e.Name + " (aeon " + Display(o.To) + ")", InstallOptions: pack.InstallOptions{NonInteractive: true}})
+			res, err := pack.Update(ctx, ws, e.Name, pack.UpdateOptions{CatalogRoot: catalog, CatalogCommit: srcCommit, EngineRepo: o.Repo, EngineRef: o.To, TheirsLabel: "pack " + e.Name + " (aeon " + Display(o.To) + ")", InstallOptions: pack.InstallOptions{NonInteractive: true}})
 			if err != nil {
 				rep.Notes = append(rep.Notes, "pack "+e.Name+" not updated: "+err.Error())
 				continue
@@ -743,7 +748,19 @@ func Summary(rep Report) string {
 	line("removed", merge3.Remove)
 	line("merged with your edits", merge3.Merged)
 	line("kept your version", merge3.Keep)
-	line("conflicts", merge3.Conflict)
+	// Pack skill files in conflict count too: the closing line lists them,
+	// and a count that left them out read as fewer files to fix.
+	conflicts := append([]string{}, counts[merge3.Conflict]...)
+	for _, p := range rep.Packs {
+		for _, c := range p.Conflicts {
+			if !slices.Contains(conflicts, c) {
+				conflicts = append(conflicts, c)
+			}
+		}
+	}
+	if len(conflicts) > 0 {
+		fmt.Fprintf(&b, "- conflicts (%d): %s\n", len(conflicts), clipList(conflicts, 12))
+	}
 	if rep.Pin != "" {
 		fmt.Fprintf(&b, "- engine pin: %s\n", rep.Pin)
 	}

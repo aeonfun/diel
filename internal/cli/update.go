@@ -479,7 +479,11 @@ func packUpdate(cfg *config.File, args []string) int {
 	for _, n := range names {
 		res, err := pack.Update(context.Background(), cfg.WorkspaceDir, n, pack.UpdateOptions{DryRun: dry, EngineRepo: repo, EngineRef: ref})
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "pack %s: %v\n", n, err)
+			if msg := err.Error(); strings.HasPrefix(msg, "pack "+n+":") {
+				fmt.Fprintln(os.Stderr, msg)
+			} else {
+				fmt.Fprintf(os.Stderr, "pack %s: %s\n", n, msg)
+			}
 			rc = 1
 			continue
 		}

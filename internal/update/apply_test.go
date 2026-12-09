@@ -654,3 +654,14 @@ func TestInitLockRecordsThePinnedWorkflow(t *testing.T) {
 		t.Fatal("aeon.lock does not record the workflow")
 	}
 }
+
+// The conflicts line counts pack skill files too.
+func TestSummaryCountsPackConflicts(t *testing.T) {
+	rep := Report{
+		Files: []FileChange{{Path: "AGENTS.md", Action: merge3.Conflict}},
+		Packs: []pack.UpdateResult{{Name: "security", Changed: true, Conflicts: []string{"skills/bounty-radar/SKILL.md"}}},
+	}
+	if s := Summary(rep); !strings.Contains(s, "conflicts (2): AGENTS.md, skills/bounty-radar/SKILL.md") {
+		t.Fatalf("summary:\n%s", s)
+	}
+}
