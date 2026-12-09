@@ -124,14 +124,16 @@ func secretsStatus(cfg *config.File, args []string, out io.Writer) int {
 	}
 	rows := secrets.Rows(secrets.StatusInput{Items: items, Workspace: cfg.WorkspaceDir, Repo: repo, RepoNames: names, Workflow: wf, LoggedIn: loggedIn})
 	failing := secrets.Failing(rows)
+	leftovers := secrets.Leftovers(names)
 	if asJSON {
 		doc := struct {
-			Repo      string        `json:"repo"`
-			RepoError string        `json:"repo_error,omitempty"`
-			Workflow  bool          `json:"workflow"`
-			OK        bool          `json:"ok"`
-			Secrets   []secrets.Row `json:"secrets"`
-		}{repo, repoErr, wf != nil, !failing, rows}
+			Repo      string             `json:"repo"`
+			RepoError string             `json:"repo_error,omitempty"`
+			Workflow  bool               `json:"workflow"`
+			OK        bool               `json:"ok"`
+			Secrets   []secrets.Row      `json:"secrets"`
+			Leftovers []secrets.Leftover `json:"leftovers,omitempty"`
+		}{repo, repoErr, wf != nil, !failing, rows, leftovers}
 		if doc.Secrets == nil {
 			doc.Secrets = []secrets.Row{}
 		}
@@ -139,11 +141,25 @@ func secretsStatus(cfg *config.File, args []string, out io.Writer) int {
 		fmt.Fprintln(out, string(b))
 	} else {
 		printSecretsTable(out, rows, repo, repoErr, wf != nil, strings.TrimSpace(cfg.Actions.SourceRepo))
+		printLeftovers(out, leftovers, repo)
 	}
 	if failing {
 		return 1
 	}
 	return 0
+}
+
+// printLeftovers lists the MiniAeon repo secrets Aeon Next never reads, with
+// the rename or removal each needs. They do not fail status: nothing reads
+// them.
+func printLeftovers(out io.Writer, ls []secrets.Leftover, repo string) {
+	for _, l := range ls {
+		if l.Renamed {
+			fmt.Fprintf(out, "leftover: %s is a MiniAeon secret Aeon Next never reads, and %s is set: remove it with `gh secret delete %s --repo %s`\n", l.Name, l.RenameTo, l.Name, repo)
+			continue
+		}
+		fmt.Fprintf(out, "leftover: %s is a MiniAeon secret Aeon Next never reads: store the value as %s (`aeon secrets set %s`), then `gh secret delete %s --repo %s`\n", l.Name, l.RenameTo, l.RenameTo, l.Name, repo)
+	}
 }
 
 func printSecretsTable(out io.Writer, rows []secrets.Row, repo, repoErr string, haveWorkflow bool, src string) {
@@ -231,6 +247,11 @@ func printSecretsTable(out io.Writer, rows []secrets.Row, repo, repoErr string, 
 					fix = appendUnique(fix, "aeon secrets set "+r.Name+" (value on stdin; it goes to pass, daemon.env and the repo)")
 				case strings.HasPrefix(p, "missing on"):
 					fix = appendUnique(fix, "aeon secrets push --missing")
+					for _, a := range r.Alt {
+						if strings.HasPrefix(a, "AEON_OAUTH_") {
+							fix = appendUnique(fix, "or keep the "+r.Note+" login itself as "+a+": aeon auth push-secret "+r.Note)
+						}
+					}
 				case strings.HasPrefix(p, "the workflow"):
 					fix = appendUnique(fix, "aeon secrets workflow, then commit .github/workflows/aeon.yml")
 				}
@@ -239,6 +260,23 @@ func printSecretsTable(out io.Writer, rows []secrets.Row, repo, repoErr string, 
 	}
 	for _, f := range fix {
 		fmt.Fprintln(out, "fix: "+f)
+	}
+	// An optional login is a [cascade] fallback: not failing, but a run
+	// that falls back to it on Actions fails until it is there.
+	for _, r := range rows {
+		if !r.Optional || r.Kind != secrets.KindLogin || r.RepoState != "missing" {
+			continue
+		}
+		line := fmt.Sprintf("cascade fallback %s has no secret on %s: `aeon secrets set %s`", r.Note, repo, r.Secret)
+		if auth.DurableTokenEnv(r.Note) != "" {
+			line = fmt.Sprintf("cascade fallback %s has no secret on %s: `aeon auth token %s --repo %s` (%s)", r.Note, repo, r.Note, repo, r.Secret)
+		}
+		for _, a := range r.Alt {
+			if strings.HasPrefix(a, "AEON_OAUTH_") {
+				line += fmt.Sprintf(", or `aeon auth push-secret %s --repo %s` (%s)", r.Note, repo, a)
+			}
+		}
+		fmt.Fprintln(out, line)
 	}
 }
 

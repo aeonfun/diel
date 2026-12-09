@@ -260,6 +260,17 @@ func RequiredFor(cfg *config.File, list []*skill.Skill, origin string, now time.
 				items[it.Name] = it
 			}
 		}
+		// Each [cascade] provider is a login a run on Actions falls back on:
+		// listed, optional (the cascade skips one that is not there), so a
+		// missing fallback shows before a run needs it.
+		for _, c := range cfg.Cascade.Order {
+			it := loginItemFor(auth.CanonicalProvider(c))
+			if it == nil || items[it.Name] != nil {
+				continue
+			}
+			it.Optional = true
+			items[it.Name] = it
+		}
 		if src := strings.TrimSpace(cfg.Actions.SourceRepo); src != "" && !strings.EqualFold(src, origin) {
 			// The workflow checks out the engine source repo with it, so it
 			// reads src, not origin. Required once src is known to be
@@ -304,9 +315,26 @@ func loginItem(cfg *config.File) *Item {
 			}
 		}
 	}
+	return loginItemFor(p)
+}
+
+// seededLogins are the providers whose whole vault login the workflow seeds
+// from AEON_OAUTH_<P> (`aeon auth push-secret`), an alternative to the durable
+// token secret.
+var seededLogins = map[string]bool{"openai-codex": true}
+
+// loginItemFor is the Actions login item of provider p, or nil for "auto", ""
+// or a provider with no env credential.
+func loginItemFor(p string) *Item {
+	if p == "" || p == "auto" {
+		return nil
+	}
 	keys := omp.ProviderEnvKeys(p)
 	if env := auth.DurableTokenEnv(p); env != "" {
 		it := &Item{Name: env, Secret: auth.TokenSecretName(p), Kind: KindLogin, Gate: GatePlain, Actions: true, Note: p}
+		if seededLogins[p] {
+			it.Alt = append(it.Alt, auth.OAuthEnvKey(p))
+		}
 		for _, k := range keys {
 			if k != env {
 				it.Alt = append(it.Alt, k)

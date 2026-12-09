@@ -273,3 +273,32 @@ func TestSecretsSetMergesDaemonEnv(t *testing.T) {
 		t.Fatalf("daemon.env mode: %v %v", fi, err)
 	}
 }
+
+// status lists MiniAeon repo secrets as leftovers with their rename, and a
+// [cascade] openai-codex fallback as an optional login that its vault-login
+// secret (AEON_OAUTH_OPENAI_CODEX) satisfies.
+func TestSecretsStatusLeftoversAndCascadeCodex(t *testing.T) {
+	cfg := secretsWorkspace(t, "")
+	cfg.Cascade.Order = []string{"anthropic", "openai-codex"}
+	fakeGH(t, "CLAUDE_CODE_OAUTH_TOKEN", "MINIAEON_TELEGRAM_BOT_TOKEN", "MINIAEON_GH_GLOBAL", "AEON_GH_GLOBAL")
+	var table bytes.Buffer
+	captureStderr(t, func() int { return secretsStatus(cfg, []string{"--repo", "acme/inst"}, &table) })
+	got := table.String()
+	for _, want := range []string{
+		"leftover: MINIAEON_GH_GLOBAL is a MiniAeon secret Aeon Next never reads, and AEON_GH_GLOBAL is set: remove it with `gh secret delete MINIAEON_GH_GLOBAL --repo acme/inst`",
+		"leftover: MINIAEON_TELEGRAM_BOT_TOKEN is a MiniAeon secret Aeon Next never reads: store the value as AEON_TELEGRAM_BOT_TOKEN",
+		"OPENAI_CODEX_OAUTH_TOKEN (AEON_TOKEN_OPENAI_CODEX)?",
+		"cascade fallback openai-codex has no secret on acme/inst",
+		"aeon auth push-secret openai-codex --repo acme/inst` (AEON_OAUTH_OPENAI_CODEX)",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("table lacks %q:\n%s", want, got)
+		}
+	}
+	fakeGH(t, "CLAUDE_CODE_OAUTH_TOKEN", "AEON_OAUTH_OPENAI_CODEX")
+	table.Reset()
+	captureStderr(t, func() int { return secretsStatus(cfg, []string{"--repo", "acme/inst"}, &table) })
+	if got := table.String(); !strings.Contains(got, "set (AEON_OAUTH_OPENAI_CODEX)") || strings.Contains(got, "cascade fallback") || strings.Contains(got, "leftover") {
+		t.Fatalf("seeded codex login not counted:\n%s", got)
+	}
+}
