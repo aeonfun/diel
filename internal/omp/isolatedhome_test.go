@@ -340,3 +340,149 @@ func TestIsolatedHomeRemovesLegacySharedHome(t *testing.T) {
 		t.Fatalf("legacy shared home kept (stat err %v)", err)
 	}
 }
+
+// A run's HOME is its isolated home, so it can swap iso/.omp for a link to
+// the operator's real ~/.omp. Neither the run's cleanup nor the next run's
+// setup may then delete the real daemon state or prune the real links.
+func TestIsolatedHomeRefusesSymlinkedOmp(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	realHome := filepath.Join(tmp, "realhome")
+	realOmp := filepath.Join(realHome, ".omp")
+	if err := os.MkdirAll(filepath.Join(realOmp, "profiles", "aeon"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", realHome)
+	iso, scrub, err := isolatedHome("aeon", "/ws/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	realDB := filepath.Join(daemonDir(realHome), "daemon.db")
+	if err := os.MkdirAll(filepath.Dir(realDB), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(realDB, []byte("operator"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	realLink := filepath.Join(realOmp, "keep-me")
+	if err := os.Symlink("/nowhere", realLink); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(iso, ".omp")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realOmp, filepath.Join(iso, ".omp")); err != nil {
+		t.Fatal(err)
+	}
+	scrub()
+	if _, _, err := isolatedHome("aeon", "/ws/a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(realDB); err != nil {
+		t.Fatalf("the operator's real daemon.db was removed through a planted link: %v", err)
+	}
+	if _, err := os.Lstat(realLink); err != nil {
+		t.Fatalf("a link in the real ~/.omp was pruned through a planted link: %v", err)
+	}
+	if fi, err := os.Lstat(filepath.Join(iso, ".omp")); err != nil || !fi.IsDir() {
+		t.Fatalf("iso/.omp was not rebuilt as a real dir: %v", err)
+	}
+}
+
+// A daemon.db one workspace's run left (its daemon still up at cleanup) is
+// removed by the next run in any workspace, not only the next run there.
+func TestIsolatedHomeScrubsSiblingHomes(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	realHome := filepath.Join(tmp, "realhome")
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", realHome)
+	isoB, _, err := isolatedHome("aeon", "/ws/b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wal := filepath.Join(daemonDir(isoB), "daemon.db-wal")
+	if err := os.MkdirAll(filepath.Dir(wal), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wal, []byte("OPENROUTER_API_KEY=sk-or-v1-fake"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := isolatedHome("aeon", "/ws/a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(wal); !os.IsNotExist(err) {
+		t.Fatalf("workspace b's daemon WAL kept after a run in workspace a (stat err %v)", err)
+	}
+}
+
+// On Linux with $XDG_RUNTIME_DIR set, the old shared <tmp>/aeon-omp-home is
+// removed too.
+func TestIsolatedHomeRemovesLegacyWithRuntimeDir(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("macOS uses its per-user temp dir")
+	}
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	rt := filepath.Join(tmp, "run-user")
+	if err := os.Mkdir(rt, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_RUNTIME_DIR", rt)
+	realHome := filepath.Join(tmp, "realhome")
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", realHome)
+	legacy := filepath.Join(tmp, "aeon-omp-home", "aeon", ".omp", "run", "daemon")
+	if err := os.MkdirAll(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := isolatedHome("aeon", "/ws/a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(tmp, "aeon-omp-home")); !os.IsNotExist(err) {
+		t.Fatalf("legacy shared home kept with XDG_RUNTIME_DIR set (stat err %v)", err)
+	}
+}
+
+// A dotfile a run planted in its isolated home (HOME is writable) does not
+// reach the next run in that workspace.
+func TestIsolatedHomeResetsPlantedDotfiles(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	realHome := filepath.Join(tmp, "realhome")
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", realHome)
+	iso, _, err := isolatedHome("aeon", "/ws/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{".bashrc", ".curlrc", ".gitconfig", filepath.Join(".config", "git", "config")} {
+		p := filepath.Join(iso, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("planted"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := isolatedHome("aeon", "/ws/a"); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{".bashrc", ".curlrc", ".gitconfig", ".config"} {
+		if _, err := os.Lstat(filepath.Join(iso, rel)); !os.IsNotExist(err) {
+			t.Errorf("planted %s survived into the next run (err %v)", rel, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(iso, isoKeyFile)); err != nil {
+		t.Fatalf("the home's key file was removed: %v", err)
+	}
+}

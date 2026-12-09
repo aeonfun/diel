@@ -545,7 +545,12 @@ func gateSandbox(workspace string) (string, func()) {
 	if err != nil || sandboxWorkspaceConflict(home, workspace) != "" {
 		return "", none
 	}
-	path, cleanup, err := sandbox.WriteProfile(sandbox.MacOSProfile(sandboxOptions(home, workspace, os.Environ())))
+	o := sandboxOptions(home, workspace, os.Environ())
+	// The gate runs no omp: every isolated omp home stays closed to it.
+	if base, _, err := omp.IsolatedHomeFor("", ""); err == nil && base != "" {
+		o.ReadDeny = append(o.ReadDeny, base)
+	}
+	path, cleanup, err := sandbox.WriteProfile(sandbox.MacOSProfile(o))
 	if err != nil {
 		return "", none
 	}

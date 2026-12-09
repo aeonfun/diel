@@ -650,7 +650,10 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 					return finishSkip(store, rec, now, sk.Name, "sandbox cannot apply: "+conflict, true)
 				}
 				var cleanup func()
-				sandboxProfile, cleanup, err = sandbox.WriteProfile(sandbox.MacOSProfile(withProfileDeny(sandboxOptions(home, cfg.WorkspaceDir, os.Environ()), cfg, home)))
+				var o sandbox.Options
+				if o, err = withOmpHomes(withProfileDeny(sandboxOptions(home, cfg.WorkspaceDir, os.Environ()), cfg, home), auth.Profile(cfg), cfg.WorkspaceDir); err == nil {
+					sandboxProfile, cleanup, err = sandbox.WriteProfile(sandbox.MacOSProfile(o))
+				}
 				defer cleanup()
 			}
 			if err == nil {
@@ -2832,6 +2835,25 @@ func sandboxOptions(home, workspace string, env []string) sandbox.Options {
 		o.WriteDenyRegex = nil
 	}
 	return o
+}
+
+// withOmpHomes denies reads of the parent of every isolated omp home (one per
+// workspace and profile, each holding its omp daemon's database with the env
+// of the runs it served, provider key included) and reopens only this run's
+// own home, so a sandboxed skill cannot read another workspace's daemon state.
+func withOmpHomes(o sandbox.Options, profile, workspace string) (sandbox.Options, error) {
+	base, home, err := omp.IsolatedHomeFor(profile, workspace)
+	if err != nil {
+		return o, err
+	}
+	if base == "" {
+		return o, nil
+	}
+	o.ReadDeny = append(o.ReadDeny, base)
+	if home != "" {
+		o.WriteAllow = append(o.WriteAllow, home)
+	}
+	return o, nil
 }
 
 // withProfileDeny adds the computer-use browser profile to o's read denies.

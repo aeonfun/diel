@@ -12,6 +12,7 @@ import (
 
 	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/sandbox"
 )
 
@@ -188,5 +189,55 @@ func TestSandboxWorkspaceSymlinkTargetRefused(t *testing.T) {
 	}
 	if why := sandboxWorkspaceConflict(home, ws); why != "" {
 		t.Errorf("workspace %s: %s", ws, why)
+	}
+}
+
+// Per-workspace omp homes share one parent; each home's omp daemon database
+// holds the env (provider key included) of the runs it served. A sandboxed
+// run reads its own home and nothing else under that parent. Run for real
+// under sandbox-exec.
+func TestSandboxDeniesSiblingOmpHomes(t *testing.T) {
+	home := sandboxedHome(t)
+	if err := os.MkdirAll(filepath.Join(home, ".omp"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	tmp, err := os.MkdirTemp("", "aeon-iso-tmp-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(tmp) })
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	wsA, wsB := filepath.Join(home, "wsA"), filepath.Join(home, "wsB")
+	secret := func(ws string) string {
+		t.Helper()
+		_, iso, err := omp.IsolatedHomeFor("aeon", ws)
+		if err != nil || iso == "" {
+			t.Fatalf("IsolatedHomeFor(%s) = %q, %v", ws, iso, err)
+		}
+		p := filepath.Join(iso, ".omp", "run", "daemon", "daemon.db-wal")
+		mustWrite(t, p, "OPENROUTER_API_KEY=sk-or-"+filepath.Base(ws))
+		return p
+	}
+	own, sibling := secret(wsA), secret(wsB)
+	if err := os.MkdirAll(wsA, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	o, err := withOmpHomes(sandboxOptions(home, wsA, []string{"PATH=/usr/bin:/bin"}), "aeon", wsA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prof, cleanup, err := sandbox.WriteProfile(sandbox.MacOSProfile(o))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	read := func(p string) error { return exec.Command(sandbox.ExecPath, "-f", prof, "/bin/cat", p).Run() }
+	if err := read(own); err != nil {
+		t.Fatalf("the run's own omp home is not readable: %v", err)
+	}
+	if err := read(sibling); err == nil {
+		t.Fatal("a sandboxed run read another workspace's omp daemon state")
 	}
 }

@@ -76,8 +76,14 @@ real home, under `$XDG_RUNTIME_DIR/aeon-omp` on Linux when set, else
 another user created it or it is open to others, the run is refused (remove it,
 or point `TMPDIR` at a private dir) rather than run with a home someone else
 can plant files in. omp's daemon database there (it holds the run's env,
-provider key included) is removed when the run ends, or by the next run in
-that workspace if omp's daemon was still up. A skill's shell can still name your
+provider key included) is removed when the run ends (after waiting a few
+seconds for omp's daemon to exit), or by the next run in any workspace if the
+daemon was still up. Under the sandbox the whole parent is unreadable and only
+the run's own home is reopened, so a run never reads another workspace's
+daemon state. A home whose `.omp` a run replaced with a link (say, to your
+real `~/.omp`) is rebuilt, never cleaned through the link, and dotfiles a run
+leaves at the top of its home (`.bashrc`, `.gitconfig`, `.curlrc`, `.config/`)
+are removed before the next run. A skill's shell can still name your
 real one (`HOME=/Users/you gh auth token`, `security find-generic-password`,
 `pass show`, mail through `/usr/sbin/sendmail`). On macOS, `[sandbox] mode =
 "macos"` launches omp, and every tool and MCP server it starts, under
