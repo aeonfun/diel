@@ -768,7 +768,12 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	// The model is told the same list with the run id left as envelope.RunRef, so
 	// the system prompt is identical across runs and the provider can cache it.
 	// The post-run scope check below uses allow, the real list.
-	promptAllow := append(scope.Allowed(sk.WriteScope, sk.Name, envelope.RunRef), permWrite...)
+	// The run's own event record is left out: the engine writes it, and
+	// listing it as memory/events/$AEON_RUN_ID.json led a model to create that
+	// literal file, a violation that failed the whole run.
+	promptAllow := append(slices.DeleteFunc(scope.Allowed(sk.WriteScope, sk.Name, envelope.RunRef), func(p string) bool {
+		return p == "memory/events/"+envelope.RunRef+".json"
+	}), permWrite...)
 	// The last run's follow-up request is cleared first, so a request this run
 	// writes always shows in the scope diff as added, even when its bytes match
 	// the last one (an unchanged file would read as no request at all).
@@ -1608,8 +1613,9 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	}
 	changes := scope.Diff(before, after, allow)
 	configKept := false
-	if note := keepConfigEdit(cfg.WorkspaceDir, changes, startConfig); note != "" {
+	if note := keepConfigEdit(cfg.WorkspaceDir, changes, startConfig, variantTraces); note != "" {
 		configKept = true
+		rec.ConfigEdit = note
 		fmt.Fprintf(os.Stderr, "aeon: %s: %s\n", rec.ID, note)
 	}
 	rec.FollowUp = readFollowUp(cfg, sk, changes, persistVals, deps.followUp, ledger.StartedByHand(rec), shadowMode)
@@ -2058,6 +2064,15 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		if keptOnly != "" {
 			rec.Error = skillSkipPrefix + "wrote only its declared skip state (" + keptOnly + "): " + rec.Error
 		}
+	}
+	// A run failed by its scope violations alone used to keep error null, so
+	// the record said it failed without saying why.
+	if !skillOK && rec.Error == "" && len(viol) > 0 {
+		shown := viol
+		if len(shown) > 5 {
+			shown = append(slices.Clone(shown[:5]), fmt.Sprintf("and %d more", len(viol)-5))
+		}
+		rec.Error = "scope violation: the run wrote outside its write scope (" + strings.Join(shown, ", ") + "); those writes were reverted"
 	}
 	for _, note := range childNotes {
 		rec.Error = appendErr(rec.Error, redactSecrets(secretVals, note))

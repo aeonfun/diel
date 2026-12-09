@@ -34,12 +34,17 @@ own record there and is not reported twice.
 Write scope is a post-run integrity check, not a sandbox. Default `own-memory`
 (`output/<skill>/`, `memory/skills/<skill>/`, `memory/<skill>/`, that run's
 event `memory/events/<run-id>.json`, and `memory/logs/`); illegal writes are
-reverted after the fact. An edit to `aeon.toml` during a local run is the
-exception: the snapshot cannot tell your hand edit from the skill's, so it is
-kept and not counted against the run, and one that changes a security setting
-(grants, secrets, outbound, sandbox, a skill's runtime, scope or permissions)
-is held like a pulled change: no run starts until you review it and run `aeon
-daemon trust-config`. The omp child gets an allowlist, not the whole
+reverted after the fact. An edit to `aeon.toml` during a local run that the
+run did not make is kept: when none of the run's tool calls (omp's log of
+every call and its arguments) names `aeon.toml`, or a `.toml` from a shell
+command, the edit is yours, so it is not counted against the run or
+reverted. A skill that writes `aeon.toml` outside its scope is still a
+violation, reverted, and fails the run. A run with no tool log (a `bash`
+runtime skill) cannot be told apart, so the edit is kept and the record says
+so in `config_edit`. Any kept edit that changes a security setting (grants,
+secrets, outbound, sandbox, a skill's runtime, scope or permissions) is held
+like a pulled change: no run starts until you review it and run `aeon daemon
+trust-config`. The omp child gets an allowlist, not the whole
 environment: provider keys for the resolved provider, `GH_TOKEN` only when the
 skill declares `repository_read`/`repository_write` and that capability is
 granted, plus the env names a skill lists in `skill.toml` `secrets`. GitHub, git

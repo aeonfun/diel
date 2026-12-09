@@ -438,6 +438,10 @@ func TestHeartbeatScope(t *testing.T) {
 	if rec.SkillSuccess == nil || *rec.SkillSuccess {
 		t.Fatal("skill should not succeed with scope violation")
 	}
+	// A run failed by its violations alone says so; error used to be null.
+	if !strings.Contains(rec.Error, "scope violation") || !strings.Contains(rec.Error, "aeon.toml") {
+		t.Fatalf("error = %q, want the violation named", rec.Error)
+	}
 	result, rerr := os.ReadFile(rec.ResultFile(root))
 	if rerr != nil || !strings.Contains(string(result), "# Rejected Aeon Next result") || !strings.Contains(string(result), "Final status:** failed") {
 		t.Fatalf("rejected result = %q, %v", result, rerr)

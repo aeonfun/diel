@@ -261,8 +261,9 @@ type Record struct {
 	OutboundAttempts  []string   `json:"outbound_attempts,omitempty"` // tool calls that tried to reach a third party while [security] outbound = "off"
 	Unmasked          string     `json:"unmasked,omitempty"`          // why saved omp logins could not be masked from the run's output (no sqlite3)
 	FallbackReason    string     `json:"fallback_reason,omitempty"`
-	Remedy            string     `json:"remedy,omitempty"` // what the operator should do about a provider failure the run hit
-	Caveat            string     `json:"caveat,omitempty"` // partial-coverage note a skill self-reported (AEON_STATUS: partial): a declared tool was missing or a scan truncated, so the result is not full coverage
+	Remedy            string     `json:"remedy,omitempty"`      // what the operator should do about a provider failure the run hit
+	ConfigEdit        string     `json:"config_edit,omitempty"` // an aeon.toml edit made during the run that was kept (not the run's write), and why
+	Caveat            string     `json:"caveat,omitempty"`      // partial-coverage note a skill self-reported (AEON_STATUS: partial): a declared tool was missing or a scan truncated, so the result is not full coverage
 	Attempts          int        `json:"attempts,omitempty"`
 	ProposalURL       string     `json:"proposal_url,omitempty"`
 	ProposalSHA       string     `json:"proposal_sha,omitempty"`     // head of ProposalURL when a skill registered it for approval
