@@ -2390,6 +2390,11 @@ func cmdStatus(args []string) int {
 			fmt.Println("warning: " + p)
 		}
 	}
+	// What otherwise reaches only a notification channel: Actions commits
+	// that would not apply, and notifications that gave up.
+	for _, w := range doctor.SyncStateBrief(cfg.WorkspaceDir, time.Now()) {
+		fmt.Println("warning: " + w)
+	}
 	if len(list) == 0 {
 		fmt.Println("no runs")
 		return 0

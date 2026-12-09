@@ -1,7 +1,7 @@
 # Operating an instance
 
 ```bash
-aeon status [run-id]       # recent runs, or one run's full record
+aeon status [run-id]       # recent runs, or one run's full record; warns on dead letters and failed unpublished ingests
 aeon logs [run-id] [-f|--follow] [--full] [--json]   # record, canonical result and omp log tail (newest run by default); long log lines are cut unless --full; a run that never started shows its reason (its record with --json); --follow streams the trace until the run ends
 aeon trace <run-id> [--report]   # delegation tree; --report adds per-turn usage
 aeon fetch <run-id>        # download an Actions run's dir so logs, trace and the TUI show it
@@ -12,7 +12,7 @@ aeon grants                # the [grants.*] in force, with expiry and capabiliti
 aeon resources             # model tiers and tool servers, with their health
 aeon health                # skill health ranking
 aeon usage [--since 7d|2w|24h] [--by skill|provider|model|day] [--json]
-aeon reconcile [--no-git]  # settle stuck runs and retry the outbox now, commit and push it (--no-git: neither)
+aeon reconcile [--no-git]  # settle stuck runs and retry the outbox now, commit, and push when it committed (the push carries every unpushed commit; a failed push is a warning; --no-git: neither)
 aeon watchdog              # kill a wedged run and clear the lock
 aeon circuit [status] | reset <skill>   # failure streaks and paused skills; end one streak now
 aeon evidence claim|add|list|show   # claims and the evidence for and against them; status is derived from the entries
@@ -112,9 +112,10 @@ takes `--no-score` and `--no-notify`.
   run sends nothing), by the executor that queued it (an older, unstamped one by the owner;
   the `EXECUTOR` column names it);
   after 12 failed attempts it moves to `memory/outbox/dead/` (`doctor` warns),
-  and `outbox retry` puts it (or every dead one) back in the queue. An item
-  Actions queued is retried on the next Actions tick once the requeue is
-  pushed, not by a run here.
+  and `outbox retry` puts it (or every dead one) back in the queue, commits
+  `memory/outbox` and pushes when there is an origin (exit 1 if that push
+  fails: run `aeon sync`). An item Actions queued is then retried on the next
+  Actions tick, not by a run here.
 - `choose` picks the winning variant of a `choose-best` run and promotes it to
   `output/<skill>/latest.md`; `react <run-id> up|down` records your verdict on
   any run.
@@ -172,8 +173,17 @@ other JSON state file (a skill's seen list, a findings ledger) is merged: lists
 are a union matched on `id`, `run_id`, `key`, `slug`, `repo` or `url`, objects
 merge key by key, and where both sides changed one value origin wins. Anything
 else keeps origin's version and saves yours, committed, under
-`memory/conflicts/<UTC time>/<path>` (listed in `memory/conflicts/<UTC time>.json`),
-and one Error alert per sync names the files.
+`memory/conflicts/<UTC time>/<path>` (listed in `memory/conflicts/<UTC time>.json`;
+a second batch in the same second gets `<UTC time>-2`), and one Error alert per
+sync names the files. `aeon doctor` warns while any batch is there. Once you
+have compared the saved copies and copied back what you need, remove the batch
+to clear the warning:
+
+```bash
+git rm -r -q memory/conflicts/<UTC time> memory/conflicts/<UTC time>.json
+git commit -m "resolve sync conflict <UTC time>"
+aeon sync
+```
 
 Setup and maintenance:
 

@@ -186,8 +186,8 @@ func settleSyncConflicts(ctx context.Context, cfg *config.File, deps Deps, r *st
 // per batch, through the durable outbox like the other engine alerts.
 func alertSyncConflicts(ctx context.Context, cfg *config.File, deps Deps, b statesync.Batch, op string, now time.Time) {
 	title := fmt.Sprintf("sync conflict: kept origin's version of %d file(s)", len(b.Paths))
-	body := fmt.Sprintf("The %s found these files changed both here and on origin, and could not merge them:\n%s\n\nOrigin's version was kept. The local versions are saved, and committed, under %s/ (list in %s).\n\nWhat to do: compare them and copy back anything you need.",
-		op, "- "+strings.Join(b.Paths, "\n- "), b.Dir, b.Manifest())
+	body := fmt.Sprintf("The %s found these files changed both here and on origin, and could not merge them:\n%s\n\nOrigin's version was kept. The local versions are saved, and committed, under %s/ (list in %s).\n\nWhat to do: compare them and copy back anything you need, then remove the batch (`git rm -r -q %s %s`, commit, `aeon sync`); aeon doctor warns until it is gone.",
+		op, "- "+strings.Join(b.Paths, "\n- "), b.Dir, b.Manifest(), b.Dir, b.Manifest())
 	fmt.Fprintf(os.Stderr, "%s: conflict on %s; kept origin's version, local saved under %s\n", op, strings.Join(b.Paths, ", "), b.Dir)
 	sendSyncAlert(ctx, cfg, deps, syncConflictPrefix+path.Base(b.Dir), title, body, now)
 }

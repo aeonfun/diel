@@ -3,6 +3,7 @@ package doctor
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,6 +34,9 @@ func TestSyncStateFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := syncStateFindings(ws, now)
+	if b := SyncStateBrief(ws, now); len(b) != 2 || !strings.Contains(b[0], "1 unpublished Actions artifact(s)") || !strings.Contains(b[1], "1 notification(s) dead-lettered") {
+		t.Fatalf("status brief = %q", b)
+	}
 	if !has(f, "warn", "unpublished-48-1") || !has(f, "warn", "aeon fetch --unpublished") || has(f, "warn", "unpublished-1-1") {
 		t.Fatalf("failed ingest (an expired artifact left out): %+v", f)
 	}
@@ -44,5 +48,15 @@ func TestSyncStateFindings(t *testing.T) {
 	}
 	if !has(f, "warn", "1 notification(s) dead-lettered") || !has(f, "warn", "telegram: 401") || !has(f, "warn", "aeon outbox retry") {
 		t.Fatalf("dead letter: %+v", f)
+	}
+	// Removing the batch, as the warning says, clears it.
+	if !has(f, "warn", "git rm -r -q memory/conflicts/20261209T024000Z memory/conflicts/20261209T024000Z.json") {
+		t.Fatalf("conflict warning must name the exact removal: %+v", f)
+	}
+	if err := os.RemoveAll(filepath.Join(ws, "memory", "conflicts")); err != nil {
+		t.Fatal(err)
+	}
+	if has(syncStateFindings(ws, now), "warn", "sync conflict batch") {
+		t.Fatal("conflict warning stays after the batch is removed")
 	}
 }

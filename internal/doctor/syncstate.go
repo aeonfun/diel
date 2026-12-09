@@ -33,7 +33,31 @@ func syncStateFindings(ws string, now time.Time) []Finding {
 	return out
 }
 
+// SyncStateBrief is the one-line form of syncStateFindings for `aeon status`:
+// failed unpublished ingests and dead letters, each pointing at where the
+// detail and the fix are.
+func SyncStateBrief(ws string, now time.Time) []string {
+	var out []string
+	if n := len(failedIngests(ws, now)); n > 0 {
+		out = append(out, fmt.Sprintf("%d unpublished Actions artifact(s) did not apply; their runs are not on main (aeon doctor)", n))
+	}
+	if dead, err := channels.ListDead(ws); err == nil && len(dead) > 0 {
+		out = append(out, fmt.Sprintf("%d notification(s) dead-lettered (aeon outbox list, then aeon outbox retry)", len(dead)))
+	}
+	return out
+}
+
 func failedIngestFindings(ws string, now time.Time) []Finding {
+	names := failedIngests(ws, now)
+	if len(names) == 0 {
+		return nil
+	}
+	return []Finding{{"warn", fmt.Sprintf("commits an Actions tick could not push did not apply: %s. Its run records are not on main yet. Retry with `aeon fetch --unpublished`; by hand, in an up-to-date checkout of the default branch, `git fetch <dir>/unpublished.bundle HEAD` then `git cherry-pick HEAD..FETCH_HEAD` and a plain push (docs/actions.md). Actions keeps the artifact %d days", strings.Join(names, ", "), unpublishedArtifactDays)}}
+}
+
+// failedIngests names the unpublished-* artifacts that would not apply and
+// are still within the artifact window, with when each failed.
+func failedIngests(ws string, now time.Time) []string {
 	raw, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(unpublishedIngestedFile)))
 	if err != nil {
 		return nil
@@ -50,11 +74,8 @@ func failedIngestFindings(ws string, now time.Time) []Finding {
 			names = append(names, fmt.Sprintf("%s (%s)", name, at.UTC().Format("2006-01-02 15:04Z")))
 		}
 	}
-	if len(names) == 0 {
-		return nil
-	}
 	sort.Strings(names)
-	return []Finding{{"warn", fmt.Sprintf("commits an Actions tick could not push did not apply: %s. Its run records are not on main yet. Retry with `aeon fetch --unpublished`; by hand, in an up-to-date checkout of the default branch, `git fetch <dir>/unpublished.bundle HEAD` then `git cherry-pick HEAD..FETCH_HEAD` and a plain push (docs/actions.md). Actions keeps the artifact %d days", strings.Join(names, ", "), unpublishedArtifactDays)}}
+	return names
 }
 
 func conflictBatchFindings(ws string) []Finding {
@@ -76,7 +97,7 @@ func conflictBatchFindings(ws string) []Finding {
 	}
 	sort.Slice(batches, func(i, j int) bool { return batches[i].Dir < batches[j].Dir })
 	last := batches[len(batches)-1]
-	return []Finding{{"warn", fmt.Sprintf("%d sync conflict batch(es) kept origin's version of files changed on both sides; the newest, %s/, saved the local copies of %s. Compare them, copy back what you need, then remove the batch (`git rm -r %s %s`) to clear this", len(batches), last.Dir, strings.Join(last.Paths, ", "), last.Dir, last.Manifest())}}
+	return []Finding{{"warn", fmt.Sprintf("%d sync conflict batch(es) kept origin's version of files changed on both sides; the newest, %s/, saved the local copies of %s. Compare them, copy back what you need, then remove each batch to clear this: `git rm -r -q %s %s`, commit, `aeon sync` (docs/operating.md)", len(batches), last.Dir, strings.Join(last.Paths, ", "), last.Dir, last.Manifest())}}
 }
 
 func deadLetterFindings(ws string) []Finding {

@@ -217,7 +217,10 @@ What a tick on Actions keeps when it runs long:
 - **Push per skill.** Each skill's commit is pushed as the skill finishes, and
   the run is marked `published` only once it is on origin, so a later skill that
   runs the job out of time cannot take finished work down with it. A run whose
-  push failed stays `pending` until a later push carries it.
+  push failed stays `pending` until a later push carries it: the next tick's
+  reconcile marks it `published` (on your machine `aeon sync` does it at once;
+  on Actions the publish step's sync only pushes, so a settle there never turns
+  a push that landed into an unpublished artifact).
 - **Unpublished re-ingest.** Commits a tick could not push (a failed push, a
   cancelled or timed-out job) are uploaded as the artifact
   `unpublished-<run>-<attempt>`: a git bundle plus a plain copy of `memory/` and
