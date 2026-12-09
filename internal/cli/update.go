@@ -21,7 +21,8 @@ import (
 
 const updateUsage = `usage: aeon update [--to <version>] [--pr | --here] [--dry-run] [--yes] [--no-packs]
        aeon update check [--json] [--quiet] [--auto]
-       aeon update continue | abort | rollback`
+       aeon update continue | abort | rollback
+       aeon update migrate [--dry-run]   (a workspace from MiniAeon: move it to today's names first)`
 
 // cmdUpdate is `aeon update`: look at what the workspace's channel offers
 // and bring the engine, the engine-owned files, aeon.toml and the packs up to
@@ -41,6 +42,8 @@ func cmdUpdate(args []string) int {
 			}
 			fmt.Printf("ok: %s reads %s\n", version.Short(), cfg.Path)
 			return 0
+		case "migrate":
+			return cmdUpdateMigrate(args[1:])
 		case "continue", "abort", "rollback":
 			cfg, err := loadCfg()
 			if err != nil {
@@ -91,6 +94,10 @@ func cmdUpdate(args []string) int {
 		return 1
 	}
 	ws := cfg.WorkspaceDir
+	if found := update.Legacy(ws, cfg); len(found) > 0 {
+		fmt.Fprintln(os.Stderr, update.LegacyAdvice(found))
+		return 1
+	}
 	if msg := update.PinMismatch(ws, cfg); msg != "" {
 		fmt.Fprintln(os.Stderr, msg)
 		return 1
@@ -213,6 +220,44 @@ func cmdUpdate(args []string) int {
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	})
+}
+
+// cmdUpdateMigrate is `aeon update migrate`: a MiniAeon-era workspace gets
+// today's names (lock, launcher, workflows, aeon.toml source and channel,
+// pass names), committed in one commit, so `aeon update` can then bring it to
+// the current templates.
+func cmdUpdateMigrate(args []string) int {
+	dry := false
+	for _, a := range args {
+		switch a {
+		case "--dry-run":
+			dry = true
+		default:
+			fmt.Fprintf(os.Stderr, "unknown flag %s\n%s\n", a, updateUsage)
+			return 2
+		}
+	}
+	cfg, err := loadCfg()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	ws := cfg.WorkspaceDir
+	return underRunLock(ws, "update migrate", 1, func() int {
+		if !dry {
+			if err := update.RefuseDirty(ws); err != nil {
+				fmt.Fprintln(os.Stderr, "migrate: "+err.Error())
+				return 1
+			}
+		}
+		rep, err := update.Migrate(ws, dry)
+		update.PrintMigrate(os.Stdout, rep, dry)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "migrate:", err)
 			return 1
 		}
 		return 0

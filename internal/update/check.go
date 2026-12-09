@@ -184,6 +184,10 @@ func Check(ctx context.Context, ws string, cfg *config.File, gh GitHub, now time
 		st.SelfSource = true
 		return st
 	}
+	if found := Legacy(ws, cfg); len(found) > 0 {
+		st.Error = LegacyAdvice(found)
+		return st
+	}
 	if msg := PinMismatch(ws, cfg); msg != "" {
 		st.Error = msg
 		return st

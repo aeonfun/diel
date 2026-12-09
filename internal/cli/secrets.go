@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/secrets"
 	"github.com/aeonfun/aeon-next/internal/setup"
 	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/aeon-next/internal/update"
 	"github.com/charmbracelet/x/term"
 )
 
@@ -641,8 +643,24 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 	path := secrets.WorkflowPath(cfg.WorkspaceDir)
 	raw, err := os.ReadFile(path)
 	if err != nil {
+		if os.IsNotExist(err) {
+			if found := update.Legacy(cfg.WorkspaceDir, cfg); len(found) > 0 {
+				fmt.Fprintln(os.Stderr, update.LegacyAdvice(found))
+				return 1
+			}
+		}
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	// A MiniAeon workflow (renamed by hand) has "# miniaeon:" markers this
+	// command does not know: it used to add a second, empty secrets block
+	// and leave the old engine pin in place without a word.
+	if bytes.Contains(raw, []byte("# miniaeon:")) {
+		fmt.Fprintln(os.Stderr, update.LegacyAdvice(update.Legacy(cfg.WorkspaceDir, cfg)))
+		return 1
+	}
+	if _, pinned := scaffold.WorkflowPin(raw); !pinned {
+		fmt.Fprintf(os.Stderr, "note: %s predates the engine pin (no %q markers), so its engine is not kept in step with [actions]; `aeon update` brings the current workflow (your schedule and secrets are written back into it)\n", path, scaffold.PinBegin)
 	}
 	if !check {
 		ownerHint(cfg, out)
