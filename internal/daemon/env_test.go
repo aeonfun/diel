@@ -30,6 +30,8 @@ func isolateConfig(t *testing.T) string {
 
 func TestWriteLoadEnvDoesNotOverride(t *testing.T) {
 	isolateConfig(t)
+	loadedKeys.Clear()
+	t.Cleanup(loadedKeys.Clear)
 	root := t.TempDir()
 	t.Setenv("TELEGRAM_BOT_TOKEN", "tok-from-env")
 	t.Setenv("TELEGRAM_CHAT_ID", "123")

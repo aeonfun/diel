@@ -312,7 +312,7 @@ func LoadEnv(workspace string) error {
 		if err := os.Setenv(k, v); err != nil {
 			return fmt.Errorf("daemon.env %s: %w", k, err)
 		}
-		loadedKeys.Store(k, true)
+		loadedKeys.Store(k, v)
 	}
 	return nil
 }
@@ -322,9 +322,10 @@ var loadedKeys sync.Map
 
 // FromDaemonEnv reports whether LoadEnv set k from daemon.env (rather than it
 // coming from the shell), so status output can name where a key came from.
+// A key changed after LoadEnv set it no longer counts as daemon.env's.
 func FromDaemonEnv(k string) bool {
-	_, ok := loadedKeys.Load(k)
-	return ok
+	v, ok := loadedKeys.Load(k)
+	return ok && os.Getenv(k) == v
 }
 
 // CommittedEngineState lists what git tracks under the workspace's .aeon/
