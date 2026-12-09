@@ -55,6 +55,8 @@ func TestFor(t *testing.T) {
 			[]string{"xai-oauth plan is out of credit"}, nil},
 		{"retired model", Failure{Class: "model_not_found", Provider: "anthropic", Model: "anthropic/claude-3-opus"}, local,
 			[]string{"anthropic does not serve anthropic/claude-3-opus", "repin [models]", "aeon doctor"}, nil},
+		{"mistyped --model", Failure{Class: "model_not_found", Provider: "openrouter", Model: "openrouter/google/nosuch-model-9", ModelFlag: true}, local,
+			[]string{"openrouter does not serve openrouter/google/nosuch-model-9", "--model"}, []string{"repin", "[models]"}},
 		{"rate limit", Failure{Class: "rate_limited", Provider: "openai-codex", Until: until}, local,
 			[]string{"openai-codex is rate limited until 2026-10-07 18:00 UTC"}, nil},
 	} {

@@ -114,3 +114,19 @@ func TestProviderPauseFindingsCarryTheRemedy(t *testing.T) {
 		t.Fatalf("findings = %v", got)
 	}
 }
+
+// A model typed once with `aeon run --model` is not a pin: doctor does not ask
+// to repin [models] for it, but still reports a pinned model that is gone.
+func TestDoctorSkipsAModelFlagTypo(t *testing.T) {
+	st := quiet()
+	st.recs = []*ledger.Record{
+		{ID: "r2", CreatedAt: authNow, ModelOverride: true, AttemptLog: []ledger.Attempt{{Provider: "openrouter", Model: "openrouter/google/nosuch-model-9", Reason: "model_not_found"}}},
+	}
+	if got := authChecks(authCfg(t, config.Subscription{}), authNow, st); has(got, "warn", "nosuch-model-9") {
+		t.Fatalf("flag typo reported as a pin: %v", got)
+	}
+	st.recs[0].ModelOverride = false
+	if got := authChecks(authCfg(t, config.Subscription{}), authNow, st); !has(got, "warn", "repin [models]") {
+		t.Fatalf("pinned model gone not reported: %v", got)
+	}
+}

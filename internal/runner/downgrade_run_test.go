@@ -198,3 +198,13 @@ func TestNoLoginMessage(t *testing.T) {
 		t.Fatalf("unusableLoginMessage = %q", got)
 	}
 }
+
+// A --model prefix Aeon Next or omp knows is never refused as unknown; the
+// omp catalog is only read for one neither table has.
+func TestUnknownSelectorProviderKnownIDs(t *testing.T) {
+	for _, p := range []string{"openrouter", "anthropic", "openai", "google", "claude", "OpenRouter"} {
+		if unknownSelectorProvider(&config.File{}, p) {
+			t.Errorf("%s refused as unknown", p)
+		}
+	}
+}

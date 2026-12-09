@@ -28,6 +28,9 @@ type Failure struct {
 	// AccessProgram is the codex cyber access program the attempt asked for
 	// (skill.toml cyber_access_program), "" when none was sent.
 	AccessProgram string
+	// ModelFlag is set when the model came from `aeon run --model`, a one-off
+	// flag, not a [models] or skill pin.
+	ModelFlag bool
 }
 
 // Env is where the run happened, which decides how a credential is replaced.
@@ -130,6 +133,9 @@ func For(f Failure, env Env) string {
 		model := "the requested model"
 		if f.Model != "" {
 			model = f.Model
+		}
+		if f.ModelFlag {
+			return fmt.Sprintf("%s does not serve %s (retired or mistyped): check the id given to --model; it is a one-off flag, so no pin in aeon.toml needs changing", p, model)
 		}
 		return fmt.Sprintf("%s does not serve %s (retired or mistyped): repin [models] (or the skill's model) to a current id; `aeon doctor` checks the pins", p, model)
 	case omp.ClassRefusal:

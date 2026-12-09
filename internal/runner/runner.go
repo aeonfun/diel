@@ -675,6 +675,11 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 
 	runModel := rec.RequestedModel
 	if !isFake(deps.OMP) {
+		// A --model prefix no table and no omp catalog knows is a typo: omp
+		// would fail on it with its own advice, billed as a subscription run.
+		if rec.ModelOverride && unknownSelectorProvider(cfg, rec.RequestedProvider) {
+			return finishSkip(store, rec, now, sk.Name, noLoginMessage(rec.RequestedProvider), true)
+		}
 		provider, selector, _ := auth.ResolveRunModel(cfg, sk.Model)
 		if provider != "" && provider != "auto" {
 			rec.Provider = provider
@@ -5003,6 +5008,18 @@ func noLoginMessage(provider string) string {
 		msg += "set " + keys[0] + " or "
 	}
 	return msg + "run `aeon auth login " + provider + "`"
+}
+
+// unknownSelectorProvider reports whether p, the provider prefix of a model
+// selector, is no provider Aeon Next knows, no omp selector-only id, and not
+// in the omp catalog (a custom provider in omp's models.yml is). The catalog
+// is read only when the tables do not know p.
+func unknownSelectorProvider(cfg *config.File, p string) bool {
+	p = strings.ToLower(strings.TrimSpace(p))
+	if p == "" || auth.KnownProvider(p) || omp.SelectorOnlyProvider(p) || omp.DeclaresProvider(p) {
+		return false
+	}
+	return auth.ProviderModelCount(cfg, p) == 0
 }
 
 // unusableLoginMessage is the error for a run whose provider has a login or
