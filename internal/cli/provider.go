@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/aeonfun/aeon-next/internal/auth"
+	"github.com/aeonfun/aeon-next/internal/daemon"
 	"github.com/aeonfun/aeon-next/internal/gitpub"
 	"github.com/aeonfun/aeon-next/internal/omp"
 	"github.com/aeonfun/aeon-next/internal/providerpause"
@@ -114,7 +115,11 @@ func withEnvKeys(subs []auth.Subscription, getenv func(string) string) []auth.Su
 				break
 			}
 		}
-		subs = append(subs, auth.Subscription{Provider: p, Name: key + " (environment)"})
+		from := "environment"
+		if daemon.FromDaemonEnv(key) {
+			from = "daemon.env"
+		}
+		subs = append(subs, auth.Subscription{Provider: p, Name: key + " (" + from + ")"})
 	}
 	return subs
 }

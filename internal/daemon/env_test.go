@@ -58,6 +58,11 @@ func TestWriteLoadEnvDoesNotOverride(t *testing.T) {
 	if os.Getenv("TELEGRAM_CHAT_ID") != "123" {
 		t.Fatal("should fill unset keys")
 	}
+	// auth status names where a key came from: the filled key is daemon.env's,
+	// the one the shell already had is not.
+	if !FromDaemonEnv("TELEGRAM_CHAT_ID") || FromDaemonEnv("TELEGRAM_BOT_TOKEN") {
+		t.Fatal("FromDaemonEnv must report exactly the keys LoadEnv set")
+	}
 }
 
 // daemon.env lives outside the workspace, in a 0700 per-workspace dir under the
