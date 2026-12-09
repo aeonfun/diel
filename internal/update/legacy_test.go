@@ -286,6 +286,17 @@ func TestMigrateSecretsFromRepo(t *testing.T) {
 	if len(rep.Secrets) != 0 || !strings.Contains(b.String(), "no MINIAEON_* secrets are set on o/inst") {
 		t.Fatalf("none set: %v\n%s", rep.Secrets, b.String())
 	}
+	// A workflow whose jobs use an environment: its secrets are not in the
+	// repo list, so the names it reads stay, and the output says why.
+	wf := filepath.Join(ws, ".github", "workflows", "miniaeon.yml")
+	write(t, wf, read(t, wf)+"jobs:\n  run:\n    environment: prod\n")
+	gitT(t, ws, "commit", "-qam", "env")
+	rep, _ = Migrate(ws, true)
+	b.Reset()
+	PrintMigrate(&b, rep, true)
+	if strings.Join(rep.Secrets, ",") != "MINIAEON_SOURCE_TOKEN -> AEON_SOURCE_TOKEN" || !rep.SecretsEnv || !strings.Contains(b.String(), "environment secrets were not checked") {
+		t.Fatalf("environment: %v\n%s", rep.Secrets, b.String())
+	}
 	repoSecrets = func(string) (map[string]bool, error) { return nil, errors.New("gh secret list: HTTP 403") }
 	rep, _ = Migrate(ws, true)
 	b.Reset()
