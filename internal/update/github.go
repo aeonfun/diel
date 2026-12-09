@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aeonfun/aeon-next/internal/gitpub"
 	"github.com/aeonfun/aeon-next/internal/resumable"
 )
 
@@ -107,6 +108,9 @@ func (g GitHub) send(req *http.Request, accept string) (*http.Response, error) {
 	if resp.StatusCode/100 != 2 {
 		defer resp.Body.Close()
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		if note := gitpub.RateLimitNote(resp.StatusCode, resp.Header, msg); note != "" {
+			return nil, fmt.Errorf("GET %s: %s", req.URL.Path, note)
+		}
 		hint := ""
 		if resp.StatusCode == http.StatusNotFound && g.Token == "" {
 			hint = " (a private source repo needs AEON_SOURCE_TOKEN or a gh login)"

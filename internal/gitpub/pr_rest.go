@@ -160,7 +160,7 @@ func githubJSONCtx(ctx context.Context, client *http.Client, method, url, token 
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("http %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+		return httpError(resp, raw)
 	}
 	if v != nil {
 		if err := json.Unmarshal(raw, v); err != nil {

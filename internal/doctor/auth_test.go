@@ -105,6 +105,20 @@ func TestDoctorFlagsCascadeProvidersWithNoCredential(t *testing.T) {
 	}
 }
 
+// On a machine whose schedule runs on Actions, a cascade provider with no
+// credential here is a note: Actions has its own secrets.
+func TestCascadeNoCredentialIsANoteWhenActionsOwns(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	cfg := authCfg(t, config.Subscription{}, "anthropic", "openrouter")
+	cfg.Scheduler.Owner = "actions"
+	st := quiet()
+	st.vault = map[string]bool{"anthropic": true}
+	got := authChecks(cfg, authNow, st)
+	if !has(got, "note", "cascade provider openrouter has no credential") || has(got, "warn", "cascade provider openrouter") {
+		t.Fatalf("findings = %v", got)
+	}
+}
+
 // An active pause names its remedy, and a credential pause is a warning.
 func TestProviderPauseFindingsCarryTheRemedy(t *testing.T) {
 	cfg := &config.File{WorkspaceDir: t.TempDir()}

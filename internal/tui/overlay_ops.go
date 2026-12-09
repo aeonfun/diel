@@ -35,6 +35,7 @@ func loadDoctor(cfg *config.File) string {
 			ok++
 		case "warn":
 			warn++
+		case "note":
 		default:
 			errs++
 		}
@@ -53,6 +54,8 @@ func loadDoctor(cfg *config.File) string {
 			b.WriteString(okStyle.Render("OK " + f.Msg))
 		case "warn":
 			b.WriteString(labelStyle.Render("!  " + f.Msg))
+		case "note":
+			b.WriteString(dimStyle.Render("i  " + f.Msg))
 		default:
 			b.WriteString(errStyle.Render("X  " + f.Msg))
 		}

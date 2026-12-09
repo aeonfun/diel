@@ -303,3 +303,14 @@ func LoadCache(ws string) (Status, bool) {
 	}
 	return s, true
 }
+
+// NowLabel is the "now" line of an update plan. A migrated lock (base_repo
+// set) names the MiniAeon commit the workspace's files came from, whatever
+// [actions] source_ref migrate already moved to: that commit is what the
+// update merges from.
+func NowLabel(current string, l Lock) string {
+	if l.BaseRepo != "" && l.Version != "" {
+		return Display(l.Version) + " (MiniAeon, " + l.BaseRepo + ")"
+	}
+	return Display(current)
+}

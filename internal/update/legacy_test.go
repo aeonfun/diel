@@ -1,6 +1,7 @@
 package update
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -243,5 +244,77 @@ func TestMigrateKeepsMiniAeonBase(t *testing.T) {
 	l, _, _ := ReadLock(ws)
 	if l.Version != "9dac9dc47674081094663c8d3a617f3ff230bfdd" || l.BaseRepo != "aeonfun/miniaeon" || l.Repo != DefaultRepo {
 		t.Fatalf("lock %+v", l)
+	}
+}
+
+// With a GitHub origin the secrets to set again are the MINIAEON_* ones the
+// repo really has (gh secret list), not every name the old workflow reads;
+// when gh cannot list them it falls back to the workflow's names and says so.
+func TestMigrateSecretsFromRepo(t *testing.T) {
+	ws := legacyWS(t, true, "")
+	gitT(t, ws, "remote", "add", "origin", "https://github.com/o/inst.git")
+	defer func(f func(string) (map[string]bool, error)) { repoSecrets = f }(repoSecrets)
+	var asked string
+	repoSecrets = func(repo string) (map[string]bool, error) {
+		asked = repo
+		return map[string]bool{"MINIAEON_TOKEN_ZAI": true, "OTHER": true}, nil
+	}
+	rep, err := Migrate(ws, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if asked != "o/inst" || rep.SecretsRepo != "o/inst" || strings.Join(rep.Secrets, ",") != "MINIAEON_TOKEN_ZAI -> AEON_TOKEN_ZAI" {
+		t.Fatalf("asked %q: %+v", asked, rep)
+	}
+	var b strings.Builder
+	PrintMigrate(&b, rep, true)
+	if !strings.Contains(b.String(), "repo secrets set on o/inst") {
+		t.Fatalf("output:\n%s", b.String())
+	}
+	repoSecrets = func(string) (map[string]bool, error) { return map[string]bool{}, nil }
+	rep, _ = Migrate(ws, true)
+	b.Reset()
+	PrintMigrate(&b, rep, true)
+	if len(rep.Secrets) != 0 || !strings.Contains(b.String(), "no MINIAEON_* secrets are set on o/inst") {
+		t.Fatalf("none set: %v\n%s", rep.Secrets, b.String())
+	}
+	repoSecrets = func(string) (map[string]bool, error) { return nil, errors.New("gh secret list: HTTP 403") }
+	rep, _ = Migrate(ws, true)
+	b.Reset()
+	PrintMigrate(&b, rep, true)
+	if strings.Join(rep.Secrets, ",") != "MINIAEON_SOURCE_TOKEN -> AEON_SOURCE_TOKEN" || !strings.Contains(b.String(), "could not be listed: gh secret list: HTTP 403") {
+		t.Fatalf("fallback: %v\n%s", rep.Secrets, b.String())
+	}
+}
+
+// Migrate says the source token must now read the new engine repo, renames
+// old names in aeon.toml comments (never in settings), and on an Actions-only
+// instance skips the old daemon settings to-do.
+func TestMigrateNotesTokenCommentsAndActionsOnly(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, "Library", "Application Support", "miniaeon"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, owner := range []string{"local", "actions"} {
+		ws := legacyWS(t, true, "")
+		cfgPath := filepath.Join(ws, "aeon.toml")
+		write(t, cfgPath, "# set MINIAEON_SOURCE_TOKEN with `miniaeon secrets push`; see aeonfun/miniaeon-bd\n"+strings.Replace(read(t, cfgPath), "[scheduler]\n", "[scheduler]\nowner = \""+owner+"\"\n", 1))
+		gitT(t, ws, "commit", "-qam", "owner")
+		rep, err := Migrate(ws, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		manual := strings.Join(rep.Manual, "\n")
+		if !strings.Contains(manual, "AEON_SOURCE_TOKEN must now read "+DefaultRepo) {
+			t.Fatalf("no source token note: %s", manual)
+		}
+		if got := strings.Contains(manual, "old daemon settings"); got != (owner == "local") {
+			t.Fatalf("owner %s: daemon settings to-do %v", owner, got)
+		}
+		cfg := read(t, cfgPath)
+		if !strings.HasPrefix(cfg, "# set AEON_SOURCE_TOKEN with `aeon secrets push`; see aeonfun/miniaeon-bd\n") || !strings.Contains(cfg, "AEON_SOURCE_TOKEN = \"api/x\"") {
+			t.Fatalf("aeon.toml:\n%s", cfg)
+		}
 	}
 }

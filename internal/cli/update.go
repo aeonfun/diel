@@ -148,12 +148,7 @@ func cmdUpdate(args []string) int {
 		mode = update.AutoMode(ws)
 	}
 	fmt.Printf("Aeon Next update (%s channel, %s)\n", st.Channel, st.Repo)
-	now := update.Display(st.Current)
-	if lock.BaseRepo != "" && st.Current == lock.Version {
-		// A migrated lock: the commit is MiniAeon's, not an Aeon Next one.
-		now += " (MiniAeon, " + lock.BaseRepo + ")"
-	}
-	fmt.Printf("  now:  %s\n", now)
+	fmt.Printf("  now:  %s\n", update.NowLabel(st.Current, lock))
 	downgrade := engineDue && update.IsTag(target) && update.IsTag(st.Current) && update.Compare(target, st.Current) < 0
 	if downgrade {
 		fmt.Printf("  older: %s (a downgrade from %s)", update.Display(target), update.Display(st.Current))
@@ -221,7 +216,7 @@ func cmdUpdate(args []string) int {
 		// A dry run that failed has nothing to report: "nothing would change"
 		// before the error would read as a clean check.
 		if err == nil || !dry || update.Summary(rep) != "" {
-			printReport(rep, dry)
+			printReport(rep, dry, ws)
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -283,7 +278,7 @@ func resolveTarget(ctx context.Context, gh update.GitHub, repo, to string) (stri
 	return sha, nil
 }
 
-func printReport(rep update.Report, dry bool) {
+func printReport(rep update.Report, dry bool, ws string) {
 	if s := update.Summary(rep); s != "" {
 		if dry {
 			fmt.Println("would change:")
@@ -303,7 +298,7 @@ func printReport(rep update.Report, dry bool) {
 	case rep.Pending:
 		fmt.Printf("conflicts in %s: fix the <<<<<<< sections, then run `aeon update continue` (or `aeon update abort`)\n", strings.Join(rep.Conflicts, ", "))
 	case rep.Committed:
-		fmt.Printf("committed %s%s; it goes out with the next sync (`aeon sync`)\n", update.UpdateCommitPrefix, update.Display(rep.To))
+		fmt.Println(committedHint(rep, ws))
 	}
 }
 
@@ -318,7 +313,7 @@ func updateFinish(cfg *config.File, sub string) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-		printReport(rep, false)
+		printReport(rep, false, ws)
 		return 0
 	case "abort":
 		if err := update.Abort(ws); err != nil {
@@ -621,4 +616,16 @@ func initUpdateLock(dir string, force bool) error {
 	// operator's, like the skill-secrets block.
 	_, err = setup.SyncEnginePin(ws, setup.EnginePin(cfg.Actions.SourceRepo, cfg.Actions.SourceRef))
 	return err
+}
+
+// committedHint is the next step after an update committed in this checkout:
+// with origin on GitHub, Actions runs what the default branch pins, so the
+// commit has to reach it (a branch and pull request, as `aeon update` without
+// --here makes, or a push); elsewhere the next sync carries it.
+func committedHint(rep update.Report, ws string) string {
+	done := "committed " + update.UpdateCommitPrefix + update.Display(rep.To)
+	if update.AutoMode(ws) == update.ModePR {
+		return done + "; origin is on GitHub, so push it for Actions to run it: on a branch with a pull request (`git push -u origin HEAD`, then `gh pr create`), or straight to the default branch"
+	}
+	return done + "; it goes out with the next sync (`aeon sync`)"
 }

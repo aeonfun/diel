@@ -161,10 +161,15 @@ func cascadeCredFindings(cfg *config.File, st authState) []Finding {
 		}
 		msg := fmt.Sprintf("cascade provider %s has no credential in this environment: %s", p,
 			remedy.For(remedy.Failure{Class: omp.ClassAuthMissing, Provider: p}, st.env))
+		level := "warn"
 		if !st.env.OnActions {
 			msg += " (if it is set only as an Actions secret, this machine just cannot see it)"
+			if scheduledOnActions(cfg) {
+				// The schedule runs on Actions, which has its own secrets.
+				level = "note"
+			}
 		}
-		out = append(out, Finding{"warn", msg})
+		out = append(out, Finding{level, msg})
 	}
 	return out
 }

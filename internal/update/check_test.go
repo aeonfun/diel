@@ -247,3 +247,15 @@ func TestObtainDownloadsAndVerifiesRelease(t *testing.T) {
 		})
 	}
 }
+
+// Right after migrate the plan names the MiniAeon commit the files came from,
+// not the release migrate already wrote to source_ref.
+func TestNowLabelNamesMiniAeonBase(t *testing.T) {
+	l := Lock{Version: "9dac9dc47674081094663c8d3a617f3ff230bfdd", BaseRepo: "aeonfun/miniaeon", Repo: DefaultRepo}
+	if got := NowLabel("v0.2.0", l); got != "commit 9dac9dc (MiniAeon, aeonfun/miniaeon)" {
+		t.Fatalf("migrated: %q", got)
+	}
+	if got := NowLabel("v0.2.0", Lock{Version: "v0.2.0", Repo: DefaultRepo}); got != "v0.2.0" {
+		t.Fatalf("plain: %q", got)
+	}
+}
