@@ -1,7 +1,6 @@
 package gitpub
 
 import (
-	"errors"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -115,6 +114,7 @@ func (Git) ApplyBundle(workspace, bundle string, resolve ConflictResolver, check
 	}
 	editor := []string{"GIT_EDITOR=true"}
 	rerr := runEnv(workspace, editor, "rebase", "--autostash", "--onto", before, base, ingestBranch)
+	var resolveErr error
 	for i := 0; rerr != nil && rebaseInProgress(workspace); i++ {
 		if i >= 1000 {
 			break
@@ -129,7 +129,7 @@ func (Git) ApplyBundle(workspace, bundle string, resolve ConflictResolver, check
 				break
 			}
 			if err := resolve(workspace, conflicted); err != nil {
-				rerr = errors.Join(rerr, err)
+				rerr, resolveErr = err, err
 				break
 			}
 			if err := run(workspace, "add", "-u", "--", "."); err != nil {
@@ -149,7 +149,12 @@ func (Git) ApplyBundle(workspace, bundle string, resolve ConflictResolver, check
 		conflicted, _ := unmergedPaths(workspace)
 		cleanup()
 		if len(conflicted) > 0 {
-			return 0, fmt.Errorf("apply bundle: conflict on %s; branch left as it was: %w", strings.Join(conflicted, ", "), rerr)
+			// git's own "resolve all conflicts manually ... rebase --continue"
+			// hints are dropped: the rebase is aborted by now.
+			if resolveErr == nil {
+				return 0, fmt.Errorf("apply bundle: conflict on %s; branch left as it was", strings.Join(conflicted, ", "))
+			}
+			return 0, fmt.Errorf("apply bundle: conflict on %s; branch left as it was: %w", strings.Join(conflicted, ", "), resolveErr)
 		}
 		return 0, fmt.Errorf("apply bundle: %w", rerr)
 	}

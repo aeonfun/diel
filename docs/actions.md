@@ -130,8 +130,10 @@ workflow runs `run-due` 4 minutes after each enabled skill's slot (in UTC; a
 slot on some days only still ticks daily) plus every hour, which picks up
 Telegram approvals, outbox sends, lost-run retries, `when` skills and any slot
 whose own tick GitHub dropped. `aeon doctor` warns when far fewer ticks
-arrive than the cron lines plan, and the tick-silence alert never waits past
-3x the longest planned gap.
+arrive than the cron lines plan (on your own machine too, when the schedule
+owner is `actions`: it reads the workflow's run list with `GH_TOKEN` or your
+`gh` login, and warns at once when none of the last 6 hours' planned ticks
+came), and the tick-silence alert never waits past 3x the longest planned gap.
 `aeon secrets workflow` writes those cron lines between the
 `# aeon:schedule` markers from aeon.toml: run it and push the workflow
 after a schedule change. GitHub bills each tick (two jobs, a whole minute
@@ -161,6 +163,30 @@ it queued. `aeon run <skill>` still works on either machine (a pinned
 runtime is still refused elsewhere, as a skip, not a failure). `doctor`,
 `status` and `due` name the owner.
 
+### Moving the schedule
+
+To move it from Actions to this machine:
+
+1. Set `[scheduler] owner = "local"` in `aeon.toml`, commit and push it
+   (`aeon sync`), so Actions ticks see it and stop running the schedule.
+2. `aeon daemon install` (macOS; on Linux add the cron line or systemd timer
+   it prints). `doctor` warns when the owner is `local` and no daemon is
+   installed here, since then nothing runs the schedule.
+
+To move it to Actions:
+
+1. Set `[scheduler] owner = "actions"` in `aeon.toml`.
+2. `aeon secrets workflow` (maps the enabled skills' secrets and the engine
+   pin) and `aeon secrets push --missing`, then commit and push `aeon.toml`
+   with `.github/workflows/aeon.yml`.
+3. `aeon daemon uninstall` here (or keep it: it then runs only skills with
+   `runtime = "local"`).
+
+A run already going on the old owner finishes there and is not started again
+on the new one. The two share the run history through git, so once the switch
+is pushed and pulled the new owner picks up from the last recorded run of
+each skill (a slot missed in the switch runs once if it is within `catch_up_hours`).
+
 A GitHub instance is a **state-only** repo (skills, memory, `aeon.toml`) whose
 workflow builds aeon from a source repo. It is not a fork of the engine.
 
@@ -188,6 +214,27 @@ paths. Such a child commits but does not push; the parent's push carries it.
 
 What a tick on Actions keeps when it runs long:
 
+- **One run at a time, the rest wait.** The workflow's concurrency group
+  (`aeon-<branch>`) runs one tick or dispatch at a time, and its `queue: max`
+  keeps every run that arrives meanwhile (up to 100) and starts them in
+  arrival order, so `gh workflow run aeon.yml -f skill=a`, then `b`, then `c`
+  all run. Without `queue: max` (a workflow from before v0.7.3 that you have
+  not updated, or GitHub Enterprise Server, which may not have the key)
+  GitHub keeps only one waiting run: each newer dispatch, tick or ping
+  cancels the one already waiting, so space out dispatches there. Ticks and
+  pings queue too: each one that arrives during a long run starts after it
+  and is billed (two jobs, a minute each). That is runner minutes only:
+  `run-due` pulls first, so it sees the cron entries the run before it
+  pushed and finds nothing due again; it only does the housekeeping (approvals,
+  sends, retries) and any slot that came while it waited. actionlint
+  1.7.12 does not know the `queue` key yet and reports it; GitHub accepts it.
+- **Skips are recorded, not failures.** A skill a gate refuses before it
+  starts (a `runtime = "local"` skill dispatched here, a critical skill's
+  schedule, missing grants, the score gate, the spend cap) gets a run record
+  that is committed and pushed like a run's, with its cron entry, so the slot
+  is used up and `aeon status` shows why. A `runtime = "local"` dispatch is
+  green with a warning annotation; a skill that really fails keeps the job red.
+
 - **Tick budget.** The job exports `AEON_JOB_DEADLINE` (its 130-minute
   timeout less 5 minutes for publishing, room for one skill at the 120-minute
   cap). `run-due` starts the first due skill
@@ -197,14 +244,23 @@ What a tick on Actions keeps when it runs long:
 - **Push per skill.** Each skill's commit is pushed as the skill finishes, and
   the run is marked `published` only once it is on origin, so a later skill that
   runs the job out of time cannot take finished work down with it. A run whose
-  push failed stays `pending` until a later push carries it.
+  push failed stays `pending` until a later push carries it: the next tick's
+  reconcile marks it `published` (on your machine `aeon sync` does it at once;
+  on Actions the publish step's sync only pushes, so a settle there never turns
+  a push that landed into an unpublished artifact).
 - **Unpublished re-ingest.** Commits a tick could not push (a failed push, a
   cancelled or timed-out job) are uploaded as the artifact
   `unpublished-<run>-<attempt>`: a git bundle plus a plain copy of `memory/` and
-  `output/`. The next tick replays the bundle onto main, resolving the derived
-  state files as `aeon sync` does, and pushes it; `aeon fetch
-  --unpublished` does the same from a checkout. One that will not apply raises
-  an Error alert once and is left for you (the alert says how).
+  `output/`. The next tick replays the bundle onto main, settling conflicts
+  as `aeon sync` does (derived state rebuilt, JSON merged, any other file
+  kept as main has it with the tick's copy saved under `memory/conflicts/`),
+  and pushes it; `aeon fetch --unpublished` does the same from a checkout.
+  One that will not apply raises an Error alert once, shows in `doctor`, and
+  is left for you. By hand: download the artifact and, in an up-to-date
+  checkout of the default branch, run `git fetch <dir>/unpublished.bundle
+  HEAD` then `git cherry-pick HEAD..FETCH_HEAD`, settle any conflict and push.
+  That replays the tick's commits on top of main, so no force push is needed
+  (never `git pull --rebase` the bundle: that rebases main's pushed commits).
 - **Cloud traces.** Each tick uploads its run dirs (the redacted omp trace,
   per-turn usage, the notification sent) as `runs-<run>-<attempt>`, kept 14 days.
   `aeon fetch <run-id>` puts one under `.aeon/<run-id>/` here, so `logs`,

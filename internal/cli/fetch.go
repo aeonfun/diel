@@ -71,7 +71,14 @@ func cmdFetch(args []string) int {
 			if !pullBeforeRun(cfg, deps, "fetch") {
 				return 1
 			}
-			if !ingestUnpublished(ctx, cfg, deps, repo, true) {
+			ok := ingestUnpublished(ctx, cfg, deps, repo, true)
+			// The ingested runs (and any an earlier failed push left pending)
+			// are on origin now: settle them rather than wait for a reconcile.
+			if _, err := runner.SettlePushed(ctx, cfg, deps); err != nil {
+				fmt.Fprintf(os.Stderr, "unpublished: settle published runs: %v\n", err)
+				ok = false
+			}
+			if !ok {
 				return 1
 			}
 			return 0

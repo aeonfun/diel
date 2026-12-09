@@ -760,7 +760,8 @@ model = "small"
 	all := loadAll(t, cfg, "hourly", "stale", "breaker")
 
 	// hourly: last success 5h ago -> the oldest missed slot is due (catch-up).
-	// stale: same 5h gap but skip_stale -> that slot is >2 intervals old, skipped.
+	// stale: same 5h gap but skip_stale -> the old missed slots are dropped and
+	// the latest slot (12:00, fresh) runs.
 	// breaker: 3 consecutive fails 1h ago -> circuit open, not due.
 	h5 := now.Add(-5 * time.Hour)
 	fail1h := now.Add(-1 * time.Hour)
@@ -773,8 +774,8 @@ model = "small"
 	if !contains(d, "hourly") {
 		t.Errorf("catch-up: hourly should be due after a missed slot: %v", d)
 	}
-	if contains(d, "stale") {
-		t.Errorf("skip_stale: stale slot too old, should NOT be due: %v", d)
+	if !contains(d, "stale") {
+		t.Errorf("skip_stale: the fresh 12:00 slot should be due after the gap: %v", d)
 	}
 	if contains(d, "breaker") {
 		t.Errorf("circuit open: breaker should be paused: %v", d)

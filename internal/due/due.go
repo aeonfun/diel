@@ -96,7 +96,7 @@ func itemsOn(cfg *config.File, skills []*skill.Skill, cronState map[string]ledge
 		if s.Schedule == "" || s.Schedule == "workflow_dispatch" {
 			continue
 		}
-		sched, err := scheduleParser.Parse(s.Schedule)
+		sched, err := parseSchedule(s.Schedule)
 		if err != nil {
 			// An unparseable cron string can never match; skip this skill so one
 			// typo in aeon.toml does not stop the whole run-due tick.
@@ -129,13 +129,64 @@ func itemsOn(cfg *config.File, skills []*skill.Skill, cronState map[string]ledge
 		if next.After(now) {
 			continue
 		}
-		if s.OnMissed == "skip_stale" && now.Sub(next) > 2*intervalGuess(sched, next) {
+		// The slot to run is the latest one; it is at most catch_up_hours old
+		// (next is inside the window), so look back that far when the window
+		// is set wider than LastSlot's 48 hours.
+		slot := lastSlotWithin(sched, now, slotLookback(window))
+		// skip_stale judges the slot it would run, the latest one: missed
+		// slots before it are dropped, and once a fresh slot comes the skill
+		// runs it. Judging the oldest missed slot instead never moved the
+		// anchor (nothing ran, nothing was recorded), so after any gap longer
+		// than two intervals the same stale slot was found on every tick and
+		// the skill never ran again.
+		if s.OnMissed == "skip_stale" && (slot.IsZero() || now.Sub(slot) > 2*intervalGuess(sched, slot)) {
 			continue
 		}
-		slot := LastSlot(sched, now)
 		items = append(items, scheduledItem(s, slot, now))
 	}
-	return items, nil
+	return requiresFirst(items, skills), nil
+}
+
+// requiresFirst orders the due items so a skill named in another due skill's
+// `requires` runs before it in the same tick: the score gate reads the
+// required skill's latest score, so in the plain alphabetical order a
+// dependent (evolve) met its dependency (skill-health) still unscored on
+// every tick they shared. The order is otherwise kept; a requires cycle keeps
+// its members where they were.
+func requiresFirst(items []Item, skills []*skill.Skill) []Item {
+	if len(items) < 2 {
+		return items
+	}
+	requires := map[string][]string{}
+	for _, s := range skills {
+		requires[s.Name] = s.Requires
+	}
+	index := map[string]int{}
+	for i, it := range items {
+		index[it.Name] = i
+	}
+	out := make([]Item, 0, len(items))
+	visiting := map[string]bool{}
+	done := map[string]bool{}
+	var visit func(i int)
+	visit = func(i int) {
+		name := items[i].Name
+		if done[name] || visiting[name] {
+			return
+		}
+		visiting[name] = true
+		for _, req := range requires[name] {
+			if j, ok := index[req]; ok {
+				visit(j)
+			}
+		}
+		done[name] = true
+		out = append(out, items[i])
+	}
+	for i := range items {
+		visit(i)
+	}
+	return out
 }
 
 func scheduledItem(s *skill.Skill, slot, now time.Time) Item {
@@ -188,8 +239,22 @@ func circuitOpen(e ledger.CronEntry, failN int, pause time.Duration, now time.Ti
 	return now.Sub(*e.LastFailed) < pause
 }
 
+// LastSlot returns the latest slot of sched at or before now, looking back
+// 48 hours (zero when none came in that window).
 func LastSlot(sched cron.Schedule, now time.Time) time.Time {
-	lookback := 48 * time.Hour
+	return lastSlotWithin(sched, now, 48*time.Hour)
+}
+
+// slotLookback is how far back a catch_up or skip_stale slot can be: the
+// catch-up window, never less than LastSlot's 48 hours.
+func slotLookback(window time.Duration) time.Duration {
+	if window > 48*time.Hour {
+		return window
+	}
+	return 48 * time.Hour
+}
+
+func lastSlotWithin(sched cron.Schedule, now time.Time, lookback time.Duration) time.Time {
 	t := now.Add(-lookback)
 	var last time.Time
 	// Bound the walk by the minute-resolution slots the lookback can hold plus a
@@ -209,17 +274,19 @@ func LastSlot(sched cron.Schedule, now time.Time) time.Time {
 	return last
 }
 
-func SlotFor(schedule string, now time.Time, tz string) (time.Time, error) {
+// SlotFor is the slot a scheduled run of schedule at now belongs to, read in
+// tz and looking back as far as Items does for a catch-up window of
+// catchUpHours.
+func SlotFor(schedule string, now time.Time, tz string, catchUpHours int) (time.Time, error) {
 	loc, err := time.LoadLocation(tz)
 	if err != nil {
 		loc = time.UTC
 	}
-	parser := cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)
-	sched, err := parser.Parse(schedule)
+	sched, err := parseSchedule(schedule)
 	if err != nil {
 		return time.Time{}, err
 	}
-	return LastSlot(sched, now.In(loc)), nil
+	return lastSlotWithin(sched, now.In(loc), slotLookback(time.Duration(catchUpHours)*time.Hour)), nil
 }
 
 func intervalGuess(sched cron.Schedule, from time.Time) time.Duration {

@@ -684,8 +684,14 @@ func retryOneOutboxCmd(cfg *config.File, ref string) tea.Cmd {
 		if err != nil {
 			return actionMsg{status: "outbox: " + err.Error(), isErr: true}
 		}
+		before, _ := gitpub.Git{}.HeadSHA(cfg.WorkspaceDir)
 		if err := channels.RetryDead(cfg.WorkspaceDir, id); err != nil {
 			return actionMsg{status: "outbox: " + err.Error(), isErr: true}
+		}
+		// Committed and pushed like `outbox retry`, so an item Actions
+		// queued reaches the Actions tick that sends it.
+		if _, err := runner.PublishRequeue(context.Background(), cfg, runner.Defaults(), before); err != nil {
+			return actionMsg{status: "outbox: requeued " + shortRunID(id) + "; " + err.Error(), isErr: true}
 		}
 		return actionMsg{status: "outbox: requeued " + shortRunID(id)}
 	})

@@ -40,7 +40,7 @@ func TestRetryOutboxSendsQueuedAndCommits(t *testing.T) {
 	if err != nil || got.Notify != ledger.NotifyDelivered {
 		t.Fatalf("record notify = %v (%v), want delivered", got.Notify, err)
 	}
-	for _, p := range []string{"memory/outbox", "memory/events"} {
+	for _, p := range []string{"memory/outbox", "memory/events", "memory/threads"} {
 		if !slices.Contains(g.paths, p) {
 			t.Fatalf("committed paths %v lack %s", g.paths, p)
 		}

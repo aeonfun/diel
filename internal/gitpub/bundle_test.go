@@ -101,6 +101,8 @@ func TestApplyBundleConflictLeavesBranchAlone(t *testing.T) {
 	decline := func(string, []string) error { return errors.New("not mine to resolve") }
 	if _, err := (gitpub.Git{}).ApplyBundle(next, bundle, decline, nil); err == nil || !strings.Contains(err.Error(), "conflict") {
 		t.Fatalf("a declined conflict must fail, got %v", err)
+	} else if strings.Contains(err.Error(), "rebase --continue") {
+		t.Fatalf("the error repeats git's hints for a rebase already aborted: %v", err)
 	}
 	if after := localHead(t, next); after != before {
 		t.Fatal("the branch moved on a failed apply")
