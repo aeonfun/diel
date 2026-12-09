@@ -131,6 +131,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 
 	// Secrets the old workflows read, before they go.
 	secretSet := map[string]bool{}
+	pinged := false
 	for _, old := range []string{".github/workflows/miniaeon.yml", ".github/workflows/miniaeon-secrets.yml", ".github/workflows/aeon.yml", ".github/workflows/aeon-secrets.yml"} {
 		raw, err := os.ReadFile(legacyPath(ws, root, old))
 		if err != nil {
@@ -138,6 +139,9 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		}
 		for _, m := range oldSecretRe.FindAllStringSubmatch(string(raw), -1) {
 			secretSet[m[1]] = true
+		}
+		if strings.Contains(string(raw), "miniaeon-ping") {
+			pinged = true
 		}
 	}
 
@@ -329,6 +333,36 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	for _, s := range sortedKeys(secretSet) {
 		rep.Secrets = append(rep.Secrets, s+" -> AEON_"+strings.TrimPrefix(s, "MINIAEON_"))
 	}
+	if pinged {
+		rep.Manual = append(rep.Manual, "the workflow's repository_dispatch type is now aeon-ping (was miniaeon-ping): anything outside this repo that pings it (a cron service, another repo's workflow) must send event_type aeon-ping, or it stops starting runs")
+	}
+
+	// The instance's own files (custom skills, scripts, other workflows)
+	// still using MiniAeon names the engine no longer reads.
+	skip := map[string]bool{"aeon.toml": true, LockFile: true, "miniaeon.lock": true}
+	for p := range lock.Files {
+		skip[p] = true
+		if np, ok := legacyRenames[p]; ok {
+			skip[np] = true
+		}
+	}
+	for _, r := range removes {
+		skip[r] = true
+	}
+	refFiles, err := instanceRefs(filepath.Clean(ws), filepath.Clean(root), skip)
+	if err != nil {
+		return rep, err
+	}
+	if len(refFiles) > 0 {
+		var names []string
+		refs := 0
+		for _, f := range refFiles {
+			rel, _ := filepath.Rel(ws, f.abs)
+			names = append(names, filepath.ToSlash(rel))
+			refs += f.refs
+		}
+		rep.Steps = append(rep.Steps, fmt.Sprintf("renamed %d MiniAeon reference(s) in %d of your own files (MINIAEON_* -> AEON_*, which is all the engine exports and reads now; miniaeon.yml -> aeon.yml; miniaeon-ping -> aeon-ping): %s", refs, len(refFiles), strings.Join(names, ", ")))
+	}
 	rep.Manual = append(rep.Manual, machineLeftovers(ws)...)
 	var envOld []string
 	for _, kv := range os.Environ() {
@@ -363,6 +397,9 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	}
 	if dropNotice {
 		ops = append(ops, migrateOp{abs: notice, remove: true})
+	}
+	for _, f := range refFiles {
+		ops = append(ops, migrateOp{abs: f.abs, content: f.content})
 	}
 	var rels, backups []string
 	for i := range ops {

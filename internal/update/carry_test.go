@@ -156,3 +156,57 @@ func TestMigrateKeepsEditedWorkflow(t *testing.T) {
 		t.Fatal("unedited workflow kept")
 	}
 }
+
+// Migrate renames the MiniAeon names in the instance's own files (custom
+// skills, other workflows) to the ones the engine reads now, leaves
+// engine-owned files, memory and pack copies alone, and says the dispatch
+// type changed.
+func TestMigrateRenamesInstanceRefs(t *testing.T) {
+	ws := legacyWS(t, true, "")
+	wf := filepath.Join(ws, ".github", "workflows", "miniaeon.yml")
+	write(t, wf, read(t, wf)+"on:\n  repository_dispatch:\n    types: [miniaeon-ping]\n")
+	custom := filepath.Join(ws, "skills", "vuln-verify", "vv.py")
+	write(t, custom, "run = os.environ[\"MINIAEON_RUN_ID\"]\nsubprocess.run([\"gh\", \"workflow\", \"run\", \"miniaeon.yml\", \"-R\", \"aeonfun/miniaeon-bd\"])\n")
+	if err := os.Chmod(custom, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(ws, ".github", "workflows", "pinger.yml")
+	write(t, other, "env:\n  T: ${{ secrets.MINIAEON_OUTBOUND_KEY }}\nrun: gh api repos/o/r/dispatches -f event_type=miniaeon-ping\n")
+	hist := filepath.Join(ws, "memory", "logs", "old.md")
+	write(t, hist, "ran with MINIAEON_RUN_ID=1\n")
+	pk := filepath.Join(ws, "packs", "p", "SKILL.md")
+	write(t, pk, "uses $MINIAEON_SCAN_DIR\n")
+	agentsMD := filepath.Join(ws, "AGENTS.md") // engine-owned (in the lock)
+	write(t, agentsMD, read(t, agentsMD)+"$MINIAEON_RUN_ID\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "instance files")
+
+	rep, err := Migrate(ws, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, custom); got != "run = os.environ[\"AEON_RUN_ID\"]\nsubprocess.run([\"gh\", \"workflow\", \"run\", \"aeon.yml\", \"-R\", \"aeonfun/miniaeon-bd\"])\n" {
+		t.Fatalf("custom skill:\n%s", got)
+	}
+	if st, _ := os.Stat(custom); st.Mode().Perm()&0o100 == 0 {
+		t.Fatal("lost its exec bit")
+	}
+	if got := read(t, other); !strings.Contains(got, "secrets.AEON_OUTBOUND_KEY") || !strings.Contains(got, "event_type=aeon-ping") {
+		t.Fatalf("other workflow:\n%s", got)
+	}
+	for _, p := range []string{hist, pk, agentsMD} {
+		if !strings.Contains(read(t, p), "MINIAEON_") {
+			t.Errorf("%s was rewritten", p)
+		}
+	}
+	steps := strings.Join(rep.Steps, "\n")
+	if !strings.Contains(steps, "skills/vuln-verify/vv.py") || !strings.Contains(steps, ".github/workflows/pinger.yml") || strings.Contains(steps, "AGENTS.md") {
+		t.Fatalf("steps:\n%s", steps)
+	}
+	if !strings.Contains(strings.Join(rep.Manual, "\n"), "aeon-ping") {
+		t.Fatalf("no dispatch type to-do: %v", rep.Manual)
+	}
+	if st := gitT(t, ws, "status", "--porcelain"); st != "" {
+		t.Fatalf("not committed:\n%s", st)
+	}
+}

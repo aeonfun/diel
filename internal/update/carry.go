@@ -1,8 +1,10 @@
 package update
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -135,4 +137,96 @@ func carryKept(ctx context.Context, base *baseTree, kw editedWorkflow, theirs []
 		return merge3.Result{Action: merge3.Merged, Content: out}, fmt.Sprintf("%s: carried over your edits to %s (renamed to today's names; check them, and %s goes)", p, kw.old, kw.edited), true, nil
 	}
 	return merge3.Result{Action: merge3.Conflict, Content: out}, fmt.Sprintf("%s: your edits to %s were carried over, but some clash with the new version: settle the marked sections (%s goes, it is in git history)", p, kw.old, kw.edited), true, nil
+}
+
+// instanceRef rewrites the MiniAeon names an instance's own files still use
+// and the engine no longer answers to: MINIAEON_* environment and secret names
+// (the engine exports and reads AEON_* only), the old workflow file names
+// (gh workflow run miniaeon.yml) and the miniaeon-ping dispatch type.
+var instanceRef = regexp.MustCompile(`MINIAEON_|miniaeon-secrets\.yml|miniaeon\.yml|miniaeon-ping`)
+
+func renameInstanceRefs(s string) string {
+	return instanceRef.ReplaceAllStringFunc(s, func(m string) string {
+		switch m {
+		case "MINIAEON_":
+			return "AEON_"
+		case "miniaeon-ping":
+			return "aeon-ping"
+		}
+		return legacyWorkflows[m]
+	})
+}
+
+// instanceSkipDirs are not the instance's own text: git, local state, run
+// history (memory/ records what happened under the old names), and the
+// pristine pack copies a pack update merges against.
+var instanceSkipDirs = map[string]bool{".git": true, ".aeon": true, ".miniaeon": true, ".miniaeon-src": true, "node_modules": true, "memory": true, "packs": true}
+
+// instanceFile is an instance-owned file migrate rewrites to today's names.
+type instanceFile struct {
+	abs     string
+	content []byte
+	refs    int
+}
+
+// instanceRefs finds the instance's own files under ws (and the repo's
+// workflows when ws is a subdirectory) that still use MiniAeon names the
+// engine no longer reads. Engine-owned files (in the lock, which the update
+// replaces or merges), the config and lock, and files migrate removes are
+// left out: an engine-owned file rewritten here would read as an edit.
+func instanceRefs(ws, root string, skip map[string]bool) ([]instanceFile, error) {
+	var out []instanceFile
+	visit := func(abs string, d fs.DirEntry) error {
+		rel, err := filepath.Rel(ws, abs)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if instanceSkipDirs[d.Name()] && filepath.Dir(abs) == ws {
+				return filepath.SkipDir
+			}
+			if d.Name() == ".git" || d.Name() == "node_modules" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() || skip[rel] || strings.HasSuffix(rel, editedSuffix) || strings.HasSuffix(rel, backupSuffix) {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil || info.Size() > 1<<20 {
+			return nil
+		}
+		b, err := os.ReadFile(abs)
+		if err != nil || bytes.IndexByte(b, 0) >= 0 {
+			return nil
+		}
+		n := len(instanceRef.FindAllIndex(b, -1))
+		if n == 0 {
+			return nil
+		}
+		out = append(out, instanceFile{abs: abs, content: []byte(renameInstanceRefs(string(b))), refs: n})
+		return nil
+	}
+	walk := func(dir string) error {
+		return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				if os.IsNotExist(err) {
+					return nil
+				}
+				return err
+			}
+			return visit(p, d)
+		})
+	}
+	if err := walk(ws); err != nil {
+		return nil, err
+	}
+	if root != ws {
+		if err := walk(filepath.Join(root, ".github", "workflows")); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
