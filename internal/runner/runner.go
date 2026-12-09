@@ -778,6 +778,9 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	// unchanged and backs up only bytes the engine's vault lacks; its manifest
 	// lets the next run revert this one's out-of-scope writes if it is killed
 	// before the check below (recoverCrashedRuns).
+	// aeon.toml's security settings as the run starts: an operator may edit
+	// the file while the run is in flight (keepConfigEdit).
+	startConfig := configFingerprint(cfg.WorkspaceDir)
 	snap, err := takeRunSnapshot(cfg.WorkspaceDir, rec.ID, rec.ParentRunID, allow)
 	if err != nil {
 		return finishSkip(store, rec, now, sk.Name, "snapshot init: "+err.Error(), true)
@@ -1604,6 +1607,11 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		return rec, err
 	}
 	changes := scope.Diff(before, after, allow)
+	configKept := false
+	if note := keepConfigEdit(cfg.WorkspaceDir, changes, startConfig); note != "" {
+		configKept = true
+		fmt.Fprintf(os.Stderr, "aeon: %s: %s\n", rec.ID, note)
+	}
 	rec.FollowUp = readFollowUp(cfg, sk, changes, persistVals, deps.followUp, ledger.StartedByHand(rec), shadowMode)
 	// Read now, before any revert, so a failed run's notes are kept too.
 	runNoteList, runNoteDropped := readNotes(cfg.WorkspaceDir, sk.Name, changes, secretVals)
@@ -1652,7 +1660,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		childRecords := delegatedChildRecordPaths(cfg, store, rec)
 		kept := func(c scope.Change) bool {
 			path := filepath.ToSlash(c.Path)
-			return c.Allowed && (path == keepPR || childRecords[path] || underAny(path, sk.ViolationKeep) || (refused && underAny(path, sk.RefusalKeep)) || isMutation(c.Path))
+			return c.Allowed && ((configKept && path == configFile) || path == keepPR || childRecords[path] || underAny(path, sk.ViolationKeep) || (refused && underAny(path, sk.RefusalKeep)) || isMutation(c.Path))
 		}
 		// A kept path needs its directories too: the run usually created them,
 		// and reverting an added directory removes everything under it.

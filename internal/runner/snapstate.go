@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aeonfun/aeon-next/internal/daemon"
@@ -32,7 +33,19 @@ type snapManifest struct {
 	Started string       `json:"started,omitempty"`
 	Allow   []string     `json:"allow"`
 	Before  *scope.Index `json:"before,omitempty"`
+	// alive is the manifest file's mtime, which the live run touches every
+	// aliveEvery (runSnapshot.keepAlive): when a dead run was last seen.
+	alive time.Time
 }
+
+// aliveEvery is how often a live run touches its manifest, and aliveSlack how
+// long after the last touch a dead run may still have been writing. A change
+// made later than that was made after the run died (an operator's edit, an
+// `aeon health` refresh), so crash recovery keeps it.
+const aliveEvery = 15 * time.Second
+
+// aliveSlack is a variable so a test can shorten it.
+var aliveSlack = 2 * aliveEvery
 
 // runSnapshot is one run's pre-run snapshot and backup.
 type runSnapshot struct {
@@ -43,6 +56,7 @@ type runSnapshot struct {
 	after     *scope.Index
 	backup    *scope.Backup
 	settledOK bool
+	stopAlive func()
 }
 
 func manifestPath(dir, runID string) string   { return filepath.Join(dir, "runs", runID+".json") }
@@ -86,8 +100,30 @@ func takeRunSnapshot(workspace, runID, parent string, allow []string) (*runSnaps
 	// which is how every run behaved before; the run itself is still checked.
 	if err := writeManifest(s.dir, s.man); err != nil {
 		fmt.Fprintf(os.Stderr, "aeon: scope manifest for %s: %v\n", runID, err)
+	} else {
+		s.stopAlive = keepAlive(manifestPath(s.dir, runID))
 	}
 	return s, nil
+}
+
+// keepAlive touches path every aliveEvery until the returned stop is called,
+// so crash recovery knows when a run that died was last alive.
+func keepAlive(path string) func() {
+	done := make(chan struct{})
+	var once sync.Once
+	go func() {
+		t := time.NewTicker(aliveEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case now := <-t.C:
+				_ = os.Chtimes(path, now, now)
+			}
+		}
+	}()
+	return func() { once.Do(func() { close(done) }) }
 }
 
 // takeAfter snapshots the workspace after omp, reusing the pre-run sums of
@@ -110,6 +146,9 @@ func (s *runSnapshot) settle() {
 		return
 	}
 	s.settledOK = true
+	if s.stopAlive != nil {
+		s.stopAlive()
+	}
 	if s.man.Parent != "" {
 		m := s.man
 		m.Before = nil
@@ -209,6 +248,9 @@ func readManifests(dir string) ([]snapManifest, error) {
 			_ = os.Remove(filepath.Join(dir, "runs", name))
 			continue
 		}
+		if fi, err := e.Info(); err == nil {
+			m.alive = fi.ModTime()
+		}
 		out = append(out, m)
 	}
 	return out, nil
@@ -216,14 +258,19 @@ func readManifests(dir string) ([]snapManifest, error) {
 
 // recoverCrashedRuns runs when this process has just taken the workspace run
 // lock. A manifest whose process is gone is a run killed before its scope
-// check settled; since it died nothing else has run here (the lock was still
-// its own until this acquire reclaimed it), so every out-of-scope change since
-// its baseline is the dead run's. They are reverted from the vault the way the
-// run itself would have, quarantined under .aeon/<run>/reverted so an
-// operator edit made meanwhile stays recoverable, and the run's record lists
-// them. A tree of runs (a parent and its delegated children) is judged against
-// the oldest baseline with every member's allow list.
-func recoverCrashedRuns(workspace string) {
+// check settled; no other run has started here since (the lock was still its
+// own until this acquire reclaimed it), so an out-of-scope change since its
+// baseline is the dead run's, unless it was made after the run died: the
+// operator's hand edit or an engine command that does not take the run lock.
+// Such a change (its inode change time later than the run's last heartbeat
+// plus aliveSlack) is kept and named, not reverted. orphansLive says the dead
+// run's omp tree was still running at this acquire (and was just ended), so
+// it may have written until now: then nothing is kept that way. The rest are
+// reverted from the vault the way the run itself would have, quarantined under
+// .aeon/<run>/reverted so an edit stays recoverable, and the run's record
+// lists them. A tree of runs (a parent and its delegated children) is judged
+// against the oldest baseline with every member's allow list.
+func recoverCrashedRuns(workspace string, orphansLive bool) {
 	dir, err := snapStateDir(workspace)
 	if err != nil {
 		return
@@ -244,21 +291,34 @@ func recoverCrashedRuns(workspace string) {
 	sort.Slice(dead, func(i, j int) bool { return dead[i].RunID < dead[j].RunID })
 	var base *snapManifest
 	var allow []string
+	var lastAlive time.Time
 	for i := range dead {
 		m := &dead[i]
 		allow = append(allow, m.Allow...)
+		if m.alive.After(lastAlive) {
+			lastAlive = m.alive
+		}
 		if m.Before != nil && (base == nil || m.Before.At.Before(base.Before.At)) {
 			base = m
 		}
 	}
 	if base != nil {
-		viol, err := revertCrashed(workspace, dir, base, allow)
+		cutoff := time.Time{} // zero: keep nothing by time
+		if !orphansLive && !lastAlive.IsZero() {
+			cutoff = lastAlive.Add(aliveSlack)
+		}
+		viol, kept, err := revertCrashed(workspace, dir, base, allow, cutoff)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "aeon: crash recovery of %s: %v\n", base.RunID, err)
 		}
 		if len(viol) > 0 {
 			fmt.Fprintf(os.Stderr, "aeon: run %s died mid-run; reverted its out-of-scope writes: %s\n", base.RunID, strings.Join(viol, ", "))
-			noteCrashRevert(workspace, base.RunID, viol, err)
+		}
+		if len(kept) > 0 {
+			fmt.Fprintf(os.Stderr, "aeon: run %s died mid-run; kept changes made after it died: %s\n", base.RunID, strings.Join(kept, ", "))
+		}
+		if len(viol) > 0 || len(kept) > 0 || err != nil {
+			noteCrashRevert(workspace, base.RunID, viol, kept, err)
 		}
 	}
 	for _, m := range dead {
@@ -266,31 +326,46 @@ func recoverCrashedRuns(workspace string) {
 	}
 }
 
-func revertCrashed(workspace, dir string, base *snapManifest, allow []string) ([]string, error) {
+func revertCrashed(workspace, dir string, base *snapManifest, allow []string, cutoff time.Time) (viol, kept []string, err error) {
 	now, err := scope.TakeIndexed(workspace, base.Before)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	changes := scope.Diff(base.Before.Snap, now.Snap, allow)
-	viol := scope.Violations(changes)
+	// A deletion cannot be dated, so it is restored as before.
+	for i, c := range changes {
+		if c.Allowed || c.Kind == "deleted" || cutoff.IsZero() {
+			continue
+		}
+		if t, ok := changeTime(filepath.Join(workspace, c.Path)); ok && t.After(cutoff) {
+			changes[i].Allowed = true
+			kept = append(kept, c.Kind+":"+c.Path)
+		}
+	}
+	viol = scope.Violations(changes)
 	if len(viol) == 0 {
-		return nil, nil
+		return nil, kept, nil
 	}
 	backup := scope.OpenVault(snapVault(dir), base.Before.Snap)
 	err = scope.RevertWithOptions(workspace, backup, base.Before.Snap, changes, scope.RevertOptions{
 		Quarantine: filepath.Join(workspace, ".aeon", base.RunID, "reverted"),
 	})
-	return viol, err
+	return viol, kept, err
 }
 
-func noteCrashRevert(workspace, runID string, viol []string, revertErr error) {
+func noteCrashRevert(workspace, runID string, viol, kept []string, revertErr error) {
 	store := ledger.New(workspace)
 	rec, err := store.Load(runID)
 	if err != nil {
 		return
 	}
-	rec.ScopeViolations = append(rec.ScopeViolations, viol...)
-	rec.ScopeOK = ledger.Bool(false)
+	if len(viol) > 0 {
+		rec.ScopeViolations = append(rec.ScopeViolations, viol...)
+		rec.ScopeOK = ledger.Bool(false)
+	}
+	if len(kept) > 0 {
+		rec.Error = appendErr(rec.Error, "crash recovery kept changes made after the run died: "+strings.Join(kept, ", "))
+	}
 	if revertErr != nil {
 		rec.Error = appendErr(rec.Error, "crash recovery: "+revertErr.Error())
 	}

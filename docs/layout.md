@@ -26,7 +26,10 @@ still finds an archived run), only on the executor that owns the schedule.
 waiting to publish, and the LaunchAgent's `daemon.log` rolls to `daemon.log.1`
 past 8 MB. The scope snapshot a run is checked against lives outside the
 workspace (beside `daemon.env`), so a run killed mid-flight has its
-out-of-scope writes reverted when the next command takes the run lock.
+out-of-scope writes reverted when the next command takes the run lock. A
+change made after the run died (more than 30 seconds after its last
+heartbeat, by inode change time) is kept and named on the dead run's record
+instead, unless the dead run's omp was still running at that point.
 
 This repo is the engine source only, not an instance:
 

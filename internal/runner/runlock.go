@@ -118,6 +118,9 @@ func AcquireRunLockToken(workspace string, now time.Time) (token string, release
 	path := filepath.Join(dir, "run.lock")
 	rpath := filepath.Join(dir, "reclaim.lock")
 
+	// orphansLive: this acquire ended a dead holder's omp tree, which may have
+	// written until now (recoverCrashedRuns).
+	orphansLive := false
 	// acquire attempts the atomic create-if-absent. ok=false with nil error means
 	// the lock already exists.
 	acquire := func() (string, func(), bool, error) {
@@ -157,7 +160,7 @@ func AcquireRunLockToken(workspace string, now time.Time) (token string, release
 			// Holding the lock, nothing else runs here: revert what a run
 			// killed mid-flight wrote out of scope before anything adopts it
 			// as a baseline, and sweep the scratch killed runs left.
-			recoverCrashedRuns(workspace)
+			recoverCrashedRuns(workspace, orphansLive)
 			sweepStaleScratch(workspace, time.Now())
 			return tok, func() {
 				stopTree()
@@ -194,7 +197,9 @@ func AcquireRunLockToken(workspace string, now time.Time) (token string, release
 	if !lockReclaimable(path, now) {
 		return "", nil, false, nil
 	}
-	if note := orphanReapNote(reapDeadHolderTree(workspace, path)); note != "" {
+	reaped := reapDeadHolderTree(workspace, path)
+	orphansLive = reaped > 0
+	if note := orphanReapNote(reaped); note != "" {
 		fmt.Fprint(os.Stderr, note)
 	}
 	if err := os.RemoveAll(path); err != nil {

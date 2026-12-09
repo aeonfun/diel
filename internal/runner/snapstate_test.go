@@ -3,6 +3,7 @@ package runner
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -102,7 +103,7 @@ func TestRunSnapshotLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeWSFile(t, ws, "skills/other/SKILL.md", "# edited by the operator while the run is live\n")
-	recoverCrashedRuns(ws)
+	recoverCrashedRuns(ws, false)
 	if raw, _ := os.ReadFile(filepath.Join(ws, "skills/other/SKILL.md")); string(raw) == "# other\n" {
 		t.Fatal("a live run's manifest was recovered")
 	}
@@ -200,5 +201,85 @@ func TestSweepStaleScratchRemovesOnlyOldRunScratch(t *testing.T) {
 		if _, err := os.Stat(p); err != nil {
 			t.Fatalf("%s removed", p)
 		}
+	}
+}
+
+// A run killed mid-flight, then an operator edit (or an `aeon health` refresh)
+// before the next run: recovery used to diff against the dead run's baseline
+// and revert the later edit too, blaming the dead run. A change made after the
+// run's last heartbeat plus aliveSlack is kept and named; the run's own
+// out-of-scope write is still reverted.
+func TestCrashRecoveryKeepsChangesMadeAfterTheRunDied(t *testing.T) {
+	ws := t.TempDir()
+	state := useSnapState(t)
+	old := aliveSlack
+	aliveSlack = 0
+	t.Cleanup(func() { aliveSlack = old })
+	writeWSFile(t, ws, "aeon.toml", "version = 1\n")
+	writeWSFile(t, ws, "STRATEGY.md", "# plan\n")
+	id := ledger.NewID("slow", time.Now())
+	store := ledger.New(ws)
+	if err := store.Save(&ledger.Record{ID: id, Skill: "slow", Status: ledger.StatusRunning, CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := takeRunSnapshot(ws, id, "", scope.Allowed("own-memory", "slow", id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap.stopAlive()
+	writeWSFile(t, ws, "evil.txt", "the run's write\n")
+	m := snap.man
+	m.Started = "not-this-process"
+	if err := writeManifest(state, m); err != nil { // last heartbeat, then the kill
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	writeWSFile(t, ws, "memory/skill-health/ranking.json", "{}\n")
+	writeWSFile(t, ws, "STRATEGY.md", "# plan, edited by hand\n")
+
+	recoverCrashedRuns(ws, false)
+	if _, err := os.Stat(filepath.Join(ws, "evil.txt")); !os.IsNotExist(err) {
+		t.Fatal("the dead run's out-of-scope write survived")
+	}
+	if raw, _ := os.ReadFile(filepath.Join(ws, "STRATEGY.md")); string(raw) != "# plan, edited by hand\n" {
+		t.Fatalf("operator edit after the crash reverted: %q", raw)
+	}
+	if _, err := os.Stat(filepath.Join(ws, "memory/skill-health/ranking.json")); err != nil {
+		t.Fatalf("health refresh after the crash removed: %v", err)
+	}
+	rec, _ := store.Load(id)
+	if len(rec.ScopeViolations) != 1 || rec.ScopeViolations[0] != "added:evil.txt" {
+		t.Fatalf("violations = %v, want only the run's write", rec.ScopeViolations)
+	}
+	if !strings.Contains(rec.Error, "kept changes made after the run died") || !strings.Contains(rec.Error, "STRATEGY.md") {
+		t.Fatalf("record does not name the kept changes: %q", rec.Error)
+	}
+}
+
+// When the dead run's omp tree was still running at the acquire, it may have
+// written until then: nothing is kept by time.
+func TestCrashRecoveryWithLiveOrphansRevertsAll(t *testing.T) {
+	ws := t.TempDir()
+	state := useSnapState(t)
+	old := aliveSlack
+	aliveSlack = 0
+	t.Cleanup(func() { aliveSlack = old })
+	writeWSFile(t, ws, "aeon.toml", "version = 1\n")
+	id := ledger.NewID("slow", time.Now())
+	snap, err := takeRunSnapshot(ws, id, "", scope.Allowed("own-memory", "slow", id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap.stopAlive()
+	m := snap.man
+	m.Started = "not-this-process"
+	if err := writeManifest(state, m); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	writeWSFile(t, ws, "late.txt", "an orphan's write\n")
+	recoverCrashedRuns(ws, true)
+	if _, err := os.Stat(filepath.Join(ws, "late.txt")); !os.IsNotExist(err) {
+		t.Fatal("a write made while the dead run's tree was alive was kept")
 	}
 }
