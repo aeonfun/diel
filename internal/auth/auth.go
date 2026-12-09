@@ -1397,6 +1397,23 @@ func AutoProvider(cfg *config.File) string {
 	return autoEnvProvider(os.Getenv)
 }
 
+// AutoProviderLocal is AutoProvider without the live `omp usage` call, for
+// views that must not run omp (the TUI): a durable token or provider key in the
+// environment, else an enabled login row in the profile vault.
+func AutoProviderLocal(cfg *config.File) string {
+	if p := autoEnvProvider(os.Getenv); p != "" {
+		return p
+	}
+	creds, _ := profileCredentials(cfg)
+	switch len(creds) {
+	case 0:
+		return ""
+	case 1:
+		return CanonicalProvider(creds[0].Provider)
+	}
+	return CanonicalProvider(preferredProvider(creds))
+}
+
 // autoEnvProvider picks among the providers with a key in the environment:
 // the one in the preferred order first, then one with a default model table
 // entry, then the first by id.

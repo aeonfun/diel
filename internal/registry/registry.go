@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/aeonfun/aeon-next/internal/auth"
 	"github.com/aeonfun/aeon-next/internal/config"
 	"github.com/aeonfun/aeon-next/internal/health"
 	"github.com/aeonfun/aeon-next/internal/ledger"
@@ -118,15 +119,24 @@ func Build(in Inputs) []Resource {
 			{"small", in.Cfg.Models.Small}, {"scorer", in.Cfg.Models.Scorer},
 		} {
 			h, detail := VerificationPending, "auto (unresolved)"
-			provider := in.Cfg.OMP.Provider
-			if p := strings.TrimSpace(strings.ToLower(provider)); (p == "" || p == "auto") && in.AutoProvider != "" {
-				provider = in.AutoProvider
+			// An alias ("claude") runs on its canonical provider, whose
+			// defaults are the ones a run takes.
+			provider := auth.CanonicalProvider(in.Cfg.OMP.Provider)
+			if (provider == "" || provider == "auto") && in.AutoProvider != "" {
+				provider = auth.CanonicalProvider(in.AutoProvider)
 			}
 			if m.id != "" {
 				h, detail = Available, m.id
 			} else if d := config.DefaultModel(provider, m.tier); d != "" {
 				// An unset tier runs on the provider's default model.
 				h, detail = Available, d+" ("+provider+" default)"
+			}
+			// A model on a provider with no credential here cannot run: every
+			// run on it is refused for the missing login.
+			if h == Available && in.HasCred != nil {
+				if mp := auth.CanonicalProvider(auth.SelectorProvider(strings.Fields(detail)[0])); mp != "auto" && !in.HasCred(mp) {
+					h, detail = ApprovalPending, detail+", no "+mp+" login"
+				}
 			}
 			out = append(out, Resource{Kind: "model", Name: m.tier, Health: h, Detail: detail})
 		}
@@ -189,7 +199,7 @@ func providerList(cfg *config.File) []string {
 	seen := map[string]bool{}
 	var out []string
 	add := func(p string) {
-		p = strings.ToLower(strings.TrimSpace(p))
+		p = auth.CanonicalProvider(p)
 		if p == "" || p == "auto" || seen[p] {
 			return
 		}

@@ -3064,11 +3064,10 @@ func cmdProfile(args []string) int {
 }
 
 // providerCredentialed reports, for a provider id, whether a credential is
-// reachable: a durable/oauth token in the environment, a known API key, or the
-// isolated profile subscription when this is the primary provider. Health is a
+// reachable: a durable/oauth token in the environment, a known API key, or a
+// login for that provider in the isolated profile vault. Health is a
 // real check, not a config claim.
 func providerCredentialed(cfg *config.File) func(string) bool {
-	primary := auth.CanonicalProvider(cfg.OMP.Provider)
 	return func(provider string) bool {
 		p := auth.CanonicalProvider(provider)
 		if k := auth.DurableTokenEnv(p); k != "" && os.Getenv(k) != "" {
@@ -3080,10 +3079,9 @@ func providerCredentialed(cfg *config.File) func(string) bool {
 		if len(omp.ProvidersWithCreds([]string{p}, nil)) > 0 {
 			return true
 		}
-		if (p == primary || primary == "" || primary == "auto") && auth.HasAuth(cfg) {
-			return true
-		}
-		return false
+		// A login to some other provider is no credential for this one: the
+		// vault must hold a row for p itself.
+		return auth.HasLogin(cfg, p)
 	}
 }
 

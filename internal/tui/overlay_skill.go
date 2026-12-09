@@ -143,6 +143,7 @@ func loadResources(cfg *config.File) string {
 		Packs:         packs,
 		LookPath:      exec.LookPath,
 		HasCred:       skHasCred(cfg),
+		AutoProvider:  skAutoProvider(cfg),
 		RetrievalDocs: retrievalDocs,
 	})
 
@@ -220,6 +221,19 @@ func skRating(r *float64) string {
 		return "-"
 	}
 	return fmt.Sprintf("%.1f", *r)
+}
+
+// skAutoProvider is the provider [omp] provider = "auto" resolves to, read
+// without running omp (auth.AutoProviderLocal), so unset tiers show the
+// defaults a run takes, as `aeon resources` does, instead of "unresolved".
+func skAutoProvider(cfg *config.File) string {
+	if cfg == nil {
+		return ""
+	}
+	if p := auth.CanonicalProvider(cfg.OMP.Provider); p != "" && p != "auto" {
+		return ""
+	}
+	return auth.AutoProviderLocal(cfg)
 }
 
 // skHasCred is the read-only credential check for the resource view. It mirrors
