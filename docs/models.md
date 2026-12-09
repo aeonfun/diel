@@ -95,7 +95,7 @@ that provider works again.
 |---|---|---|---|
 | `subscription_exhausted` | Claude or Codex window used up | paused until the reset the error names (max 24h) | nothing; or add another subscription provider to `[cascade].order` |
 | `auth_invalid` | expired or revoked token, `invalid_grant`, bad key | paused 6h | Actions: `aeon auth token anthropic --repo <owner/name>`; local: `aeon auth login <p>`; a key provider: rotate its key |
-| `auth_missing` | no key or login for a cascade provider | paused 6h | set the key or sign in, or remove it from `[cascade].order` |
+| `auth_missing` | no key or login for a cascade provider | not paused when there is no key or login at all (the next run uses a key as soon as it is set); paused 6h when one is there but omp cannot use it | set the key or sign in, or remove it from `[cascade].order` |
 | `credits_exhausted` | OpenRouter 402 or key limit, prepaid credit gone | paused 6h | top up at https://openrouter.ai/settings/credits (or the provider's console) |
 | `model_not_found` | retired or mistyped model id | falls back, no pause | repin `[models]` |
 | `rate_limited`, `quota_exceeded`, `unavailable`, `timeout` | transient | paused 10 to 30 min or retried | nothing |

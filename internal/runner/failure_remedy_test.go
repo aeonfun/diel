@@ -58,10 +58,18 @@ func failCfg(t *testing.T, provider string, order ...string) *config.File {
 
 func runFail(t *testing.T, cfg *config.File, o *seqOMP, n *recordNotify, at time.Time, scheduled bool) *ledger.Record {
 	t.Helper()
+	return runFailWith(t, cfg, o, n, at, scheduled, nil)
+}
+
+// runFailWith is runFail with the login check stood in (nil reads this
+// machine's).
+func runFailWith(t *testing.T, cfg *config.File, o *seqOMP, n *recordNotify, at time.Time, scheduled bool, hasLogin func(string) bool) *ledger.Record {
+	t.Helper()
 	rec, _ := Run(context.Background(), cfg, Options{Skill: "heartbeat", Scheduled: scheduled, NoGit: true, NoScore: true}, Deps{
 		OMP: o, Git: noopGit{}, Notify: n,
 		Now:          func() time.Time { return at },
 		PickSelector: func(provider, tier string) string { return provider + "/model" },
+		HasLogin:     hasLogin,
 	})
 	if rec == nil {
 		t.Fatal("no record")
@@ -127,13 +135,15 @@ func TestSubscriptionExhaustedPausesUntilItsReset(t *testing.T) {
 	}
 }
 
-// (b) A missing credential cascades, pauses the provider so later ticks start
-// on the fallback, alerts once with the fix, and the delivered result says why
-// it came from the fallback.
+// (b) A credential omp cannot use (a login is there, omp finds no key in it)
+// cascades, pauses the provider so later ticks start on the fallback, alerts
+// once with the fix, and the delivered result says why it came from the
+// fallback.
 func TestMissingKeyCascadesPausesAndAlertsOnce(t *testing.T) {
 	cfg := failCfg(t, "anthropic", "anthropic", "openrouter")
 	n := &recordNotify{}
-	rec := runFail(t, cfg, fails("omp exit 1: No API key found for anthropic. Use /login"), n, pauseNow, true)
+	signedIn := func(string) bool { return true }
+	rec := runFailWith(t, cfg, fails("omp exit 1: No API key found for anthropic. Use /login"), n, pauseNow, true, signedIn)
 	if rec.Provider != "openrouter" || rec.FallbackReason != "auth_missing" || rec.SkillSuccess == nil || !*rec.SkillSuccess {
 		t.Fatalf("provider=%s fallback=%s error=%q", rec.Provider, rec.FallbackReason, rec.Error)
 	}
@@ -304,5 +314,37 @@ func TestTransientFailureIsNotAlerted(t *testing.T) {
 	runFail(t, cfg, fails("503 Service Unavailable"), n, pauseNow.Add(time.Hour), false)
 	if got := len(n.alerts()); got != 0 {
 		t.Fatalf("alerts = %d for transient failures", got)
+	}
+}
+
+// A provider with no key or login at all is not paused: the run cascades and
+// alerts once, but adding the key works on the next run, with no 6h wait or
+// unpause step.
+func TestNoKeyAtAllDoesNotPause(t *testing.T) {
+	cfg := failCfg(t, "anthropic", "anthropic", "openrouter")
+	n := &recordNotify{}
+	noLogin := func(string) bool { return false }
+	rec := runFailWith(t, cfg, fails("omp exit 1: No API key found for anthropic. Use /login"), n, pauseNow, true, noLogin)
+	if rec.Provider != "openrouter" || rec.FallbackReason != "auth_missing" {
+		t.Fatalf("provider=%s fallback=%s error=%q", rec.Provider, rec.FallbackReason, rec.Error)
+	}
+	if e, ok := providerpause.Check(cfg.WorkspaceDir, "anthropic", pauseNow.Add(time.Minute)); ok {
+		t.Fatalf("anthropic paused with no key at all: %+v", e)
+	}
+	wantContains(t, "remedy", rec.Remedy, "no anthropic login here", "aeon auth login anthropic")
+	if strings.Contains(rec.Remedy, "unpause") {
+		t.Errorf("remedy names an unpause for no pause: %q", rec.Remedy)
+	}
+	if len(n.alerts()) != 1 {
+		t.Fatalf("alerts = %d, want 1", len(n.alerts()))
+	}
+	// A manual run with nowhere to cascade fails, still without a pause.
+	cfg = failCfg(t, "openrouter")
+	rec = runFailWith(t, cfg, fails("omp exit 1: No API key found for openrouter."), &recordNotify{}, pauseNow, false, noLogin)
+	if rec.SkillSuccess != nil && *rec.SkillSuccess {
+		t.Fatalf("run succeeded: %+v", rec)
+	}
+	if e, ok := providerpause.Check(cfg.WorkspaceDir, "openrouter", pauseNow.Add(time.Minute)); ok {
+		t.Fatalf("openrouter paused by a manual run with no key: %+v", e)
 	}
 }

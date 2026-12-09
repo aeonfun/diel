@@ -3420,7 +3420,10 @@ func invokeOMP(ctx context.Context, cfg *config.File, sk *skill.Skill, rec *ledg
 		att.Reason = reason
 		rec.AttemptLog = append(rec.AttemptLog, att)
 		// A pause is recorded under a concrete provider; "auto" names none.
-		if p := auth.CanonicalProvider(rec.Provider); providerLimited(reason) && p != "" && p != "auto" {
+		// A provider with no key or login at all is not paused: the pause is
+		// for a provider that failed, and one never set up would otherwise
+		// stay paused for hours after the key is added.
+		if p := auth.CanonicalProvider(rec.Provider); providerLimited(reason) && p != "" && p != "auto" && !noCredentialAtAll(cfg, deps, p, reason) {
 			now := deps.Now()
 			if perr := providerpause.Set(cfg.WorkspaceDir, p, reason, providerpause.Until(err.Error(), reason, now), now); perr != nil {
 				fmt.Fprintf(os.Stderr, "provider pause: %v\n", perr)
@@ -5061,6 +5064,13 @@ const refusalSkipPrefix = "provider refused: "
 // its declared skip state (wroteDeclaredSkip). Like a provider limit, the
 // ledger counts it but not as a skill failure (ledger.IsPolicySkip).
 const skillSkipPrefix = "skill skip: "
+
+// noCredentialAtAll reports whether an auth_missing failure on p is only the
+// absence of any key or login for it here, rather than a credential omp could
+// not use.
+func noCredentialAtAll(cfg *config.File, deps Deps, p, class string) bool {
+	return class == omp.ClassAuthMissing && !hasLogin(cfg, deps, p)
+}
 
 func providerLimited(class string) bool {
 	return providerpause.Pauses(class)
