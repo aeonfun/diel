@@ -380,7 +380,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 			return prev, nil
 		}
 	} else if opts.Scheduled && sk.Schedule != "" {
-		if t, err := due.SlotFor(sk.Schedule, now, cfg.Scheduler.Timezone); err == nil && !t.IsZero() {
+		if t, err := due.SlotFor(sk.Schedule, now, cfg.Scheduler.Timezone, cfg.Scheduler.CatchUpHours); err == nil && !t.IsZero() {
 			slot = &t
 			idem = sk.Name + "|" + t.UTC().Format(time.RFC3339)
 			prev, perr := store.ByIdempotency(idem)

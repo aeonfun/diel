@@ -71,8 +71,9 @@ next tick runs it at most once, for its latest slot.
   older than `catch_up_hours` (12), the next tick runs it once. A skill that
   missed only slots older than the window waits for its next slot.
 - `skip_stale`: missed slots are dropped. The next tick runs the skill only
-  when its latest slot is fresh, no more than two intervals old (two days for
-  a daily skill, two hours for an hourly one); otherwise it waits for the next
+  when its latest slot is fresh: inside `catch_up_hours` like `catch_up`, and
+  no more than two intervals old (so two hours for an hourly skill). A daily
+  or weekly skill whose slot is older than `catch_up_hours` waits for its next
   slot. Use it for work whose result is worthless late.
 - `run_latest_only`: runs once when its latest slot (up to 48 hours back) has
   not run yet, however far back the skill last ran; `catch_up_hours` does not

@@ -129,7 +129,10 @@ func itemsOn(cfg *config.File, skills []*skill.Skill, cronState map[string]ledge
 		if next.After(now) {
 			continue
 		}
-		slot := LastSlot(sched, now)
+		// The slot to run is the latest one; it is at most catch_up_hours old
+		// (next is inside the window), so look back that far when the window
+		// is set wider than LastSlot's 48 hours.
+		slot := lastSlotWithin(sched, now, slotLookback(window))
 		// skip_stale judges the slot it would run, the latest one: missed
 		// slots before it are dropped, and once a fresh slot comes the skill
 		// runs it. Judging the oldest missed slot instead never moved the
@@ -236,8 +239,22 @@ func circuitOpen(e ledger.CronEntry, failN int, pause time.Duration, now time.Ti
 	return now.Sub(*e.LastFailed) < pause
 }
 
+// LastSlot returns the latest slot of sched at or before now, looking back
+// 48 hours (zero when none came in that window).
 func LastSlot(sched cron.Schedule, now time.Time) time.Time {
-	lookback := 48 * time.Hour
+	return lastSlotWithin(sched, now, 48*time.Hour)
+}
+
+// slotLookback is how far back a catch_up or skip_stale slot can be: the
+// catch-up window, never less than LastSlot's 48 hours.
+func slotLookback(window time.Duration) time.Duration {
+	if window > 48*time.Hour {
+		return window
+	}
+	return 48 * time.Hour
+}
+
+func lastSlotWithin(sched cron.Schedule, now time.Time, lookback time.Duration) time.Time {
 	t := now.Add(-lookback)
 	var last time.Time
 	// Bound the walk by the minute-resolution slots the lookback can hold plus a
@@ -257,7 +274,10 @@ func LastSlot(sched cron.Schedule, now time.Time) time.Time {
 	return last
 }
 
-func SlotFor(schedule string, now time.Time, tz string) (time.Time, error) {
+// SlotFor is the slot a scheduled run of schedule at now belongs to, read in
+// tz and looking back as far as Items does for a catch-up window of
+// catchUpHours.
+func SlotFor(schedule string, now time.Time, tz string, catchUpHours int) (time.Time, error) {
 	loc, err := time.LoadLocation(tz)
 	if err != nil {
 		loc = time.UTC
@@ -266,7 +286,7 @@ func SlotFor(schedule string, now time.Time, tz string) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	return LastSlot(sched, now.In(loc)), nil
+	return lastSlotWithin(sched, now.In(loc), slotLookback(time.Duration(catchUpHours)*time.Hour)), nil
 }
 
 func intervalGuess(sched cron.Schedule, from time.Time) time.Duration {

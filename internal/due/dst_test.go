@@ -137,3 +137,48 @@ func TestSkipStaleResumesAfterGap(t *testing.T) {
 		t.Fatalf("every-minute skip_stale down 3 min: want 5 runs, got %v", ran)
 	}
 }
+
+// A missed slot older than 48 hours: skip_stale and catch_up both run only a
+// slot inside catch_up_hours, so with the default 12 a weekly slot three days
+// old waits for the next one. With the window set to a week, the slot is found
+// (the slot search used to stop at 48h, so skip_stale dropped it and catch_up
+// ran it with no slot), and the runner's SlotFor gives the same slot for the
+// idempotency key.
+func TestMissedSlotOlderThan48h(t *testing.T) {
+	last := time.Date(2026, 11, 23, 9, 0, 30, 0, time.UTC)
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	want := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name, onMissed string
+		hours          int
+		runs           bool
+	}{
+		{"skip_stale default window", "skip_stale", 12, false},
+		{"catch_up default window", "", 12, false},
+		{"skip_stale week window", "skip_stale", 168, true},
+		{"catch_up week window", "", 168, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cfg := &config.File{Scheduler: config.Scheduler{Timezone: "UTC", CatchUpHours: c.hours}}
+			sk := []*skill.Skill{{Name: "x", Enabled: true, Schedule: "0 9 * * 1", OnMissed: c.onMissed}}
+			l := last
+			st := map[string]ledger.CronEntry{"x": {LastSuccess: &l, LastDispatch: &l}}
+			items, err := itemsOn(cfg, sk, st, now, "local", "local")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !c.runs {
+				if len(items) != 0 {
+					t.Fatalf("a slot outside catch_up_hours ran: %+v", items)
+				}
+				return
+			}
+			if len(items) != 1 || items[0].Slot == nil || !items[0].Slot.Equal(want) {
+				t.Fatalf("items = %+v, want one run for %s", items, want)
+			}
+			if slot, err := SlotFor("0 9 * * 1", now, "UTC", c.hours); err != nil || !slot.Equal(want) {
+				t.Fatalf("SlotFor = %s, %v, want %s", slot, err, want)
+			}
+		})
+	}
+}
