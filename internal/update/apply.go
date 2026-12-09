@@ -222,7 +222,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 			rep.Notes = append(rep.Notes, fmt.Sprintf("%s: your edited MiniAeon workflow is still kept as %s, but %s was already there, so its edits were not carried over: copy the ones you still want into %s by hand, then delete %s", p, kw.edited, p, p, kw.edited))
 		}
 		if kept && shipped && ours == nil && hashes[p] == "" {
-			r, note, carried, err := carryKept(ctx, base, kw, theirs, Display(baseRef), Display(o.To), p)
+			r, note, carried, err := carryKept(ctx, base, kw, theirs, Display(baseRef), o.To, p)
 			if err != nil {
 				return rep, fmt.Errorf("%s: %w", p, err)
 			}
@@ -872,6 +872,23 @@ type baseTree struct {
 	done    bool
 	dir     string
 	m       map[string][]byte
+	// unfetched is set when no repo would give ref: most often a token
+	// that cannot read the repo the base version lives in.
+	unfetched bool
+}
+
+// legacySource is the repo the base version most likely lives in: the old
+// engine repo when the base list has it, else the last one.
+func (b *baseTree) legacySource() string {
+	for _, r := range b.repos {
+		if LegacyRepo(r) {
+			return r
+		}
+	}
+	if len(b.repos) == 0 {
+		return ""
+	}
+	return b.repos[len(b.repos)-1]
 }
 
 func uniq(xs ...string) []string {
@@ -901,6 +918,7 @@ func (b *baseTree) files(ctx context.Context) (map[string][]byte, bool) {
 		}
 	}
 	if dir == "" {
+		b.unfetched = true
 		return nil, false
 	}
 	b.dir = dir
