@@ -84,6 +84,29 @@ model id (`anthropic/claude-sonnet-5:low`); config that sets both a suffix and a
 `thinking` for the same tier or skill is rejected, since `--thinking` would
 silently override the suffix.
 
+## Which provider auto picks
+
+With `[omp] provider = "auto"` (the default) a run goes to a signed-in login
+first (in the order Claude, ChatGPT, Cursor, Kimi, Z.ai, Grok), else the only
+provider whose own key is in the environment (`OPENROUTER_API_KEY`...). Two
+kinds of credential never move auto off what the instance already runs on:
+
+- `OPENAI_API_KEY`, `GEMINI_API_KEY` and `MINIMAX_API_KEY` are the keys of
+  omp's `openai`, `google` and `minimax` API providers, not a ChatGPT, Gemini
+  CLI or MiniMax Code login. They are used only by a model pinned as
+  `openai/...`, `google/...` or `minimax/...` (in `[models]`, a skill's
+  `model`, or `--model`), and such a run is billed as an API-key run: it counts
+  toward `daily_cost_cap_usd`. An instance with only one of these keys runs
+  fine as long as its models are pinned to that vendor.
+- `CLAUDE_CODE_OAUTH_TOKEN` (a `claude setup-token` value many people keep in
+  their shell for Claude Code itself) is handed to omp as
+  `ANTHROPIC_OAUTH_TOKEN`, but it only makes Claude usable: a run on
+  `provider = "anthropic"` (or `claude`), a model pinned as `anthropic/...`,
+  or auto when it is the only credential. With any other login or key present,
+  auto keeps that one. Set `ANTHROPIC_OAUTH_TOKEN` yourself to rank the token
+  like any Claude login. `aeon auth status` names the var and where it came
+  from (`CLAUDE_CODE_OAUTH_TOKEN (daemon.env)` or `(environment)`).
+
 ## When a provider fails
 
 Every failed attempt is classified, and the run record (`remedy`), the

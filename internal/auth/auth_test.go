@@ -451,6 +451,42 @@ func TestParseCyberPrograms(t *testing.T) {
 	}
 }
 
+// TestClaudeCodeTokenDoesNotMoveAuto: a CLAUDE_CODE_OAUTH_TOKEN kept in the
+// shell for Claude Code only makes anthropic usable. auto stays on the login or
+// key the instance already has, and picks anthropic only when the token is the
+// sole credential. An ANTHROPIC_OAUTH_TOKEN the operator set keeps its rank.
+func TestClaudeCodeTokenDoesNotMoveAuto(t *testing.T) {
+	clearProviderEnv(t)
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-shell")
+	MapClaudeCodeToken()
+	if !ClaudeCodeTokenMapped() {
+		t.Fatal("ClaudeCodeTokenMapped = false after the mapping")
+	}
+	codex := []Subscription{{Provider: "openai-codex", Name: "ChatGPT"}}
+	if got := preferredProvider(foldDurableAuthed(codex, DurableAuthed())); got != "openai-codex" {
+		t.Fatalf("auto with a codex login and CLAUDE_CODE_OAUTH_TOKEN -> %q, want openai-codex", got)
+	}
+	if got := preferredProvider(foldDurableAuthed(nil, DurableAuthed())); got != "anthropic" {
+		t.Fatalf("auto with only CLAUDE_CODE_OAUTH_TOKEN -> %q, want anthropic", got)
+	}
+	t.Setenv("OPENROUTER_API_KEY", "sk-or")
+	if got := autoEnvProvider(os.Getenv); got != "openrouter" {
+		t.Fatalf("auto env with OPENROUTER_API_KEY and CLAUDE_CODE_OAUTH_TOKEN -> %q, want openrouter", got)
+	}
+	t.Setenv("OPENROUTER_API_KEY", "")
+	if got := autoEnvProvider(os.Getenv); got != "anthropic" {
+		t.Fatalf("auto env with only CLAUDE_CODE_OAUTH_TOKEN -> %q, want anthropic", got)
+	}
+	// An operator's own ANTHROPIC_OAUTH_TOKEN is a real anthropic login.
+	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "sk-ant-oat01-own")
+	if ClaudeCodeTokenMapped() {
+		t.Fatal("an ANTHROPIC_OAUTH_TOKEN the operator set counts as the mapped one")
+	}
+	if got := preferredProvider(foldDurableAuthed(codex, DurableAuthed())); got != "anthropic" {
+		t.Fatalf("auto with a codex login and ANTHROPIC_OAUTH_TOKEN -> %q, want anthropic", got)
+	}
+}
+
 // TestMapClaudeCodeToken: a setup-token kept as CLAUDE_CODE_OAUTH_TOKEN signs
 // in locally as ANTHROPIC_OAUTH_TOKEN (what omp reads), and one already set in
 // ANTHROPIC_OAUTH_TOKEN wins.

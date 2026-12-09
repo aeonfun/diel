@@ -97,8 +97,13 @@ func cmdProvider(args []string) int {
 // counts it as a login), so auth status must not say "Not signed in".
 func withEnvKeys(subs []auth.Subscription, getenv func(string) string) []auth.Subscription {
 	have := map[string]bool{}
-	for _, s := range subs {
+	for i, s := range subs {
 		have[auth.CanonicalProvider(s.Provider)] = true
+		// The anthropic row that is only the mapped Claude Code setup-token
+		// names the var it came from and where it was set.
+		if s.Name == auth.ClaudeCodeRowName {
+			subs[i].Name = envSourceLabel(auth.ClaudeCodeTokenEnv)
+		}
 	}
 	ids := omp.ProviderIDs()
 	sort.Strings(ids)
@@ -115,11 +120,20 @@ func withEnvKeys(subs []auth.Subscription, getenv func(string) string) []auth.Su
 				break
 			}
 		}
-		from := "environment"
-		if daemon.FromDaemonEnv(key) {
-			from = "daemon.env"
+		if key == "ANTHROPIC_OAUTH_TOKEN" && auth.ClaudeCodeTokenMapped() {
+			key = auth.ClaudeCodeTokenEnv
 		}
-		subs = append(subs, auth.Subscription{Provider: p, Name: key + " (" + from + ")"})
+		subs = append(subs, auth.Subscription{Provider: p, Name: envSourceLabel(key)})
 	}
 	return subs
+}
+
+// envSourceLabel is "KEY (daemon.env)" for a key the workspace daemon.env
+// set, else "KEY (environment)".
+func envSourceLabel(key string) string {
+	from := "environment"
+	if daemon.FromDaemonEnv(key) {
+		from = "daemon.env"
+	}
+	return key + " (" + from + ")"
 }

@@ -35,8 +35,11 @@ export it in the shell that runs `aeon`, or store it for the daemon with
 `aeon secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon` (value on stdin,
 written to `daemon.env`). Aeon Next hands it to omp as
 `ANTHROPIC_OAUTH_TOKEN`, which also works if you set that name yourself.
-`aeon auth status` then lists `anthropic (durable token)`. Or set a provider
-API key such as `OPENROUTER_API_KEY`.
+`aeon auth status` then lists it as `CLAUDE_CODE_OAUTH_TOKEN (daemon.env)` (or
+`(environment)` from the shell). With another login or key on the box, auto
+keeps that one: set `[omp] provider = "anthropic"` to run on the token (see
+[Which provider auto picks](models.md#which-provider-auto-picks)). Or set a
+provider API key such as `OPENROUTER_API_KEY`.
 
 `aeon auth token <provider>` is not a local sign-in: it stores the token as
 a GitHub Actions repo secret (it needs `--repo owner/name` or an `origin`

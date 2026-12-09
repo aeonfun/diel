@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/aeonfun/aeon-next/internal/config"
@@ -651,7 +652,11 @@ func foldDurableAuthed(subs []Subscription, durable map[string]bool) []Subscript
 	}
 	sort.Strings(extra)
 	for _, p := range extra {
-		subs = append(subs, Subscription{Provider: p, Name: p + " (durable token)"})
+		name := p + " (durable token)"
+		if p == "anthropic" && claudeCodeOnly(os.Getenv) {
+			name = ClaudeCodeRowName
+		}
+		subs = append(subs, Subscription{Provider: p, Name: name})
 	}
 	return subs
 }
@@ -1079,18 +1084,50 @@ func DurableTokenEnv(provider string) string {
 // ANTHROPIC_OAUTH_TOKEN, so MapClaudeCodeToken copies it across.
 const ClaudeCodeTokenEnv = "CLAUDE_CODE_OAUTH_TOKEN"
 
+// claudeCodeMapped is set once MapClaudeCodeToken has copied
+// CLAUDE_CODE_OAUTH_TOKEN into ANTHROPIC_OAUTH_TOKEN in this process.
+var claudeCodeMapped atomic.Bool
+
 // MapClaudeCodeToken sets ANTHROPIC_OAUTH_TOKEN from CLAUDE_CODE_OAUTH_TOKEN
 // when only the latter is set (the shell or daemon.env), the same mapping the
 // Actions workflow makes, so a headless machine signs in to Claude with a
 // setup-token the way a runner does. An ANTHROPIC_OAUTH_TOKEN already set wins.
+//
+// The mapped token only makes anthropic usable: a run on provider anthropic
+// (or claude), or auto when it is the only credential. It does not move auto
+// off a login or key the instance already runs on (many people keep the var in
+// their shell for Claude Code itself), see ClaudeCodeTokenMapped.
 func MapClaudeCodeToken() {
 	if strings.TrimSpace(os.Getenv("ANTHROPIC_OAUTH_TOKEN")) != "" {
 		return
 	}
 	if v := strings.TrimSpace(os.Getenv(ClaudeCodeTokenEnv)); v != "" {
 		_ = os.Setenv("ANTHROPIC_OAUTH_TOKEN", v)
+		claudeCodeMapped.Store(true)
 	}
 }
+
+// ClaudeCodeTokenMapped reports whether this process's ANTHROPIC_OAUTH_TOKEN
+// is the copy MapClaudeCodeToken made of CLAUDE_CODE_OAUTH_TOKEN, not one the
+// operator set.
+func ClaudeCodeTokenMapped() bool {
+	if !claudeCodeMapped.Load() {
+		return false
+	}
+	v := strings.TrimSpace(os.Getenv("ANTHROPIC_OAUTH_TOKEN"))
+	return v != "" && v == strings.TrimSpace(os.Getenv(ClaudeCodeTokenEnv))
+}
+
+// claudeCodeOnly reports whether anthropic's only env credential is the
+// mapped CLAUDE_CODE_OAUTH_TOKEN (no ANTHROPIC_API_KEY): auto then ranks it
+// after every other login and key.
+func claudeCodeOnly(getenv func(string) string) bool {
+	return ClaudeCodeTokenMapped() && strings.TrimSpace(getenv("ANTHROPIC_API_KEY")) == ""
+}
+
+// ClaudeCodeRowName names the auth list row of an anthropic login that is only
+// the mapped CLAUDE_CODE_OAUTH_TOKEN.
+const ClaudeCodeRowName = "anthropic (CLAUDE_CODE_OAUTH_TOKEN)"
 
 // DurableAuthed reports providers whose durable OAuth-token env var is set in the
 // current process environment. These authenticate omp without a vault grant.
@@ -1410,13 +1447,16 @@ func AutoProvider(cfg *config.File) string {
 // views that must not run omp (the TUI): a durable token or provider key in the
 // environment, else an enabled login row in the profile vault.
 func AutoProviderLocal(cfg *config.File) string {
-	if p := autoEnvProvider(os.Getenv); p != "" {
+	p := autoEnvProvider(os.Getenv)
+	if p != "" && (p != "anthropic" || !claudeCodeOnly(os.Getenv)) {
 		return p
 	}
+	// Only the mapped CLAUDE_CODE_OAUTH_TOKEN (or nothing) in the environment:
+	// a vault login the instance already has wins over it.
 	creds, _ := profileCredentials(cfg)
 	switch len(creds) {
 	case 0:
-		return ""
+		return p
 	case 1:
 		return CanonicalProvider(creds[0].Provider)
 	}
@@ -1437,6 +1477,11 @@ func autoEnvProvider(getenv func(string) string) string {
 	for _, p := range env {
 		have[CanonicalProvider(p)] = true
 	}
+	// A Claude Code setup-token alone does not take auto off another key.
+	if len(have) > 1 && have["anthropic"] && claudeCodeOnly(getenv) {
+		delete(have, "anthropic")
+		env = slices.DeleteFunc(env, func(p string) bool { return CanonicalProvider(p) == "anthropic" })
+	}
 	for _, p := range providerOrder {
 		if have[p] {
 			return p
@@ -1456,11 +1501,20 @@ var providerOrder = []string{"anthropic", "openai-codex", "cursor", "kimi-code",
 func preferredProvider(subs []Subscription) string {
 	have := map[string]bool{}
 	for _, s := range subs {
+		// The mapped CLAUDE_CODE_OAUTH_TOKEN ranks after every other login.
+		if s.Name == ClaudeCodeRowName && len(subs) > 1 {
+			continue
+		}
 		have[s.Provider] = true
 	}
 	for _, p := range providerOrder {
 		if have[p] {
 			return p
+		}
+	}
+	for _, s := range subs {
+		if have[s.Provider] {
+			return s.Provider
 		}
 	}
 	return subs[0].Provider
