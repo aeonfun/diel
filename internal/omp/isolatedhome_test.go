@@ -317,7 +317,7 @@ func TestIsolatedHomeScrubsDaemonState(t *testing.T) {
 	}
 }
 
-// TestIsolatedHomeRemovesLegacySharedHome: the pre-0.7.3 shared home held omp
+// TestIsolatedHomeRemovesLegacySharedHome: the old shared home held omp
 // daemon databases with run envs; it goes once the new per-user parent is set up.
 func TestIsolatedHomeRemovesLegacySharedHome(t *testing.T) {
 	tmp := t.TempDir()
