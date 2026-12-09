@@ -119,6 +119,22 @@ func TestMissingLoginIsANoteWhenActionsOwnsTheSchedule(t *testing.T) {
 			t.Fatalf("still an error: %s", x.Msg)
 		}
 	}
+	// An enabled skill pinned to runtime = "local" is scheduled on this
+	// machine even so: its runs are refused here, so it stays an error.
+	list, err := skill.List(cfg.WorkspaceDir, cfg)
+	if err != nil || len(list) == 0 {
+		t.Fatalf("skills: %v", err)
+	}
+	if cfg.Skills == nil {
+		cfg.Skills = map[string]config.SkillConfig{}
+	}
+	sc := cfg.Skills[list[0].Name]
+	sc.Enabled, sc.Runtime = true, "local"
+	cfg.Skills[list[0].Name] = sc
+	if f := credentialFindings(cfg); !has(f, "error", "every run is refused") {
+		t.Fatalf("actions owner, %s pinned local: %s", list[0].Name, msgs(f))
+	}
+	delete(cfg.Skills, list[0].Name)
 	// On the Actions runner itself it stays an error: that run is refused.
 	t.Setenv("GITHUB_ACTIONS", "true")
 	if f := credentialFindings(cfg); !has(f, "error", "every run is refused") {
