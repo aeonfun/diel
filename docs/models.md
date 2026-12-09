@@ -97,7 +97,7 @@ that provider works again.
 | `auth_invalid` | expired or revoked token, `invalid_grant`, bad key | paused 6h | Actions: `aeon auth token anthropic --repo <owner/name>`; local: `aeon auth login <p>`; a key provider: rotate its key |
 | `auth_missing` | no key or login for a cascade provider | not paused when there is no key or login at all (the next run uses a key as soon as it is set); paused 6h when one is there but omp cannot use it | set the key or sign in, or remove it from `[cascade].order` |
 | `credits_exhausted` | OpenRouter 402 or key limit, prepaid credit gone | paused 6h | top up at https://openrouter.ai/settings/credits (or the provider's console) |
-| `model_not_found` | retired or mistyped model id | falls back, no pause | repin `[models]` |
+| `model_not_found` | retired or mistyped model id | falls back, no pause | repin `[models]`; for `aeon run --model`, fix the flag (doctor does not list it) |
 | `rate_limited`, `quota_exceeded`, `unavailable`, `timeout` | transient | paused 10 to 30 min or retried | nothing |
 | `refusal` | the model declined the work under its usage policy (`Refusal (cyber): ...`) | the run fails, no pause; with `refusal` in `[cascade] on` it falls back to the next provider, and if every provider also refuses the run is a policy skip (not a skill failure, no circuit move, no page) | narrow the target or brief, or add another provider to `[cascade].order` and `refusal` to `[cascade] on` |
 
@@ -112,7 +112,9 @@ family and off by default; `aeon doctor` lists recent refusals.
 ### Switch subscriptions before they fill up
 
 Opt in to a quota check before every skill run, including manual runs and
-verifiers. The engine checks each provider's highest reported usage window,
+verifiers. A run with `aeon run --model provider/model` is the exception: it
+goes to the model you named with no quota check or switch (and records no
+reading). The engine checks each provider's highest reported usage window,
 chooses the first provider below the threshold, and records the readings and
 switch reason with the run. At 95% used, 5% remains:
 

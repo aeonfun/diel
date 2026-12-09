@@ -11,7 +11,7 @@ aeon skills                # every skill: on/off, schedule, scope, model tier, t
 aeon grants                # the [grants.*] in force, with expiry and capabilities
 aeon resources             # model tiers and tool servers, with their health
 aeon health                # skill health ranking
-aeon usage [--since 7d|2w|24h] [--by skill|provider|model|day] [--json]
+aeon usage [--since 7d|2w|24h] [--by skill|provider|model|day] [--json]   # COST is list price; SUB = share run on a subscription (not billed), EST = share Aeon Next priced itself
 aeon reconcile [--no-git]  # settle stuck runs and retry the outbox now
 aeon watchdog              # kill a wedged run and clear the lock
 aeon circuit [status] | reset <skill>   # failure streaks and paused skills; end one streak now
@@ -26,8 +26,9 @@ aeon selfcheck [--json]
 `aeon run` takes `--var`, `--model provider/model`, `--timeout 90m`,
 `--confirm`, `--no-git` (no pull, commit or push), `--no-score`,
 `--no-notify` and `--json`. `--model` pins one manual run without
-editing `aeon.toml`; it disables provider fallback and fails if omp serves
-another model. At a terminal it prints the result and a one-line summary;
+editing `aeon.toml`; it disables provider fallback and
+`usage_threshold_percent` routing (the run goes to the provider you named,
+with no quota check), and fails if omp serves another model. At a terminal it prints the result and a one-line summary;
 piped (stdout not a terminal) or with `--json` it prints the run's JSON
 record. `run-due` and `run-event` take the same `--no-git`; `run-event` also
 takes `--no-score` and `--no-notify`.
