@@ -2078,7 +2078,9 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		if len(shown) > 5 {
 			shown = append(slices.Clone(shown[:5]), fmt.Sprintf("and %d more", len(viol)-5))
 		}
-		rec.Error = "scope violation: the run wrote outside its write scope (" + strings.Join(shown, ", ") + "); those writes were reverted"
+		// The same words the failure alert and the heartbeat used to make up
+		// for the missing error (failures.go, heartbeat/loop.go).
+		rec.Error = "the run broke its write scope and its result was rejected: " + strings.Join(shown, ", ") + " (those writes were reverted)"
 	}
 	for _, note := range childNotes {
 		rec.Error = appendErr(rec.Error, redactSecrets(secretVals, note))

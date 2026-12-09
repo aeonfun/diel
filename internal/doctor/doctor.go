@@ -1755,7 +1755,7 @@ func badRecordFindings(ws string) []Finding {
 // circuitFindings names each enabled skill the circuit breaker has paused:
 // it reads as enabled everywhere else and simply never comes due.
 func circuitFindings(cfg *config.File, now time.Time) []Finding {
-	cron, err := ledger.New(cfg.WorkspaceDir).LoadCron()
+	cron, err := ledger.New(cfg.WorkspaceDir).PeekCron()
 	if err != nil {
 		return nil
 	}

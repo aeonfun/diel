@@ -788,6 +788,15 @@ func (s *Store) List() ([]*Record, error) {
 	return recs, err
 }
 
+// PeekCron reads the cron rollup for display only: a missing file is empty,
+// and one that does not parse is an error, never rebuilt here (LoadCron
+// rewrites it), so a read-only command such as doctor or `aeon skills`
+// changes nothing on disk.
+func (s *Store) PeekCron() (map[string]CronEntry, error) {
+	m, _, err := s.readCron()
+	return m, err
+}
+
 // ErrCronUnparseable wraps the error for a cron-state.json that exists but is
 // not valid JSON, the one case LoadCron rebuilds.
 var ErrCronUnparseable = errors.New("cron-state is not valid JSON")

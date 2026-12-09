@@ -2687,7 +2687,7 @@ func cmdSkills(args []string) int {
 // time the pause ends. Only `aeon circuit status` used to show it, so a
 // paused skill read as ON in `aeon skills` and simply never came due.
 func circuitPaused(cfg *config.File, now time.Time) map[string]time.Time {
-	cron, err := ledger.New(cfg.WorkspaceDir).LoadCron()
+	cron, err := ledger.New(cfg.WorkspaceDir).PeekCron()
 	if err != nil {
 		return nil
 	}
