@@ -19,7 +19,12 @@ func TestStripCrashDump(t *testing.T) {
 	if got := Classify(errors.New("omp exit 1: " + cause)); got != "auth_missing" {
 		t.Fatalf("class %q", got)
 	}
-	for _, s := range []string{"429 rate limit at the provider", "warning: mcp not ready\n401 invalid x-api-key"} {
+	for _, s := range []string{
+		"429 rate limit at the provider",
+		"warning: mcp not ready\n401 invalid x-api-key",
+		// A numbered listing next to an error line, but no bun stack: kept whole.
+		"lint report\n  12 | const x = 1\nerror: unused variable x\nsee docs/lint.md for the rule",
+	} {
 		if got := StripCrashDump(s); got != s {
 			t.Fatalf("changed plain stderr %q -> %q", s, got)
 		}

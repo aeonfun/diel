@@ -17,19 +17,23 @@ var (
 // lines of omp's bundled source, a caret, "error: <message>", omp's own advice
 // and an "at ..." stack) into just the message: "No API key found for
 // openrouter." instead of a page of minified source that lands in the run
-// record, the terminal and alerts. Text without a source excerpt or a bun
-// stack frame comes back unchanged.
+// record, the terminal and alerts. Only text with both a source excerpt line
+// and a stack frame in omp's bundle ($bunfs/) is a dump; anything else (a
+// numbered listing a tool printed next to an "error:" line) comes back
+// unchanged.
 func StripCrashDump(s string) string {
 	plain := dumpANSIRE.ReplaceAllString(s, "")
 	lines := strings.Split(plain, "\n")
-	dump := false
+	source, frame := false, false
 	for _, l := range lines {
-		if dumpSourceRE.MatchString(l) || strings.Contains(l, "$bunfs/") {
-			dump = true
-			break
+		if dumpSourceRE.MatchString(l) {
+			source = true
+		}
+		if strings.Contains(l, "$bunfs/") && dumpFrameRE.MatchString(l) {
+			frame = true
 		}
 	}
-	if !dump {
+	if !source || !frame {
 		return s
 	}
 	var kept []string
