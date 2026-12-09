@@ -123,6 +123,14 @@ func (r *Resolver) keepUpstream(workspace, rel string, stages [4][]byte) error {
 		t := now().UTC()
 		r.batch.At = t.Format(time.RFC3339)
 		r.batch.Dir = path.Join(ConflictsDir, t.Format("20060102T150405Z"))
+		// Another resolve in the same second (a pull then a push, or two
+		// unpublished bundles) wrote this batch already: keep its paths.
+		if raw, err := os.ReadFile(filepath.Join(workspace, filepath.FromSlash(r.batch.Manifest()))); err == nil {
+			var prev Batch
+			if json.Unmarshal(raw, &prev) == nil && prev.Dir == r.batch.Dir {
+				r.batch.Paths = prev.Paths
+			}
+		}
 	}
 	if stages[3] != nil {
 		bak := filepath.Join(workspace, filepath.FromSlash(path.Join(r.batch.Dir, rel)))

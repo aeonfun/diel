@@ -110,7 +110,7 @@ func settleSyncConflicts(ctx context.Context, cfg *config.File, deps Deps, r *st
 // per batch, through the durable outbox like the other engine alerts.
 func alertSyncConflicts(ctx context.Context, cfg *config.File, deps Deps, b statesync.Batch, op string, now time.Time) {
 	title := fmt.Sprintf("sync conflict: kept origin's version of %d file(s)", len(b.Paths))
-	body := fmt.Sprintf("A %s found these files changed both here and on origin, and could not merge them:\n%s\n\nOrigin's version was kept. The local versions are saved, and committed, under %s/ (list in %s).\n\nWhat to do: compare them and copy back anything you need.",
+	body := fmt.Sprintf("The %s found these files changed both here and on origin, and could not merge them:\n%s\n\nOrigin's version was kept. The local versions are saved, and committed, under %s/ (list in %s).\n\nWhat to do: compare them and copy back anything you need.",
 		op, "- "+strings.Join(b.Paths, "\n- "), b.Dir, b.Manifest())
 	fmt.Fprintf(os.Stderr, "%s: conflict on %s; kept origin's version, local saved under %s\n", op, strings.Join(b.Paths, ", "), b.Dir)
 	sendSyncAlert(ctx, cfg, deps, syncConflictPrefix+path.Base(b.Dir), title, body, now)
@@ -121,7 +121,7 @@ func alertSyncConflicts(ctx context.Context, cfg *config.File, deps Deps, b stat
 // decline wins unless the owner had already sent). One alert per sync.
 func alertOutboundConflicts(ctx context.Context, cfg *config.File, deps Deps, notes []string, op string, now time.Time) {
 	title := fmt.Sprintf("outbound: conflicting decisions on %d draft(s)", len(notes))
-	body := fmt.Sprintf("A %s found disclosure drafts decided differently here and on origin:\n- %s\n\nA decline wins over an approval, so nothing more is sent for them. Check `aeon outbound list`; approve again if you meant to send.",
+	body := fmt.Sprintf("The %s found disclosure drafts decided differently here and on origin:\n- %s\n\nA decline wins over an approval, so nothing more is sent for them. Check `aeon outbound list`; approve again if you meant to send.",
 		op, strings.Join(notes, "\n- "))
 	fmt.Fprintf(os.Stderr, "%s: %s\n", op, strings.Join(notes, "; "))
 	// The id is the outbox file name: a random suffix keeps two alerts in

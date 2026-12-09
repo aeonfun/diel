@@ -197,10 +197,16 @@ What a tick on Actions keeps when it runs long:
 - **Unpublished re-ingest.** Commits a tick could not push (a failed push, a
   cancelled or timed-out job) are uploaded as the artifact
   `unpublished-<run>-<attempt>`: a git bundle plus a plain copy of `memory/` and
-  `output/`. The next tick replays the bundle onto main, resolving the derived
-  state files as `aeon sync` does, and pushes it; `aeon fetch
-  --unpublished` does the same from a checkout. One that will not apply raises
-  an Error alert once and is left for you (the alert says how).
+  `output/`. The next tick replays the bundle onto main, settling conflicts
+  as `aeon sync` does (derived state rebuilt, JSON merged, any other file
+  kept as main has it with the tick's copy saved under `memory/conflicts/`),
+  and pushes it; `aeon fetch --unpublished` does the same from a checkout.
+  One that will not apply raises an Error alert once, shows in `doctor`, and
+  is left for you. By hand: download the artifact and, in an up-to-date
+  checkout of the default branch, run `git fetch <dir>/unpublished.bundle
+  HEAD` then `git cherry-pick HEAD..FETCH_HEAD`, settle any conflict and push.
+  That replays the tick's commits on top of main, so no force push is needed
+  (never `git pull --rebase` the bundle: that rebases main's pushed commits).
 - **Cloud traces.** Each tick uploads its run dirs (the redacted omp trace,
   per-turn usage, the notification sent) as `runs-<run>-<attempt>`, kept 14 days.
   `aeon fetch <run-id>` puts one under `.aeon/<run-id>/` here, so `logs`,

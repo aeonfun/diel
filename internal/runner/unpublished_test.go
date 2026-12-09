@@ -576,3 +576,55 @@ func TestIngestUnpublishedRefusesASymlink(t *testing.T) {
 		t.Fatalf("ingest = %+v, %v; want the symlink refused", res, err)
 	}
 }
+
+// A bundle whose output file main changed too applies the way `aeon sync`
+// settles it: main's version is kept, the tick's is saved under
+// memory/conflicts/, and the run record still reaches origin.
+func TestIngestUnpublishedKeepsMainOnAnOutputConflict(t *testing.T) {
+	root := t.TempDir()
+	base := filepath.Join(root, "base")
+	writeInstance(t, base)
+	appendFiles(t, base, map[string]string{"output/heartbeat/latest.md": "start\n"})
+	initRepo(t, base)
+	remote := filepath.Join(root, "remote.git")
+	runGit(t, root, "clone", "-q", "--bare", base, remote)
+	id := "run_20261009T120000Z_heartbeat_bbbbbb"
+	bundle := forgedBundle(t, remote, func(dir string) {
+		now := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
+		if err := ledger.New(dir).Save(&ledger.Record{ID: id, Skill: "heartbeat", Status: ledger.StatusCompleted, CreatedAt: now, CompletedAt: &now}); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "output", "heartbeat", "latest.md"), []byte("tick\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		runGit(t, dir, "add", "-A")
+		runGit(t, dir, "commit", "-q", "-m", "aeon: heartbeat "+id)
+	})
+	laptop := filepath.Join(root, "laptop")
+	runGit(t, root, "clone", "-q", remote, laptop)
+	runGit(t, laptop, "config", "user.email", "t@example.com")
+	runGit(t, laptop, "config", "user.name", "t")
+	if err := os.WriteFile(filepath.Join(laptop, "output", "heartbeat", "latest.md"), []byte("laptop\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, laptop, "commit", "-q", "-am", "laptop run")
+	runGit(t, laptop, "push", "-q")
+	next := filepath.Join(root, "next")
+	runGit(t, root, "clone", "-q", remote, next)
+	runGit(t, next, "config", "user.email", "t@example.com")
+	runGit(t, next, "config", "user.name", "t")
+	cfg, err := config.Load(filepath.Join(next, "aeon.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err, _ := ingestOne(t, cfg, bundle, nil)
+	if err != nil || len(res.Applied) != 1 || !res.Pushed {
+		t.Fatalf("ingest = %+v, %v; want the bundle applied and pushed", res, err)
+	}
+	if got := runGit(t, remote, "show", "HEAD:output/heartbeat/latest.md"); got != "laptop\n" {
+		t.Fatalf("latest.md on origin = %q, want main's version", got)
+	}
+	if out := runGit(t, remote, "ls-tree", "-r", "--name-only", "HEAD", "memory"); !strings.Contains(out, id) || !strings.Contains(out, "memory/conflicts/20261009T121500Z/output/heartbeat/latest.md") {
+		t.Fatalf("the run record and the tick's latest.md must reach origin:\n%s", out)
+	}
+}
