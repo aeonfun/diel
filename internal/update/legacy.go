@@ -188,7 +188,6 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	keptCopies := map[string][]byte{}
 	keepEdited := func(old string, raw []byte) {
 		keptCopies[old+editedSuffix] = raw
-		rep.Manual = append(rep.Manual, fmt.Sprintf("you had edited %s: it is kept as %s, and `aeon update` carries those edits over to %s (merged against the MiniAeon template it came from; any clash is marked as a conflict). Check the new workflow before you push; a kept copy the update could not carry over stays, and says so", old, old+editedSuffix, legacyRenames[old]))
 	}
 	for _, old := range sortedKeys(legacyRenames) {
 		if old == "miniaeon.lock" {
@@ -237,6 +236,18 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 			line += "; kept as " + hand.old + editedSuffix + " for the update to carry your edits over"
 		}
 		rep.Steps = append(rep.Steps, line)
+	}
+	// The update carries a kept copy over only when it adds the new
+	// workflow: one already there (a current workflow from an earlier hand
+	// migration) stays as it is, so the edits are the operator's to copy.
+	for _, k := range sortedKeys(keptCopies) {
+		old := strings.TrimSuffix(k, editedSuffix)
+		now := legacyRenames[old]
+		if _, err := os.Stat(legacyPath(ws, root, now)); err == nil && !slices.Contains(removes, now) {
+			rep.Manual = append(rep.Manual, fmt.Sprintf("you had edited %s: it is kept as %s, but a current %s is already there, so `aeon update` does not carry those edits over: copy the ones you still want into %s by hand, then delete %s", old, k, now, now, k))
+			continue
+		}
+		rep.Manual = append(rep.Manual, fmt.Sprintf("you had edited %s: it is kept as %s, and `aeon update` carries those edits over to %s (merged against the MiniAeon template it came from; any clash is marked as a conflict). Check the new workflow before you push; a kept copy the update could not carry over stays, and says so", old, k, now))
 	}
 
 	// The new lock: renamed keys, and no entry for a removed file, so the

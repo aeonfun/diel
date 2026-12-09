@@ -158,6 +158,45 @@ func TestMigrateKeepsEditedWorkflow(t *testing.T) {
 	}
 }
 
+// An edited MiniAeon workflow next to a current aeon.yml (an earlier hand
+// migration) is kept, but the update does not carry it onto a workflow that
+// is already there: migrate and every update after it say so.
+func TestKeptWorkflowNextToCurrentIsNoted(t *testing.T) {
+	ws := legacyWS(t, true, "")
+	p := filepath.Join(ws, ".github", "workflows", "miniaeon.yml")
+	write(t, p, read(t, p)+"# my runner\n")
+	write(t, filepath.Join(ws, ".github", "workflows", "aeon.yml"), "name: Aeon Next\non: push\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "half migrated")
+	rep, err := Migrate(ws, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manual := strings.Join(rep.Manual, "\n")
+	if !strings.Contains(manual, "already there, so `aeon update` does not carry those edits over") || strings.Contains(manual, "carries those edits over") {
+		t.Fatalf("to-do: %s", manual)
+	}
+	if _, err := os.Stat(p + editedSuffix); err != nil {
+		t.Fatal(err)
+	}
+
+	f := newFixture(t, false)
+	kept := ".github/workflows/miniaeon.yml" + editedSuffix
+	write(t, filepath.Join(f.ws, filepath.FromSlash(kept)), oldWorkflow(t)+"# my runner\n")
+	gitT(t, f.ws, "add", "-A")
+	gitT(t, f.ws, "commit", "-qm", "migrated")
+	ar, err := Apply(context.Background(), f.opts(ModeHere))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if notes := strings.Join(ar.Notes, "\n"); !strings.Contains(notes, "still kept as "+kept) || !strings.Contains(notes, "by hand") {
+		t.Fatalf("notes: %s", notes)
+	}
+	if _, err := os.Stat(filepath.Join(f.ws, filepath.FromSlash(kept))); err != nil {
+		t.Fatal("kept copy removed without being carried")
+	}
+}
+
 // Migrate renames the MiniAeon names in the instance's own files (custom
 // skills, other workflows) to the ones the engine reads now, leaves
 // engine-owned files, memory and pack copies alone, and says the dispatch

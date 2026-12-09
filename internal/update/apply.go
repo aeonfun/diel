@@ -215,7 +215,13 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		if shipped {
 			theirs = nf.Content
 		}
-		if kw, ok := keptWorkflow(ws, p); ok && shipped && ours == nil && hashes[p] == "" {
+		kw, kept := keptWorkflow(ws, p)
+		if kept && shipped && (ours != nil || hashes[p] != "") {
+			// The new workflow is already there: the kept copy is not
+			// merged onto it, so it must not sit there unsaid.
+			rep.Notes = append(rep.Notes, fmt.Sprintf("%s: your edited MiniAeon workflow is still kept as %s, but %s was already there, so its edits were not carried over: copy the ones you still want into %s by hand, then delete %s", p, kw.edited, p, p, kw.edited))
+		}
+		if kept && shipped && ours == nil && hashes[p] == "" {
 			r, note, carried, err := carryKept(ctx, base, kw, theirs, Display(baseRef), Display(o.To), p)
 			if err != nil {
 				return rep, fmt.Errorf("%s: %w", p, err)
