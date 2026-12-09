@@ -1,6 +1,7 @@
 package update
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -206,7 +207,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		if shipped {
 			theirs = nf.Content
 		}
-		r, err := merge3.Decide(ctx, merge3.Input{
+		in := merge3.Input{
 			Ours: ours, Theirs: theirs, BaseHash: hashes[p],
 			Base: func() ([]byte, bool) {
 				files, ok := base.files(ctx)
@@ -217,9 +218,19 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 				return b, ok
 			},
 			OursLabel: "yours", BaseLabel: "aeon " + Display(baseRef), TheirsLabel: "aeon " + Display(o.To),
-		})
+		}
+		oursRegions := managedSides(ctx, &in, base, p)
+		r, err := merge3.Decide(ctx, in)
 		if err != nil {
 			return rep, fmt.Errorf("%s: %w", p, err)
+		}
+		if oursRegions != nil && r.Action.Changes() && r.Content != nil {
+			// The managed regions go back as they were; the sync steps below
+			// rewrite them from aeon.toml.
+			r.Content = scaffold.WithRegions(r.Content, oursRegions)
+			if bytes.Equal(r.Content, ours) {
+				r = merge3.Result{Action: merge3.Same}
+			}
 		}
 		if r.Action == merge3.Same {
 			continue
@@ -455,6 +466,48 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		rep.Applied = ok || !inGit(ws)
 		return rep, nil
 	}
+}
+
+// managedSides sets aside the managed regions of a workflow (engine pin,
+// outbound mode, schedule, skill secrets) before the merge: they are written
+// from aeon.toml, so they differ from the template in every workspace, and
+// left in they made the merge conflict on the lines around them (or, with no
+// base recorded, on the whole file). Ours and the base take the new
+// template's region bodies; the operator's are returned to be put back after
+// the merge. A base the lock does not record (a workspace initialized before
+// init recorded the workflow) is the old version's template when the file
+// matches it outside the regions. nil when the file has no regions.
+func managedSides(ctx context.Context, in *merge3.Input, base *baseTree, p string) map[string][]string {
+	if in.Ours == nil || in.Theirs == nil || !scaffold.HasRegions(in.Theirs) {
+		return nil
+	}
+	mine, ok := scaffold.Regions(in.Ours)
+	if !ok || len(mine) == 0 {
+		return nil
+	}
+	tr, ok := scaffold.Regions(in.Theirs)
+	if !ok {
+		return nil
+	}
+	orig := in.Ours
+	in.Ours = scaffold.WithRegions(orig, tr)
+	if in.BaseHash != "" && merge3.Hash(in.Ours) == in.BaseHash {
+		return mine
+	}
+	files, ok := base.files(ctx)
+	if !ok {
+		return mine
+	}
+	b, ok := files[p]
+	if !ok {
+		return mine
+	}
+	if (in.BaseHash != "" && merge3.Hash(b) == in.BaseHash) || (in.BaseHash == "" && scaffold.SameOutsideRegions(orig, b)) {
+		bn := scaffold.WithRegions(b, tr)
+		in.BaseHash = merge3.Hash(bn)
+		in.Base = func() ([]byte, bool) { return bn, true }
+	}
+	return mine
 }
 
 // checkHook is an extra post-update check, for tests.

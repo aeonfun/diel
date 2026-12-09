@@ -581,3 +581,76 @@ func TestRollbackNonGitNothingToDo(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// A workspace initialized before init recorded the workflow (its engine pin
+// made it differ from the template): the lock has no entry for it, and the
+// first update used to conflict on every line. The old template is the base
+// when the workflow matches it outside the managed regions, and the regions
+// themselves (pin, schedule, secrets) never conflict, even next to a line
+// the new template changed.
+func TestApplyMergesAPinnedWorkflowTheLockDoesNotRecord(t *testing.T) {
+	f := newFixture(t, false)
+	const wfRel = ".github/workflows/aeon.yml"
+	const oldLine = "  # The [security] outbound mode, as `aeon secrets workflow` last wrote"
+	tmpl := filepath.Join(f.srcRoot, filepath.FromSlash(scaffold.TemplatesDir), "workflows-aeon.yml")
+	body := read(t, tmpl)
+	if !strings.Contains(body, oldLine) {
+		t.Fatal("template line moved")
+	}
+	write(t, tmpl, strings.Replace(body, oldLine, "  # OLD COMMENT LINE", 1))
+	gitT(t, f.srcRoot, "commit", "-qam", "old workflow")
+	gitT(t, f.srcRoot, "tag", "-f", "v0.1.0")
+	base, err := scaffold.ManagedFrom(os.DirFS(filepath.Join(f.srcRoot, filepath.FromSlash(scaffold.TemplatesDir))), f.ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(f.ws, filepath.FromSlash(wfRel))
+	for _, m := range base {
+		if m.Path == wfRel {
+			write(t, p, string(m.Content))
+		}
+	}
+	if _, err := setup.SyncEnginePin(f.ws, "o/r@v0.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	l, _, _ := ReadLock(f.ws)
+	delete(l.Files, wfRel)
+	if err := WriteLock(f.ws, l); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, f.ws, "add", "-A")
+	gitT(t, f.ws, "commit", "-qm", "field workspace")
+	rep, err := Apply(context.Background(), f.opts(ModeHere))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := actions(rep)[wfRel]; a != merge3.Update {
+		t.Fatalf("workflow action %s, want update (conflicts %v)", a, rep.Conflicts)
+	}
+	got := read(t, p)
+	if strings.Contains(got, "<<<<<<<") || strings.Contains(got, "OLD COMMENT LINE") || !strings.Contains(got, oldLine) {
+		t.Fatalf("workflow not updated cleanly:\n%s", got)
+	}
+	if pin, _, _ := setup.WorkflowEnginePin(f.ws); pin != "o/r@v0.2.0" {
+		t.Errorf("engine pin %q", pin)
+	}
+}
+
+// init records the workflow it wrote even though the engine pin was filled
+// in right after scaffolding.
+func TestInitLockRecordsThePinnedWorkflow(t *testing.T) {
+	ws := t.TempDir()
+	if err := scaffold.MustInit(ws, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := setup.SyncEnginePin(ws, "o/r@v1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := InitLock(ws, nil); err != nil {
+		t.Fatal(err)
+	}
+	l, _, _ := ReadLock(ws)
+	if l.Files[".github/workflows/aeon.yml"] == "" {
+		t.Fatal("aeon.lock does not record the workflow")
+	}
+}

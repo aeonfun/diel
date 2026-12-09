@@ -96,8 +96,12 @@ func InitLock(ws string, cfg *config.File) error {
 	}
 	for _, f := range files {
 		// init keeps a file that was already there, so only a file that is
-		// this build's template on disk is recorded as shipped.
-		if disk, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(f.Path))); err == nil && merge3.Hash(disk) == merge3.Hash(f.Content) {
+		// this build's template on disk is recorded as shipped. The workflow's
+		// managed regions (engine pin, schedule, skill secrets) are written
+		// from aeon.toml right after scaffolding, so they do not count: a
+		// workflow left out here had no merge base, and its first update
+		// conflicted on every line.
+		if disk, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(f.Path))); err == nil && scaffold.SameOutsideRegions(disk, f.Content) {
 			l.Files[f.Path] = merge3.Hash(f.Content)
 		}
 	}
