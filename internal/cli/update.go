@@ -148,7 +148,12 @@ func cmdUpdate(args []string) int {
 		mode = update.AutoMode(ws)
 	}
 	fmt.Printf("Aeon Next update (%s channel, %s)\n", st.Channel, st.Repo)
-	fmt.Printf("  now:  %s\n", update.Display(st.Current))
+	now := update.Display(st.Current)
+	if lock.BaseRepo != "" && st.Current == lock.Version {
+		// A migrated lock: the commit is MiniAeon's, not an Aeon Next one.
+		now += " (MiniAeon, " + lock.BaseRepo + ")"
+	}
+	fmt.Printf("  now:  %s\n", now)
 	downgrade := engineDue && update.IsTag(target) && update.IsTag(st.Current) && update.Compare(target, st.Current) < 0
 	if downgrade {
 		fmt.Printf("  older: %s (a downgrade from %s)", update.Display(target), update.Display(st.Current))
@@ -255,11 +260,12 @@ func cmdUpdateMigrate(args []string) int {
 			}
 		}
 		rep, err := update.Migrate(ws, dry)
-		update.PrintMigrate(os.Stdout, rep, dry)
 		if err != nil {
+			// Migrate changes nothing (or puts it all back) when it fails.
 			fmt.Fprintln(os.Stderr, "migrate:", err)
 			return 1
 		}
+		update.PrintMigrate(os.Stdout, rep, dry)
 		return 0
 	})
 }

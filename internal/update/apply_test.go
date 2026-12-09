@@ -764,3 +764,55 @@ func TestRollbackIgnoresLaterMergeOfMain(t *testing.T) {
 		t.Fatalf("lock after rollback: %s", got)
 	}
 }
+
+// A lock migrated from MiniAeon names a version that only its old repo has
+// (BaseRepo): the base is read there, so an edited file still merges.
+func TestApplyReadsBaseFromBaseRepo(t *testing.T) {
+	f := newFixture(t, false)
+	l, _, _ := ReadLock(f.ws)
+	l.Repo, l.BaseRepo = "o/new", "o/r"
+	if err := WriteLock(f.ws, l); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, f.ws, "commit", "-qam", "migrated lock")
+	o := f.opts(ModeHere)
+	o.Repo = "o/new"
+	rep, err := Apply(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := actions(rep)[agents]; got != merge3.Merged {
+		t.Fatalf("%s: %s, want merged (the base from o/r)", agents, got)
+	}
+	if l, _, _ := ReadLock(f.ws); l.BaseRepo != "" {
+		t.Fatalf("the new lock still names a base repo: %+v", l)
+	}
+}
+
+// The catalog commit comes only from a source dir that is itself a git
+// checkout, never from a parent repo the dir happens to sit in.
+func TestRepoHeadOnlyAtRepoRoot(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "t")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "t@example.com")
+	}
+	parent := t.TempDir()
+	gitT(t, parent, "init", "-q", "-b", "main")
+	write(t, filepath.Join(parent, "src", "x.txt"), "x\n")
+	gitT(t, parent, "add", "-A")
+	gitT(t, parent, "commit", "-qm", "parent")
+	head := gitT(t, parent, "rev-parse", "HEAD")
+	if got := repoHead(context.Background(), filepath.Join(parent, "src")); got != "" {
+		t.Fatalf("a folder inside another repo got that repo's HEAD %s", got)
+	}
+	if got := repoHead(context.Background(), parent); got != head {
+		t.Fatalf("repo root head %q, want %s", got, head)
+	}
+	if got := repoHead(context.Background(), t.TempDir()); got != "" {
+		t.Fatalf("plain dir head %q", got)
+	}
+}

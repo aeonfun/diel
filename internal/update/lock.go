@@ -32,8 +32,13 @@ const DefaultRepo = "aeonfun/aeon-next"
 // Lock is aeon.lock.
 type Lock struct {
 	// Version is the tag or full commit the files came from; "" when unknown.
-	Version   string            `json:"version"`
-	Repo      string            `json:"repo"`
+	Version string `json:"version"`
+	Repo    string `json:"repo"`
+	// BaseRepo is where Version's templates live when that is not Repo: a
+	// lock migrated from MiniAeon keeps its last MiniAeon commit as the
+	// merge base, and that commit is only in the old repo (now an archive).
+	// The next update reads the base there and drops the field.
+	BaseRepo  string            `json:"base_repo,omitempty"`
 	Channel   string            `json:"channel,omitempty"`
 	UpdatedAt string            `json:"updated_at,omitempty"`
 	Files     map[string]string `json:"files"`

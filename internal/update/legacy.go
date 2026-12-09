@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -106,6 +108,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	if _, err := os.Stat(cfgPath); err != nil {
 		return rep, err
 	}
+	inRepo := inGit(ws)
 
 	// The lock: the old one if there is no new one yet.
 	lockFrom := LockFile
@@ -138,6 +141,13 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		}
 	}
 
+	// Where an edited copy of a removed file can be found again.
+	kept := func(p string) string {
+		if inRepo {
+			return "your copy is in git history"
+		}
+		return "your copy is kept as " + p + backupSuffix
+	}
 	var removes []string
 	for _, old := range sortedKeys(legacyRenames) {
 		if old == "miniaeon.lock" {
@@ -152,7 +162,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		removes = append(removes, old)
 		line := "removed " + old + " (the update adds " + legacyRenames[old] + ")"
 		if edited {
-			line += "; you had edited it, your copy is in git history"
+			line += "; you had edited it, " + kept(old)
 		}
 		rep.Steps = append(rep.Steps, line)
 	}
@@ -168,7 +178,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 
 	// The new lock: renamed keys, and no entry for a removed file, so the
 	// update adds the new one instead of merging against the old.
-	newLock := Lock{Version: lock.Version, Repo: lock.Repo, Channel: lock.Channel, UpdatedAt: lock.UpdatedAt, Files: map[string]string{}}
+	newLock := Lock{Version: lock.Version, Repo: lock.Repo, BaseRepo: lock.BaseRepo, Channel: lock.Channel, UpdatedAt: lock.UpdatedAt, Files: map[string]string{}}
 	removed := map[string]bool{}
 	for _, r := range removes {
 		removed[r] = true
@@ -183,13 +193,20 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		}
 		newLock.Files[p] = h
 	}
+	// The MiniAeon commit stays the merge base: it is the version the
+	// workspace's files came from, and Aeon Next's history starts afresh,
+	// so no Aeon Next release stands for it. It lives only in the old repo,
+	// which the first update reads it from.
+	if LegacyRepo(newLock.Repo) && newLock.Version != "" && newLock.BaseRepo == "" {
+		newLock.BaseRepo = newLock.Repo
+	}
 	if LegacyRepo(newLock.Repo) || newLock.Repo == "" {
 		newLock.Repo = DefaultRepo
 	}
 	if newLock.Channel == "edge" || newLock.Channel == "" {
 		newLock.Channel = "stable"
 	}
-	lockChanged := lockFrom != LockFile || !haveLock || newLock.Repo != lock.Repo || newLock.Channel != lock.Channel || len(newLock.Files) != len(lock.Files)
+	lockChanged := lockFrom != LockFile || !haveLock || newLock.Repo != lock.Repo || newLock.BaseRepo != lock.BaseRepo || newLock.Channel != lock.Channel || len(newLock.Files) != len(lock.Files)
 	if !lockChanged {
 		for p := range lock.Files {
 			if _, ok := newLock.Files[p]; !ok {
@@ -203,9 +220,20 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		} else {
 			rep.Steps = append(rep.Steps, "aeon.lock: repo "+newLock.Repo+", channel "+newLock.Channel)
 		}
+		if newLock.BaseRepo != "" && newLock.BaseRepo != lock.BaseRepo {
+			rep.Steps = append(rep.Steps, fmt.Sprintf("aeon.lock keeps MiniAeon %s as the merge base: the first update reads its files from %s (it needs read access there), so built-in files you edited merge instead of all conflicting", Display(newLock.Version), newLock.BaseRepo))
+		}
+	}
+	var lockRaw []byte
+	if lockChanged {
+		b, err := json.MarshalIndent(newLock, "", "  ")
+		if err != nil {
+			return rep, err
+		}
+		lockRaw = append(b, '\n')
 	}
 
-	// aeon.toml.
+	// aeon.toml, built in full and checked before anything is written.
 	rawCfg, err := os.ReadFile(cfgPath)
 	if err != nil {
 		return rep, err
@@ -214,24 +242,17 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	if err != nil {
 		return rep, fmt.Errorf("aeon.toml: %w", err)
 	}
-	newCfg := string(rawCfg)
-	var renamedKeys []string
-	lines := strings.Split(newCfg, "\n")
-	for i, ln := range lines {
-		t := strings.TrimSpace(ln)
-		if strings.HasPrefix(t, "MINIAEON_") && strings.Contains(t, "=") {
-			key := strings.TrimSpace(t[:strings.Index(t, "=")])
-			lines[i] = strings.Replace(ln, "MINIAEON_", "AEON_", 1)
-			renamedKeys = append(renamedKeys, key)
-		}
-	}
-	newCfg = strings.Join(lines, "\n")
+	newCfg, renamedKeys, clashes := renameLegacyKeys(string(rawCfg))
 	if len(renamedKeys) > 0 {
 		rep.Steps = append(rep.Steps, "aeon.toml: "+strings.Join(renamedKeys, ", ")+" renamed to AEON_*")
 	}
+	for _, c := range clashes {
+		rep.Manual = append(rep.Manual, fmt.Sprintf("aeon.toml %s has both %s and AEON_%s: %s was left as is and AEON_%s is the one used; delete the %s line", c[0], c[1], strings.TrimPrefix(c[1], "MINIAEON_"), c[1], strings.TrimPrefix(c[1], "MINIAEON_"), c[1]))
+	}
 	sourceMoves := LegacyRepo(cfg.Actions.SourceRepo)
 	ref := ""
-	if version.IsRelease() {
+	if !version.Dev() {
+		// A release binary or a launcher build of a release tag.
 		ref = version.Tag()
 	}
 	if sourceMoves {
@@ -240,13 +261,32 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 			line += ", source_ref " + ref
 		}
 		rep.Steps = append(rep.Steps, line)
+		newCfg = setup.ActionsSourceText(newCfg, DefaultRepo, ref)
 	}
 	channelMoves := cfg.Update.Channel == "edge" && (LegacyRepo(lock.Repo) || sourceMoves)
 	if channelMoves {
 		rep.Steps = append(rep.Steps, `aeon.toml: [update] channel "edge" -> "stable" (Aeon Next has releases; set it back to "edge" to follow every commit)`)
+		newCfg = setup.UpdateChannelText(newCfg, "stable")
+	}
+	if _, err := config.ParseBytes([]byte(newCfg), ws); err != nil {
+		return rep, fmt.Errorf("aeon.toml would not load after the migration, so nothing was changed: %w", err)
 	}
 	if cfg.OMP.Profile == "miniaeon" {
 		rep.Manual = append(rep.Manual, `[omp] profile is still "miniaeon": kept, because your logins live under that profile. To use the default "aeon", set it and run `+"`aeon auth login`"+` again`)
+	}
+	// A current workflow that stays gets the new engine pin.
+	var pinned []byte
+	if sourceMoves && !slices.Contains(removes, ".github/workflows/aeon.yml") {
+		if raw, err := os.ReadFile(scaffold.WorkflowPath(ws)); err == nil {
+			next, changed, err := scaffold.SyncPin(raw, setup.EnginePin(DefaultRepo, ref))
+			if err != nil {
+				return rep, fmt.Errorf(".github/workflows/aeon.yml: %w", err)
+			}
+			if changed {
+				pinned = next
+				rep.Steps = append(rep.Steps, ".github/workflows/aeon.yml: engine pin "+setup.EnginePin(DefaultRepo, ref))
+			}
+		}
 	}
 
 	notice := filepath.Join(ws, filepath.FromSlash(NoticeFile))
@@ -271,65 +311,201 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		rep.Manual = append(rep.Manual, "your shell still sets "+strings.Join(envOld, ", ")+": the engine reads the AEON_* names now, rename them where you export them")
 	}
 
+	// Every file the migration writes or removes, in order.
+	var ops []migrateOp
+	for _, r := range removes {
+		ops = append(ops, migrateOp{abs: legacyPath(ws, root, r), remove: true})
+	}
+	if lockChanged {
+		ops = append(ops, migrateOp{abs: filepath.Join(ws, LockFile), content: lockRaw})
+		if lockFrom != LockFile {
+			ops = append(ops, migrateOp{abs: filepath.Join(ws, lockFrom), remove: true})
+		}
+	}
+	if newCfg != string(rawCfg) {
+		ops = append(ops, migrateOp{abs: cfgPath, content: []byte(newCfg)})
+	}
+	if pinned != nil {
+		ops = append(ops, migrateOp{abs: scaffold.WorkflowPath(ws), content: pinned})
+	}
+	if dropNotice {
+		ops = append(ops, migrateOp{abs: notice, remove: true})
+	}
+	var rels, backups []string
+	for i := range ops {
+		rel, err := filepath.Rel(ws, ops[i].abs)
+		if err != nil {
+			return rep, err
+		}
+		ops[i].rel = filepath.ToSlash(rel)
+		rels = append(rels, ops[i].rel)
+		if _, err := os.Stat(ops[i].abs); err == nil {
+			backups = append(backups, ops[i].rel+backupSuffix)
+		}
+	}
+	if !inRepo && len(backups) > 0 {
+		rep.Steps = append(rep.Steps, "not a git checkout, so the old copies are kept: "+strings.Join(backups, ", "))
+	}
+
 	if dry {
 		return rep, nil
 	}
 
-	// Writes.
-	for _, r := range removes {
-		p := legacyPath(ws, root, r)
-		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
-			return rep, err
+	// Nothing is touched while one of those files (or one the update then
+	// writes) has uncommitted changes: removing or rewriting it would lose them.
+	if inRepo {
+		check := append([]string{}, rels...)
+		check = append(check, LockFile, "miniaeon.lock", "aeon.toml")
+		for p := range newLock.Files {
+			check = append(check, p)
 		}
-		rep.Changed = append(rep.Changed, r)
-	}
-	if lockChanged {
-		if err := WriteLock(ws, newLock); err != nil {
-			return rep, err
-		}
-		rep.Changed = append(rep.Changed, LockFile)
-		if lockFrom != LockFile {
-			if err := os.Remove(filepath.Join(ws, lockFrom)); err != nil && !os.IsNotExist(err) {
-				return rep, err
-			}
-			rep.Changed = append(rep.Changed, lockFrom)
-		}
-	}
-	if newCfg != string(rawCfg) {
-		if err := ledger.WriteFileAtomic(cfgPath, []byte(newCfg), 0o644); err != nil {
-			return rep, err
-		}
-	}
-	if sourceMoves {
-		if err := setup.SetActionsSource(ws, DefaultRepo, ref); err != nil {
-			return rep, err
-		}
-	}
-	if channelMoves {
-		if err := setup.SetUpdateChannel(ws, "stable"); err != nil {
-			return rep, err
-		}
-	}
-	if newCfg != string(rawCfg) || sourceMoves || channelMoves {
-		rep.Changed = append(rep.Changed, "aeon.toml")
-	}
-	if dropNotice {
-		if err := os.Remove(notice); err != nil && !os.IsNotExist(err) {
-			return rep, err
-		}
-		rep.Changed = append(rep.Changed, NoticeFile)
-	}
-	if _, err := config.Load(cfgPath); err != nil {
-		return rep, fmt.Errorf("aeon.toml does not load after the migration: %w", err)
-	}
-	if len(rep.Changed) > 0 && inGit(ws) {
-		ok, err := commitPaths(ws, rep.Changed, "aeon: migrate from MiniAeon")
+		dirty, err := statusPaths(ws, check)
 		if err != nil {
 			return rep, err
+		}
+		if len(dirty) > 0 {
+			return rep, fmt.Errorf("commit or stash these first, migrate removes or rewrites them (or the update after it does), and nothing was changed: %s", strings.Join(dirty, ", "))
+		}
+	} else {
+		for _, b := range backups {
+			if _, err := os.Stat(filepath.Join(ws, filepath.FromSlash(b))); err == nil {
+				return rep, fmt.Errorf("%s is already there (from an earlier migrate?): move it away first, nothing was changed", b)
+			}
+		}
+	}
+
+	// Writes. Any failure puts back what was already done.
+	type saved struct {
+		abs  string
+		data []byte
+		mode fs.FileMode
+	}
+	var undoList []saved
+	var made []string
+	undo := func() {
+		for i := len(undoList) - 1; i >= 0; i-- {
+			s := undoList[i]
+			if s.data == nil {
+				_ = os.Remove(s.abs)
+				continue
+			}
+			_ = os.MkdirAll(filepath.Dir(s.abs), 0o755)
+			_ = ledger.WriteFileAtomic(s.abs, s.data, s.mode)
+		}
+		for _, b := range made {
+			_ = os.Remove(b)
+		}
+	}
+	fail := func(err error) (MigrateReport, error) {
+		undo()
+		rep.Changed = nil
+		return rep, fmt.Errorf("%w (migrate put back every file it had changed)", err)
+	}
+	for _, o := range ops {
+		var s saved
+		s.abs = o.abs
+		if st, err := os.Stat(o.abs); err == nil {
+			b, err := os.ReadFile(o.abs)
+			if err != nil {
+				return fail(err)
+			}
+			s.data, s.mode = b, st.Mode().Perm()
+			if !inRepo {
+				if err := ledger.WriteFileAtomic(o.abs+backupSuffix, b, s.mode); err != nil {
+					return fail(err)
+				}
+				made = append(made, o.abs+backupSuffix)
+			}
+		}
+		undoList = append(undoList, s)
+		if o.remove {
+			if err := os.Remove(o.abs); err != nil && !os.IsNotExist(err) {
+				return fail(err)
+			}
+		} else {
+			mode := s.mode
+			if mode == 0 {
+				mode = 0o644
+			}
+			if err := ledger.WriteFileAtomic(o.abs, o.content, mode); err != nil {
+				return fail(err)
+			}
+		}
+		rep.Changed = append(rep.Changed, o.rel)
+	}
+	if _, err := config.Load(cfgPath); err != nil {
+		return fail(fmt.Errorf("aeon.toml does not load after the migration: %w", err))
+	}
+	if len(rep.Changed) > 0 && inRepo {
+		ok, err := commitPaths(ws, rep.Changed, "aeon: migrate from MiniAeon")
+		if err != nil {
+			changed := rep.Changed
+			out, _ := fail(err)
+			if _, specs, rerr := rootRelative(ws, changed); rerr == nil {
+				_, _ = git(root, append([]string{"reset", "-q", "--"}, specs...)...)
+			}
+			return out, fmt.Errorf("commit: %w (migrate put back every file it had changed)", err)
 		}
 		rep.Committed = ok
 	}
 	return rep, nil
+}
+
+// backupSuffix names the copy migrate keeps of a file it removes or rewrites
+// outside git.
+const backupSuffix = ".miniaeon.bak"
+
+// migrateOp is one file migrate writes (content) or removes.
+type migrateOp struct {
+	abs, rel string
+	content  []byte
+	remove   bool
+}
+
+// renameLegacyKeys renames MINIAEON_* keys to AEON_* in aeon.toml text. A key
+// whose AEON_ name is already in the same table is left alone and returned
+// in clashes as {table, key}: renaming it would make a duplicate key.
+func renameLegacyKeys(text string) (out string, renamed []string, clashes [][2]string) {
+	lines := strings.Split(text, "\n")
+	table := func(t string) (string, bool) {
+		if strings.HasPrefix(t, "[") {
+			if i := strings.Index(t, "]"); i > 0 {
+				return strings.TrimSpace(t[:i+1]), true
+			}
+		}
+		return "", false
+	}
+	keys := map[string]bool{}
+	cur := ""
+	for _, ln := range lines {
+		t := strings.TrimSpace(ln)
+		if h, ok := table(t); ok {
+			cur = h
+			continue
+		}
+		if k, _, ok := strings.Cut(t, "="); ok && !strings.HasPrefix(t, "#") {
+			keys[cur+"\x00"+strings.TrimSpace(k)] = true
+		}
+	}
+	cur = ""
+	for i, ln := range lines {
+		t := strings.TrimSpace(ln)
+		if h, ok := table(t); ok {
+			cur = h
+			continue
+		}
+		if !strings.HasPrefix(t, "MINIAEON_") || !strings.Contains(t, "=") {
+			continue
+		}
+		key := strings.TrimSpace(t[:strings.Index(t, "=")])
+		if keys[cur+"\x00AEON_"+strings.TrimPrefix(key, "MINIAEON_")] {
+			clashes = append(clashes, [2]string{cur, key})
+			continue
+		}
+		lines[i] = strings.Replace(ln, "MINIAEON_", "AEON_", 1)
+		renamed = append(renamed, key)
+	}
+	return strings.Join(lines, "\n"), renamed, clashes
 }
 
 // machineLeftovers lists MiniAeon state on this machine, outside the repo.

@@ -183,9 +183,7 @@ func SetActionsSource(dir, repo, ref string) error {
 	if err != nil {
 		return err
 	}
-	t := ensureSection(string(raw), "[actions]")
-	t = setInSection(t, "[actions]", "source_repo", quote(repo))
-	t = setInSection(t, "[actions]", "source_ref", quote(ref))
+	t := ActionsSourceText(string(raw), repo, ref)
 	if err := os.WriteFile(path, []byte(t), 0o644); err != nil {
 		return err
 	}
@@ -201,6 +199,22 @@ func SetActionsSource(dir, repo, ref string) error {
 	return nil
 }
 
+// ActionsSourceText is aeon.toml text with [actions] source_repo and
+// source_ref set, in place (the section added when missing). It neither
+// validates nor writes: SetActionsSource does both.
+func ActionsSourceText(text, repo, ref string) string {
+	t := ensureSection(text, "[actions]")
+	t = setInSection(t, "[actions]", "source_repo", quote(repo))
+	return setInSection(t, "[actions]", "source_ref", quote(ref))
+}
+
+// UpdateChannelText is aeon.toml text with [update] channel set, in place
+// (the section added when missing).
+func UpdateChannelText(text, channel string) string {
+	t := ensureSection(text, "[update]")
+	return setInSection(t, "[update]", "channel", quote(channel))
+}
+
 // SetUpdateChannel sets [update] channel in aeon.toml, in place, adding the
 // section when it is missing. A write that does not reload cleanly is rolled
 // back.
@@ -210,8 +224,7 @@ func SetUpdateChannel(dir, channel string) error {
 	if err != nil {
 		return err
 	}
-	t := ensureSection(string(raw), "[update]")
-	t = setInSection(t, "[update]", "channel", quote(channel))
+	t := UpdateChannelText(string(raw), channel)
 	if err := os.WriteFile(path, []byte(t), 0o644); err != nil {
 		return err
 	}

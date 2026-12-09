@@ -156,7 +156,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 	}
 	// The base is looked up where the engine comes from now, then where the
 	// lock says it came from (`aeon source set` moves the first).
-	base := &baseTree{ws: ws, repos: uniq(o.Repo, lock.Repo), ref: baseRef}
+	base := &baseTree{ws: ws, repos: uniq(o.Repo, lock.Repo, lock.BaseRepo), ref: baseRef}
 	defer base.close()
 	hashes := lock.Files
 	if !haveLock {
@@ -377,7 +377,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		if src != "" {
 			// The commit the catalog packs come from, recorded in
 			// packs/lock.json (without it the next update reads "local").
-			srcCommit, _ = gitIn(ctx, src, false, "rev-parse", "HEAD")
+			srcCommit = repoHead(ctx, src)
 		}
 		for _, e := range packLock.Packs {
 			if src == "" && pack.CatalogSource(e.Source) != "" && o.To != "" {
@@ -932,4 +932,24 @@ func ClearPending(ws string) error {
 		return nil
 	}
 	return err
+}
+
+// repoHead is the commit checked out in dir when dir is the root of a git
+// checkout, else "": a plain folder inside some other repo would report that
+// repo's HEAD, which says nothing about where its files came from.
+func repoHead(ctx context.Context, dir string) string {
+	top, err := gitIn(ctx, dir, false, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return ""
+	}
+	a, err1 := filepath.EvalSymlinks(strings.TrimSpace(top))
+	b, err2 := filepath.EvalSymlinks(dir)
+	if err1 != nil || err2 != nil || a != b {
+		return ""
+	}
+	head, err := gitIn(ctx, dir, false, "rev-parse", "HEAD")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(head)
 }
