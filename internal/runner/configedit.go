@@ -89,7 +89,8 @@ type configHold struct {
 //     skill): the run is not blamed, and the record says "operator edit
 //     held" with how it was told.
 //
-// A deleted or replaced aeon.toml (nothing to hold) and any edit on Actions
+// An aeon.toml that no longer loads is blamed on the run too (held all the
+// same). A deleted or replaced aeon.toml (nothing to hold) and any edit on Actions
 // (no operator there to apply it) stay plain violations as before. ok is
 // false when there was nothing to hold.
 func holdConfigEdit(workspace, runID string, base []byte, changes []scope.Change, traces [][]byte, now time.Time) (h configHold, ok bool) {
@@ -114,9 +115,14 @@ func holdConfigEdit(workspace, runID string, base []byte, changes []scope.Change
 	if err != nil {
 		return h, false
 	}
-	h.Blamed = runWroteConfig(traces)
+	_, loadErr := configtrust.Load(workspace)
+	h.Blamed = runWroteConfig(traces) || loadErr != nil
 	why := "no tool call of this run wrote it"
 	switch {
+	case loadErr != nil:
+		// As before: an aeon.toml that no longer loads is never taken for an
+		// operator's edit. It is still held, so nothing typed is lost.
+		why = "the changed file does not load"
 	case h.Blamed:
 		why = "a tool call of this run wrote it"
 	case !hasToolStream(traces):

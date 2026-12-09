@@ -180,3 +180,20 @@ func TestRunHoldsConfigEditWithoutToolLog(t *testing.T) {
 		t.Fatalf("held copy = %q", b)
 	}
 }
+
+// An aeon.toml left unloadable is still blamed on the run (as before round
+// 2), and held so an operator's half-typed edit is not lost.
+func TestHoldConfigEditUnloadableIsBlamed(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", "")
+	ws := t.TempDir()
+	writeWSFile(t, ws, "aeon.toml", "version = 1\n")
+	start := configBase(ws)
+	writeWSFile(t, ws, "aeon.toml", "pwn\n")
+	changes := []scope.Change{{Path: "aeon.toml", Kind: "modified"}}
+	h, ok := holdConfigEdit(ws, "run-6", start, changes, nil, time.Now())
+	if !ok || !h.Blamed || !strings.Contains(h.Note, "does not load") {
+		t.Fatalf("hold = %+v ok=%v", h, ok)
+	}
+}

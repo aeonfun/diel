@@ -43,7 +43,8 @@ set up, and you apply it with `aeon daemon trust-config --held` (refused if
 `aeon.toml` changed again since; `--drop-held` discards it). Who made the
 edit only decides blame: when one of the run's tool calls (omp's log of every
 call and its arguments) names `aeon.toml`, or a `.toml` from a shell command,
-the run wrote it, which is a scope violation and fails the run. Otherwise,
+the run wrote it, which is a scope violation and fails the run; so does a
+changed `aeon.toml` that no longer loads. Otherwise,
 including a run with no tool log (a `bash` runtime skill), the run is not
 blamed and its record says "operator edit held" in `config_edit`. On Actions
 any `aeon.toml` write stays a plain violation. The omp child gets an allowlist, not the whole
