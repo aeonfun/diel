@@ -71,7 +71,8 @@ old engine, and the old workflow keeps the old pin.
    really set on the repo (`gh secret list`, the org's included), and says so
    when there are none; when `gh` cannot list them, or origin is elsewhere, it
    lists every name the old workflow reads and says why, so set only those
-   you had. It says that `AEON_SOURCE_TOKEN` must now read `aeonfun/aeon-next`
+   you had. Environment secrets are not listed: when the old workflow's jobs
+   use `environment:`, it keeps every name the workflow reads and says so. It says that `AEON_SOURCE_TOKEN` must now read `aeonfun/aeon-next`
    (private for now: a fine-grained token with Contents: Read on it), and the
    first update also reads `aeonfun/miniaeon` for the old templates: a
    MiniAeon token scoped to the old repo only will not do. Point

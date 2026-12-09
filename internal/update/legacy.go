@@ -91,8 +91,12 @@ type MigrateReport struct {
 	// reads, set or not), and SecretsNote why it could not be checked.
 	SecretsRepo string
 	SecretsNote string
-	Manual      []string // what only the operator can do
-	Committed   bool
+	// SecretsEnv: the old workflow's jobs use an environment, whose secrets
+	// the repo and org lists leave out, so the names it reads were kept
+	// unchecked next to the ones found set.
+	SecretsEnv bool
+	Manual     []string // what only the operator can do
+	Committed  bool
 }
 
 // repoSecrets lists the names of the Actions secrets set on a GitHub repo
@@ -104,6 +108,10 @@ var repoSecrets = func(repo string) (map[string]bool, error) {
 }
 
 var oldSecretRe = regexp.MustCompile(`secrets\.(MINIAEON_[A-Z0-9_]+)\b`)
+
+// jobEnvRe finds a job's `environment:`, whose secrets are not in the repo's
+// secret list.
+var jobEnvRe = regexp.MustCompile(`(?m)^\s+environment:`)
 
 // Migrate moves a MiniAeon-era workspace to today's names so `aeon update`
 // can bring it to the current templates:
@@ -149,7 +157,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 
 	// Secrets the old workflows read, before they go.
 	secretSet := map[string]bool{}
-	pinged := false
+	pinged, usesEnv := false, false
 	for _, old := range []string{".github/workflows/miniaeon.yml", ".github/workflows/miniaeon-secrets.yml", ".github/workflows/aeon.yml", ".github/workflows/aeon-secrets.yml"} {
 		raw, err := os.ReadFile(legacyPath(ws, root, old))
 		if err != nil {
@@ -160,6 +168,9 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		}
 		if strings.Contains(string(raw), "miniaeon-ping") {
 			pinged = true
+		}
+		if jobEnvRe.Match(raw) {
+			usesEnv = true
 		}
 	}
 
@@ -177,7 +188,6 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	keptCopies := map[string][]byte{}
 	keepEdited := func(old string, raw []byte) {
 		keptCopies[old+editedSuffix] = raw
-		rep.Manual = append(rep.Manual, fmt.Sprintf("you had edited %s: it is kept as %s, and `aeon update` carries those edits over to %s (merged against the MiniAeon template it came from; any clash is marked as a conflict). Check the new workflow before you push; a kept copy the update could not carry over stays, and says so", old, old+editedSuffix, legacyRenames[old]))
 	}
 	for _, old := range sortedKeys(legacyRenames) {
 		if old == "miniaeon.lock" {
@@ -226,6 +236,18 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 			line += "; kept as " + hand.old + editedSuffix + " for the update to carry your edits over"
 		}
 		rep.Steps = append(rep.Steps, line)
+	}
+	// The update carries a kept copy over only when it adds the new
+	// workflow: one already there (a current workflow from an earlier hand
+	// migration) stays as it is, so the edits are the operator's to copy.
+	for _, k := range sortedKeys(keptCopies) {
+		old := strings.TrimSuffix(k, editedSuffix)
+		now := legacyRenames[old]
+		if _, err := os.Stat(legacyPath(ws, root, now)); err == nil && !slices.Contains(removes, now) {
+			rep.Manual = append(rep.Manual, fmt.Sprintf("you had edited %s: it is kept as %s, but a current %s is already there, so `aeon update` does not carry those edits over: copy the ones you still want into %s by hand, then delete %s", old, k, now, now, k))
+			continue
+		}
+		rep.Manual = append(rep.Manual, fmt.Sprintf("you had edited %s: it is kept as %s, and `aeon update` carries those edits over to %s (merged against the MiniAeon template it came from; any clash is marked as a conflict). Check the new workflow before you push; a kept copy the update could not carry over stays, and says so", old, k, now))
 	}
 
 	// The new lock: renamed keys, and no entry for a removed file, so the
@@ -353,14 +375,18 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	}
 
 	// The secrets really set on the repo, when gh can list them: the old
-	// workflow names every secret it could read, most of them never set.
+	// workflow names every secret it could read, most of them never set. The
+	// list holds repo and org secrets only: when the workflow's jobs use an
+	// environment, a name not on it may be an environment secret, so the
+	// names stay, unchecked.
 	if repo := gitpub.OriginRepo(ws); repo != "" && strings.Contains(gitpub.OriginURL(ws), "github.com") {
 		if have, err := repoSecrets(repo); err != nil {
 			rep.SecretsNote = err.Error()
 		} else {
 			rep.SecretsRepo = repo
+			rep.SecretsEnv = usesEnv
 			for n := range secretSet {
-				if !have[n] {
+				if !have[n] && !usesEnv {
 					delete(secretSet, n)
 				}
 			}
@@ -393,16 +419,18 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	for _, r := range removes {
 		skip[r] = true
 	}
-	refFiles, err := instanceRefs(filepath.Clean(ws), filepath.Clean(root), skip)
+	refFiles, ignoredRefs, err := instanceRefs(filepath.Clean(ws), filepath.Clean(root), skip)
 	if err != nil {
 		return rep, err
+	}
+	if len(ignoredRefs) > 0 {
+		rep.Manual = append(rep.Manual, "git ignores "+strings.Join(ignoredRefs, ", ")+", so migrate left it as is, but it still uses MiniAeon names (MINIAEON_*, miniaeon.yml or miniaeon-ping): rename them to AEON_*, aeon.yml and aeon-ping yourself")
 	}
 	if len(refFiles) > 0 {
 		var names []string
 		refs := 0
 		for _, f := range refFiles {
-			rel, _ := filepath.Rel(ws, f.abs)
-			names = append(names, filepath.ToSlash(rel))
+			names = append(names, f.rel)
 			refs += f.refs
 		}
 		rep.Steps = append(rep.Steps, fmt.Sprintf("renamed %d MiniAeon reference(s) in %d of your own files (MINIAEON_* -> AEON_*, which is all the engine exports and reads now; miniaeon.yml -> aeon.yml; miniaeon-ping -> aeon-ping): %s", refs, len(refFiles), strings.Join(names, ", ")))
@@ -665,6 +693,8 @@ func PrintMigrate(w io.Writer, rep MigrateReport, dry bool) {
 		fmt.Fprintln(w, "  committed: aeon: migrate from MiniAeon")
 	}
 	switch {
+	case len(rep.Secrets) > 0 && rep.SecretsEnv:
+		fmt.Fprintf(w, "repo secrets to set again under their new names: those set on %s, plus every name the old workflow reads, because its jobs use an environment and environment secrets were not checked (only repo and org secrets were; Settings > Environments shows them). Set again only those you had set; `aeon secrets push --from pass` does it from pass:\n", rep.SecretsRepo)
 	case len(rep.Secrets) > 0 && rep.SecretsRepo != "":
 		fmt.Fprintf(w, "repo secrets set on %s to set again under their new names (GitHub cannot read the old values back; `aeon secrets push --from pass` does it from pass):\n", rep.SecretsRepo)
 	case len(rep.Secrets) > 0:

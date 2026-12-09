@@ -61,14 +61,28 @@ var hasLogin = auth.HasLogin
 var disabledLogin = auth.DisabledLogin
 
 // scheduledOnActions reports whether this is a machine whose workspace's
-// schedule runs on Actions: its runs use the repo's secrets, so a missing
-// login here only stops a run by hand on this machine.
+// schedule runs on Actions and none of it here: its runs use the repo's
+// secrets, so a missing login here only stops a run by hand on this machine.
+// An enabled skill pinned to runtime = "local" is still scheduled here
+// (due.RunsOn), so then it is false.
 func scheduledOnActions(cfg *config.File) bool {
 	if ledger.CurrentExecutor() != "local" {
 		return false
 	}
 	owner, _ := due.Owner(cfg)
-	return owner == "actions"
+	if owner != "actions" {
+		return false
+	}
+	list, err := skill.List(cfg.WorkspaceDir, cfg)
+	if err != nil {
+		return false
+	}
+	for _, s := range list {
+		if s.Enabled && due.RunsOn(s, "local", owner) {
+			return false
+		}
+	}
+	return true
 }
 
 // credentialFindings is doctor's first check: is there a key or login for

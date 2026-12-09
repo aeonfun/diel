@@ -161,29 +161,103 @@ func renameInstanceRefs(s string) string {
 
 // instanceSkipDirs are not the instance's own text: git, local state, run
 // history (memory/ and the runs' output/ record what happened under the old
-// names), and the pristine pack copies a pack update merges against.
-var instanceSkipDirs = map[string]bool{".git": true, ".aeon": true, ".miniaeon": true, ".miniaeon-src": true, "node_modules": true, "memory": true, "output": true, "packs": true}
+// names), the pristine pack copies a pack update merges against, and the
+// machine's own git-ignored dirs (the launcher's engine checkout, omp's home,
+// cloned scan targets). In a git checkout anything git ignores is left out
+// too; this list is what holds outside git.
+var instanceSkipDirs = map[string]bool{".git": true, ".aeon": true, ".miniaeon": true, ".miniaeon-src": true, ".aeon-src": true, ".omp": true, ".scan": true, "node_modules": true, "memory": true, "output": true, "packs": true}
 
 // instanceFile is an instance-owned file migrate rewrites to today's names.
 type instanceFile struct {
 	abs     string
+	rel     string // workspace-relative, slash-separated (../ for the workflows above a subdirectory workspace)
 	content []byte
 	refs    int
+}
+
+// keyPath is the file on disk a workspace key names: the form the lock and
+// legacyRenames use (".github/..." at the repo root, else under ws) or a
+// workspace-relative one ("../.github/..." for a subdirectory workspace).
+// ws and root are absolute; every key comes out in this one form.
+func keyPath(ws, root, key string) string {
+	if strings.HasPrefix(key, ".github/") {
+		return filepath.Join(root, filepath.FromSlash(key))
+	}
+	return filepath.Join(ws, filepath.FromSlash(key))
+}
+
+// gitIgnored is the set of absolute paths git ignores under root (ignored
+// dirs whole, without walking them), or nil outside a git checkout.
+func gitIgnored(root string) map[string]bool {
+	if !inGit(root) {
+		return nil
+	}
+	out, err := gitRaw(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory")
+	if err != nil {
+		return nil
+	}
+	set := map[string]bool{}
+	for _, p := range strings.Split(out, "\x00") {
+		if p = strings.TrimSuffix(p, "/"); p != "" {
+			set[filepath.Join(root, filepath.FromSlash(p))] = true
+		}
+	}
+	return set
 }
 
 // instanceRefs finds the instance's own files under ws (and the repo's
 // workflows when ws is a subdirectory) that still use MiniAeon names the
 // engine no longer reads. Engine-owned files (in the lock, which the update
-// replaces or merges), the config and lock, and files migrate removes are
-// left out: an engine-owned file rewritten here would read as an edit.
-func instanceRefs(ws, root string, skip map[string]bool) ([]instanceFile, error) {
-	var out []instanceFile
-	visit := func(abs string, d fs.DirEntry) error {
-		rel, err := filepath.Rel(ws, abs)
-		if err != nil {
-			return err
+// replaces or merges), the config and lock, files migrate removes, and
+// anything git ignores are left out: an engine-owned file rewritten here
+// would read as an edit, and an ignored one would change outside the commit
+// with no copy to go back to. An ignored file (not dir) that still uses the
+// old names is listed in ignoredHits instead, for the operator to rename.
+// Nothing else above ws is read. skip holds workspace keys in any form
+// keyPath reads.
+func instanceRefs(ws, root string, skip map[string]bool) (out []instanceFile, ignoredHits []string, err error) {
+	if ws, err = filepath.Abs(ws); err != nil {
+		return nil, nil, err
+	}
+	if root, err = filepath.Abs(root); err != nil {
+		return nil, nil, err
+	}
+	skipAbs := map[string]bool{}
+	for k := range skip {
+		abs := keyPath(ws, root, k)
+		skipAbs[abs] = true
+		// The old workflow's new name is engine-owned too.
+		if nb, ok := legacyWorkflows[filepath.Base(abs)]; ok && filepath.Dir(abs) == filepath.Join(root, ".github", "workflows") {
+			skipAbs[filepath.Join(filepath.Dir(abs), nb)] = true
 		}
-		rel = filepath.ToSlash(rel)
+	}
+	ignored := gitIgnored(root)
+	// refsIn is the old-name count of a small text file, 0 for anything else.
+	refsIn := func(abs string, d fs.DirEntry) (int, []byte) {
+		info, err := d.Info()
+		if err != nil || info.Size() > 1<<20 {
+			return 0, nil
+		}
+		b, err := os.ReadFile(abs)
+		if err != nil || bytes.IndexByte(b, 0) >= 0 {
+			return 0, nil
+		}
+		return len(instanceRef.FindAllIndex(b, -1)), b
+	}
+	visit := func(abs string, d fs.DirEntry) error {
+		if ignored[abs] {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			if d.Type().IsRegular() {
+				if n, _ := refsIn(abs, d); n > 0 {
+					if rel, err := filepath.Rel(ws, abs); err == nil {
+						ignoredHits = append(ignoredHits, filepath.ToSlash(rel))
+					}
+				}
+			}
+			return nil
+		}
 		if d.IsDir() {
 			if instanceSkipDirs[d.Name()] && filepath.Dir(abs) == ws {
 				return filepath.SkipDir
@@ -193,22 +267,18 @@ func instanceRefs(ws, root string, skip map[string]bool) ([]instanceFile, error)
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || skip[rel] || strings.HasSuffix(rel, editedSuffix) || strings.HasSuffix(rel, backupSuffix) {
+		if !d.Type().IsRegular() || skipAbs[abs] || strings.HasSuffix(abs, editedSuffix) || strings.HasSuffix(abs, backupSuffix) {
 			return nil
 		}
-		info, err := d.Info()
-		if err != nil || info.Size() > 1<<20 {
-			return nil
-		}
-		b, err := os.ReadFile(abs)
-		if err != nil || bytes.IndexByte(b, 0) >= 0 {
-			return nil
-		}
-		n := len(instanceRef.FindAllIndex(b, -1))
+		n, b := refsIn(abs, d)
 		if n == 0 {
 			return nil
 		}
-		out = append(out, instanceFile{abs: abs, content: []byte(renameInstanceRefs(string(b))), refs: n})
+		rel, err := filepath.Rel(ws, abs)
+		if err != nil {
+			return err
+		}
+		out = append(out, instanceFile{abs: abs, rel: filepath.ToSlash(rel), content: []byte(renameInstanceRefs(string(b))), refs: n})
 		return nil
 	}
 	walk := func(dir string) error {
@@ -223,14 +293,16 @@ func instanceRefs(ws, root string, skip map[string]bool) ([]instanceFile, error)
 		})
 	}
 	if err := walk(ws); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if root != ws {
-		if err := walk(filepath.Join(root, ".github", "workflows")); err != nil {
-			return nil, err
+	// A subdirectory workspace's workflows live at the repo root: only that
+	// dir is read above ws.
+	if wf := filepath.Join(root, ".github", "workflows"); root != ws && !strings.HasPrefix(wf, ws+string(filepath.Separator)) {
+		if err := walk(wf); err != nil {
+			return nil, nil, err
 		}
 	}
-	return out, nil
+	return out, ignoredHits, nil
 }
 
 // alignToolsOrder gives ours the tools line of theirs when both name the same
