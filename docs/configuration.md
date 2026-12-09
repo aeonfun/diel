@@ -59,7 +59,31 @@ needs grants narrowed to targets), critical (every run needs `--confirm`, and
 a schedule, delegate or event never starts it);
 `write_scope` none, own-memory, shared-memory, skills, config,
 global-instructions, workspace, external, computer-use; `on_missed_run`
-catch_up, skip_stale, run_latest_only.
+catch_up, skip_stale, run_latest_only (see below).
+
+### Missed runs: `on_missed_run` and `catch_up_hours`
+
+A slot is missed when no tick ran while it was due (the Mac slept, the daemon
+was off, GitHub dropped a tick). A skill never runs once per missed slot: the
+next tick runs it at most once, for its latest slot.
+
+- `catch_up` (the default): if a slot came since the skill last ran and is no
+  older than `catch_up_hours` (12), the next tick runs it once. A skill that
+  missed only slots older than the window waits for its next slot.
+- `skip_stale`: missed slots are dropped. The next tick runs the skill only
+  when its latest slot is fresh, no more than two intervals old (two days for
+  a daily skill, two hours for an hourly one); otherwise it waits for the next
+  slot. Use it for work whose result is worthless late.
+- `run_latest_only`: runs once when its latest slot (up to 48 hours back) has
+  not run yet, however far back the skill last ran; `catch_up_hours` does not
+  apply. A slot used up by a policy skip (spend cap, usage gate) counts as run.
+
+`[scheduler] timezone` is the clock schedules are read in. A schedule with
+fixed hours (`30 1 * * *`) runs once a day across daylight saving changes:
+when the clock goes back it runs the first time 01:30 comes, and when the
+clock skips its hour (02:30 on the night the clock goes forward) it runs an
+hour later that night (03:30). A schedule that runs every hour (`0 * * * *`)
+follows elapsed time, so it also runs in the repeated hour.
 
 A few environment variables change the engine itself:
 - `AEON_OMP_PATH` runs that omp binary instead of the pinned build

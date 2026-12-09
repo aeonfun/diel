@@ -85,7 +85,7 @@ func ActionsCrons(cfg *config.File, skills []*skill.Skill, now time.Time) ([]str
 		if s.Schedule == "" || s.Schedule == "workflow_dispatch" {
 			continue
 		}
-		sched, err := scheduleParser.Parse(s.Schedule)
+		sched, err := parseSchedule(s.Schedule)
 		if err != nil {
 			// doctor reports it (ScheduleError); it is never due either.
 			continue

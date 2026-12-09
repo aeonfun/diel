@@ -30,19 +30,31 @@ func TestCatchUpRunsMissedSlot(t *testing.T) {
 	}
 }
 
-// TestSkipStaleSkipsOldSlotButRunsFresh: skip_stale drops a slot far older than
-// its interval, but still runs a recently missed one (§11).
+// TestSkipStaleSkipsOldSlotButRunsFresh: skip_stale drops slots far older than
+// their interval and runs the latest one when it is fresh (§11).
 func TestSkipStaleSkipsOldSlotButRunsFresh(t *testing.T) {
-	// Stale: never run, a wide catch-up window exposes a slot ~55h behind now,
-	// past 2x the daily interval -> skip.
+	// Never run, a wide catch-up window exposes a slot ~55h behind now, past
+	// 2x the daily interval: that slot is dropped, and today's 08:00 (7h ago,
+	// fresh) runs instead.
 	cfg, skills := daily("skip_stale", 72)
 	now := time.Date(2026, 6, 4, 15, 0, 0, 0, time.UTC)
-	got, err := Skills(cfg, skills, map[string]ledger.CronEntry{}, now)
+	items, err := Items(cfg, skills, map[string]ledger.CronEntry{}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || !items[0].Slot.Equal(time.Date(2026, 6, 4, 8, 0, 0, 0, time.UTC)) {
+		t.Fatalf("skip_stale should drop the ~55h-old slot and run today's fresh one, got %+v", items)
+	}
+
+	// A slot that only comes far apart (yearly) and was missed by more than
+	// the lookback is stale and has no fresh slot to run: not due.
+	yearly := []*skill.Skill{{Name: "yearly", Enabled: true, Schedule: "0 8 1 1 *", OnMissed: "skip_stale"}}
+	got, err := Skills(cfg, yearly, map[string]ledger.CronEntry{}, time.Date(2026, 1, 4, 15, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 0 {
-		t.Fatalf("skip_stale should drop the ~55h-old slot, got %v", got)
+		t.Fatalf("skip_stale should drop a yearly slot missed by 3 days, got %v", got)
 	}
 
 	// Fresh: a recent dispatch anchors the next slot just hours behind now.

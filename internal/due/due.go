@@ -96,7 +96,7 @@ func itemsOn(cfg *config.File, skills []*skill.Skill, cronState map[string]ledge
 		if s.Schedule == "" || s.Schedule == "workflow_dispatch" {
 			continue
 		}
-		sched, err := scheduleParser.Parse(s.Schedule)
+		sched, err := parseSchedule(s.Schedule)
 		if err != nil {
 			// An unparseable cron string can never match; skip this skill so one
 			// typo in aeon.toml does not stop the whole run-due tick.
@@ -129,10 +129,16 @@ func itemsOn(cfg *config.File, skills []*skill.Skill, cronState map[string]ledge
 		if next.After(now) {
 			continue
 		}
-		if s.OnMissed == "skip_stale" && now.Sub(next) > 2*intervalGuess(sched, next) {
+		slot := LastSlot(sched, now)
+		// skip_stale judges the slot it would run, the latest one: missed
+		// slots before it are dropped, and once a fresh slot comes the skill
+		// runs it. Judging the oldest missed slot instead never moved the
+		// anchor (nothing ran, nothing was recorded), so after any gap longer
+		// than two intervals the same stale slot was found on every tick and
+		// the skill never ran again.
+		if s.OnMissed == "skip_stale" && (slot.IsZero() || now.Sub(slot) > 2*intervalGuess(sched, slot)) {
 			continue
 		}
-		slot := LastSlot(sched, now)
 		items = append(items, scheduledItem(s, slot, now))
 	}
 	return items, nil
@@ -214,8 +220,7 @@ func SlotFor(schedule string, now time.Time, tz string) (time.Time, error) {
 	if err != nil {
 		loc = time.UTC
 	}
-	parser := cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)
-	sched, err := parser.Parse(schedule)
+	sched, err := parseSchedule(schedule)
 	if err != nil {
 		return time.Time{}, err
 	}
