@@ -265,7 +265,45 @@ func runAlerting(ctx context.Context, cfg *config.File, opts Options, deps Deps)
 		deps = deps.withDefaults().withChannels(cfg)
 		alertRunFailure(ctx, cfg, deps, rec, Executor(), deps.Now(), opts.QueueNotify, opts.followUp)
 	}
+	if rec != nil && rec.ID == fresh {
+		commitSkipRecord(ctx, cfg, opts, deps, rec)
+	}
 	return rec, err
+}
+
+// commitSkipRecord commits the record of a run a gate refused before omp
+// started (finishSkip: runtime pin, critical, grants, score gate, spend cap,
+// ...) with the cron entry it moved and any failure alert it queued, and
+// pushes it under the same rule as a run's commit (mayPushRun). Nothing else
+// commits a skip: on an ephemeral Actions runner its event file and cron entry
+// were left untracked and died with the checkout, so origin never showed why
+// the skill did not run and the next tick met the same slot again. Actions
+// only: on a laptop or server the record and cron entry stay on disk, so the
+// slot is used up without a commit, and a daemon refused every slot (spend
+// cap, paused provider) would otherwise commit and push once per slot. Best
+// effort: a commit or push failure is printed and never changes the run.
+func commitSkipRecord(ctx context.Context, cfg *config.File, opts Options, deps Deps, rec *ledger.Record) {
+	if !onActions() || opts.NoGit || !ledger.NotStarted(rec) || rec.Publish != ledger.PublishSkipped {
+		return
+	}
+	deps = deps.withDefaults()
+	paths := []string{
+		filepath.Join("memory", "events", rec.ID+".json"),
+		filepath.Join("memory", "cron-state.json"),
+		filepath.Join("memory", "outbox"),
+		filepath.Join("memory", "threads"),
+		filepath.FromSlash(ImproveInboxRel(rec.ID)),
+	}
+	committed, err := deps.Git.Commit(cfg.WorkspaceDir, paths, "aeon: record "+rec.ID+" (skipped)")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "record skipped run %s: %v\n", rec.ID, err)
+		return
+	}
+	if committed && mayPushRun(ctx, deps, cfg, opts) {
+		if perr := publishPush(ctx, cfg, deps); perr != nil {
+			fmt.Fprintf(os.Stderr, "record skipped run %s: push: %v (the next push carries it)\n", rec.ID, perr)
+		}
+	}
 }
 
 // failureAlerts reports whether the run's failure and provider alerts may go
@@ -345,7 +383,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 			return prev, nil
 		}
 	} else if opts.Scheduled && sk.Schedule != "" {
-		if t, err := due.SlotFor(sk.Schedule, now, cfg.Scheduler.Timezone); err == nil && !t.IsZero() {
+		if t, err := due.SlotFor(sk.Schedule, now, cfg.Scheduler.Timezone, cfg.Scheduler.CatchUpHours); err == nil && !t.IsZero() {
 			slot = &t
 			idem = sk.Name + "|" + t.UTC().Format(time.RFC3339)
 			prev, perr := store.ByIdempotency(idem)
@@ -475,7 +513,10 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	if sk.Risk == "critical" && (opts.Scheduled || opts.ParentRunID != "" || rec.TriggerKind == "event") {
 		// No operator is at the keyboard to confirm, so a schedule, a delegate or
 		// an event never starts a critical skill, whatever the caller passed.
-		return finishSkip(store, rec, now, sk.Name, criticalUnattendedSkip, true)
+		// A policy skip, not a failure: it is the same every slot, so counting
+		// it would only redden every tick and trip the circuit. doctor warns
+		// about the schedule instead.
+		return finishSkip(store, rec, now, sk.Name, criticalUnattendedSkip, false)
 	}
 	if sk.Risk == "critical" && !opts.Confirm {
 		return finishSkip(store, rec, now, sk.Name, "critical skill requires --confirm", true)
@@ -654,7 +695,13 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 		}
 		for _, req := range sk.Requires {
 			sc, ok := scores[req]
-			if (!ok || sc < min) && !quiet[req] {
+			if quiet[req] {
+				continue
+			}
+			if !ok {
+				return finishSkip(store, rec, now, sk.Name, fmt.Sprintf("score gate: %s has no score yet (needs %d)", req, min), false)
+			}
+			if sc < min {
 				return finishSkip(store, rec, now, sk.Name, fmt.Sprintf("score gate: %s last score %d < %d", req, sc, min), false)
 			}
 		}

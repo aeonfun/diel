@@ -103,6 +103,8 @@ func Maintain(ctx context.Context, cfg *config.File, opts Options, deps Deps) (s
 			"memory/next-wake.json",
 			"memory/monolith",
 			"memory/dedupe",
+			// The outbox drain's reply-thread state, as a run's publish commits it.
+			"memory/threads",
 			providerpause.File,
 			providerpause.AlertFile,
 		}, "aeon: reconcile"); err != nil {
@@ -212,7 +214,7 @@ func RetryOutbox(ctx context.Context, cfg *config.File, deps Deps, noGit bool) (
 		return n, err
 	}
 	if !noGit {
-		if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{"memory/events", "memory/outbox"}, "aeon: outbox retry"); err != nil {
+		if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{"memory/events", "memory/outbox", "memory/threads"}, "aeon: outbox retry"); err != nil {
 			return n, err
 		}
 	}

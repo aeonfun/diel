@@ -43,9 +43,16 @@ on:
   # pull_request:
   #   types: [opened, synchronize, edited]
 
+# One tick at a time per branch. queue: max keeps every run that arrives while
+# one is going (up to 100 wait, then run in arrival order): with GitHub's
+# default (queue: single) only one run may wait, and each newer dispatch, tick
+# or ping silently cancelled the one already waiting, so back-to-back
+# `gh workflow run aeon.yml -f skill=...` dispatches lost all but the last.
+# queue: max cannot be combined with cancel-in-progress: true.
 concurrency:
   group: aeon-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: write

@@ -379,7 +379,7 @@ func syncCmd(cfg *config.File) tea.Cmd {
 		if gitpub.OriginURL(cfg.WorkspaceDir) == "" {
 			return actionMsg{status: "nothing to sync: no git remote named origin"}
 		}
-		if err := runner.PushWorkspace(context.Background(), cfg, runner.Defaults()); err != nil {
+		if err := runner.SyncWorkspace(context.Background(), cfg, runner.Defaults()); err != nil {
 			return actionMsg{status: "sync: " + err.Error(), isErr: true}
 		}
 		return actionMsg{status: "synced"}
@@ -635,11 +635,17 @@ func retryOutboxCmd(cfg *config.File) tea.Cmd {
 		if len(dead) == 0 {
 			return actionMsg{status: "outbox: no dead letters"}
 		}
+		before, _ := gitpub.Git{}.HeadSHA(cfg.WorkspaceDir)
 		n := 0
 		for _, d := range dead {
 			if err := channels.RetryDead(cfg.WorkspaceDir, d.RunID); err == nil {
 				n++
 			}
+		}
+		// Committed and pushed like `outbox retry`, so items Actions queued
+		// reach the Actions tick that sends them.
+		if _, err := runner.PublishRequeue(context.Background(), cfg, runner.Defaults(), before); err != nil {
+			return actionMsg{status: fmt.Sprintf("outbox: requeued %d/%d dead; %v", n, len(dead), err), isErr: true}
 		}
 		return actionMsg{status: fmt.Sprintf("outbox: requeued %d/%d dead", n, len(dead))}
 	})

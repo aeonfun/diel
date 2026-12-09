@@ -18,8 +18,13 @@ func TestOwnerFindings(t *testing.T) {
 	cfg := func(owner string) *config.File {
 		return &config.File{WorkspaceDir: ws, Scheduler: config.Scheduler{Owner: owner}}
 	}
-	if f := ownerFindings(cfg("local"), "local", plist); !has(f, "ok", "this machine runs the schedule") {
-		t.Fatalf("owner here: %+v", f)
+	// owner = "local" with no daemon here: nothing ticks the schedule.
+	if f := ownerFindings(cfg("local"), "local", plist); !has(f, "warn", "no daemon is installed here") {
+		t.Fatalf("owner here, no daemon: %+v", f)
+	}
+	// Off macOS doctor cannot see cron or a systemd timer: a hint, not a warn.
+	if f := ownerFindings(cfg("local"), "local", ""); !has(f, "ok", "systemd timer") {
+		t.Fatalf("owner here, no LaunchAgent platform: %+v", f)
 	}
 	if f := ownerFindings(cfg("actions"), "local", plist); !has(f, "ok", `schedules only skills with runtime = "local"`) {
 		t.Fatalf("owner elsewhere: %+v", f)
@@ -33,6 +38,9 @@ func TestOwnerFindings(t *testing.T) {
 	}
 	if f := ownerFindings(cfg("actions"), "actions", plist); !has(f, "ok", "this machine runs the schedule") {
 		t.Fatalf("actions owner on actions: %+v", f)
+	}
+	if f := ownerFindings(cfg("local"), "local", plist); !has(f, "ok", "this machine runs the schedule") {
+		t.Fatalf("owner here, daemon installed: %+v", f)
 	}
 }
 

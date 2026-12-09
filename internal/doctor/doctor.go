@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,6 +39,7 @@ import (
 	"github.com/aeonfun/aeon-next/internal/skill"
 	"github.com/aeonfun/aeon-next/internal/tickwatch"
 	"github.com/aeonfun/aeon-next/internal/toolchain"
+	"github.com/robfig/cron/v3"
 )
 
 type Finding struct {
@@ -183,6 +185,12 @@ func Run(cfg *config.File) []Finding {
 				}
 				out = append(out, Finding{"error", fmt.Sprintf("skill %s has an invalid trigger (%v); run-due skips it, so it never runs. To fix, %s", s.Name, err, fix)})
 			}
+			// A critical skill only runs by hand with --confirm: its
+			// schedule or `when` trigger is dead and each slot only records
+			// a skip.
+			if s.Risk == "critical" && (s.When != "" || (s.Schedule != "" && s.Schedule != "workflow_dispatch")) {
+				out = append(out, Finding{"warn", fmt.Sprintf("skill %s is risk = \"critical\" and has a schedule or when trigger, which never starts it (each slot records a skip): remove [skills.%s] schedule and run it with aeon run %s --confirm", s.Name, s.Name, s.Name)})
+			}
 		}
 	}
 	out = append(out, providerFindings(cfg.OMP.Provider)...)
@@ -201,7 +209,13 @@ func Run(cfg *config.File) []Finding {
 			out = append(out, Finding{"ok", fmt.Sprintf("retrieval index: %d docs searchable via aeon recall", n)})
 		}
 	}
-	out = append(out, ownerFindings(cfg, ledger.CurrentExecutor(), daemon.PlistPath(ws))...)
+	// Only macOS has an install doctor can see; elsewhere cron or a systemd
+	// timer ticks the scheduler, and "" says so.
+	plist := ""
+	if runtime.GOOS == "darwin" {
+		plist = daemon.PlistPath(ws)
+	}
+	out = append(out, ownerFindings(cfg, ledger.CurrentExecutor(), plist)...)
 	// Without a readable cron-state the due list would come from an empty
 	// state, where most scheduled skills look due, so it is reported as
 	// unknown instead. Schedule errors do not depend on the state and still show.
@@ -228,12 +242,14 @@ func Run(cfg *config.File) []Finding {
 		out = append(out, Finding{"ok", "due now: " + strings.Join(names, ", ")})
 	}
 	out = append(out, tickFindings(cfg, time.Now(), gitpub.Git{})...)
+	out = append(out, ownerTickFindings(cfg, time.Now(), operatorRuns)...)
 	out = append(out, providerPauseFindings(cfg, time.Now())...)
 	out = append(out, authFindings(cfg, time.Now())...)
 	out = append(out, telegramFallbackFindings(cfg, time.Now())...)
 	out = append(out, langfuseFindings(cfg, time.Now())...)
 	out = append(out, updateFindings(cfg, time.Now())...)
 	out = append(out, workspaceSyncFindings(ws)...)
+	out = append(out, syncStateFindings(ws, time.Now())...)
 	return out
 }
 
@@ -297,6 +313,12 @@ func tickFindings(cfg *config.File, now time.Time, lister gitpub.RunLister) []Fi
 			crons, _ = secrets.ScheduleLines(raw)
 		}
 	}
+	return tickReport(cfg, now, ticks, live, crons)
+}
+
+// tickReport judges a tick history: an open gap past the silence limit, else
+// the three-day summary and a dropped-cron warning against crons.
+func tickReport(cfg *config.File, now time.Time, ticks []tickwatch.Tick, live bool, crons []string) []Finding {
 	limit := tickwatch.Limit(ticks, tickwatch.Silence(cfg.Scheduler.TickSilenceMinutes), due.PlannedGap(crons, now))
 	if last, silent, ok := tickwatch.OpenGap(ticks, now, limit); ok {
 		at := last.At.Format("2006-01-02 15:04 MST")
@@ -314,6 +336,103 @@ func tickFindings(cfg *config.File, now time.Time, lister gitpub.RunLister) []Fi
 		out = append(out, f)
 	}
 	return out
+}
+
+// operatorRuns is the run list doctor reads on an operator machine: the env
+// token when one is set, else the gh login. ok is false with neither.
+var operatorRuns = func(ctx context.Context) (gitpub.RunLister, bool) {
+	for _, k := range []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_GLOBAL"} {
+		if strings.TrimSpace(os.Getenv(k)) != "" {
+			return gitpub.Git{}, true
+		}
+	}
+	out, err := exec.CommandContext(ctx, "gh", "auth", "token").Output()
+	if err != nil || strings.TrimSpace(string(out)) == "" {
+		return nil, false
+	}
+	return gitpub.TokenRuns{Token: strings.TrimSpace(string(out))}, true
+}
+
+// ownerTicksTimeout bounds the whole operator-machine run list read (gh auth
+// token and every page): doctor must not hang on a slow or missing network.
+var ownerTicksTimeout = 5 * time.Second
+
+// recentTickWindow is how far back ownerTickFindings counts planned cron
+// ticks against arrived ones, so a schedule GitHub never delivers is named
+// within hours instead of after the three-day summary window.
+const recentTickWindow = 6 * time.Hour
+
+// ownerTickFindings is the tick check for an operator machine whose schedule
+// Actions owns: tickFindings there only reads this machine's record, which an
+// Actions tick never writes, so missing Actions ticks went unreported. With a
+// token (env or gh login) it reads the workflow's run list from GitHub and
+// judges it like an Actions job does, and warns when none of the cron ticks
+// the workflow planned over the last few hours arrived. Without a token (no
+// gh, not logged in), off a GitHub origin, or when GitHub cannot be reached
+// within ownerTicksTimeout (offline), it says nothing.
+func ownerTickFindings(cfg *config.File, now time.Time, lister func(context.Context) (gitpub.RunLister, bool)) []Finding {
+	if tickwatch.OnActions() {
+		return nil
+	}
+	if owner, _ := due.Owner(cfg); owner != "actions" {
+		return nil
+	}
+	repo := gitpub.OriginRepo(cfg.WorkspaceDir)
+	if strings.Count(repo, "/") != 1 || strings.Contains(repo, ":") {
+		return nil
+	}
+	raw, err := os.ReadFile(secrets.WorkflowPath(cfg.WorkspaceDir))
+	if err != nil {
+		return nil
+	}
+	crons, _ := secrets.ScheduleLines(raw)
+	ctx, cancel := context.WithTimeout(context.Background(), ownerTicksTimeout)
+	defer cancel()
+	l, ok := lister(ctx)
+	if !ok {
+		return nil
+	}
+	ticks, _, _, err := tickwatch.FetchRuns(ctx, l, tickwatch.Actions{Repo: repo, Workflow: filepath.Base(secrets.WorkflowPath(cfg.WorkspaceDir))}, tickwatch.SummaryWindow, 8)
+	if err != nil {
+		// Offline or timed out: a network failure is not a finding. An
+		// answer GitHub gave (401, 404) still warns.
+		var ue *url.Error
+		if errors.As(err, &ue) || errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+			return nil
+		}
+		return []Finding{{"warn", fmt.Sprintf("Actions scheduler ticks: could not read the run list of %s: %v", repo, err)}}
+	}
+	if planned := plannedTicks(crons, now.Add(-recentTickWindow), now); planned >= 3 {
+		arrived := 0
+		for _, t := range ticks {
+			if now.Sub(t.At) <= recentTickWindow {
+				arrived++
+			}
+		}
+		if arrived == 0 {
+			return []Finding{{"warn", fmt.Sprintf("no Actions tick arrived in the last %s, though the workflow plans %d (from the Actions run list of %s): GitHub is not firing the schedule; check the workflow is enabled on the default branch, or add a repository_dispatch aeon-ping pinger", hoursText(recentTickWindow), planned, repo)}}
+		}
+	}
+	return tickReport(cfg, now, ticks, true, crons)
+}
+
+// plannedTicks counts the cron ticks crons plan in (from, to].
+func plannedTicks(crons []string, from, to time.Time) int {
+	seen := map[time.Time]bool{}
+	for _, c := range crons {
+		sched, err := cron.ParseStandard(c)
+		if err != nil {
+			continue
+		}
+		for t := sched.Next(from.UTC()); !t.IsZero() && !t.After(to); t = sched.Next(t) {
+			seen[t] = true
+		}
+	}
+	return len(seen)
+}
+
+func hoursText(d time.Duration) string {
+	return fmt.Sprintf("%dh", int(d.Hours()))
 }
 
 // droppedCronFinding warns when GitHub fired well under the cron ticks the
@@ -432,6 +551,14 @@ func ownerFindings(cfg *config.File, exec, plist string) []Finding {
 			_, plistErr := os.Stat(plist)
 			if host := gitpub.RemoteHost(origin); wfErr == nil && plistErr == nil && host != "" && !isGitHubRemote(origin) {
 				return []Finding{{"warn", fmt.Sprintf("%s. The Actions workflow is present and the daemon is installed, but origin host %s is not recognized as GitHub: if Actions ticks this repo, set [scheduler] owner in aeon.toml (\"actions\", or \"local\" to keep it here), otherwise this machine and Actions both run the schedule", msg, host)}}
+			}
+		}
+		if exec == "local" && cfg.Scheduler.Owner == "local" {
+			if plist == "" {
+				return []Finding{{"ok", msg + "; make sure cron or a systemd timer runs `aeon run-due` here (see `aeon daemon install`)"}}
+			}
+			if _, err := os.Stat(plist); err != nil {
+				return []Finding{{"warn", "scheduler owner is local (set in aeon.toml) but no daemon is installed here, so no scheduled skill runs: Actions ticks skip them as another machine's. Run `aeon daemon install`, or set [scheduler] owner = \"actions\" and push aeon.toml (docs/actions.md, Moving the schedule)"}}
 			}
 		}
 		return []Finding{{"ok", msg}}

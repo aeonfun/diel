@@ -153,11 +153,77 @@ func TestInstallKeepsEachWorkspace(t *testing.T) {
 			t.Fatalf("plist %s does not drive %s:\n%s", p, ws, body)
 		}
 	}
-	if err := Uninstall(a); err != nil {
-		t.Fatal(err)
+	removed, _, err := Uninstall(a)
+	if err != nil || !removed {
+		t.Fatalf("uninstall a: removed=%v err=%v", removed, err)
 	}
 	if _, err := os.Stat(pb); err != nil {
 		t.Fatalf("uninstalling one workspace removed the other's plist: %v", err)
+	}
+	if _, err := os.Stat(EngineDir(a)); !os.IsNotExist(err) {
+		t.Errorf("uninstall left the engine build at %s", EngineDir(a))
+	}
+	if _, err := os.Stat(LauncherPath(a)); !os.IsNotExist(err) {
+		t.Errorf("uninstall left the launcher at %s", LauncherPath(a))
+	}
+	// A second uninstall finds nothing and says so.
+	if removed, _, err := Uninstall(a); err != nil || removed {
+		t.Fatalf("second uninstall: removed=%v err=%v, want nothing removed", removed, err)
+	}
+	// b's workspace goes away: its agent is an orphan, listed and removable.
+	if err := os.Remove(filepath.Join(b, "aeon.toml")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if note := OrphanNote(); !strings.Contains(note, pb) {
+		t.Fatalf("orphan note %q does not name %s", note, pb)
+	}
+	gone, _, err := RemoveOrphans()
+	if err != nil || len(gone) != 1 || gone[0].Plist != pb {
+		t.Fatalf("RemoveOrphans = %+v, %v", gone, err)
+	}
+	if _, err := os.Stat(pb); !os.IsNotExist(err) {
+		t.Fatalf("orphan plist still there: %v", err)
+	}
+}
+
+// An agent whose workspace sits on a volume that is not mounted is not an
+// orphan: the disk may only be unplugged. uninstall --orphans keeps it and
+// says so, and still removes one whose volume is mounted but whose workspace
+// is gone.
+func TestRemoveOrphansKeepsUnmountedVolume(t *testing.T) {
+	fakeHome(t)
+	vols, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := volumesRoot
+	volumesRoot = vols
+	t.Cleanup(func() { volumesRoot = orig })
+	if err := os.MkdirAll(filepath.Join(vols, "Here"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	unplugged := filepath.Join(vols, "Gone", "ws")
+	deleted := filepath.Join(vols, "Here", "ws")
+	for _, ws := range []string{unplugged, deleted} {
+		if err := os.MkdirAll(filepath.Dir(PlistPath(ws)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(PlistPath(ws), []byte(Plist("/bin/aeon", ws, "", 60)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if note := OrphanNote(); !strings.Contains(note, "not mounted") || !strings.Contains(note, PlistPath(deleted)) {
+		t.Fatalf("orphan note %q should name the deleted one and the unmounted one as kept", note)
+	}
+	gone, skipped, err := RemoveOrphans()
+	if err != nil || len(gone) != 1 || gone[0].Plist != PlistPath(deleted) {
+		t.Fatalf("removed %+v, %v; want only %s", gone, err, PlistPath(deleted))
+	}
+	if len(skipped) != 1 || skipped[0].Plist != PlistPath(unplugged) || !strings.Contains(UnmountedNote(skipped[0]), "not mounted") {
+		t.Fatalf("skipped %+v, want %s", skipped, PlistPath(unplugged))
+	}
+	if _, err := os.Stat(PlistPath(unplugged)); err != nil {
+		t.Fatalf("the agent on the unmounted volume was removed: %v", err)
 	}
 }
 
@@ -342,5 +408,21 @@ func TestRotateLogBoundsDaemonLog(t *testing.T) {
 	}
 	if !strings.Contains(Plist("/bin/aeon", ws, "", 300), p) {
 		t.Fatal("plist does not log to LogPath")
+	}
+}
+
+// TCC protects the account's real home folders whatever $HOME says, so an
+// overridden HOME must not let a workspace under the real ~/Downloads through.
+func TestProtectedFolderIgnoresHomeOverride(t *testing.T) {
+	real := RealHome()
+	if real == "" {
+		t.Skip("no user database home")
+	}
+	t.Setenv("HOME", t.TempDir())
+	if got := ProtectedFolder(filepath.Join(real, "Downloads", "inst")); got == "" {
+		t.Fatalf("a workspace in %s/Downloads was not refused with HOME overridden", real)
+	}
+	if HomeOverrideNote(filepath.Join(os.Getenv("HOME"), "Library", "LaunchAgents", "x.plist")) == "" && real != os.Getenv("HOME") {
+		t.Fatal("a plist under an overridden HOME must be named")
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aeonfun/aeon-next/internal/resumable"
@@ -196,7 +197,26 @@ func resolveBinary(binary string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("omp not found (%s); run `aeon omp setup` to fetch the pinned %s, or install it from https://github.com/can1357/oh-my-pi/releases", bin, PinnedVersion)
 	}
+	if r.Source == "path" && r.Path == path && !r.Matches {
+		warnUnpinned(r)
+	}
 	return path, nil
+}
+
+// unpinnedWarned keeps the unpinned-omp warning to one line per process.
+var unpinnedWarned sync.Once
+
+// warnUnpinned says on stderr (a daemon's daemon.log) that a run uses an omp
+// from PATH at another version than the pin: doctor names the skew, but a
+// daemon tick ran it silently, and a flag the pinned omp knows can fail there.
+func warnUnpinned(r Resolution) {
+	unpinnedWarned.Do(func() {
+		v := r.Version
+		if v == "" {
+			v = "unknown version"
+		}
+		fmt.Fprintf(os.Stderr, "warning: running omp %s from PATH (%s), not the pinned %s; run `aeon omp setup` to fetch the pinned build\n", v, r.Path, PinnedVersion)
+	})
 }
 
 // Ensure returns the path to an omp at the pinned version, fetching it into the

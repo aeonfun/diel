@@ -21,7 +21,8 @@ import (
 
 // ConflictsDir holds the local side of every conflict the Resolver settled by
 // keeping upstream: memory/conflicts/<UTC stamp>/<original path>, with a
-// manifest at memory/conflicts/<UTC stamp>.json naming the files.
+// manifest at memory/conflicts/<UTC stamp>.json naming the files. A second
+// batch in the same second gets <UTC stamp>-2 (then -3, ...).
 const ConflictsDir = "memory/conflicts"
 
 // Batch is one sync's conflicts the Resolver could not merge: upstream's
@@ -122,7 +123,14 @@ func (r *Resolver) keepUpstream(workspace, rel string, stages [4][]byte) error {
 		}
 		t := now().UTC()
 		r.batch.At = t.Format(time.RFC3339)
-		r.batch.Dir = path.Join(ConflictsDir, t.Format("20060102T150405Z"))
+		// Another resolve in the same second (a pull then a push, or two
+		// unpublished bundles) may have written a batch with this stamp: take
+		// the next free <stamp>-N, so its backups and its alert stay its own.
+		stamp := t.Format("20060102T150405Z")
+		r.batch.Dir = path.Join(ConflictsDir, stamp)
+		for n := 2; batchTaken(workspace, r.batch); n++ {
+			r.batch.Dir = path.Join(ConflictsDir, fmt.Sprintf("%s-%d", stamp, n))
+		}
 	}
 	if stages[3] != nil {
 		bak := filepath.Join(workspace, filepath.FromSlash(path.Join(r.batch.Dir, rel)))
@@ -151,6 +159,17 @@ func (r *Resolver) keepUpstream(workspace, rel string, stages [4][]byte) error {
 	// The rebase stages tracked files only, so the new backup files are added
 	// here. -f: a workspace may ignore memory/.
 	return git(workspace, "add", "-f", "--", r.batch.Dir, r.batch.Manifest())
+}
+
+// batchTaken reports whether an earlier resolve already wrote batch b's
+// directory or manifest.
+func batchTaken(workspace string, b Batch) bool {
+	for _, rel := range []string{b.Dir, b.Manifest()} {
+		if _, err := os.Lstat(filepath.Join(workspace, filepath.FromSlash(rel))); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // isDerived reports whether Resolve owns rel.

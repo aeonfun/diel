@@ -490,10 +490,10 @@ Scheduling:
   aeon wake [now|set <duration|HH:MM> [reason]]     # show, clear, or set the next heartbeat wake
   aeon heartbeat [tick]                            # run one self-directed loop iteration if due
   aeon watchdog
-  aeon daemon install [--no-load] [--force] | uninstall [--legacy] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
-  aeon reconcile [--no-git]
+  aeon daemon install [--no-load] [--force] | uninstall [--legacy|--orphans] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
+  aeon reconcile [--no-git]                        # settle stuck runs, retry the outbox, commit and push (--no-git: neither)
   aeon circuit [status] | reset <skill> [--no-git]   # skills with a failure streak or paused by the circuit breaker; end a streak once fixed
-  aeon sync                                        # pull (settling any conflict), then push
+  aeon sync                                        # pull (settling any conflict), push, then mark published the runs that push carried
   aeon pull                                        # pull only: bring this workspace up to origin, never push
   aeon fetch <run-id>                              # download a GitHub Actions run's dir (trace, transcript) so logs, trace and tui show it
   aeon fetch --unpublished                         # apply and push the commits Actions ticks could not push (unpublished-* artifacts)
@@ -1081,9 +1081,12 @@ func actionsProperty(s string) string {
 }
 
 // runExitCode maps a finished hand run to an exit code and an optional stderr
-// line. A failed run is 1. A runtime skip is 1 too: it is a policy skip for the
-// scheduler, but the operator asked for this run on a machine the skill is
-// pinned away from. Every other policy skip (a provider refusal or limit with
+// line. A failed run is 1. A runtime skip is 1 too on a local machine: it is a
+// policy skip for the scheduler, but the operator asked for this run on a
+// machine the skill is pinned away from. On Actions (a workflow_dispatch of a
+// runtime = "local" skill) it is 0 with a warning annotation: the job records
+// the skip and commits it, and a red job there would read as a failed skill
+// and page like one. Every other policy skip (a provider refusal or limit with
 // nowhere to cascade, a usage gate, a spend cap) is 0: the record carries the
 // reason and nothing is red, so a dispatched security skill the cyber filter
 // refused goes green instead of paging. runOnce still hands back the underlying
@@ -1096,6 +1099,9 @@ func runExitCode(rec *ledger.Record, ctxErr, err error) (int, string) {
 		return 1, ""
 	}
 	if rec != nil && strings.HasPrefix(rec.Error, "runtime:") {
+		if os.Getenv("GITHUB_ACTIONS") == "true" {
+			return 0, "::warning title=" + actionsProperty(rec.Skill+" not run here") + "::" + actionsData(rec.Error+" (recorded as a skip; run it on its machine)")
+		}
 		return 1, rec.Error
 	}
 	// A missing or rejected credential is a policy skip for the scheduler (it
@@ -1897,6 +1903,7 @@ func cmdReconcile(args []string) int {
 	return underRunLock(cfg.WorkspaceDir, "reconcile", 0, func() int {
 		ctx, stop := interruptible()
 		defer stop()
+		before, _ := gitpub.Git{}.HeadSHA(cfg.WorkspaceDir)
 		stuck, partial, retried, delivered, err := runner.Maintain(ctx, cfg, opts, runner.Defaults())
 		if ctx.Err() != nil {
 			return exitInterrupted
@@ -1906,6 +1913,17 @@ func cmdReconcile(args []string) int {
 			return 1
 		}
 		fmt.Printf("stuck=%d partial=%d retried=%d outbox_delivered=%d\n", stuck, partial, retried, delivered)
+		// The reconcile commit goes to origin like a tick's, only when
+		// reconcile committed something (off Actions, where the workflow's
+		// sync step pushes). The reconcile itself succeeded, so a failed push
+		// is a warning: the commit stays local until the next sync or tick.
+		if !opts.NoGit {
+			if n, err := runner.PushCommitted(ctx, cfg, runner.Defaults(), before); err != nil {
+				fmt.Fprintf(os.Stderr, "reconcile: committed, not pushed (aeon sync pushes it): %v\n", err)
+			} else if n > 0 {
+				fmt.Fprintf(os.Stderr, "reconcile: pushed %s to origin\n", aheadNote(n))
+			}
+		}
 		return 0
 	})
 }
@@ -2046,18 +2064,29 @@ func cmdOutbox(args []string) int {
 		for _, it := range append(append([]channels.OutboxItem{}, pending...), dead...) {
 			w = max(w, len(it.RunID))
 		}
-		fmt.Printf("%-*s %-16s %-8s %-8s %s\n", w, "RUN", "SKILL", "STATE", "ATTEMPTS", "LAST_ERROR")
+		// EXECUTOR is the machine that drains the item: each retries only the
+		// messages it queued.
+		owner, _ := due.Owner(cfg)
+		fmt.Printf("%-*s %-16s %-8s %-8s %-8s %s\n", w, "RUN", "SKILL", "STATE", "EXECUTOR", "ATTEMPTS", "LAST_ERROR")
 		for _, it := range pending {
-			fmt.Printf("%-*s %-16s %-8s %-8d %s\n", w, it.RunID, it.Skill, "pending", it.Attempts, it.LastErr)
+			fmt.Printf("%-*s %-16s %-8s %-8s %-8d %s\n", w, it.RunID, it.Skill, "pending", outboxDrainer(it, owner), it.Attempts, it.LastErr)
 		}
 		for _, it := range dead {
-			fmt.Printf("%-*s %-16s %-8s %-8d %s\n", w, it.RunID, it.Skill, "dead", it.Attempts, it.LastErr)
+			fmt.Printf("%-*s %-16s %-8s %-8s %-8d %s\n", w, it.RunID, it.Skill, "dead", outboxDrainer(it, owner), it.Attempts, it.LastErr)
 		}
 		return 0
 	case "retry":
 		// The outbox lives under memory/, so the move holds the run lock like
 		// every other workspace write.
 		return underRunLock(cfg.WorkspaceDir, "outbox", 1, func() int {
+			dead, err := channels.ListDead(cfg.WorkspaceDir)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			// A requeue stamps an unstamped item with this executor.
+			owner := ledger.CurrentExecutor()
+			before, _ := gitpub.Git{}.HeadSHA(cfg.WorkspaceDir)
 			if len(args) > 1 {
 				if err := channels.RetryDead(cfg.WorkspaceDir, args[1]); os.IsNotExist(err) {
 					fmt.Fprintf(os.Stderr, "no dead-lettered item for run %s (list them: aeon outbox list)\n", args[1])
@@ -2066,31 +2095,80 @@ func cmdOutbox(args []string) int {
 					fmt.Fprintln(os.Stderr, err)
 					return 1
 				}
-				fmt.Println("requeued", args[1])
-				return 0
-			}
-			dead, err := channels.ListDead(cfg.WorkspaceDir)
-			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				return 1
+				for _, it := range dead {
+					if it.RunID == args[1] {
+						fmt.Printf("requeued %s; %s\n", args[1], outboxRetryHint(outboxDrainer(it, owner)))
+					}
+				}
+				return publishRequeue(cfg, before)
 			}
 			if len(dead) == 0 {
 				fmt.Println("no dead-lettered items")
 				return 0
 			}
-			n := 0
+			byDrainer := map[string]int{}
 			for _, it := range dead {
 				if err := channels.RetryDead(cfg.WorkspaceDir, it.RunID); err == nil {
-					n++
+					byDrainer[outboxDrainer(it, owner)]++
 				}
 			}
-			fmt.Printf("requeued %d item(s); next run-due or reconcile retries delivery\n", n)
-			return 0
+			for _, ex := range []string{ledger.CurrentExecutor(), "actions", "local"} {
+				if n := byDrainer[ex]; n > 0 {
+					fmt.Printf("requeued %d item(s); %s\n", n, outboxRetryHint(ex))
+					delete(byDrainer, ex)
+				}
+			}
+			return publishRequeue(cfg, before)
 		})
 	default:
 		fmt.Fprintln(os.Stderr, "usage: aeon outbox list|retry [run-id]")
 		return 2
 	}
+}
+
+// outboxDrainer is the executor that delivers an outbox item (see
+// channels.OutboxItem.DrainsOn): the one that queued it, or the schedule
+// owner for an item from before items were stamped.
+func outboxDrainer(it channels.OutboxItem, owner string) string {
+	if it.Executor != "" {
+		return it.Executor
+	}
+	return owner
+}
+
+// outboxRetryHint says where a requeued item drained by executor ex is sent
+// from: each machine delivers only the messages it queued.
+func outboxRetryHint(ex string) string {
+	if ex == ledger.CurrentExecutor() {
+		return "the next run-due or reconcile here retries delivery"
+	}
+	if ex == "actions" {
+		return "it was queued on Actions, so the next Actions tick sends it once the requeue is on origin (this retry commits and pushes it); a reconcile here does not send it"
+	}
+	return fmt.Sprintf("it was queued on %s, so it is retried there after it pulls (this retry commits and pushes the requeue), not here", ex)
+}
+
+// publishRequeue is runner.PublishRequeue for `outbox retry`. A push failure
+// exits 1: until the requeue is on origin, another executor never retries it.
+func publishRequeue(cfg *config.File, before string) int {
+	n, err := runner.PublishRequeue(context.Background(), cfg, runner.Defaults(), before)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "outbox: %v\n", err)
+		return 1
+	}
+	if n > 0 {
+		fmt.Printf("pushed %s to origin\n", aheadNote(n))
+	}
+	return 0
+}
+
+// aheadNote names what a push after a command's own commit sent: every commit
+// ahead of origin, which can include earlier unpushed ones.
+func aheadNote(n int) string {
+	if n == 1 {
+		return "1 commit"
+	}
+	return fmt.Sprintf("%d commits (every commit ahead of origin, earlier unpushed ones included)", n)
 }
 
 func cmdDue(args []string) int {
@@ -2317,6 +2395,11 @@ func cmdStatus(args []string) int {
 		if p := s.Problem(); p != "" {
 			fmt.Println("warning: " + p)
 		}
+	}
+	// What otherwise reaches only a notification channel: Actions commits
+	// that would not apply, and notifications that gave up.
+	for _, w := range doctor.SyncStateBrief(cfg.WorkspaceDir, time.Now()) {
+		fmt.Println("warning: " + w)
 	}
 	if len(list) == 0 {
 		fmt.Println("no runs")
@@ -2696,7 +2779,7 @@ func cmdSync() int {
 		}
 		ctx, stop := interruptible()
 		defer stop()
-		if err := runner.PushWorkspace(ctx, cfg, runner.Defaults()); err != nil {
+		if err := runner.SyncWorkspace(ctx, cfg, runner.Defaults()); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -3564,10 +3647,14 @@ func daemonUsage(w io.Writer) {
                         workspace in ~/Desktop, ~/Documents, ~/Downloads or
                         iCloud Drive is refused (macOS keeps launchd out of
                         them); --force installs anyway
-  uninstall [--legacy]  unload and remove this workspace's LaunchAgent;
+  uninstall [--legacy]  unload and remove this workspace's LaunchAgent and
+                        the engine build it kept (daemon.env stays, named);
                         --legacy also removes the shared fun.aeon.aeon
-                        agent an install before v0.2.3 wrote
-  status                report whether it is installed and loaded
+                        agent an install before v0.2.3 wrote; --orphans
+                        removes every agent whose workspace is gone
+                        (one on an unmounted /Volumes disk is kept)
+  status                report whether it is installed and loaded, and any
+                        orphaned agent whose workspace is gone
   trust-config          accept a pulled change to aeon.toml's security
                         settings (outbound, sandbox, grants, secrets, runtime,
                         maintenance, tools, owner); until then no local run
@@ -3588,7 +3675,7 @@ func cmdDaemon(args []string) int {
 			return 0
 		}
 	}
-	allowed := map[string][]string{"status": nil, "uninstall": {"--legacy"}, "install": {"--no-load", "--force"}, "trust-config": nil}
+	allowed := map[string][]string{"status": nil, "uninstall": {"--legacy", "--orphans"}, "install": {"--no-load", "--force"}, "trust-config": nil}
 	if flags, ok := allowed[args[0]]; ok {
 		if pos, _, err := splitArgs(args[1:], flags...); err != nil || len(pos) > 0 {
 			if err != nil {
@@ -3619,7 +3706,29 @@ func cmdDaemon(args []string) int {
 		return 0
 	case "uninstall":
 		ws := daemonWorkspace()
-		if err := daemon.Uninstall(ws); err != nil && !os.IsNotExist(err) {
+		if runtime.GOOS != "darwin" {
+			fmt.Println(daemon.LinuxUninstallNote(ws))
+			return 0
+		}
+		if slices.Contains(args[1:], "--orphans") {
+			gone, skipped, err := daemon.RemoveOrphans()
+			for _, a := range gone {
+				fmt.Println("removed orphaned", a.Plist, "(ticked", a.Workspace+")")
+			}
+			for _, a := range skipped {
+				fmt.Println(daemon.UnmountedNote(a))
+			}
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			if len(gone) == 0 && len(skipped) == 0 {
+				fmt.Println("no orphaned LaunchAgent found")
+			}
+			return 0
+		}
+		removedAgent, kept, err := daemon.Uninstall(ws)
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -3636,7 +3745,17 @@ func cmdDaemon(args []string) int {
 		} else if note != "" {
 			fmt.Println(note)
 		}
+		if !removedAgent && !removed {
+			fmt.Println("nothing installed for", ws, "(no LaunchAgent", daemon.PlistPath(ws)+")")
+			if note := daemon.OrphanNote(); note != "" {
+				fmt.Println(note)
+			}
+			return 0
+		}
 		fmt.Println("uninstalled")
+		for _, k := range kept {
+			fmt.Println("kept", k, "(your saved keys; the operator's own commands read it too: delete it yourself if you no longer need it)")
+		}
 		return 0
 	case "install":
 		cfg, err := loadCfg()
@@ -3666,6 +3785,9 @@ func cmdDaemon(args []string) int {
 			return 1
 		}
 		fmt.Println("installed", path)
+		if note := daemon.HomeOverrideNote(path); note != "" {
+			fmt.Println(note)
+		}
 		if pin == scaffold.PinSelf {
 			fmt.Println("engine: this binary,", bin)
 		} else {

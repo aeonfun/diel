@@ -73,7 +73,7 @@ type IngestResult struct {
 
 // IngestUnpublished applies the commits earlier Actions ticks of repo could
 // not push (their unpublished-* artifacts), oldest first, onto this checkout,
-// resolving the derived state files as a sync does, then pushes and deletes
+// settling conflicts with the statesync.Resolver a sync uses, then pushes and deletes
 // the applied artifacts. A bundle that will not apply is alerted once (Error)
 // and left for a person; a tick does not try it again, retry (`aeon fetch
 // --unpublished`) does. A download that fails is tried again next time.
@@ -146,8 +146,14 @@ func IngestUnpublished(ctx context.Context, cfg *config.File, deps Deps, client 
 			logf("unpublished: %s holds no bundle (made by an older workflow); its files stay in the artifact", a.Name)
 			continue
 		}
-		n, err := applier.ApplyBundle(cfg.WorkspaceDir, bundle, statesync.Resolve, tickMayPublish(cfg))
+		// The same resolver as `aeon sync`: derived rollups rebuilt, JSON
+		// state merged, anything else kept as main's version with the
+		// bundle's side saved under memory/conflicts/, so one file both sides
+		// changed (an output/<skill>/latest.md) never fails the bundle.
+		r := &statesync.Resolver{Now: deps.Now}
+		n, err := applier.ApplyBundle(cfg.WorkspaceDir, bundle, r.Resolve, tickMayPublish(cfg))
 		cleanup()
+		settleSyncConflicts(ctx, cfg, deps, r, "ingest of "+a.Name)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", a.Name, err))
 			res.Failed = append(res.Failed, a.Name)
@@ -333,7 +339,7 @@ func alertIngest(ctx context.Context, cfg *config.File, deps Deps, a gitpub.Arti
 		return
 	}
 	title := "unpublished work did not apply"
-	body := fmt.Sprintf("An Actions tick could not push its commits, and they did not apply on the next one: %v. The commits and a plain copy of memory/ and output/ are in the artifact %s (kept 7 days). Retry from a checkout with `aeon fetch --unpublished`, or by hand: download the artifact, run `git pull --rebase <dir>/unpublished.bundle HEAD` and push.", err, a.Name)
+	body := fmt.Sprintf("An Actions tick could not push its commits, and they did not apply on the next one: %v. The commits and a plain copy of memory/ and output/ are in the artifact %s (kept 7 days). Retry from a checkout with `aeon fetch --unpublished`, or by hand: download the artifact and, in an up-to-date checkout of the default branch, run `git fetch <dir>/unpublished.bundle HEAD` then `git cherry-pick HEAD..FETCH_HEAD` (this replays the tick's commits on top, so a plain push publishes them; no force push), settle any conflict and push.", err, a.Name)
 	var refused *refusedError
 	if errors.As(err, &refused) {
 		title = "unpublished artifact refused"
