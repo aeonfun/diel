@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"os"
 	"testing"
 
 	"github.com/aeonfun/aeon-next/internal/config"
@@ -177,10 +178,46 @@ func clearProviderEnv(t *testing.T) {
 			t.Setenv(k, "")
 		}
 	}
+	for _, id := range omp.SelectorProviderIDs() {
+		for _, k := range omp.SelectorEnvKeys(id) {
+			t.Setenv(k, "")
+		}
+	}
 	for _, id := range KnownProviders() {
 		if k := DurableTokenEnv(id); k != "" {
 			t.Setenv(k, "")
 		}
+	}
+}
+
+// TestSelectorKeyOnlyInstanceCanRun: an instance whose only key is
+// OPENAI_API_KEY, GEMINI_API_KEY or MINIMAX_API_KEY, with a model pinned as
+// that vendor's openai/..., google/... or minimax/..., passes the pre-run
+// credential check (HasAuth) and the per-provider one (HasLogin), while auto
+// still picks no login from that key alone.
+func TestSelectorKeyOnlyInstanceCanRun(t *testing.T) {
+	for _, c := range []struct{ key, pin string }{
+		{"OPENAI_API_KEY", "openai/gpt-5.5"},
+		{"GEMINI_API_KEY", "google/gemini-3-pro"},
+		{"MINIMAX_API_KEY", "minimax/MiniMax-M3"},
+	} {
+		t.Run(c.key, func(t *testing.T) {
+			clearProviderEnv(t)
+			t.Setenv(c.key, "k-test")
+			cfg := noCatalog(t)
+			cfg.OMP.Provider = "auto"
+			cfg.Models.Standard = c.pin
+			if !HasAuth(cfg) {
+				t.Fatalf("HasAuth with only %s = false, want true (a pinned %s runs on it)", c.key, c.pin)
+			}
+			p, _, _ := ResolveRunModel(cfg, "standard")
+			if !HasLogin(cfg, p) {
+				t.Fatalf("HasLogin(%q) with only %s = false", p, c.key)
+			}
+			if got := autoEnvProvider(os.Getenv); got == "openai-codex" || got == "google-gemini-cli" || got == "minimax-code" {
+				t.Fatalf("auto picked %q from %s alone", got, c.key)
+			}
+		})
 	}
 }
 

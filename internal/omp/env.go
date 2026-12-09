@@ -148,6 +148,15 @@ func SelectorOnlyProvider(id string) bool {
 	return ok
 }
 
+// SelectorProviderIDs lists the selector-only provider ids, unordered.
+func SelectorProviderIDs() []string {
+	out := make([]string, 0, len(selectorEnv))
+	for id := range selectorEnv {
+		out = append(out, id)
+	}
+	return out
+}
+
 // SelectorEnvKeys lists the env keys omp reads for a selector-only provider
 // (openai, google, minimax), or nil for any other id.
 func SelectorEnvKeys(id string) []string {
@@ -762,11 +771,18 @@ func envMap(pairs []string) map[string]string {
 	return m
 }
 
+// HasProviderKey reports whether any key omp reads for a model provider is
+// set, a selector-only key too: an instance whose only key is OPENAI_API_KEY,
+// GEMINI_API_KEY or MINIMAX_API_KEY runs a model pinned as openai/...,
+// google/... or minimax/... on it. auto and auth status still read providerEnv
+// only (ProvidersWithCreds), so such a key never makes auto pick a login.
 func HasProviderKey() bool {
-	for _, keys := range providerEnv {
-		for _, k := range keys {
-			if os.Getenv(k) != "" {
-				return true
+	for _, table := range []map[string][]string{providerEnv, selectorEnv} {
+		for _, keys := range table {
+			for _, k := range keys {
+				if os.Getenv(k) != "" {
+					return true
+				}
 			}
 		}
 	}

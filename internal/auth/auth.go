@@ -533,7 +533,16 @@ func profileCredentials(cfg *config.File) ([]Subscription, error) {
 // HasLogin reports whether provider has a credential a run can use: a
 // provider key or durable token in the environment, or an enabled row in the
 // profile vault (a login seeded on a CI runner). Credential data is never read.
+//
+// A selector-only id (openai, google, minimax, from a model pinned as
+// openai/...) counts its own API key (OPENAI_API_KEY...), the key such a run
+// gets, before the alias maps it to the vendor's subscription login.
 func HasLogin(cfg *config.File, provider string) bool {
+	for _, k := range omp.SelectorEnvKeys(provider) {
+		if os.Getenv(k) != "" {
+			return true
+		}
+	}
 	p := CanonicalProvider(provider)
 	if p == "" || p == "auto" {
 		return false
