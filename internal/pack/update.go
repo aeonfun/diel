@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io/fs"
@@ -139,7 +140,7 @@ func Update(ctx context.Context, workspace, name string, opts UpdateOptions) (Up
 	res.From = ent.Commit
 	// A merge over a file still holding the last update's conflict markers
 	// nests them; the operator settles those first.
-	if left := markedFiles(workspace, ent.Skills); len(left) > 0 {
+	if left := markedFiles(workspace, name, ent.Skills); len(left) > 0 {
 		return res, fmt.Errorf("%s still has conflict markers from the last update: fix the <<<<<<< sections first, then run the update again", strings.Join(left, ", "))
 	}
 	root, commit, src, cleanup, err := updateSource(*ent, opts)
@@ -465,13 +466,18 @@ func markVerified(workspace, name string, now time.Time) error {
 }
 
 // markedFiles lists the files of the given workspace skills that carry
-// conflict markers.
-func markedFiles(workspace string, skills []string) []string {
+// conflict markers. A file still identical to the pack's pristine copy is the
+// pack's own text (say, docs showing git's markers), not a clash left over.
+func markedFiles(workspace, name string, skills []string) []string {
 	var out []string
 	for _, s := range skills {
 		dir := filepath.Join(workspace, "skills", s)
 		for _, rel := range filesUnder(dir) {
-			if b := readOrNil(filepath.Join(dir, rel)); b != nil && merge3.HasMarkers(b) {
+			b := readOrNil(filepath.Join(dir, rel))
+			if b == nil || bytes.Equal(b, readOrNil(filepath.Join(workspace, "packs", name, "skills", s, rel))) {
+				continue
+			}
+			if merge3.HasMarkers(b) {
 				out = append(out, filepath.ToSlash(filepath.Join("skills", s, rel)))
 			}
 		}

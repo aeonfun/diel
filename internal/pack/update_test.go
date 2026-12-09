@@ -365,3 +365,26 @@ func TestKeepWithStricterRisk(t *testing.T) {
 		t.Error("a risk line it cannot rewrite must be an error")
 	}
 }
+
+// A pack file that documents git's conflict markers, untouched since the
+// last update, does not block the next one.
+func TestPackUpdateIgnoresMarkersInPristineFile(t *testing.T) {
+	t.Parallel()
+	src, commit := gitPack(t)
+	doc := "# alpha\nA clash looks like:\n\n<<<<<<< yours\nmine\n=======\ntheirs\n>>>>>>> new\n"
+	mustWriteFile(t, filepath.Join(src, "skills", "alpha", "SKILL.md"), doc)
+	commit("v1")
+	url := "file://" + filepath.ToSlash(src)
+	ws, _ := newWorkspace(t)
+	if _, err := InstallWith(ws, url, "", InstallOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	mustWriteFile(t, filepath.Join(src, "skills", "beta", "SKILL.md"), "# beta v2\n")
+	commit("v2")
+	if _, err := Update(context.Background(), ws, "p", UpdateOptions{}); err != nil {
+		t.Fatalf("update refused over a pristine file: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(ws, "skills", "beta", "SKILL.md")); string(b) != "# beta v2\n" {
+		t.Fatalf("beta not updated: %q", b)
+	}
+}
