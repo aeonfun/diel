@@ -74,6 +74,9 @@ func Main(args []string) int {
 	if wd, err := os.Getwd(); err == nil {
 		_ = daemon.LoadEnv(wd)
 	}
+	// A Claude setup-token kept as CLAUDE_CODE_OAUTH_TOKEN (the Actions secret
+	// name) signs in locally too: omp reads it as ANTHROPIC_OAUTH_TOKEN.
+	auth.MapClaudeCodeToken()
 	// Local runs derive a GitHub token from `gh auth token` when none is set,
 	// so a plain `git clone` + run works without exporting GH_TOKEN/GH_GLOBAL.
 	auth.EnsureLocalGitHubToken()
@@ -4087,7 +4090,7 @@ func cmdAuth(args []string) int {
 		// omp's login picker needs a terminal; without one it crashed with a
 		// raw stack trace.
 		if !stdinIsTTY() {
-			fmt.Fprintln(os.Stderr, "auth login needs a terminal (it opens a browser sign-in). On a server or in CI, pipe a durable token instead: aeon auth token <provider> (see aeon auth providers), or set a provider API key.")
+			fmt.Fprintln(os.Stderr, "auth login needs a terminal (it opens a browser sign-in). On a server, make a Claude setup-token with `claude setup-token` on any machine and set it here as CLAUDE_CODE_OAUTH_TOKEN (`aeon secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon`, value on stdin), or set a provider API key such as OPENROUTER_API_KEY. For GitHub Actions, aeon auth token <provider> --repo owner/name stores the token as a repo secret.")
 			return 1
 		}
 		// An unknown id crashed omp with its bundled source and a stack trace.

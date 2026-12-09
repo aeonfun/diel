@@ -25,13 +25,22 @@ the shell you run from.
 ## `auth login` on a server or over plain ssh
 
 ```
-auth login needs a terminal (it opens a browser sign-in). On a server or in CI, pipe a durable token instead: aeon auth token <provider> (see aeon auth providers), or set a provider API key.
+auth login needs a terminal (it opens a browser sign-in). On a server, make a Claude setup-token with `claude setup-token` on any machine and set it here as CLAUDE_CODE_OAUTH_TOKEN (`aeon secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon`, value on stdin), or set a provider API key such as OPENROUTER_API_KEY. For GitHub Actions, aeon auth token <provider> --repo owner/name stores the token as a repo secret.
 ```
 
 Fix: run `aeon auth login` from a real terminal. On a box with no browser,
-pipe a token you made elsewhere, for example
-`claude setup-token | aeon auth token anthropic` on a machine with the
-Claude Code CLI, or set an API key.
+make a Claude setup-token on a machine with the Claude Code CLI
+(`claude setup-token`) and give it to this box as `CLAUDE_CODE_OAUTH_TOKEN`:
+export it in the shell that runs `aeon`, or store it for the daemon with
+`aeon secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon` (value on stdin,
+written to `daemon.env`). Aeon Next hands it to omp as
+`ANTHROPIC_OAUTH_TOKEN`, which also works if you set that name yourself.
+`aeon auth status` then lists `anthropic (durable token)`. Or set a provider
+API key such as `OPENROUTER_API_KEY`.
+
+`aeon auth token <provider>` is not a local sign-in: it stores the token as
+a GitHub Actions repo secret (it needs `--repo owner/name` or an `origin`
+remote), for runs on Actions.
 
 ## sqlite3 is missing
 

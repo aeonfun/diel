@@ -1045,6 +1045,24 @@ func DurableTokenEnv(provider string) string {
 	return durableTokenEnv[CanonicalProvider(provider)]
 }
 
+// ClaudeCodeTokenEnv is where `claude setup-token` users and the Actions
+// workflow keep the Claude subscription setup-token. omp reads only
+// ANTHROPIC_OAUTH_TOKEN, so MapClaudeCodeToken copies it across.
+const ClaudeCodeTokenEnv = "CLAUDE_CODE_OAUTH_TOKEN"
+
+// MapClaudeCodeToken sets ANTHROPIC_OAUTH_TOKEN from CLAUDE_CODE_OAUTH_TOKEN
+// when only the latter is set (the shell or daemon.env), the same mapping the
+// Actions workflow makes, so a headless machine signs in to Claude with a
+// setup-token the way a runner does. An ANTHROPIC_OAUTH_TOKEN already set wins.
+func MapClaudeCodeToken() {
+	if strings.TrimSpace(os.Getenv("ANTHROPIC_OAUTH_TOKEN")) != "" {
+		return
+	}
+	if v := strings.TrimSpace(os.Getenv(ClaudeCodeTokenEnv)); v != "" {
+		_ = os.Setenv("ANTHROPIC_OAUTH_TOKEN", v)
+	}
+}
+
 // DurableAuthed reports providers whose durable OAuth-token env var is set in the
 // current process environment. These authenticate omp without a vault grant.
 func DurableAuthed() map[string]bool {

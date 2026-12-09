@@ -3,6 +3,7 @@ package auth
 import (
 	"encoding/json"
 	"errors"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -447,5 +448,25 @@ func TestParseCyberPrograms(t *testing.T) {
 	}
 	if got, err := parseCyberPrograms([]byte("\n")); err != nil || len(got) != 0 {
 		t.Fatalf("empty result: got %v, %v", got, err)
+	}
+}
+
+// TestMapClaudeCodeToken: a setup-token kept as CLAUDE_CODE_OAUTH_TOKEN signs
+// in locally as ANTHROPIC_OAUTH_TOKEN (what omp reads), and one already set in
+// ANTHROPIC_OAUTH_TOKEN wins.
+func TestMapClaudeCodeToken(t *testing.T) {
+	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "")
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-local")
+	MapClaudeCodeToken()
+	if got := os.Getenv("ANTHROPIC_OAUTH_TOKEN"); got != "sk-ant-oat01-local" {
+		t.Fatalf("ANTHROPIC_OAUTH_TOKEN = %q", got)
+	}
+	if !DurableAuthed()["anthropic"] {
+		t.Fatal("anthropic not durable-authed after the mapping")
+	}
+	t.Setenv("ANTHROPIC_OAUTH_TOKEN", "sk-ant-oat01-own")
+	MapClaudeCodeToken()
+	if got := os.Getenv("ANTHROPIC_OAUTH_TOKEN"); got != "sk-ant-oat01-own" {
+		t.Fatalf("an explicit ANTHROPIC_OAUTH_TOKEN was replaced: %q", got)
 	}
 }
