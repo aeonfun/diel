@@ -203,8 +203,18 @@ var credentialPaths = []string{
 	".irb_history",
 	".pry_history",
 	".lesshst",
+	".zhistory",
+	".Rhistory",
+	".dbshell",
+	".mongosh",
+	".ipython",
+	".hishtory",
+	".mcfly",
+	".local/state",
+	".local/share/mcfly",
 	".local/share/atuin",
 	".local/share/nushell",
+	"Library/Application Support/McFly",
 	"Library/Application Support/nushell",
 }
 
@@ -301,8 +311,14 @@ func DefaultOptions(home string, env []string) Options {
 		add(&o.ReadDeny, filepath.Join(x, "gh"))
 	}
 	add(&o.ReadDeny, m["GH_CONFIG_DIR"])
-	// A history kept off the default path (HISTFILE in the engine's env).
+	// A history kept off the default path (HISTFILE in the engine's env, or
+	// zsh's under ZDOTDIR).
 	add(&o.ReadDeny, m["HISTFILE"])
+	if z := m["ZDOTDIR"]; z != "" {
+		add(&o.ReadDeny, filepath.Join(z, ".zsh_history"))
+		add(&o.ReadDeny, filepath.Join(z, ".zhistory"))
+		add(&o.ReadDeny, filepath.Join(z, ".zsh_sessions"))
+	}
 	for _, p := range fixedExecDeny {
 		add(&o.ExecDeny, p)
 	}

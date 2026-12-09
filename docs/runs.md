@@ -101,7 +101,8 @@ the other agents' logins (`~/.claude`, `~/.codex`, `~/.gemini`, `~/.cursor`),
 cloud and registry tokens (`~/.aws`, `~/.azure`, `~/.docker`, `~/.kube`,
 `~/.railway`, `~/.vercel`, `~/.npmrc`, `~/.pypirc` and similar), shell and
 REPL histories (`~/.zsh_history`, `~/.bash_history`, `~/.local/share/fish`,
-`~/.python_history`, `$HISTFILE` and similar, where a pasted `export TOKEN=...`
+`~/.python_history`, `~/.ipython`, `~/.local/state`, hishtory and McFly,
+`$HISTFILE`, `$ZDOTDIR/.zsh_history` and similar, where a pasted `export TOKEN=...`
 often sits), the browsers'
 profiles and the `[computer_use] profile_dir`, denies running `security`, `ssh`, `scp`, `sftp`,
 `ssh-add`, `git-credential-osxkeychain`, `pass`, `gpg`, `sendmail` and `mail`,
