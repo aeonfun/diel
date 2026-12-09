@@ -3980,8 +3980,30 @@ func fallbackSelector(cfg *config.File, models []auth.Model, provider, tier stri
 // scorerModel is the --model the scorer runs on, never a bare tier word (omp
 // reads that as a model id): [models].scorer, else [models].small, else the
 // scorer default of the provider the run ended on after any cascade, else the
-// model the run itself used, else "" so omp picks.
+// model the run itself used, else "" so omp picks. Unless [models].scorer pins
+// it, a judge that would grade its own run (a [models].small pin equal to the
+// run's model) moves to the provider's scorer default: a self-judge scores
+// itself high, so trials across models stop being comparable.
 func scorerModel(cfg *config.File, rec *ledger.Record) string {
+	m := scorerChoice(cfg, rec)
+	if cfg.Models.Scorer != "" || m == "" || !sameSelector(m, rec.ActualModel) {
+		return m
+	}
+	provider := auth.SelectorProvider(rec.ActualModel)
+	if provider == "" {
+		provider = auth.CanonicalProvider(rec.Provider)
+	}
+	if d := config.DefaultModel(provider, "scorer"); d != "" && !sameSelector(d, rec.ActualModel) {
+		return d
+	}
+	return m
+}
+
+func sameSelector(a, b string) bool {
+	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
+}
+
+func scorerChoice(cfg *config.File, rec *ledger.Record) string {
 	if cfg.Cascade.UsageThresholdPercent > 0 && rec.FallbackReason != "" {
 		provider := auth.CanonicalProvider(rec.Provider)
 		if provider != "" && provider != "auto" {
@@ -4720,6 +4742,7 @@ func scoreVariant(ctx context.Context, cfg *config.File, deps Deps, secretVals [
 		OperatorBy:     reactionByOf(rec),
 	})
 	addScoreUsage(rec, scoreModel, rep)
+	rec.ScoreModel = scoreModel
 	if p := auth.SelectorProvider(scoreModel); p != "" {
 		rec.ScoreBilling = billingFor(p, os.Getenv)
 	} else {
