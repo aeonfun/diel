@@ -240,6 +240,7 @@ func Run(cfg *config.File) []Finding {
 	out = append(out, langfuseFindings(cfg, time.Now())...)
 	out = append(out, updateFindings(cfg, time.Now())...)
 	out = append(out, workspaceSyncFindings(ws)...)
+	out = append(out, syncStateFindings(ws, time.Now())...)
 	return out
 }
 
