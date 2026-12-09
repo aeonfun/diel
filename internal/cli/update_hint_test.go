@@ -16,7 +16,7 @@ func TestCommittedHintFollowsOrigin(t *testing.T) {
 	if out, err := exec.Command("git", "-C", ws, "init", "-q").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
-	rep := update.Report{To: "v0.7.3", Committed: true}
+	rep := update.Report{To: "v0.2.0", Committed: true}
 	if got := committedHint(rep, ws); !strings.Contains(got, "next sync") {
 		t.Fatalf("no origin: %q", got)
 	}

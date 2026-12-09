@@ -24,45 +24,86 @@ old engine, and the old workflow keeps the old pin.
      repo: Aeon Next's history starts afresh, so no Aeon Next release stands
      for that commit, and the first update reads the old templates from the
      archive (it needs read access there) so that built-in files you edited
-     merge rather than all conflict. The update plan shows it as
-     `commit 9dac9dc (MiniAeon, aeonfun/miniaeon)`;
+     merge rather than all conflict. Until that update, its plan shows the
+     current version as `commit 9dac9dc (MiniAeon, aeonfun/miniaeon)`;
    - removes the `miniaeon` launcher and the `miniaeon*.yml` workflows (also an
      `aeon.yml` that is still the MiniAeon one): the update adds the current
-     ones, and keeping both would run every skill twice. An edited copy stays
-     in git history;
+     ones, and keeping both would run every skill twice. A workflow you edited
+     (or one it cannot tell, with no lock) is kept as
+     `.github/workflows/miniaeon.yml.edited` (Actions never runs a file that
+     does not end in `.yml`), and listed as a to-do. The update then carries
+     your edits over to `aeon.yml`: it merges your copy against the MiniAeon
+     template it came from, read from the archive, both under today's names
+     (`MINIAEON_` becomes `AEON_`, `miniaeon` becomes `aeon`), onto the new
+     template, with the engine pin, schedule, outbound mode and skill secrets
+     written from `aeon.toml` as usual. A clean carry-over removes the kept
+     copy; a clash is a conflict to settle like any other. If the archive
+     cannot be read, the update adds the new workflow and says the kept copy
+     is left for you to carry over by hand;
+   - renames the MiniAeon names in your own files (custom skills, scripts,
+     specs, other workflows, anything the lock does not list), since the
+     engine exports and reads only the new ones: `MINIAEON_*` environment and
+     secret names become `AEON_*` (`MINIAEON_RUN_ID`, `MINIAEON_SCAN_DIR`...),
+     `miniaeon.yml` becomes `aeon.yml` (a `gh workflow run miniaeon.yml`
+     helper) and `miniaeon-ping` becomes `aeon-ping`. It lists every file it
+     changed. `memory/` (what happened under the old names), `packs/` and the
+     engine-owned files the update brings are left alone;
    - sets `[actions] source_repo = "aeonfun/aeon-next"` (and `source_ref` to
      this binary's release, for a release binary or a launcher build of a
      release tag), moves `[update] channel` from `edge` to `stable`, and
      renames `MINIAEON_*` keys under `[secrets.pass]` to `AEON_*`. A
      `MINIAEON_X` whose `AEON_X` is already there is left as is and listed:
-     delete it yourself;
+     delete it yourself. Whole-line comments in `aeon.toml` get the new names
+     too (`MINIAEON_SOURCE_TOKEN`, `miniaeon update`...); settings are only
+     changed as above;
    - removes `memory/update.json`, the last update announced from the old repo.
    It refuses, before changing anything, while any file it removes or rewrites
    (or a file in the lock) has uncommitted changes, and it builds and checks
    the new `aeon.toml` and lock before writing; if a write still fails, it puts
    back every file it had changed. Outside a git checkout there is no history,
    so it keeps each file it removes or rewrites as `<name>.miniaeon.bak`.
-   It then lists the repo secrets to set again under their new names, taken
-   from the old workflow (for example `MINIAEON_SOURCE_TOKEN`,
-   `MINIAEON_UPDATE_TOKEN`, `MINIAEON_LANGFUSE_PUBLIC_KEY`,
-   `MINIAEON_LANGFUSE_SECRET_KEY`, `MINIAEON_OAUTH_OPENAI_CODEX`,
-   `MINIAEON_OUTBOUND_KEY`, `MINIAEON_OUTBOUND_BOT_TOKEN` and the
-   `MINIAEON_TOKEN_*` logins become `AEON_*`), and what is left on this
-   machine: `.miniaeon/` and `.miniaeon-src/` (delete them), the old daemon
-   settings in `~/Library/Application Support/miniaeon` (copy what you need to
-   `.../aeon`), shell variables such as `MINIAEON_GH_READ_TOKEN` (now
-   `AEON_GH_READ_TOKEN`), and an `[omp] profile = "miniaeon"`, which is kept
-   because your logins live under it.
+   It then lists the repo secrets to set again under their new names (for
+   example `MINIAEON_SOURCE_TOKEN`, `MINIAEON_UPDATE_TOKEN`,
+   `MINIAEON_LANGFUSE_PUBLIC_KEY`, `MINIAEON_LANGFUSE_SECRET_KEY`,
+   `MINIAEON_OAUTH_OPENAI_CODEX`, `MINIAEON_OUTBOUND_KEY`,
+   `MINIAEON_OUTBOUND_BOT_TOKEN` and the `MINIAEON_TOKEN_*` logins become
+   `AEON_*`). With origin on GitHub it lists only the `MINIAEON_*` secrets
+   really set on the repo (`gh secret list`, the org's included), and says so
+   when there are none; when `gh` cannot list them, or origin is elsewhere, it
+   lists every name the old workflow reads and says why, so set only those
+   you had. It says that `AEON_SOURCE_TOKEN` must now read `aeonfun/aeon-next`
+   (private for now: a fine-grained token with Contents: Read on it), and the
+   first update also reads `aeonfun/miniaeon` for the old templates: a
+   MiniAeon token scoped to the old repo only will not do. Point
+   `[secrets.pass] AEON_SOURCE_TOKEN` at such a token and run `aeon secrets
+   push AEON_SOURCE_TOKEN`. The workflow's `repository_dispatch` type is now
+   `aeon-ping` (it was `miniaeon-ping`): an outside pinger (a cron service,
+   another repo's workflow) must send `event_type` `aeon-ping`, or it stops
+   starting runs, and migrate says so when the old workflow had it. Last, what
+   is left on this machine: `.miniaeon/` and `.miniaeon-src/` (delete them),
+   the old daemon settings in `~/Library/Application Support/miniaeon` (copy
+   what you need to `.../aeon`; not listed when `[scheduler] owner =
+   "actions"`, where no local daemon ran), shell variables such as
+   `MINIAEON_GH_READ_TOKEN` (now `AEON_GH_READ_TOKEN`), and an `[omp] profile
+   = "miniaeon"`, which is kept because your logins live under it (doctor
+   reads them there and names the profile).
 3. `aeon update --to vX.Y.Z --here` (or `aeon update --here` for the newest
    release). This is what brings the new launcher, workflows, `.gitignore`
    (`.aeon/` instead of `.miniaeon/`), `AGENTS.md` and built-in skills; the
    workflow gets its engine pin, schedule and secrets block from `aeon.toml`.
    A built-in skill you edited may stop on conflicts: fix them, then `aeon
-   update continue`.
+   update continue`. With origin on GitHub, push the result on a branch and
+   open a pull request (or push it to the default branch): Actions runs what
+   that branch pins.
 4. Set the secrets it listed (`aeon secrets push --from pass` does it from
    pass; the old values cannot be read back from GitHub), then delete the
    `MINIAEON_*` ones. Run `aeon secrets workflow`, `aeon auth login` if doctor
-   asks for a login, and `aeon doctor`, then push.
+   asks for a login, and `aeon doctor`, then push. On a workspace whose
+   schedule runs on Actions (`[scheduler] owner = "actions"`, or the default
+   with the workflow present and a GitHub origin), a missing login on this
+   machine is a note, not an error: Actions runs with the repo's secrets, and
+   only a run by hand here needs it. Doctor also says when GitHub Actions is
+   disabled for the repo, where nothing runs at all.
 
 `./aeon --version` then prints the release, and `aeon update check` follows
 `aeonfun/aeon-next`. Old release tags keep their original assets and
@@ -96,7 +137,7 @@ its templates and config migrations are the ones used:
 - Engine-owned files (the launcher, `.gitignore`, `AGENTS.md`, `scripts/`, the
   built-in skills, the workflows) get a three-way merge. A file you never
   edited is replaced, one you edited keeps your change, and one where both of
-  you changed the same lines gets conflict markers. The launcher and scripts
+  you changed the same lines gets conflict markers. A built-in `skill.toml` whose `tools` list only changed order on your side is not a conflict: the new order is taken. The launcher and scripts
   are the exception: markers would stop them from running (and with them
   `aeon update continue`), so the new version replaces your edit, the update
   prints a note, and your copy stays in git history. The workflow's managed
