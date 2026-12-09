@@ -4968,6 +4968,12 @@ func deadlineHint(runErr error, maxTime time.Duration, fromFlag, jobCapped bool)
 	if !strings.Contains(s, "deadline exceeded") && !strings.Contains(s, "context deadline") && !strings.Contains(s, "stopped at --max-time") {
 		return ""
 	}
+	// Time ran out while the provider was still rate limiting or down (omp's
+	// retry saga was open): more time is not the fix, so the remedy for the
+	// provider failure speaks instead.
+	if c := omp.Classify(runErr); c != "" && c != omp.ClassTimeout {
+		return ""
+	}
 	if jobCapped {
 		return fmt.Sprintf(" (the run hit the %s left in this Actions job; raise the workflow job's timeout-minutes to give it more)", maxTime)
 	}

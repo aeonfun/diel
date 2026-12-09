@@ -172,6 +172,15 @@ func Parse(raw []byte) (Result, error) {
 	provErr := termErr
 	if provErr == "" {
 		provErr = msgErr
+		// --max-time fired while a retry saga was still open: omp ends the
+		// retried turn with "Deadline exceeded" and never closes the saga. The
+		// provider was still failing when time ran out (a 503 storm, a 429
+		// whose backoff outlasted the run), so the error it was retrying is
+		// kept beside the deadline, the same way a cancelled saga keeps it,
+		// and Classify reads the run as that provider failure.
+		if retryErr != "" && strings.Contains(strings.ToLower(msgErr), "deadline exceeded") {
+			provErr += " (while retrying: " + retryErr + ")"
+		}
 	}
 	res.StopReason = provErr
 	if res.Text == "" {

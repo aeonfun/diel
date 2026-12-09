@@ -171,10 +171,10 @@ func TestParseStopReasonPrecedence(t *testing.T) {
 
 // --max-time fires while omp is backing off from a 429: omp 18.8.3
 // (turn-recovery.ts endCancelledRetry) ends the saga with finalError "Retry
-// cancelled" and nothing else. That run timed out, and the 429 it was waiting
-// out is kept beside it; auto_retry_start used to be the only place it
-// appeared, and it was dropped.
-func TestRetryCancelledIsTimeoutAndKeepsTheRetriedError(t *testing.T) {
+// cancelled" and nothing else. The 429 it was waiting out is kept beside it
+// (auto_retry_start used to be the only place it appeared, and it was
+// dropped) and is what the run is classified as: the provider never served it.
+func TestRetryCancelledKeepsTheRetriedError(t *testing.T) {
 	isolateOMPResolution(t)
 	events := `{"type":"session","id":"s1"}
 {"type":"message_end","message":{"role":"assistant","stopReason":"toolUse","content":[{"type":"text","text":"partial findings so far"}]}}
@@ -190,8 +190,28 @@ func TestRetryCancelledIsTimeoutAndKeepsTheRetriedError(t *testing.T) {
 	if !strings.HasPrefix(res.StopReason, "Retry cancelled") || !strings.Contains(res.StopReason, "rate_limit_error") {
 		t.Fatalf("stop reason = %q, want the cancel with the retried 429 kept", res.StopReason)
 	}
-	if got := Classify(err); got != "timeout" {
-		t.Fatalf("classified %q, want timeout (%v)", got, err)
+	if got := Classify(err); got != "rate_limited" {
+		t.Fatalf("classified %q, want rate_limited: the provider was still refusing when time ran out (%v)", got, err)
+	}
+
+	// --max-time fires inside the retried turn (omp's HTTP client still
+	// getting 503s), the saga never closes: the deadline keeps the retried
+	// error and reads as the provider being unavailable.
+	storm := []byte(`{"type":"message_end","message":{"role":"assistant","stopReason":"error","errorMessage":"503 fake error 503","content":[]}}
+{"type":"auto_retry_start","attempt":1,"maxAttempts":3,"delayMs":2000,"errorMessage":"503 fake error 503"}
+{"type":"message_end","message":{"role":"assistant","stopReason":"aborted","errorMessage":"Deadline exceeded","content":[]}}
+{"type":"agent_end","messages":[]}
+`)
+	if _, err := Parse(storm); err == nil || err.Error() != "Deadline exceeded (while retrying: 503 fake error 503)" || Classify(err) != "unavailable" {
+		t.Fatalf("deadline during an open saga = %v (%s)", err, Classify(err))
+	}
+	// A saga that recovered before the deadline leaves a plain timeout.
+	late := []byte(`{"type":"auto_retry_start","attempt":1,"maxAttempts":3,"delayMs":2000,"errorMessage":"503 fake error 503"}
+{"type":"auto_retry_end","success":true,"attempt":1}
+{"type":"message_end","message":{"role":"assistant","stopReason":"aborted","errorMessage":"Deadline exceeded","content":[]}}
+`)
+	if _, err := Parse(late); err == nil || err.Error() != "Deadline exceeded" || Classify(err) != "timeout" {
+		t.Fatalf("deadline after a recovered saga = %v (%s)", err, Classify(err))
 	}
 
 	// A saga that recovered forgets what it retried: a later cancel names none.

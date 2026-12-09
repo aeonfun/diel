@@ -108,6 +108,11 @@ and a success lifts the pause. `aeon provider` lists pauses with their fix;
 the family names above (`quota_exceeded`, `auth`, `unavailable`), which cover
 the finer classes, or a finer name to narrow it. `refusal` is in no default
 family and off by default; `aeon doctor` lists recent refusals.
+A run whose time ran out while omp was still retrying a 429 or a 5xx (its
+retry saga never recovered) is recorded as that `rate_limited` or
+`unavailable`, not as a `timeout`: the provider is paused and no longer
+told to raise `--timeout`. A 429 whose `Retry-After` is longer than the whole
+run leaves no trace in omp's stream and still reads as a `timeout`.
 
 ### Switch subscriptions before they fill up
 

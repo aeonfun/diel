@@ -35,9 +35,17 @@ func TestClassify(t *testing.T) {
 		"prompt is too long: 204291 tokens > 200000 maximum": "error",
 		"HTTP 429: slow down":                                "rate_limited",
 		"status=429":                                         "rate_limited",
-		// omp 18.8: --max-time fired during a retry backoff. The 429 kept as
-		// context does not make it a rate limit.
-		"Retry cancelled (while retrying: 429 rate_limit_error)": "timeout",
+		// omp 18.8: --max-time fired during a retry backoff, or while the
+		// retried turn was still failing. The provider never served the run, so
+		// it is the provider failure (paused, cascade-eligible), not a timeout
+		// the operator should fix with a longer --timeout. Anything else being
+		// retried, or nothing named, stays a timeout.
+		"Retry cancelled (while retrying: 429 rate_limit_error)":         "rate_limited",
+		"Deadline exceeded (while retrying: 503 fake error 503)":         "unavailable",
+		"omp exit 1: Deadline exceeded (while retrying: 529 overloaded)": "unavailable",
+		"Retry cancelled (while retrying: stream closed)":                "timeout",
+		"Retry cancelled":   "timeout",
+		"Deadline exceeded": "timeout",
 		// omp 18.8 OAuthRefreshUnavailableError: credentials intact, refresh
 		// failed transiently. Not auth, but this provider cannot serve now.
 		"OAuth token refresh failed for provider anthropic: fetch failed":               "unavailable",

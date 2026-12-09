@@ -2603,6 +2603,13 @@ func TestDeadlineHintCoversMaxTimeStops(t *testing.T) {
 	if got := deadlineHint(errors.New("Request timed out"), 30*time.Minute, false, false); got != "" {
 		t.Fatalf("a provider timeout got a hint: %q", got)
 	}
+	// A 429/503 storm the run's time ran out on is the provider's failure:
+	// a longer --timeout is not the remedy.
+	for _, msg := range []string{"omp exit 1: Deadline exceeded (while retrying: 429 fake error 429)", "omp exit 1: Deadline exceeded (while retrying: 503 fake error 503)"} {
+		if got := deadlineHint(errors.New(msg), 20*time.Second, true, false); got != "" {
+			t.Fatalf("%s: hint = %q, want none", msg, got)
+		}
+	}
 }
 
 func TestShadowRunIgnoresOutboundOnAndAlertsNothing(t *testing.T) {
