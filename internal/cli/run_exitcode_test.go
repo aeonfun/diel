@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/aeonfun/aeon-next/internal/ledger"
@@ -11,6 +12,7 @@ import (
 // record carries the reason), so a dispatched security skill the filter refused
 // goes green; a runtime skip and a real failure exit 1; an interrupt wins.
 func TestRunExitCode(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
 	no := false
 	skip := func(errText string) *ledger.Record {
 		return &ledger.Record{Status: ledger.StatusCompleted, SkillSuccess: &no, Error: errText}
@@ -37,5 +39,21 @@ func TestRunExitCode(t *testing.T) {
 		if code != c.want || msg != c.wantMsg {
 			t.Errorf("%s: (%d, %q), want (%d, %q)", c.name, code, msg, c.want, c.wantMsg)
 		}
+	}
+}
+
+// On Actions a dispatched runtime = "local" skill is recorded as a skip and the
+// job stays green, with a warning annotation naming why it did not run.
+func TestRunExitCodeRuntimeSkipOnActions(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "true")
+	no := false
+	rec := &ledger.Record{Skill: "brew-health", Status: ledger.StatusCompleted, SkillSuccess: &no, Error: "runtime: skill is local-only"}
+	code, msg := runExitCode(rec, nil, nil)
+	if code != 0 || !strings.HasPrefix(msg, "::warning title=brew-health not run here::runtime: skill is local-only") {
+		t.Fatalf("(%d, %q), want 0 and a warning annotation", code, msg)
+	}
+	fail := &ledger.Record{Skill: "x", Status: ledger.StatusCompleted, SkillSuccess: &no, Error: "omp exit 1: boom"}
+	if code, _ := runExitCode(fail, nil, errors.New("omp exit 1: boom")); code != 1 {
+		t.Fatalf("a real failure on Actions must stay red, got %d", code)
 	}
 }

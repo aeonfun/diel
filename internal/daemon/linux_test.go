@@ -14,7 +14,8 @@ func TestLinuxSchedule(t *testing.T) {
 		"ExecStart=/home/me/.local/bin/aeon run-due",
 		"WorkingDirectory=/home/me/my agent",
 		"OnUnitActiveSec=5min",
-		"systemctl --user enable --now aeon.timer",
+		"systemctl --user enable --now " + LinuxUnit("/home/me/my agent") + ".timer",
+		"aeon secrets set NAME --store daemon",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
@@ -22,5 +23,16 @@ func TestLinuxSchedule(t *testing.T) {
 	}
 	if got := LinuxSchedule("/b", "/w", 30); !strings.Contains(got, "* * * * * cd /w && /b run-due") || !strings.Contains(got, "OnUnitActiveSec=1min") {
 		t.Errorf("a sub-minute tick rounds to every minute:\n%s", got)
+	}
+}
+
+// Two workspaces of one user get their own systemd units.
+func TestLinuxUnitPerWorkspace(t *testing.T) {
+	a, b := LinuxUnit("/home/me/one"), LinuxUnit("/home/me/two")
+	if a == b || !strings.HasPrefix(a, "aeon-one-") || !strings.HasPrefix(b, "aeon-two-") {
+		t.Fatalf("units %q and %q must differ per workspace", a, b)
+	}
+	if got := LinuxSchedule("/b", "/home/me/one", 300); !strings.Contains(got, "# ~/.config/systemd/user/"+a+".service") || strings.Contains(got, "user/aeon.service") {
+		t.Fatalf("schedule must name the per-workspace unit:\n%s", got)
 	}
 }

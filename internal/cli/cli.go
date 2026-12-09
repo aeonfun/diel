@@ -490,7 +490,7 @@ Scheduling:
   aeon wake [now|set <duration|HH:MM> [reason]]     # show, clear, or set the next heartbeat wake
   aeon heartbeat [tick]                            # run one self-directed loop iteration if due
   aeon watchdog
-  aeon daemon install [--no-load] [--force] | uninstall [--legacy] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
+  aeon daemon install [--no-load] [--force] | uninstall [--legacy|--orphans] | status | trust-config   # this workspace's scheduler LaunchAgent (macOS)
   aeon reconcile [--no-git]                        # settle stuck runs, retry the outbox, commit and push (--no-git: neither)
   aeon circuit [status] | reset <skill> [--no-git]   # skills with a failure streak or paused by the circuit breaker; end a streak once fixed
   aeon sync                                        # pull (settling any conflict), push, then mark published the runs that push carried
@@ -1081,9 +1081,12 @@ func actionsProperty(s string) string {
 }
 
 // runExitCode maps a finished hand run to an exit code and an optional stderr
-// line. A failed run is 1. A runtime skip is 1 too: it is a policy skip for the
-// scheduler, but the operator asked for this run on a machine the skill is
-// pinned away from. Every other policy skip (a provider refusal or limit with
+// line. A failed run is 1. A runtime skip is 1 too on a local machine: it is a
+// policy skip for the scheduler, but the operator asked for this run on a
+// machine the skill is pinned away from. On Actions (a workflow_dispatch of a
+// runtime = "local" skill) it is 0 with a warning annotation: the job records
+// the skip and commits it, and a red job there would read as a failed skill
+// and page like one. Every other policy skip (a provider refusal or limit with
 // nowhere to cascade, a usage gate, a spend cap) is 0: the record carries the
 // reason and nothing is red, so a dispatched security skill the cyber filter
 // refused goes green instead of paging. runOnce still hands back the underlying
@@ -1096,6 +1099,9 @@ func runExitCode(rec *ledger.Record, ctxErr, err error) (int, string) {
 		return 1, ""
 	}
 	if rec != nil && strings.HasPrefix(rec.Error, "runtime:") {
+		if os.Getenv("GITHUB_ACTIONS") == "true" {
+			return 0, "::warning title=" + actionsProperty(rec.Skill+" not run here") + "::" + actionsData(rec.Error+" (recorded as a skip; run it on its machine)")
+		}
 		return 1, rec.Error
 	}
 	// A missing or rejected credential is a policy skip for the scheduler (it
@@ -3641,10 +3647,14 @@ func daemonUsage(w io.Writer) {
                         workspace in ~/Desktop, ~/Documents, ~/Downloads or
                         iCloud Drive is refused (macOS keeps launchd out of
                         them); --force installs anyway
-  uninstall [--legacy]  unload and remove this workspace's LaunchAgent;
+  uninstall [--legacy]  unload and remove this workspace's LaunchAgent and
+                        the engine build it kept (daemon.env stays, named);
                         --legacy also removes the shared fun.aeon.aeon
-                        agent an install before v0.2.3 wrote
-  status                report whether it is installed and loaded
+                        agent an install before v0.2.3 wrote; --orphans
+                        removes every agent whose workspace is gone
+                        (one on an unmounted /Volumes disk is kept)
+  status                report whether it is installed and loaded, and any
+                        orphaned agent whose workspace is gone
   trust-config          accept a pulled change to aeon.toml's security
                         settings (outbound, sandbox, grants, secrets, runtime,
                         maintenance, tools, owner); until then no local run
@@ -3665,7 +3675,7 @@ func cmdDaemon(args []string) int {
 			return 0
 		}
 	}
-	allowed := map[string][]string{"status": nil, "uninstall": {"--legacy"}, "install": {"--no-load", "--force"}, "trust-config": nil}
+	allowed := map[string][]string{"status": nil, "uninstall": {"--legacy", "--orphans"}, "install": {"--no-load", "--force"}, "trust-config": nil}
 	if flags, ok := allowed[args[0]]; ok {
 		if pos, _, err := splitArgs(args[1:], flags...); err != nil || len(pos) > 0 {
 			if err != nil {
@@ -3696,7 +3706,29 @@ func cmdDaemon(args []string) int {
 		return 0
 	case "uninstall":
 		ws := daemonWorkspace()
-		if err := daemon.Uninstall(ws); err != nil && !os.IsNotExist(err) {
+		if runtime.GOOS != "darwin" {
+			fmt.Println(daemon.LinuxUninstallNote(ws))
+			return 0
+		}
+		if slices.Contains(args[1:], "--orphans") {
+			gone, skipped, err := daemon.RemoveOrphans()
+			for _, a := range gone {
+				fmt.Println("removed orphaned", a.Plist, "(ticked", a.Workspace+")")
+			}
+			for _, a := range skipped {
+				fmt.Println(daemon.UnmountedNote(a))
+			}
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			if len(gone) == 0 && len(skipped) == 0 {
+				fmt.Println("no orphaned LaunchAgent found")
+			}
+			return 0
+		}
+		removedAgent, kept, err := daemon.Uninstall(ws)
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -3713,7 +3745,17 @@ func cmdDaemon(args []string) int {
 		} else if note != "" {
 			fmt.Println(note)
 		}
+		if !removedAgent && !removed {
+			fmt.Println("nothing installed for", ws, "(no LaunchAgent", daemon.PlistPath(ws)+")")
+			if note := daemon.OrphanNote(); note != "" {
+				fmt.Println(note)
+			}
+			return 0
+		}
 		fmt.Println("uninstalled")
+		for _, k := range kept {
+			fmt.Println("kept", k, "(your saved keys; the operator's own commands read it too: delete it yourself if you no longer need it)")
+		}
 		return 0
 	case "install":
 		cfg, err := loadCfg()
@@ -3743,6 +3785,9 @@ func cmdDaemon(args []string) int {
 			return 1
 		}
 		fmt.Println("installed", path)
+		if note := daemon.HomeOverrideNote(path); note != "" {
+			fmt.Println(note)
+		}
 		if pin == scaffold.PinSelf {
 			fmt.Println("engine: this binary,", bin)
 		} else {

@@ -3,6 +3,8 @@ package doctor
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1356,5 +1358,98 @@ func TestGrantOriginFindings(t *testing.T) {
 	}
 	if f := grantOriginFindings(cfg, ""); len(f) != 0 {
 		t.Fatalf("no origin must be quiet:\n%s", msgs(f))
+	}
+}
+
+// On an operator machine of an Actions-owned instance, doctor reads the
+// workflow's run list with the operator's token and warns when none of the
+// planned cron ticks arrived lately (the local record never sees them).
+func TestOwnerTickFindingsOperatorMachine(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	dir := t.TempDir()
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if out, err := exec.Command("git", "-C", dir, "remote", "add", "origin", "https://github.com/o/r.git").CombinedOutput(); err != nil {
+		t.Fatalf("git remote: %v %s", err, out)
+	}
+	wf := filepath.Join(dir, ".github", "workflows", "aeon.yml")
+	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wf, []byte("on:\n  schedule:\n    # aeon:schedule begin\n    - cron: \"4 * * * *\"\n    # aeon:schedule end\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.File{WorkspaceDir: dir}
+	cfg.Scheduler.Owner = "actions"
+	now := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
+	with := func(l gitpub.RunLister) func(context.Context) (gitpub.RunLister, bool) {
+		return func(context.Context) (gitpub.RunLister, bool) { return l, true }
+	}
+	// No tick for 5h on a fresh repo: the planned hourly ticks never came.
+	old := []gitpub.WorkflowRun{{ID: 1, Event: "workflow_dispatch", CreatedAt: now.Add(-7 * time.Hour)}}
+	got := ownerTickFindings(cfg, now, with(cannedRuns{runs: old}))
+	if !has(got, "warn", "no Actions tick arrived in the last 6h") {
+		t.Fatalf("missing Actions ticks must warn: %v", got)
+	}
+	// Ticks arriving on time: the summary from the run list, no warning.
+	var runs []gitpub.WorkflowRun
+	for i := 0; i < 12; i++ {
+		runs = append(runs, gitpub.WorkflowRun{ID: int64(100 - i), Event: "schedule", CreatedAt: now.Add(-56*time.Minute - time.Duration(i)*time.Hour)})
+	}
+	got = ownerTickFindings(cfg, now, with(cannedRuns{runs: runs}))
+	if has(got, "warn", "") || !has(got, "ok", "Actions run list") {
+		t.Fatalf("on-time ticks must summarise quietly: %v", got)
+	}
+	// No token: nothing to say. Local owner: nothing either.
+	if got := ownerTickFindings(cfg, now, func(context.Context) (gitpub.RunLister, bool) { return nil, false }); len(got) != 0 {
+		t.Fatalf("no token must say nothing: %v", got)
+	}
+	// Offline: a transport error or a GitHub that never answers is skipped
+	// quietly and fast; an answer GitHub gave still warns.
+	if got := ownerTickFindings(cfg, now, with(cannedRuns{err: fmt.Errorf("workflow runs: %w", &url.Error{Op: "Get", URL: "https://api.github.com", Err: errors.New("dial tcp: lookup api.github.com: no such host")})})); len(got) != 0 {
+		t.Fatalf("offline must say nothing: %v", got)
+	}
+	orig := ownerTicksTimeout
+	ownerTicksTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { ownerTicksTimeout = orig })
+	start := time.Now()
+	if got := ownerTickFindings(cfg, now, with(hangingRuns{})); len(got) != 0 {
+		t.Fatalf("a GitHub that never answers must say nothing: %v", got)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("doctor waited %s on a hanging run list", d)
+	}
+	if got := ownerTickFindings(cfg, now, with(cannedRuns{err: errors.New("workflow runs: http 404: Not Found")})); !has(got, "warn", "could not read the run list") {
+		t.Fatalf("a GitHub error answer must warn: %v", got)
+	}
+	cfg.Scheduler.Owner = "local"
+	if got := ownerTickFindings(cfg, now, with(cannedRuns{err: errors.New("must not be called")})); len(got) != 0 {
+		t.Fatalf("a local owner must not read Actions: %v", got)
+	}
+}
+
+// hangingRuns is a run list that answers only when ctx ends.
+type hangingRuns struct{}
+
+func (hangingRuns) WorkflowRunsPage(ctx context.Context, _, _ string, _, _ int) ([]gitpub.WorkflowRun, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+// A critical skill with a schedule is named: the schedule never starts it.
+func TestRunWarnsCriticalSkillSchedule(t *testing.T) {
+	cfg := loadWorkspace(t)
+	sc := cfg.Skills["heartbeat"]
+	sc.Enabled, sc.Risk, sc.Schedule = true, "critical", "20 3 9 12 *"
+	cfg.Skills["heartbeat"] = sc
+	var found bool
+	for _, f := range Run(cfg) {
+		if f.Level == "warn" && strings.Contains(f.Msg, "skill heartbeat is risk = \"critical\" and has a schedule") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("doctor did not warn about a scheduled critical skill")
 	}
 }
