@@ -70,13 +70,23 @@ func PushWorkspace(ctx context.Context, cfg *config.File, deps Deps) error {
 }
 
 // SyncWorkspace is `aeon sync`: PushWorkspace, then SettlePushed, so a run
-// whose commit that push carried no longer shows as publish pending.
+// whose commit that push carried no longer shows as publish pending. Only the
+// first push decides the result: once it landed, the work is on origin, and a
+// failed settle (its commit or its second push) is a warning the next sync or
+// reconcile retries. On Actions the settle step is skipped: the workflow's
+// publish step runs `aeon sync`, reads a failure as publication pending and
+// uploads a bundle, and the next tick's reconcile settles the records there.
 func SyncWorkspace(ctx context.Context, cfg *config.File, deps Deps) error {
 	if err := PushWorkspace(ctx, cfg, deps); err != nil {
 		return err
 	}
-	_, err := SettlePushed(ctx, cfg, deps)
-	return err
+	if onActions() {
+		return nil
+	}
+	if _, err := SettlePushed(ctx, cfg, deps); err != nil {
+		fmt.Fprintf(os.Stderr, "sync: pushed, but settling the published runs failed (the next sync or reconcile retries): %v\n", err)
+	}
+	return nil
 }
 
 // SettlePushed marks published the pending records whose run commit is now on
@@ -111,6 +121,43 @@ func PushPending(ctx context.Context, cfg *config.File, deps Deps) (bool, error)
 		return false, err
 	}
 	return true, PushWorkspace(ctx, cfg, deps)
+}
+
+// PushCommitted pushes after an operator command committed (reconcile,
+// outbox retry): only when HEAD moved past before, so a command that changed
+// nothing never pushes the operator's own unpushed commits. A push sends every
+// commit ahead of origin, so it returns that count for the caller to report.
+// Off Actions only (the workflow's sync step pushes there), and a workspace
+// with no origin pushes nothing.
+func PushCommitted(ctx context.Context, cfg *config.File, deps Deps, before string) (int, error) {
+	if onActions() || gitpub.OriginURL(cfg.WorkspaceDir) == "" {
+		return 0, nil
+	}
+	head, err := (gitpub.Git{}).HeadSHA(cfg.WorkspaceDir)
+	if err != nil || head == before {
+		return 0, nil
+	}
+	ahead, _, err := gitpub.AheadBehind(cfg.WorkspaceDir)
+	if err != nil || ahead == 0 {
+		return 0, err
+	}
+	return ahead, PushWorkspace(ctx, cfg, deps)
+}
+
+// PublishRequeue commits what an outbox retry moved (memory/outbox) and, like
+// PushCommitted, pushes it when the workspace has an origin, so the executor
+// that drains a requeued item (Actions for one it queued) sees it: a requeue
+// left on this disk never reaches it. before is HEAD from before the retry.
+// It returns how many commits went to origin.
+func PublishRequeue(ctx context.Context, cfg *config.File, deps Deps, before string) (int, error) {
+	if _, err := (gitpub.Git{}).CommitPaths(cfg.WorkspaceDir, []string{"memory/outbox"}, "aeon: outbox retry (requeue)"); err != nil {
+		return 0, fmt.Errorf("requeued, not committed: %w", err)
+	}
+	n, err := PushCommitted(ctx, cfg, deps, before)
+	if err != nil {
+		return 0, fmt.Errorf("requeue committed, not pushed (run aeon sync): %w", err)
+	}
+	return n, nil
 }
 
 // settleSyncConflicts reports what a sync's resolver did: JSON files it merged

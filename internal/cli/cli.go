@@ -1897,6 +1897,7 @@ func cmdReconcile(args []string) int {
 	return underRunLock(cfg.WorkspaceDir, "reconcile", 0, func() int {
 		ctx, stop := interruptible()
 		defer stop()
+		before, _ := gitpub.Git{}.HeadSHA(cfg.WorkspaceDir)
 		stuck, partial, retried, delivered, err := runner.Maintain(ctx, cfg, opts, runner.Defaults())
 		if ctx.Err() != nil {
 			return exitInterrupted
@@ -1906,12 +1907,15 @@ func cmdReconcile(args []string) int {
 			return 1
 		}
 		fmt.Printf("stuck=%d partial=%d retried=%d outbox_delivered=%d\n", stuck, partial, retried, delivered)
-		// The reconcile commit goes to origin like a tick's (PushPending is
-		// off on Actions, where the workflow's sync step pushes).
+		// The reconcile commit goes to origin like a tick's, only when
+		// reconcile committed something (off Actions, where the workflow's
+		// sync step pushes). The reconcile itself succeeded, so a failed push
+		// is a warning: the commit stays local until the next sync or tick.
 		if !opts.NoGit {
-			if _, err := runner.PushPending(ctx, cfg, runner.Defaults()); err != nil {
+			if n, err := runner.PushCommitted(ctx, cfg, runner.Defaults(), before); err != nil {
 				fmt.Fprintf(os.Stderr, "reconcile: committed, not pushed (aeon sync pushes it): %v\n", err)
-				return 1
+			} else if n > 0 {
+				fmt.Fprintf(os.Stderr, "reconcile: pushed %s to origin\n", aheadNote(n))
 			}
 		}
 		return 0
@@ -2076,6 +2080,7 @@ func cmdOutbox(args []string) int {
 			}
 			// A requeue stamps an unstamped item with this executor.
 			owner := ledger.CurrentExecutor()
+			before, _ := gitpub.Git{}.HeadSHA(cfg.WorkspaceDir)
 			if len(args) > 1 {
 				if err := channels.RetryDead(cfg.WorkspaceDir, args[1]); os.IsNotExist(err) {
 					fmt.Fprintf(os.Stderr, "no dead-lettered item for run %s (list them: aeon outbox list)\n", args[1])
@@ -2089,7 +2094,7 @@ func cmdOutbox(args []string) int {
 						fmt.Printf("requeued %s; %s\n", args[1], outboxRetryHint(outboxDrainer(it, owner)))
 					}
 				}
-				return 0
+				return publishRequeue(cfg, before)
 			}
 			if len(dead) == 0 {
 				fmt.Println("no dead-lettered items")
@@ -2107,7 +2112,7 @@ func cmdOutbox(args []string) int {
 					delete(byDrainer, ex)
 				}
 			}
-			return 0
+			return publishRequeue(cfg, before)
 		})
 	default:
 		fmt.Fprintln(os.Stderr, "usage: aeon outbox list|retry [run-id]")
@@ -2132,9 +2137,32 @@ func outboxRetryHint(ex string) string {
 		return "the next run-due or reconcile here retries delivery"
 	}
 	if ex == "actions" {
-		return "it was queued on Actions, so it is retried on the next Actions tick once this change is pushed (aeon sync); a reconcile here does not send it"
+		return "it was queued on Actions, so the next Actions tick sends it once the requeue is on origin (this retry commits and pushes it); a reconcile here does not send it"
 	}
-	return fmt.Sprintf("it was queued on %s, so it is retried there after a pull, not here", ex)
+	return fmt.Sprintf("it was queued on %s, so it is retried there after it pulls (this retry commits and pushes the requeue), not here", ex)
+}
+
+// publishRequeue is runner.PublishRequeue for `outbox retry`. A push failure
+// exits 1: until the requeue is on origin, another executor never retries it.
+func publishRequeue(cfg *config.File, before string) int {
+	n, err := runner.PublishRequeue(context.Background(), cfg, runner.Defaults(), before)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "outbox: %v\n", err)
+		return 1
+	}
+	if n > 0 {
+		fmt.Printf("pushed %s to origin\n", aheadNote(n))
+	}
+	return 0
+}
+
+// aheadNote names what a push after a command's own commit sent: every commit
+// ahead of origin, which can include earlier unpushed ones.
+func aheadNote(n int) string {
+	if n == 1 {
+		return "1 commit"
+	}
+	return fmt.Sprintf("%d commits (every commit ahead of origin, earlier unpushed ones included)", n)
 }
 
 func cmdDue(args []string) int {
