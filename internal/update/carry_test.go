@@ -356,6 +356,9 @@ func TestMigrateLeavesIgnoredFiles(t *testing.T) {
 			if strings.Contains(manual, ".omp/log.jsonl") || strings.Contains(manual, ".aeon-src/") {
 				t.Errorf("ignored dir contents listed: %v", rep.Manual)
 			}
+			if !strings.Contains(manual, "left them as they are, but they still use") || strings.Contains(manual, "left it as is") {
+				t.Errorf("several ignored files read as one: %v", rep.Manual)
+			}
 		}
 	}
 }
@@ -377,5 +380,37 @@ func TestAlignToolsOrder(t *testing.T) {
 	out, clean, err := merge3.File(context.Background(), got, base, theirs, "yours", "base", "new")
 	if err != nil || !clean || string(out) != string(theirs) {
 		t.Fatalf("merge clean %v err %v:\n%s", clean, err, out)
+	}
+}
+
+// When the base version cannot be fetched at all (a source token that reads
+// only aeonfun/aeon-next, not aeonfun/miniaeon), the note names the likely
+// cause and how to retry, not just that the template could not be read.
+func TestCarryKeptNamesTokenCause(t *testing.T) {
+	t.Setenv("AEON_SOURCE_TOKEN", "")
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_TOKEN", "")
+	t.Setenv("GH_GLOBAL", "")
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("AEON_GIT_BASE", "file://"+t.TempDir())
+	ws := t.TempDir()
+	kw := editedWorkflow{old: ".github/workflows/miniaeon.yml", edited: ".github/workflows/miniaeon.yml" + editedSuffix, data: []byte(oldWorkflow(t))}
+	theirs := []byte("name: Aeon Next\n")
+	base := &baseTree{ws: ws, repos: uniq(DefaultRepo, "aeonfun/miniaeon"), ref: "9dac9dc0000000000000000000000000000000ab"}
+	defer base.close()
+	r, note, carried, err := carryKept(context.Background(), base, kw, theirs, Display(base.ref), "5280c6b", ".github/workflows/aeon.yml")
+	if err != nil || carried || r.Action != merge3.Add || string(r.Content) != string(theirs) {
+		t.Fatalf("result %v carried %v err %v", r.Action, carried, err)
+	}
+	for _, want := range []string{"could not be fetched", "the token cannot read aeonfun/miniaeon", "`aeon update --to 5280c6b --here` again", "`aeon update rollback` first", "`aeon update abort` first", "by hand"} {
+		if !strings.Contains(note, want) {
+			t.Fatalf("note lacks %q:\n%s", want, note)
+		}
+	}
+	// Fetched, but the template is not in it: no token guess.
+	fetched := &baseTree{ws: ws, done: true, m: map[string][]byte{}}
+	_, note, _, _ = carryKept(context.Background(), fetched, kw, theirs, "v0.1.0", "v0.2.0", ".github/workflows/aeon.yml")
+	if strings.Contains(note, "token") || !strings.Contains(note, "could not be read") {
+		t.Fatalf("fetched base: %s", note)
 	}
 }

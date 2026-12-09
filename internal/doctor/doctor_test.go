@@ -916,6 +916,14 @@ type disabledRuns struct{ cannedRuns }
 
 func (disabledRuns) ActionsEnabled(context.Context, string) (bool, error) { return false, nil }
 
+// permsErrRuns is a run list whose Actions setting cannot be read (a token
+// without admin read, say).
+type permsErrRuns struct{ cannedRuns }
+
+func (permsErrRuns) ActionsEnabled(context.Context, string) (bool, error) {
+	return false, errors.New("actions permissions: http 403: Forbidden")
+}
+
 func (c cannedRuns) WorkflowRunsPage(_ context.Context, _, _ string, page, _ int) ([]gitpub.WorkflowRun, error) {
 	if c.err != nil || page > 1 {
 		return nil, c.err
@@ -1418,6 +1426,18 @@ func TestOwnerTickFindingsOperatorMachine(t *testing.T) {
 	if !has(got, "warn", "GitHub Actions is disabled for o/r") || has(got, "warn", "404") {
 		t.Fatalf("disabled Actions: %v", got)
 	}
+	// Actions off while the run list still answers (empty, or with ticks
+	// from before it was turned off): said all the same.
+	for _, l := range []gitpub.RunLister{disabledRuns{}, disabledRuns{cannedRuns{runs: runs}}} {
+		if got := ownerTickFindings(cfg, now, with(l)); !has(got, "warn", "GitHub Actions is disabled for o/r") {
+			t.Fatalf("disabled Actions with a readable run list: %v", got)
+		}
+	}
+	// The permissions call cannot be made: quiet, the run list judges.
+	got = ownerTickFindings(cfg, now, with(permsErrRuns{cannedRuns{runs: runs}}))
+	if has(got, "warn", "") || !has(got, "ok", "Actions run list") {
+		t.Fatalf("an unreadable Actions setting must stay quiet: %v", got)
+	}
 	// No token: nothing to say. Local owner: nothing either.
 	if got := ownerTickFindings(cfg, now, func(context.Context) (gitpub.RunLister, bool) { return nil, false }); len(got) != 0 {
 		t.Fatalf("no token must say nothing: %v", got)
@@ -1443,6 +1463,37 @@ func TestOwnerTickFindingsOperatorMachine(t *testing.T) {
 	cfg.Scheduler.Owner = "local"
 	if got := ownerTickFindings(cfg, now, with(cannedRuns{err: errors.New("must not be called")})); len(got) != 0 {
 		t.Fatalf("a local owner must not read Actions: %v", got)
+	}
+}
+
+// A dispatch-only Actions workspace (no cron, so no missed tick) whose repo
+// has Actions turned off and an empty run list: doctor still says so.
+func TestOwnerTickFindingsDispatchOnlyDisabled(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	dir := t.TempDir()
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if out, err := exec.Command("git", "-C", dir, "remote", "add", "origin", "https://github.com/o/r.git").CombinedOutput(); err != nil {
+		t.Fatalf("git remote: %v %s", err, out)
+	}
+	wf := filepath.Join(dir, ".github", "workflows", "aeon.yml")
+	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wf, []byte("on:\n  workflow_dispatch:\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.File{WorkspaceDir: dir}
+	cfg.Scheduler.Owner = "actions"
+	now := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
+	got := ownerTickFindings(cfg, now, func(context.Context) (gitpub.RunLister, bool) { return disabledRuns{}, true })
+	if !has(got, "warn", "GitHub Actions is disabled for o/r") {
+		t.Fatalf("dispatch-only repo with Actions off: %v", got)
+	}
+	got = ownerTickFindings(cfg, now, func(context.Context) (gitpub.RunLister, bool) { return cannedRuns{}, true })
+	if has(got, "warn", "disabled") {
+		t.Fatalf("Actions on must not warn disabled: %v", got)
 	}
 }
 

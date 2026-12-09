@@ -565,7 +565,7 @@ func HasLogin(cfg *config.File, provider string) bool {
 
 // disabledCauseMax caps the omp cause DisabledLogin returns, so a long error
 // body stays one short line in a skip message.
-const disabledCauseMax = 120
+const disabledCauseMax = 160
 
 // DisabledLogin returns why provider has no usable login when the profile
 // vault still holds a row for it that omp disabled (a refresh token rotated
@@ -600,9 +600,30 @@ func DisabledLogin(cfg *config.File, provider string) string {
 	if json.Unmarshal(trimmed, &rows) != nil || len(rows) == 0 {
 		return ""
 	}
-	cause := strings.Join(strings.Fields(rows[0].Cause), " ")
+	return disabledCause(rows[0].Cause)
+}
+
+var causeMessage = regexp.MustCompile(`"(?:message|error_description)"\s*:\s*"([^"]+)`)
+
+// disabledCause turns omp's disabled_cause into one short line. A cause that
+// embeds a raw HTTP error body ("... failed: 401 { "error": { "message": ...")
+// keeps the text before the body and the body's first message sentence, so
+// no cut JSON reaches a doctor or skip line.
+func disabledCause(raw string) string {
+	cause := strings.Join(strings.Fields(raw), " ")
+	if i := strings.IndexAny(cause, "{["); i > 0 {
+		head := strings.TrimRight(strings.TrimSpace(strings.ReplaceAll(cause[:i], "OAuthError: ", "")), ":")
+		cause = head
+		if m := causeMessage.FindStringSubmatch(raw); m != nil {
+			msg := strings.Join(strings.Fields(m[1]), " ")
+			if j := strings.Index(msg, ". "); j > 0 {
+				msg = msg[:j]
+			}
+			cause = head + " (" + strings.TrimSuffix(msg, ".") + ")"
+		}
+	}
 	if r := []rune(cause); len(r) > disabledCauseMax {
-		cause = string(r[:disabledCauseMax]) + "..."
+		cause = strings.TrimRight(string(r[:disabledCauseMax]), " ") + "..."
 	}
 	return cause
 }

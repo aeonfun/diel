@@ -102,3 +102,22 @@ func TestSeededLoginDisabledByOmpIsNoLoginWithACause(t *testing.T) {
 		t.Fatalf("no anthropic row, got %q", got)
 	}
 }
+
+// omp's cause for a rejected Codex refresh embeds the raw 401 body; the line
+// doctor and the usage gate print keeps one readable cause, no cut JSON.
+func TestDisabledCauseIsOneLine(t *testing.T) {
+	raw := "oauth refresh failed: OAuthError: openai-codex token refresh failed: 401 {\n  \"error\": {\n    \"message\": \"Your refresh token has already been used to generate a new access token. Please try signing in again.\",\n    \"type\": \"invalid_request_error\"\n  }\n}"
+	got := disabledCause(raw)
+	if want := "oauth refresh failed: openai-codex token refresh failed: 401 (Your refresh token has already been used to generate a new access token)"; got != want {
+		t.Fatalf("disabledCause = %q, want %q", got, want)
+	}
+	if got := disabledCause(`refresh failed: 400 {"error":"invalid_grant","error_description":"Token revoked`); got != "refresh failed: 400 (Token revoked)" {
+		t.Fatalf("cut body: %q", got)
+	}
+	if got := disabledCause("Encountered invalidated oauth token for user, failing request"); got != "Encountered invalidated oauth token for user, failing request" {
+		t.Fatalf("plain cause changed: %q", got)
+	}
+	if got := disabledCause("401 " + strings.Repeat("x", 300)); len([]rune(got)) > disabledCauseMax+3 || strings.ContainsAny(got, "{\n") {
+		t.Fatalf("long cause not cut: %q", got)
+	}
+}

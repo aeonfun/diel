@@ -122,16 +122,21 @@ func carryWorkflow(ctx context.Context, edited, base, theirs []byte, baseLabel, 
 // carryKept is the update's result for the new workflow at p when migrate
 // kept an edited MiniAeon workflow for it: the edits merged onto the new
 // template (carried: the kept copy can go), or, when the MiniAeon template
-// cannot be read, the new template with a note to carry them by hand.
-func carryKept(ctx context.Context, base *baseTree, kw editedWorkflow, theirs []byte, baseVer, toVer, p string) (r merge3.Result, note string, carried bool, err error) {
+// cannot be read, the new template with a note to carry them by hand (and,
+// when the base version could not be fetched at all, the likely token cause
+// and how to retry).
+func carryKept(ctx context.Context, base *baseTree, kw editedWorkflow, theirs []byte, baseVer, to, p string) (r merge3.Result, note string, carried bool, err error) {
 	var old []byte
 	if files, ok := base.files(ctx); ok {
 		old = files[kw.old]
 	}
 	if old == nil {
+		if repo := base.legacySource(); base.unfetched && repo != "" {
+			return merge3.Result{Action: merge3.Add, Content: theirs}, fmt.Sprintf("%s: your edited MiniAeon workflow is kept as %s, but its template (MiniAeon %s) could not be fetched to carry the edits over, most likely because the token cannot read %s (a token for %s only, say): with a gh login or AEON_SOURCE_TOKEN that reads %s, run `aeon update --to %s --here` again (after this update is committed, `aeon update rollback` first; if it stops on conflicts, `aeon update abort` first), or copy the edits to %s by hand, then delete %s", p, kw.edited, baseVer, repo, DefaultRepo, repo, to, p, kw.edited), false, nil
+		}
 		return merge3.Result{Action: merge3.Add, Content: theirs}, fmt.Sprintf("%s: your edited MiniAeon workflow is kept as %s, but its template (MiniAeon %s) could not be read to carry the edits over: copy them to %s by hand, then delete %s", p, kw.edited, baseVer, p, kw.edited), false, nil
 	}
-	out, clean, err := carryWorkflow(ctx, kw.data, old, theirs, "MiniAeon "+baseVer, "aeon "+toVer)
+	out, clean, err := carryWorkflow(ctx, kw.data, old, theirs, "MiniAeon "+baseVer, "aeon "+Display(to))
 	if err != nil {
 		return r, "", false, err
 	}
