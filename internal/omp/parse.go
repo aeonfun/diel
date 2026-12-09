@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // ErrEmptyOutput and ErrNoAssistantText are the generic "the stream carried no
@@ -44,6 +45,10 @@ func Parse(raw []byte) (Result, error) {
 	// backoff) the run timed out, but the 429 it was waiting out is what the
 	// operator needs to see.
 	var termErr, msgErr, retryErr string
+	// retries and retryDelay describe the open retry saga: how many retries
+	// it started and the last wait omp was asked to make (RetryBlip).
+	var retries int
+	var retryDelay float64
 	// omp reports usage per turn. Replacing res.Usage on each event (keeping the
 	// last) drops every turn but the final one, undercounting total tokens and
 	// cost several-fold (#195); usageTally accumulates one usage per turn.
@@ -88,9 +93,12 @@ func Parse(raw []byte) (Result, error) {
 			if em, _ := ev["errorMessage"].(string); strings.TrimSpace(em) != "" {
 				retryErr = strings.TrimSpace(em)
 			}
+			retries++
+			retryDelay, _ = ev["delayMs"].(float64)
 		case "auto_retry_end":
 			if ok, _ := ev["success"].(bool); ok {
 				retryErr = ""
+				retries, retryDelay = 0, 0
 			}
 			// The terminal, most complete signal: omp gave up retrying and appends
 			// the original provider error. Prefer it over a per-turn errorMessage.
@@ -99,6 +107,7 @@ func Parse(raw []byte) (Result, error) {
 				// A give-up names its cause; a cancelled saga does not.
 				if retryErr != "" && strings.HasPrefix(strings.ToLower(termErr), "retry cancelled") {
 					termErr += " (while retrying: " + retryErr + ")"
+					res.RetryBlip = shortSaga(retries, retryDelay)
 				}
 			}
 		case "tool_execution_update":
@@ -180,6 +189,7 @@ func Parse(raw []byte) (Result, error) {
 		// and Classify reads the run as that provider failure.
 		if retryErr != "" && strings.Contains(strings.ToLower(msgErr), "deadline exceeded") {
 			provErr += " (while retrying: " + retryErr + ")"
+			res.RetryBlip = shortSaga(retries, retryDelay)
 		}
 	}
 	res.StopReason = provErr
@@ -190,6 +200,13 @@ func Parse(raw []byte) (Result, error) {
 		return res, ErrNoAssistantText
 	}
 	return res, nil
+}
+
+// shortSaga reports whether a retry saga that ran out of time was a blip:
+// one retry with no long provider-requested wait. Two or more retries, or a
+// wait of sustainedRetryDelay or more, is a sustained pattern.
+func shortSaga(retries int, delayMs float64) bool {
+	return retries < 2 && time.Duration(delayMs)*time.Millisecond < sustainedRetryDelay
 }
 
 // errorEventText pulls a human-readable message out of a standalone {"type":

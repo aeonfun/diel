@@ -51,6 +51,11 @@ type Request struct {
 	PathPrepend string
 	// Limits stops the run mid-flight once a bound is crossed.
 	Limits Limits
+	// RetryCap, when set, ends the attempt once omp has spent that long
+	// retrying a rate limit or an unavailable provider (RetryCapFor), so the
+	// runner's cascade still has time to try another provider. 0: omp
+	// retries until --max-time.
+	RetryCap time.Duration
 	// ExtraCost, when set, is spend made outside omp's stream that still
 	// counts toward Limits.MaxCostUSD: the nested engine runs a skill started
 	// from its shell, which report only to the parent's run dir. It returns the
@@ -99,6 +104,11 @@ type Result struct {
 	// failed (refreshCatalog); empty when it worked or was not needed. The run
 	// still went ahead.
 	CatalogRefresh string
+	// RetryBlip is true when the run ran out of time inside a short retry
+	// saga (one retry, no long provider-requested wait): a single 429 or 503
+	// at the very end of a slow run. It is still labeled as that provider
+	// failure, but it is no sustained pattern, so the provider is not paused.
+	RetryBlip bool
 }
 
 // Usage aliases the shared token/cost accounting type. omp produces it by
@@ -191,6 +201,10 @@ func (Exec) Run(ctx context.Context, req Request) (Result, error) {
 	}
 	defer stop()
 	m := newMeter(req.Limits, stop)
+	var rw *retryWatch
+	if req.RetryCap > 0 {
+		rw = newRetryWatch(req.RetryCap, stop)
+	}
 	if req.ExtraCost != nil {
 		base := req.ExtraCost()
 		m.extra = func() float64 { return max(req.ExtraCost()-base, 0) }
@@ -245,6 +259,9 @@ func (Exec) Run(ctx context.Context, req Request) (Result, error) {
 	// repeated progress snapshots; the meter and the group tracker see all of it.
 	stored := newUpdateCoalescer(io.MultiWriter(&stdout, live))
 	outs := []io.Writer{stored, m, groups}
+	if rw != nil {
+		outs = append(outs, rw)
+	}
 	// The live progress view, when asked for, reads the raw stream (before the
 	// coalescer thins it) and renders to req.Progress, masking with the
 	// start-of-run set. The final trace is masked more fully at run end.
@@ -287,6 +304,11 @@ func (Exec) Run(ctx context.Context, req Request) (Result, error) {
 	res.Metered, limitErr = m.finish()
 	if limitErr != nil {
 		return res, limitErr
+	}
+	if capped := rw.result(); capped != "" && parent.Err() == nil {
+		res.StopReason = capped
+		res.RetryBlip = false
+		return res, errors.New(capped)
 	}
 	if err != nil {
 		cause := perr

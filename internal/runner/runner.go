@@ -3463,6 +3463,13 @@ func invokeOMP(ctx context.Context, cfg *config.File, sk *skill.Skill, rec *ledg
 		if err := deps.guard.pin(); err != nil {
 			return omp.Result{}, err
 		}
+		// With a provider left to cascade to, omp may not spend the whole
+		// budget retrying a 429 or 503 storm: past the cap the attempt ends as
+		// that provider failure and the cascade gets the time that is left.
+		req.RetryCap = 0
+		if (cfg.Cascade.Allows(omp.ClassRateLimited) || cfg.Cascade.Allows(omp.ClassUnavailable)) && cascadeLeft(cfg, order, tried, deps.Now()) {
+			req.RetryCap = omp.RetryCapFor(req.MaxTime)
+		}
 		attStart := time.Now().UTC()
 		result, err := deps.OMP.Run(ctx, req)
 		attEnd := time.Now().UTC()
@@ -3516,8 +3523,11 @@ func invokeOMP(ctx context.Context, cfg *config.File, sk *skill.Skill, rec *ledg
 		reason := omp.Classify(err)
 		att.Reason = reason
 		rec.AttemptLog = append(rec.AttemptLog, att)
-		// A pause is recorded under a concrete provider; "auto" names none.
-		if p := auth.CanonicalProvider(rec.Provider); providerLimited(reason) && p != "" && p != "auto" {
+		// A pause is recorded under a concrete provider; "auto" names none. A
+		// single retried 429 or 503 the run's deadline cut short (RetryBlip)
+		// is labeled as that failure but is no sustained pattern: a long, slow
+		// run that met one blip at its very end does not pause the provider.
+		if p := auth.CanonicalProvider(rec.Provider); providerLimited(reason) && p != "" && p != "auto" && !result.RetryBlip {
 			now := deps.Now()
 			if perr := providerpause.Set(cfg.WorkspaceDir, p, reason, providerpause.Until(err.Error(), reason, now), now); perr != nil {
 				fmt.Fprintf(os.Stderr, "provider pause: %v\n", perr)
@@ -3570,6 +3580,25 @@ func invokeOMP(ctx context.Context, cfg *config.File, sk *skill.Skill, rec *ledg
 		req.Model = sk.HintedModel(next, sel)
 		req.EnvSpec.Providers = providersFor(cfg, next)
 	}
+}
+
+// cascadeLeft reports whether order still holds a provider the cascade could
+// try (not tried yet, not paused); nextCascade decides which.
+func cascadeLeft(cfg *config.File, order []string, tried map[string]bool, now time.Time) bool {
+	if len(order) == 0 {
+		return false
+	}
+	for _, p := range order {
+		p = auth.CanonicalProvider(p)
+		if p == "" || p == "auto" || tried[p] {
+			continue
+		}
+		if _, paused := providerpause.Check(cfg.WorkspaceDir, p, now); paused {
+			continue
+		}
+		return true
+	}
+	return false
 }
 
 func nextCascade(cfg *config.File, order []string, tried map[string]bool, deps Deps, tier string) (provider, selector string) {
