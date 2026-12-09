@@ -160,9 +160,9 @@ func renameInstanceRefs(s string) string {
 }
 
 // instanceSkipDirs are not the instance's own text: git, local state, run
-// history (memory/ records what happened under the old names), and the
-// pristine pack copies a pack update merges against.
-var instanceSkipDirs = map[string]bool{".git": true, ".aeon": true, ".miniaeon": true, ".miniaeon-src": true, "node_modules": true, "memory": true, "packs": true}
+// history (memory/ and the runs' output/ record what happened under the old
+// names), and the pristine pack copies a pack update merges against.
+var instanceSkipDirs = map[string]bool{".git": true, ".aeon": true, ".miniaeon": true, ".miniaeon-src": true, "node_modules": true, "memory": true, "output": true, "packs": true}
 
 // instanceFile is an instance-owned file migrate rewrites to today's names.
 type instanceFile struct {

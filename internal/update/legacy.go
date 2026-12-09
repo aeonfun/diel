@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/aeon-next/internal/due"
 	"github.com/aeonfun/aeon-next/internal/gitpub"
 	"github.com/aeonfun/aeon-next/internal/ledger"
 	"github.com/aeonfun/aeon-next/internal/merge3"
@@ -406,7 +407,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		}
 		rep.Steps = append(rep.Steps, fmt.Sprintf("renamed %d MiniAeon reference(s) in %d of your own files (MINIAEON_* -> AEON_*, which is all the engine exports and reads now; miniaeon.yml -> aeon.yml; miniaeon-ping -> aeon-ping): %s", refs, len(refFiles), strings.Join(names, ", ")))
 	}
-	rep.Manual = append(rep.Manual, machineLeftovers(ws, cfg.Scheduler.Owner == "actions")...)
+	rep.Manual = append(rep.Manual, machineLeftovers(ws, scheduleOnActions(cfg))...)
 	var envOld []string
 	for _, kv := range os.Environ() {
 		if k, _, _ := strings.Cut(kv, "="); strings.HasPrefix(k, "MINIAEON_") {
@@ -720,4 +721,22 @@ func renameLegacyComments(text string) (string, int) {
 		}
 	}
 	return strings.Join(lines, "\n"), n
+}
+
+// scheduleOnActions reports whether Actions runs the workspace's schedule,
+// set or by default (the workflow present and origin on GitHub; a MiniAeon
+// workspace's workflow is still miniaeon.yml, so that counts too).
+func scheduleOnActions(cfg *config.File) bool {
+	if o := cfg.Scheduler.Owner; o != "" {
+		return o == "actions"
+	}
+	if owner, _ := due.Owner(cfg); owner == "actions" {
+		return true
+	}
+	root := scaffold.RepoRoot(cfg.WorkspaceDir)
+	if _, err := os.Stat(filepath.Join(root, ".github", "workflows", "miniaeon.yml")); err != nil {
+		return false
+	}
+	github, _ := gitpub.GitHubRemoteKnown(gitpub.OriginURL(cfg.WorkspaceDir))
+	return github
 }

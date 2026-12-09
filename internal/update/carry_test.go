@@ -174,6 +174,8 @@ func TestMigrateRenamesInstanceRefs(t *testing.T) {
 	write(t, other, "env:\n  T: ${{ secrets.MINIAEON_OUTBOUND_KEY }}\nrun: gh api repos/o/r/dispatches -f event_type=miniaeon-ping\n")
 	hist := filepath.Join(ws, "memory", "logs", "old.md")
 	write(t, hist, "ran with MINIAEON_RUN_ID=1\n")
+	runOut := filepath.Join(ws, "output", "vuln-verify", "card.md")
+	write(t, runOut, "ran with MINIAEON_RUN_ID=1\n")
 	pk := filepath.Join(ws, "packs", "p", "SKILL.md")
 	write(t, pk, "uses $MINIAEON_SCAN_DIR\n")
 	agentsMD := filepath.Join(ws, "AGENTS.md") // engine-owned (in the lock)
@@ -194,7 +196,7 @@ func TestMigrateRenamesInstanceRefs(t *testing.T) {
 	if got := read(t, other); !strings.Contains(got, "secrets.AEON_OUTBOUND_KEY") || !strings.Contains(got, "event_type=aeon-ping") {
 		t.Fatalf("other workflow:\n%s", got)
 	}
-	for _, p := range []string{hist, pk, agentsMD} {
+	for _, p := range []string{hist, runOut, pk, agentsMD} {
 		if !strings.Contains(read(t, p), "MINIAEON_") {
 			t.Errorf("%s was rewritten", p)
 		}

@@ -46,7 +46,7 @@ old engine, and the old workflow keeps the old pin.
      secret names become `AEON_*` (`MINIAEON_RUN_ID`, `MINIAEON_SCAN_DIR`...),
      `miniaeon.yml` becomes `aeon.yml` (a `gh workflow run miniaeon.yml`
      helper) and `miniaeon-ping` becomes `aeon-ping`. It lists every file it
-     changed. `memory/` (what happened under the old names), `packs/` and the
+     changed. `memory/` and `output/` (what happened under the old names), `packs/` and the
      engine-owned files the update brings are left alone;
    - sets `[actions] source_repo = "aeonfun/aeon-next"` (and `source_ref` to
      this binary's release, for a release binary or a launcher build of a
