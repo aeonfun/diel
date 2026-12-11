@@ -57,7 +57,7 @@ macOS and Linux, amd64 and arm64. The installer puts `diel` in `~/.local/bin` an
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
-curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v0.1.0   # pin a version (do this in CI)
+curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v0.1.1   # pin a version (do this in CI)
 
 # while the repo is private (for now): the same script through a gh login
 gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh

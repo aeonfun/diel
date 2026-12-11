@@ -45,7 +45,7 @@ URL above returns 404. Log in with `gh` as an account that can read the repo
 
 ```bash
 gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh
-gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh -s -- v0.1.0   # pin a version
+gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh -s -- v0.1.1   # pin a version
 ```
 
 The installer sees the logged-in `gh` and downloads the release with

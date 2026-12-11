@@ -229,7 +229,7 @@ func behind(channel, current, latest, from string) bool {
 }
 
 // preDiel holds the Aeon Next releases cut before the rename. They carry aeon
-// builds and higher numbers than Diel, which restarted at v0.1.0: never offer
+// builds and higher numbers than Diel, which restarted its numbering: never offer
 // them, and any Diel release is newer than them.
 var preDiel = map[string]bool{"v0.7.0": true, "v0.7.1": true, "v0.7.2": true, "v0.7.3": true}
 

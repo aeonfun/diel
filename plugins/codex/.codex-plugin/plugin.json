@@ -1,6 +1,6 @@
 {
   "name": "diel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Thin Codex wrapper around the Diel CLI. Does not run omp itself.",
   "author": {
     "name": "aeonfun",
