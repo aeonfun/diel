@@ -699,7 +699,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		if len(ignoredRefs) > 1 {
 			left = "left them as they are, but they still use"
 		}
-		rep.Manual = append(rep.Manual, "git ignores "+strings.Join(ignoredRefs, ", ")+", so migrate "+left+" old names (MINIAEON_* or AEON_*, miniaeon.yml or aeon.yml, miniaeon-ping or aeon-ping, aeon.toml, .aeon/): rename them to DIEL_*, diel.yml, diel-ping, diel.toml and .diel/ yourself")
+		rep.Manual = append(rep.Manual, "git ignores "+strings.Join(ignoredRefs, ", ")+", so migrate "+left+" old names (MINIAEON_* or AEON_*, miniaeon.yml or aeon.yml, miniaeon-ping or aeon-ping, aeon.toml, .aeon/ or .miniaeon/, `miniaeon` commands): rename them to DIEL_*, diel.yml, diel-ping, diel.toml, .diel/ and `diel` yourself")
 	}
 	if len(refFiles) > 0 {
 		var names []string
@@ -708,7 +708,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 			names = append(names, f.rel)
 			refs += f.refs
 		}
-		rep.Steps = append(rep.Steps, fmt.Sprintf("renamed %d old name(s) in %d of your own files (MINIAEON_* and AEON_* -> DIEL_*, which is all the engine exports and reads now; miniaeon.yml and aeon.yml -> diel.yml; miniaeon-ping and aeon-ping -> diel-ping; aeon.toml, aeon.lock, .aeon/ and ./aeon -> diel.toml, diel.lock, .diel/ and ./diel): %s", refs, len(refFiles), strings.Join(names, ", ")))
+		rep.Steps = append(rep.Steps, fmt.Sprintf("renamed %d old name(s) in %d of your own files (MINIAEON_* and AEON_* -> DIEL_*, which is all the engine exports and reads now; miniaeon.yml and aeon.yml -> diel.yml; miniaeon-ping and aeon-ping -> diel-ping; aeon.toml, aeon.lock, .aeon/ and ./aeon -> diel.toml, diel.lock, .diel/ and ./diel; .miniaeon/, ./miniaeon and `miniaeon` commands -> .diel/, ./diel and `diel`): %s", refs, len(refFiles), strings.Join(names, ", ")))
 	}
 	rep.Manual = append(rep.Manual, machineLeftovers(ws, scheduleOnActions(cfg))...)
 	var envOld []string

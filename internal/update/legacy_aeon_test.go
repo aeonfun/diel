@@ -448,3 +448,102 @@ func TestLegacyIgnoresAeonFolder(t *testing.T) {
 		t.Fatalf("launcher file not found: %v", found)
 	}
 }
+
+// Engine-owned files the operator edited under Aeon Next (nimrod-quip's
+// test.yml path filter and an AGENTS.md line naming aeon.toml) get today's
+// names in the first update after migrate: migrate leaves them alone, and
+// the merge against the Aeon Next base would otherwise keep the old names.
+// The Aeon product's names and AEON_FEE_* stay.
+func TestApplyRenamesEditsToEngineFilesAfterMigrate(t *testing.T) {
+	f := newFixture(t, false)
+	tdir := filepath.Join(f.srcRoot, filepath.FromSlash(scaffold.TemplatesDir))
+	// The base is Aeon Next's: its workflow, its names in AGENTS.md.
+	write(t, filepath.Join(tdir, "workflows-aeon.yml"), aeonTemplate(t, "workflows-diel.yml"))
+	newAgents := string(f.newOf[agents])
+	grants := "Capability grants live in `diel.toml` `[grants.*]`."
+	at := strings.Index(newAgents, grants)
+	if at < 0 {
+		t.Fatal("AGENTS.md template has no grants paragraph")
+	}
+	end := at + strings.Index(newAgents[at:], "\n") + 1
+	baseAgents := toAeonNext.Replace("# Old title\n" + strings.SplitN(newAgents, "\n", 2)[1])
+	write(t, filepath.Join(tdir, agents), baseAgents)
+	gitT(t, f.srcRoot, "add", "-A")
+	gitT(t, f.srcRoot, "commit", "-qm", "aeon next base")
+	gitT(t, f.srcRoot, "tag", "-f", "v0.1.0")
+
+	oldAt := strings.Index(baseAgents, toAeonNext.Replace(grants))
+	oldEnd := oldAt + strings.Index(baseAgents[oldAt:], "\n") + 1
+	mine := "\nThe Nimrod catalog grants are in `aeon.toml` `[grants.nimrod]`; scratch goes to `$AEON_SCAN_DIR`, run it with `aeon run nimrod`, state in `.aeon/`.\nFees: `$AEON_FEE_BPS` stays, and so does this line: `$AEON_X` for aeonfun/aeon.\n"
+	write(t, filepath.Join(f.ws, agents), baseAgents[:oldEnd]+mine+baseAgents[oldEnd:])
+	testYML := ".github/workflows/test.yml"
+	tpl := string(f.newOf[testYML])
+	paths := `".github/workflows/test.yml"]`
+	if strings.Count(tpl, paths) != 2 {
+		t.Fatal("test.yml template has no paths filter")
+	}
+	write(t, filepath.Join(f.ws, filepath.FromSlash(testYML)), strings.ReplaceAll(tpl, paths, `".github/workflows/test.yml", "aeon.toml"]`))
+	l, _, _ := ReadLock(f.ws)
+	l.Files[agents] = merge3.Hash([]byte(baseAgents))
+	if err := WriteLock(f.ws, l); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, f.ws, "add", "-A")
+	gitT(t, f.ws, "commit", "-qm", "migrated from aeon next")
+
+	rep, err := Apply(context.Background(), f.opts(ModeHere))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Conflicts) > 0 || rep.Pending {
+		t.Fatalf("conflicts %v", rep.Conflicts)
+	}
+	want := newAgents[:end] + "\nThe Nimrod catalog grants are in `diel.toml` `[grants.nimrod]`; scratch goes to `$DIEL_SCAN_DIR`, run it with `diel run nimrod`, state in `.diel/`.\nFees: `$AEON_FEE_BPS` stays, and so does this line: `$AEON_X` for aeonfun/aeon.\n" + newAgents[end:]
+	if got := read(t, filepath.Join(f.ws, agents)); got != want || actions(rep)[agents] != merge3.Merged {
+		t.Fatalf("AGENTS.md (%s):\n%s", actions(rep)[agents], got)
+	}
+	if got := read(t, filepath.Join(f.ws, filepath.FromSlash(testYML))); got != strings.ReplaceAll(tpl, paths, `".github/workflows/test.yml", "diel.toml"]`) || actions(rep)[testYML] != merge3.Merged {
+		t.Fatalf("test.yml (%s):\n%s", actions(rep)[testYML], got)
+	}
+	if notes := strings.Join(rep.Notes, "\n"); !strings.Contains(notes, testYML+": your edits were given today's names") {
+		t.Fatalf("notes: %v", rep.Notes)
+	}
+}
+
+// An Aeon Next instance that was a MiniAeon one (nimrod-quip) can still call
+// `miniaeon run` and the like and name .miniaeon/ run dirs in its own skills:
+// migrate gives them today's names too, and leaves the instance's own
+// miniaeon- names and prose alone.
+func TestMigrateRenamesMiniAeonLeftovers(t *testing.T) {
+	cases := map[string]string{
+		"`DIEL_OUTBOUND=off miniaeon run \"$t\" --json`":                                             "`DIEL_OUTBOUND=off diel run \"$t\" --json`",
+		"canonicalize with `miniaeon tool repo-target owner/repo`":                                   "canonicalize with `diel tool repo-target owner/repo`",
+		"`miniaeon delegate vuln-verify` and miniaeon run-event":                                     "`diel delegate vuln-verify` and diel run-event",
+		"--trace \"$SUBWS/.miniaeon/<id>/omp.jsonl\"; never `.miniaeon/`":                            "--trace \"$SUBWS/.diel/<id>/omp.jsonl\"; never `.diel/`",
+		"./miniaeon run x ../miniaeon":                                                               "./diel run x ../miniaeon",
+		"aeonfun/miniaeon-quip miniaeon-key ~/.cache/miniaeon-tools MINIAEON-CANARY- .miniaeon-src/": "aeonfun/miniaeon-quip miniaeon-key ~/.cache/miniaeon-tools MINIAEON-CANARY- .miniaeon-src/",
+		"profile = miniaeon\nthe miniaeon instance, miniaeon runs":                                   "profile = miniaeon\nthe miniaeon instance, miniaeon runs",
+		"miniaeon run x # https://www.aeon.fun":                                                      "miniaeon run x # https://www.aeon.fun",
+	}
+	for in, want := range cases {
+		if got, _ := renameInstanceRefs(in); got != want {
+			t.Errorf("renameInstanceRefs(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	ws, _ := aeonWS(t, true, "")
+	skill := filepath.Join(ws, "skills", "scanner-recall", "SKILL.md")
+	write(t, skill, "A nested `miniaeon run` here would deadlock.\n( cd \"$SUBWS\" && DIEL_OUTBOUND=off miniaeon run vuln-scanner )\nRead `$SUBWS/.miniaeon/<id>/omp.jsonl`; marker miniaeon-key stays.\n")
+	gitT(t, ws, "add", "-A")
+	gitT(t, ws, "commit", "-qm", "leftovers")
+	rep, err := Migrate(ws, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, skill); got != "A nested `diel run` here would deadlock.\n( cd \"$SUBWS\" && DIEL_OUTBOUND=off diel run vuln-scanner )\nRead `$SUBWS/.diel/<id>/omp.jsonl`; marker miniaeon-key stays.\n" {
+		t.Fatalf("skill:\n%s", got)
+	}
+	if steps := strings.Join(rep.Steps, "\n"); !strings.Contains(steps, "skills/scanner-recall/SKILL.md") {
+		t.Fatalf("steps:\n%s", steps)
+	}
+}

@@ -220,10 +220,19 @@ func cmdUpdate(args []string) int {
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
-			return 1
 		}
-		return 0
+		return updateExit(rep, err)
 	})
+}
+
+// updateExit is an update's exit code: 1 when it failed, and when it stopped
+// on conflicts too (the files hold conflict markers until `diel update
+// continue`), so `diel update --here && git push` does not push them.
+func updateExit(rep update.Report, err error) int {
+	if err != nil || rep.Pending {
+		return 1
+	}
+	return 0
 }
 
 // cmdUpdateMigrate is `diel update migrate`: a MiniAeon-era workspace gets

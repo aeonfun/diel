@@ -47,7 +47,10 @@ name on to the new one), so every Aeon Next version is still there.
      workflows, anything the lock does not list): `AEON_*` env and secret
      names become `DIEL_*` (`AEON_RUN_ID`...), `aeon.yml` becomes `diel.yml`,
      `aeon-ping` becomes `diel-ping`, and `aeon.toml`, `aeon.lock`, `.aeon/`
-     and `./aeon` become `diel.toml`, `diel.lock`, `.diel/` and `./diel`. It
+     and `./aeon` become `diel.toml`, `diel.lock`, `.diel/` and `./diel`.
+     MiniAeon names an earlier move left behind go too: `.miniaeon/` and
+     `./miniaeon` become `.diel/` and `./diel`, and `miniaeon run`,
+     `miniaeon tool` and the other engine commands become `diel ...`. It
      lists every file it changed. Names that are not the engine's stay:
      `AEON_FEE_*`, `aeonfun/aeon`, `www.aeon.fun`. `memory/`, `output/`,
      `packs/`, `.gitignore` files and anything git ignores are left alone (an
@@ -106,7 +109,9 @@ still be `aeon.toml`: migrate renames it to `diel.toml` too.
      engine exports and reads only the new ones: `MINIAEON_*` environment and
      secret names become `DIEL_*` (`MINIAEON_RUN_ID`, `MINIAEON_SCAN_DIR`...),
      `miniaeon.yml` becomes `diel.yml` (a `gh workflow run miniaeon.yml`
-     helper) and `miniaeon-ping` becomes `diel-ping`. It lists every file it
+     helper), `miniaeon-ping` becomes `diel-ping`, `.miniaeon/` and
+     `./miniaeon` become `.diel/` and `./diel`, and `miniaeon run` (and the
+     other engine commands) becomes `diel run`. It lists every file it
      changed. `memory/` and `output/` (what happened under the old names), `packs/` and the
      engine-owned files the update brings are left alone;
    - sets `[actions] source_repo = "aeonfun/diel"` (and `source_ref` to
@@ -154,8 +159,13 @@ still be `aeon.toml`: migrate renames it to `diel.toml` too.
    (`.diel/` instead of `.miniaeon/` or `.aeon/`), `AGENTS.md` and built-in
    skills; the workflow gets its engine pin, schedule and secrets block from
    `diel.toml`.
-   A built-in skill you edited may stop on conflicts: fix them, then `diel
-   update continue`. With origin on GitHub, push the result on a branch and
+   Engine-owned files you edited (`AGENTS.md`, `.github/workflows/test.yml`,
+   a built-in skill) are merged with your edits under today's names, as for
+   a kept workflow: `AEON_*` and `MINIAEON_*` become `DIEL_*`, `aeon.toml`
+   becomes `diel.toml`, `aeon` and `miniaeon` commands become `diel`, with
+   the same names left alone as above. The update notes each such file.
+   A built-in skill you edited may stop on conflicts (the command then exits
+   1): fix them, then `diel update continue`. With origin on GitHub, push the result on a branch and
    open a pull request (or push it to the default branch): Actions runs what
    that branch pins.
 4. Set the secrets it listed (`diel secrets push --from pass` does it from
