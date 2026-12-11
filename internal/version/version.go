@@ -10,7 +10,7 @@ import "runtime/debug"
 // (-ldflags "-X github.com/aeonfun/diel/internal/version.Semver=..."); a
 // source build keeps this default. The VCS stamp below is what distinguishes two
 // builds of the same release.
-var Semver = "0.1.0"
+var Semver = "0.1.1"
 
 // Kind is "release" for a binary goreleaser built from a tag (set by ldflags),
 // and "" for a source build. Only a release binary replaces itself on
@@ -25,7 +25,7 @@ var Tagged = ""
 // the last release number it was branched from.
 func Dev() bool { return Kind != "release" && Tagged != "true" }
 
-// Tag is the release tag this build carries ("v0.1.0").
+// Tag is the release tag this build carries ("v0.1.1").
 func Tag() string { return "v" + Semver }
 
 // IsRelease reports whether this binary came from a tagged release build.
@@ -79,7 +79,7 @@ func Revision() string {
 	return rev
 }
 
-// Short is "0.1.0 (a1b2c3d)" for a release, the release plus the short revision,
+// Short is "0.1.1 (a1b2c3d)" for a release, the release plus the short revision,
 // and "X.Y.Z-dev+a1b2c3d" for an untagged source build ("X.Y.Z-dev" with no VCS
 // stamp), for the header and the
 // version command.

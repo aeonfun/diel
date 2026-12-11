@@ -34,8 +34,9 @@ targets=(
 
 # Not ours, never scanned for the version: dependency pins, and reference
 # text that quotes other projects' versions (the sc-audit protocol notes cite
-# Solidity release numbers). An entry ending in / skips that directory.
-ignored=(go.mod go.sum examples/crypto/skills/sc-audit/references/)
+# Solidity release numbers), test fixtures and pack versions. An entry ending
+# in / skips that directory; an entry with * is a glob.
+ignored=(go.mod go.sum examples/crypto/skills/sc-audit/references/ internal/runner/testdata/ "*_test.go" "examples/*/pack.toml")
 
 die() {
 	echo "release: $*" >&2
@@ -96,7 +97,8 @@ scan() {
 	local f ig
 	{ git grep -I -l -F -e "$1" -- . || true; } | while IFS= read -r f; do
 		for ig in "${ignored[@]}"; do
-			[[ $f == "$ig" || ($ig == */ && $f == "$ig"*) ]] && continue 2
+			# shellcheck disable=SC2053 # an entry with * is a glob on purpose
+			[[ $f == "$ig" || ($ig == */ && $f == "$ig"*) || ($ig == *"*"* && $f == $ig) ]] && continue 2
 		done
 		V=$1 perl -ne 'print "$ARGV:$.: $_" if /(?<![0-9.])\Q$ENV{V}\E(?![0-9])/' "$f"
 	done
