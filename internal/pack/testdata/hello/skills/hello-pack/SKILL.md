@@ -1,6 +1,6 @@
 # hello-pack
 
-Fixture pack skill. Proves Aeon Next pack install copies a disabled skill.
+Fixture pack skill. Proves Diel pack install copies a disabled skill.
 
 ## Do
 

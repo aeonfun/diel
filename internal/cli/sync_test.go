@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // TestSyncWithoutRemoteSaysSo: with no origin there is nothing to push, and

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // A record a run pushed itself never sends: no decision, a decision with a
@@ -573,7 +573,7 @@ func (l *landedSync) ClaimsSince(time.Time) ([]string, error) { return nil, nil 
 // strips the claims from the records does not reset it.
 func TestCapCountsClaimHistory(t *testing.T) {
 	cfg, _, s, d := setup(t, "max_daily_actions = 2\n")
-	d.Sync.(*fakeSync).claimLog = []string{"aeon: outbound claim a grant disclose", "aeon: outbound claim b grant disclose", "aeon: outbound claim c grant other"}
+	d.Sync.(*fakeSync).claimLog = []string{"diel: outbound claim a grant disclose", "diel: outbound claim b grant disclose", "diel: outbound claim c grant other"}
 	if _, err := cliApprove(t, cfg, d, id, false); err != nil {
 		t.Fatal(err)
 	}
@@ -624,7 +624,7 @@ func TestNoCardReason(t *testing.T) {
 func TestDeletedRecordIsNotACleanSlate(t *testing.T) {
 	ctx := context.Background()
 	cfg, n, s, d := setup(t, "")
-	d.Sync.(*fakeSync).claimLog = []string{"aeon: outbound claim " + id + " grant disclose"}
+	d.Sync.(*fakeSync).claimLog = []string{"diel: outbound claim " + id + " grant disclose"}
 	if _, _, err := Tick(ctx, cfg, d); err != nil {
 		t.Fatal(err)
 	}

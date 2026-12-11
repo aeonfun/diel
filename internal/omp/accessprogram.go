@@ -64,7 +64,7 @@ func WriteAccessProgramExtension(dir, program string) (string, error) {
 // accessProgramExtension is the extension source for program. The program is
 // one of CyberAccessPrograms and is quoted as a JS string literal.
 func accessProgramExtension(program string) string {
-	return `// Written by Aeon Next for one omp run (internal/omp/accessprogram.go).
+	return `// Written by Diel for one omp run (internal/omp/accessprogram.go).
 // Asks the Codex backend for a cyber access program on every openai-codex
 // request: access_programs.cyber, the field codex exec --cyber-access-program
 // sends.

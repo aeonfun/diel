@@ -10,7 +10,7 @@ import (
 
 func writeLock(t *testing.T, root string, pid int, acquired time.Time) {
 	t.Helper()
-	dir := filepath.Join(root, ".aeon", "run.lock")
+	dir := filepath.Join(root, ".diel", "run.lock")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestWatchdogUnderCeiling(t *testing.T) {
 	if res.Action != "none" {
 		t.Fatalf("action = %q, want none", res.Action)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".aeon", "run.lock")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, ".diel", "run.lock")); err != nil {
 		t.Fatal("a live under-ceiling lock must not be removed")
 	}
 }
@@ -71,7 +71,7 @@ func TestWatchdogKillsWedged(t *testing.T) {
 	if killed != 1 {
 		t.Fatalf("kill called %d times, want 1", killed)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".aeon", "run.lock")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".diel", "run.lock")); !os.IsNotExist(err) {
 		t.Fatal("lock must be cleared after killing the wedged run")
 	}
 }
@@ -90,7 +90,7 @@ func TestWatchdogReclaimsStale(t *testing.T) {
 	if res.Action != "reclaimed-stale" {
 		t.Fatalf("action = %q, want reclaimed-stale", res.Action)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".aeon", "run.lock")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".diel", "run.lock")); !os.IsNotExist(err) {
 		t.Fatal("stale lock must be reclaimed")
 	}
 }
@@ -111,7 +111,7 @@ func TestWatchdogNeverKillsForAnotherHost(t *testing.T) {
 	root := t.TempDir()
 	now := time.Date(2026, 8, 31, 12, 0, 0, 0, time.UTC)
 	writeLock(t, root, os.Getpid(), now.Add(-2*time.Hour))
-	info := filepath.Join(root, ".aeon", "run.lock", "info")
+	info := filepath.Join(root, ".diel", "run.lock", "info")
 	raw, err := os.ReadFile(info)
 	if err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestWatchdogNeverKillsForAnotherHost(t *testing.T) {
 	if killed != 0 || res.Action != "reclaimed-foreign" {
 		t.Fatalf("killed=%d res=%+v", killed, res)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".aeon", "run.lock")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".diel", "run.lock")); !os.IsNotExist(err) {
 		t.Fatal("a foreign lock past the ceiling must be cleared")
 	}
 }

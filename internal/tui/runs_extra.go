@@ -13,13 +13,13 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/health"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/health"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 // This file brings the runs and observability half of the CLI into the TUI:
@@ -621,7 +621,7 @@ func orDash(s string) string {
 
 // loadLogs is the TUI's `logs <id>`: a summary of the run record, its canonical
 // result (rec.ResultPath, capped like the output viewer), and the tail of the
-// raw omp transcript at .aeon/<id>/omp.jsonl. Pure reads only.
+// raw omp transcript at .diel/<id>/omp.jsonl. Pure reads only.
 func loadLogs(cfg *config.File, id string) string {
 	if cfg == nil {
 		return errStyle.Render("no config")
@@ -658,11 +658,11 @@ func loadLogs(cfg *config.File, id string) string {
 	}
 
 	section(fmt.Sprintf("OMP JSONL (last %d lines)", logsTailLines))
-	raw := filepath.Join(cfg.WorkspaceDir, ".aeon", rec.ID, "omp.jsonl")
+	raw := filepath.Join(cfg.WorkspaceDir, ".diel", rec.ID, "omp.jsonl")
 	tail, err := tailFile(raw, logsTailLines, logsTailBytes)
 	switch {
 	case err != nil && rec.ActionsRunID != 0:
-		b.WriteString(dimStyle.Render("(this run ran on GitHub Actions; get its transcript with: aeon fetch " + rec.ID + ")"))
+		b.WriteString(dimStyle.Render("(this run ran on GitHub Actions; get its transcript with: diel fetch " + rec.ID + ")"))
 	case err != nil:
 		b.WriteString(dimStyle.Render("(no omp transcript for this run)"))
 	case strings.TrimSpace(tail) == "":

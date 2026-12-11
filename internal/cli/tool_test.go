@@ -9,14 +9,14 @@ import (
 func TestToolDispatch(t *testing.T) {
 	var out, errOut bytes.Buffer
 	if code := runTool(nil, &out, &errOut); code != 0 {
-		t.Fatalf("bare `aeon tool` lists the helpers: exit %d, want 0", code)
+		t.Fatalf("bare `diel tool` lists the helpers: exit %d, want 0", code)
 	}
 	for name := range toolCmds {
-		if !strings.Contains(out.String(), "aeon tool "+name+" ") {
+		if !strings.Contains(out.String(), "diel tool "+name+" ") {
 			t.Errorf("tool usage does not list %s: %q", name, out.String())
 		}
 		var help bytes.Buffer
-		if code := runTool([]string{name, "--help"}, &help, &errOut); code != 0 || !strings.Contains(help.String(), "usage: aeon tool "+name+" ") {
+		if code := runTool([]string{name, "--help"}, &help, &errOut); code != 0 || !strings.Contains(help.String(), "usage: diel tool "+name+" ") {
 			t.Errorf("tool %s --help: exit %d, %q", name, code, help.String())
 		}
 	}

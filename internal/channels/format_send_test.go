@@ -216,7 +216,7 @@ func TestSlackApprovalCardLongBody(t *testing.T) {
 	if actions["type"] != "actions" || ctxBlock["type"] != "context" {
 		t.Fatalf("approval card must end with the PR button and the commands: %v / %v", actions["type"], ctxBlock["type"])
 	}
-	if !strings.Contains(ctxBlock["elements"].([]any)[0].(map[string]any)["text"].(string), "aeon approve run_9") {
+	if !strings.Contains(ctxBlock["elements"].([]any)[0].(map[string]any)["text"].(string), "diel approve run_9") {
 		t.Fatal("approval commands missing")
 	}
 }

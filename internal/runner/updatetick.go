@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/update"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/update"
 )
 
 // updateCheckTimeout bounds the update lookup a local tick makes.
@@ -20,7 +20,7 @@ const updateCheckTimeout = 20 * time.Second
 var newGitHub = update.NewGitHub
 
 // UpdateTick tells the operator, once per offer, that a newer engine or pack
-// update is out. Nothing is applied: that is `aeon update`. A local tick
+// update is out. Nothing is applied: that is `diel update`. A local tick
 // refreshes the check every 12 hours; on Actions the workflow's own check step
 // (which holds the source token) leaves the result for this tick, so a run
 // with no fresh result says nothing. [update] check = false turns it off.
@@ -78,7 +78,7 @@ func UpdateTick(ctx context.Context, cfg *config.File, deps Deps, now time.Time)
 		_ = config.IncrDaily(ws, want, now)
 	}
 	if deps.Git != nil {
-		if _, err := deps.Git.Commit(ws, []string{update.NoticeFile, "memory/outbox"}, "aeon: update notice"); err != nil {
+		if _, err := deps.Git.Commit(ws, []string{update.NoticeFile, "memory/outbox"}, "diel: update notice"); err != nil {
 			fmt.Fprintf(os.Stderr, "update notice: commit: %v\n", err)
 		}
 	}
@@ -93,7 +93,7 @@ func shortKey(k string) string {
 
 func updateTitle(st update.Status) string {
 	if st.Behind {
-		return "update available: Aeon Next " + update.Display(st.Latest)
+		return "update available: Diel " + update.Display(st.Latest)
 	}
 	return "pack updates available"
 }
@@ -120,6 +120,6 @@ func updateBody(st update.Status) string {
 		}
 		b.WriteString("Pack updates: " + strings.Join(names, ", ") + ".")
 	}
-	b.WriteString("\n\nNothing changes until you apply it: run `aeon update` in your clone, or start the Aeon Next workflow on GitHub with \"update\" ticked. Either opens a pull request for you to merge.")
+	b.WriteString("\n\nNothing changes until you apply it: run `diel update` in your clone, or start the Diel workflow on GitHub with \"update\" ticked. Either opens a pull request for you to merge.")
 	return b.String()
 }

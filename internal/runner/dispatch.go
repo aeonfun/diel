@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // dispatchLookupTimeout bounds the API read DispatchQueuedAt makes: a slow or

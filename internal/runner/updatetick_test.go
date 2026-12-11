@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/update"
+	"github.com/aeonfun/diel/internal/update"
 )
 
 func TestUpdateTickTellsOncePerOffer(t *testing.T) {
-	t.Setenv("AEON_UPDATE_IN_TESTS", "1")
+	t.Setenv("DIEL_UPDATE_IN_TESTS", "1")
 	cfg := tickCfg(t, 0, true)
 	cfg.Actions.SourceRepo = "o/r"
 	cfg.Actions.SourceRef = "v0.1.0"
@@ -31,7 +31,7 @@ func TestUpdateTickTellsOncePerOffer(t *testing.T) {
 		t.Fatalf("sent %d notices, want 1", len(n.sent))
 	}
 	m := n.sent[0]
-	if !strings.Contains(m.Title, "v0.2.0") || !strings.Contains(m.Body, "v0.1.0") || !strings.Contains(m.Body, "aeon update") {
+	if !strings.Contains(m.Title, "v0.2.0") || !strings.Contains(m.Body, "v0.1.0") || !strings.Contains(m.Body, "diel update") {
 		t.Fatalf("notice %+v", m)
 	}
 	if update.LoadNotice(ws).Key != "v0.2.0" {
@@ -46,7 +46,7 @@ func TestUpdateTickTellsOncePerOffer(t *testing.T) {
 }
 
 func TestUpdateTickOnActionsUsesOnlyTheWorkflowCheck(t *testing.T) {
-	t.Setenv("AEON_UPDATE_IN_TESTS", "1")
+	t.Setenv("DIEL_UPDATE_IN_TESTS", "1")
 	cfg := tickCfg(t, 0, true)
 	t.Setenv("GITHUB_ACTIONS", "true")
 	called := false
@@ -60,7 +60,7 @@ func TestUpdateTickOnActionsUsesOnlyTheWorkflowCheck(t *testing.T) {
 }
 
 func TestUpdateTickRefreshesLocally(t *testing.T) {
-	t.Setenv("AEON_UPDATE_IN_TESTS", "1")
+	t.Setenv("DIEL_UPDATE_IN_TESTS", "1")
 	cfg := tickCfg(t, 0, true)
 	cfg.Actions.SourceRepo = "o/r"
 	cfg.Actions.SourceRef = "v0.1.0"

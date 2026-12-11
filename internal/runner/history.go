@@ -8,12 +8,12 @@ import (
 	"slices"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/agenthistory"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/agenthistory"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // wantsHistory reports whether a skill asks for the local history digest.
@@ -31,7 +31,7 @@ func historyGate(cfg *config.File, exec, origin string, now time.Time) (msg stri
 	}
 	if !cfg.CapGranted(agenthistory.Capability, exec, cfg.OMP.Provider, origin, now) {
 		return "local history: no active grant for " + agenthistory.Capability +
-			`; add [grants.history] capabilities = ["local_history_read"] runtime = "local" to aeon.toml`, true
+			`; add [grants.history] capabilities = ["local_history_read"] runtime = "local" to diel.toml`, true
 	}
 	return "", false
 }

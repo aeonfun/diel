@@ -24,11 +24,11 @@ func TestWorkflowRunsPage(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("GITHUB_API_URL", srv.URL)
 	t.Setenv("GH_TOKEN", "tok-runs")
-	runs, err := Git{}.WorkflowRunsPage(context.Background(), "o/r", "aeon.yml", 2, 100)
+	runs, err := Git{}.WorkflowRunsPage(context.Background(), "o/r", "diel.yml", 2, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotPath != "/repos/o/r/actions/workflows/aeon.yml/runs" || !strings.Contains(gotQuery, "per_page=100") || !strings.Contains(gotQuery, "page=2") || gotAuth != "Bearer tok-runs" {
+	if gotPath != "/repos/o/r/actions/workflows/diel.yml/runs" || !strings.Contains(gotQuery, "per_page=100") || !strings.Contains(gotQuery, "page=2") || gotAuth != "Bearer tok-runs" {
 		t.Fatalf("request %s?%s auth %q", gotPath, gotQuery, gotAuth)
 	}
 	if len(runs) != 2 || runs[0].ID != 12 || runs[0].Event != "repository_dispatch" || runs[1].Conclusion != "success" ||
@@ -44,16 +44,16 @@ func TestWorkflowRunsPageFailsClosed(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("GITHUB_API_URL", srv.URL)
 	t.Setenv("GH_TOKEN", "tok")
-	if _, err := (Git{}).WorkflowRunsPage(context.Background(), "o/r", "aeon.yml", 1, 100); err == nil || !strings.Contains(err.Error(), "403") {
+	if _, err := (Git{}).WorkflowRunsPage(context.Background(), "o/r", "diel.yml", 1, 100); err == nil || !strings.Contains(err.Error(), "403") {
 		t.Fatalf("a 403 must be an error: %v", err)
 	}
-	if _, err := (Git{}).WorkflowRunsPage(context.Background(), "not-a-slug", "aeon.yml", 1, 100); err == nil {
+	if _, err := (Git{}).WorkflowRunsPage(context.Background(), "not-a-slug", "diel.yml", 1, 100); err == nil {
 		t.Fatal("a bad repo must be refused")
 	}
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
 	t.Setenv("GH_GLOBAL", "")
-	if _, err := (Git{}).WorkflowRunsPage(context.Background(), "o/r", "aeon.yml", 1, 100); err == nil {
+	if _, err := (Git{}).WorkflowRunsPage(context.Background(), "o/r", "diel.yml", 1, 100); err == nil {
 		t.Fatal("no token must be an error")
 	}
 }

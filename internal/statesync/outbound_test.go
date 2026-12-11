@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/outbound"
+	"github.com/aeonfun/diel/internal/outbound"
 )
 
 // A disclosure decided differently on two machines conflicts on its record

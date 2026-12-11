@@ -37,8 +37,8 @@ func TestRunLockReleaseRetriesWhenTheGuardIsBusy(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("acquire: ok=%v err=%v", ok, err)
 	}
-	guard := filepath.Join(ws, ".aeon", "reclaim.lock")
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	guard := filepath.Join(ws, ".diel", "reclaim.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	if err := os.Mkdir(guard, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -67,8 +67,8 @@ func TestRunLockReleaseRetryLeavesAnotherRunsLock(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("run1 acquire: ok=%v err=%v", ok, err)
 	}
-	guard := filepath.Join(ws, ".aeon", "reclaim.lock")
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	guard := filepath.Join(ws, ".diel", "reclaim.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	if err := os.Mkdir(guard, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func lockWithOwner(t *testing.T, ws string) (lockPath, token string) {
 	if err != nil || !ok {
 		t.Fatalf("acquire: ok=%v err=%v", ok, err)
 	}
-	return filepath.Join(ws, ".aeon", "run.lock"), tok
+	return filepath.Join(ws, ".diel", "run.lock"), tok
 }
 
 // The watchdog clears under the reclaim guard and only the lock it judged.
@@ -123,7 +123,7 @@ func TestClearJudgedLock(t *testing.T) {
 		if _, err := os.Lstat(lockPath); !os.IsNotExist(err) {
 			t.Error("the lock is still there")
 		}
-		if _, err := os.Lstat(filepath.Join(ws, ".aeon", "reclaim.lock")); !os.IsNotExist(err) {
+		if _, err := os.Lstat(filepath.Join(ws, ".diel", "reclaim.lock")); !os.IsNotExist(err) {
 			t.Error("the reclaim guard was left behind")
 		}
 	})
@@ -149,7 +149,7 @@ func TestClearJudgedLock(t *testing.T) {
 	t.Run("does not remove without the guard", func(t *testing.T) {
 		ws := t.TempDir()
 		lockPath, tok := lockWithOwner(t, ws)
-		if err := os.Mkdir(filepath.Join(ws, ".aeon", "reclaim.lock"), 0o700); err != nil {
+		if err := os.Mkdir(filepath.Join(ws, ".diel", "reclaim.lock"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		cleared, err := clearJudgedLock(lockPath, tok, lstat(t, lockPath), nil)
@@ -167,7 +167,7 @@ func TestWatchdogLeavesTheLockWhenTheGuardIsBusy(t *testing.T) {
 	fastGuardRetry(t)
 	ws := t.TempDir()
 	lockPath, _ := lockWithOwner(t, ws)
-	if err := os.Mkdir(filepath.Join(ws, ".aeon", "reclaim.lock"), 0o700); err != nil {
+	if err := os.Mkdir(filepath.Join(ws, ".diel", "reclaim.lock"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	dead := func(int) bool { return false }
@@ -205,7 +205,7 @@ func TestReclaimGuardWithAFutureMtimeIsBroken(t *testing.T) {
 		if err != nil || !ok {
 			t.Fatalf("acquire: ok=%v err=%v", ok, err)
 		}
-		guard := filepath.Join(ws, ".aeon", "reclaim.lock")
+		guard := filepath.Join(ws, ".diel", "reclaim.lock")
 		if err := os.Mkdir(guard, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -227,7 +227,7 @@ func TestReclaimGuardWithAFutureMtimeIsBroken(t *testing.T) {
 		}
 		self, _ := os.Hostname()
 		writeLockInfo(t, ws, "pid="+strconv.Itoa(deadPID(t))+"\nhost="+self+"\nacquired="+now.Format(time.RFC3339)+"\n")
-		guard := filepath.Join(ws, ".aeon", "reclaim.lock")
+		guard := filepath.Join(ws, ".diel", "reclaim.lock")
 		if err := os.Mkdir(guard, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -302,7 +302,7 @@ func TestClearJudgedLockChecksTheDirectory(t *testing.T) {
 	fastGuardRetry(t)
 	t.Run("same token in another directory", func(t *testing.T) {
 		ws := t.TempDir()
-		lockPath := filepath.Join(ws, ".aeon", "run.lock")
+		lockPath := filepath.Join(ws, ".diel", "run.lock")
 		if err := os.MkdirAll(lockPath, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -325,7 +325,7 @@ func TestClearJudgedLockChecksTheDirectory(t *testing.T) {
 	})
 	t.Run("no token, no info and young", func(t *testing.T) {
 		ws := t.TempDir()
-		lockPath := filepath.Join(ws, ".aeon", "run.lock")
+		lockPath := filepath.Join(ws, ".diel", "run.lock")
 		if err := os.MkdirAll(lockPath, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -444,7 +444,7 @@ func TestWatchdogReportsAKillWhoseClearFailed(t *testing.T) {
 	if !strings.Contains(res.Detail, "killed wedged run pid 4242") || !strings.Contains(res.Detail, "could not clear the run lock") {
 		t.Fatalf("detail = %q, want the kill and the failed clear", res.Detail)
 	}
-	if _, err := os.Lstat(filepath.Join(ws, ".aeon", "reclaim.lock")); !os.IsNotExist(err) {
+	if _, err := os.Lstat(filepath.Join(ws, ".diel", "reclaim.lock")); !os.IsNotExist(err) {
 		t.Error("the reclaim guard was left behind")
 	}
 }

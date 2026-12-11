@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   e2e:
-    if: github.repository == 'aeonfun/aeon-next'  # dev CI is product-repo only; instance repos are deployment copies
+    if: github.repository == 'aeonfun/diel'  # dev CI is product-repo only; instance repos are deployment copies
     runs-on: blacksmith-2vcpu-ubuntu-2404
     # About 2x the measured p95 (72s over 50 runs, Nov 2026).
     timeout-minutes: 3

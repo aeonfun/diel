@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // TestSpoolSealDetectsTampering (CU-3): the spool sits in the temp dir, where
@@ -157,8 +157,8 @@ func TestToolsCallWithoutIDIsDropped(t *testing.T) {
 	ws := t.TempDir()
 	cfg := &config.File{WorkspaceDir: ws}
 	cfg.ComputerUse = config.ComputerUse{Enabled: true, AllowDomains: []string{"example.com"}}
-	t.Setenv("AEON_FAKE_MCP", "ok")
-	t.Setenv("AEON_FAKE_MCP_DELAY", "")
+	t.Setenv("DIEL_FAKE_MCP", "ok")
+	t.Setenv("DIEL_FAKE_MCP_DELAY", "")
 	clientIn, toProxy := io.Pipe()
 	fromProxy, clientOut := io.Pipe()
 	done := make(chan struct{})

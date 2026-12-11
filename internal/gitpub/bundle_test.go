@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/statesync"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/statesync"
 )
 
 // unpushedBundle sets up an Actions-style tick that committed a run it could
@@ -82,7 +82,7 @@ func TestApplyBundleReplaysStrandedCommits(t *testing.T) {
 	if b := strings.TrimSpace(gitOut(t, next, "rev-parse", "--abbrev-ref", "HEAD")); b != "main" {
 		t.Fatalf("left on branch %q", b)
 	}
-	if out := gitOut(t, next, "branch", "--list", "aeon-ingest"); strings.TrimSpace(out) != "" {
+	if out := gitOut(t, next, "branch", "--list", "diel-ingest"); strings.TrimSpace(out) != "" {
 		t.Fatal("the ingest branch was left behind")
 	}
 	if st := gitOut(t, next, "status", "--porcelain", "--untracked-files=no"); strings.TrimSpace(st) != "" {
@@ -115,7 +115,7 @@ func TestApplyBundleConflictLeavesBranchAlone(t *testing.T) {
 			t.Fatalf("left a rebase in progress: %s", d)
 		}
 	}
-	if out := gitOut(t, next, "branch", "--list", "aeon-ingest"); strings.TrimSpace(out) != "" {
+	if out := gitOut(t, next, "branch", "--list", "diel-ingest"); strings.TrimSpace(out) != "" {
 		t.Fatal("the ingest branch was left behind")
 	}
 }
@@ -178,7 +178,7 @@ func TestApplyBundleCheckSeesChangedPathsAndCanRefuse(t *testing.T) {
 	if after := localHead(t, next); after != before {
 		t.Fatal("the branch moved on a refused bundle")
 	}
-	if out := gitOut(t, next, "branch", "--list", "aeon-ingest"); strings.TrimSpace(out) != "" {
+	if out := gitOut(t, next, "branch", "--list", "diel-ingest"); strings.TrimSpace(out) != "" {
 		t.Fatal("the ingest branch was left behind")
 	}
 }

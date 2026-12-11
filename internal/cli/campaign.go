@@ -10,25 +10,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/campaign"
-	"github.com/aeonfun/aeon-next/internal/checkpoint"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/campaign"
+	"github.com/aeonfun/diel/internal/checkpoint"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
-const campaignUsage = `usage: aeon campaign create <spec.json> [--no-git]
-       aeon campaign list
-       aeon campaign show <id>
-       aeon campaign next <id>
-       aeon campaign link <id> <task> <run-id> [--no-git]
-       aeon campaign retry <id> <task> [--no-git]
-       aeon campaign reconcile <id> [--no-git]
-       aeon campaign pause|resume|cancel <id> [--no-git]`
+const campaignUsage = `usage: diel campaign create <spec.json> [--no-git]
+       diel campaign list
+       diel campaign show <id>
+       diel campaign next <id>
+       diel campaign link <id> <task> <run-id> [--no-git]
+       diel campaign retry <id> <task> [--no-git]
+       diel campaign reconcile <id> [--no-git]
+       diel campaign pause|resume|cancel <id> [--no-git]`
 
 // cmdCampaign manages campaigns: durable objectives made of dependent tasks,
 // each linked to the runs that executed it. It records and reconciles state; the
-// runs themselves are still started with `aeon run`.
+// runs themselves are still started with `diel run`.
 func cmdCampaign(args []string) int {
 	if len(args) == 0 {
 		args = []string{"list"}
@@ -79,7 +79,7 @@ func cmdCampaign(args []string) int {
 				fmt.Fprintln(os.Stderr, err)
 				return 1
 			}
-			id, msg = c.ID, "aeon: campaign create "+c.ID
+			id, msg = c.ID, "diel: campaign create "+c.ID
 			fmt.Printf("campaign %s created with %d tasks\n", c.ID, len(c.Tasks))
 		default:
 			id = pos[0]
@@ -120,7 +120,7 @@ func cmdCampaign(args []string) int {
 			return 1
 		}
 		if committed {
-			fmt.Println("committed; run `aeon sync` so an Actions runner sees it")
+			fmt.Println("committed; run `diel sync` so an Actions runner sees it")
 		}
 		return code
 	})
@@ -153,13 +153,13 @@ func campaignMutate(workspace string, c *campaign.Campaign, sub string, rest []s
 			return "", err
 		}
 		fmt.Fprintf(w, "task %s is running as %s\n", rest[0], rest[1])
-		return fmt.Sprintf("aeon: campaign %s link %s", c.ID, rest[0]), nil
+		return fmt.Sprintf("diel: campaign %s link %s", c.ID, rest[0]), nil
 	case "retry":
 		if err := c.Retry(rest[0], now); err != nil {
 			return "", err
 		}
 		fmt.Fprintf(w, "task %s is pending again with its attempts renewed; campaign %s is %s\n", rest[0], c.ID, c.Status)
-		return fmt.Sprintf("aeon: campaign %s retry %s", c.ID, rest[0]), nil
+		return fmt.Sprintf("diel: campaign %s retry %s", c.ID, rest[0]), nil
 	case "reconcile":
 		changes, err := c.Reconcile(ledgerLookup(ledger.New(workspace)), now)
 		for _, ch := range changes {
@@ -171,14 +171,14 @@ func campaignMutate(workspace string, c *campaign.Campaign, sub string, rest []s
 		if len(changes) == 0 {
 			fmt.Fprintln(w, "nothing to reconcile")
 		}
-		return "aeon: campaign " + c.ID + " reconcile", nil
+		return "diel: campaign " + c.ID + " reconcile", nil
 	}
 	to := map[string]campaign.Status{"pause": campaign.StatusPaused, "resume": campaign.StatusActive, "cancel": campaign.StatusCancelled}[sub]
 	if err := c.SetStatus(to, now); err != nil {
 		return "", err
 	}
 	fmt.Fprintf(w, "campaign %s is %s\n", c.ID, c.Status)
-	return "aeon: campaign " + c.ID + " " + sub, nil
+	return "diel: campaign " + c.ID + " " + sub, nil
 }
 
 func printChange(w io.Writer, ch campaign.Change) {
@@ -344,7 +344,7 @@ func campaignNext(store *campaign.Store, id string) int {
 		return 0
 	}
 	for _, t := range ready {
-		cmd := "aeon run " + t.Skill
+		cmd := "diel run " + t.Skill
 		if t.Var != "" {
 			cmd += " --var " + shellQuote(t.Var)
 		}

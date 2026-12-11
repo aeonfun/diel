@@ -1,4 +1,4 @@
-module github.com/aeonfun/aeon-next
+module github.com/aeonfun/diel
 
 go 1.26.11
 

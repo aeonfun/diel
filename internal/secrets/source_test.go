@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // A login a local run needs is met by the omp vault: the row says so and

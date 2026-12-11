@@ -18,7 +18,7 @@ import (
 // A background step lets a scanner skill run deepsec while its hunters work,
 // instead of blocking the run for up to the whole --total first. omp's shell
 // kills a call's process group and descendants when it tears the call's shell
-// down, and Aeon Next turns omp's own background jobs off (an unjoined job
+// down, and Diel turns omp's own background jobs off (an unjoined job
 // fails the run), so a plain `cmd &` does not reliably outlive the call that
 // started it. --background therefore re-runs this helper in a new session
 // (setsid), out of the shell's group and, once the starter exits, out of its

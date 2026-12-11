@@ -20,8 +20,8 @@ func proposeFixture(t *testing.T, ghScript string) (root string) {
 	root = filepath.Join(base, "work")
 	runOr(t, base, "git", "init", "--bare", "-b", "main", remote)
 	runOr(t, base, "git", "clone", "-q", remote, root)
-	runOr(t, root, "git", "config", "user.email", "aeon@users.noreply.github.com")
-	runOr(t, root, "git", "config", "user.name", "aeon")
+	runOr(t, root, "git", "config", "user.email", "diel@users.noreply.github.com")
+	runOr(t, root, "git", "config", "user.name", "diel")
 	if err := os.WriteFile(filepath.Join(root, "seed.md"), []byte("s\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -49,8 +49,8 @@ func proposeFixture(t *testing.T, ghScript string) (root string) {
 
 func propose(root string) (string, error) {
 	return Git{}.Propose(root, Proposal{
-		Branch: "aeon/evolve-pr",
-		Title:  "aeon: test proposal",
+		Branch: "diel/evolve-pr",
+		Title:  "diel: test proposal",
 		Body:   "fixture",
 		Paths:  []string{"skills/heartbeat/SKILL.md"},
 	})
@@ -66,12 +66,12 @@ func TestProposeReportsAFailedPullRequest(t *testing.T) {
 	if err == nil {
 		t.Fatalf("a failed pull request was reported as success: %s", url)
 	}
-	for _, want := range []string{"aeon/evolve-pr", "left it on origin", "/tree/aeon/evolve-pr", "opening the pull request failed", "Resource not accessible", "open the pull request by hand"} {
+	for _, want := range []string{"diel/evolve-pr", "left it on origin", "/tree/diel/evolve-pr", "opening the pull request failed", "Resource not accessible", "open the pull request by hand"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q is missing %q", err, want)
 		}
 	}
-	if !strings.HasSuffix(url, "/tree/aeon/evolve-pr") {
+	if !strings.HasSuffix(url, "/tree/diel/evolve-pr") {
 		t.Fatalf("the pushed branch should still be reported, got %q", url)
 	}
 	if head, _ := out(root, "rev-parse", "--abbrev-ref", "HEAD"); head != "main" {

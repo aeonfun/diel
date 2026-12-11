@@ -8,14 +8,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/nested"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/nested"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
-// A skill can start a whole engine run from its own shell, `aeon run` in
+// A skill can start a whole engine run from its own shell, `diel run` in
 // a throwaway sub-workspace (scanner-recall and injection-drill drive
 // a scanner skill that way). That nested run keeps its ledger in the
 // sub-workspace, which is deleted, and cannot export its trace, so the parent
@@ -71,7 +71,7 @@ func nestedEnv(workspace, runID string, l omp.Limits) []string {
 
 // foldNested adds what the run's nested runs reported to its record: each one
 // in NestedRuns (its error masked like the run's own), and its spend in Usage,
-// so cost_usd, the daily cap and `aeon usage` count it.
+// so cost_usd, the daily cap and `diel usage` count it.
 func foldNested(workspace string, rec *ledger.Record, secretVals []string) {
 	rows := nested.Read(workspace, rec.ID)
 	if len(rows) == 0 {

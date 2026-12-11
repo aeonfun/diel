@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // Local reports whether the resolved computer-use backend for an executor is a
@@ -103,7 +103,7 @@ func ProvisionBrowserUse(dir string, cu config.ComputerUse) error {
 // config into, outside the workspace. The runner removes it when the run ends,
 // and the interceptor when it shuts its backend down.
 func BrowserUseDir(runID string) string {
-	return filepath.Join(os.TempDir(), "aeon-cu-"+runID+"-browseruse")
+	return filepath.Join(os.TempDir(), "diel-cu-"+runID+"-browseruse")
 }
 
 // BrowserUseConfigEnv pins browser-use to the config ProvisionBrowserUse wrote
@@ -124,7 +124,7 @@ func BrowserUseConfigEnv(dir string) []string {
 
 // browserUseAllowPatterns expands the operator allowlist into browser-use domain
 // patterns. Each domain is listed exactly and as "*.<domain>" so subdomains are
-// covered, matching the subdomain rule aeon's own Decide uses. A pattern the
+// covered, matching the subdomain rule diel's own Decide uses. A pattern the
 // operator already wrote with a wildcard is passed through untouched.
 func browserUseAllowPatterns(domains []string) []string {
 	out := make([]string, 0, len(domains)*2)

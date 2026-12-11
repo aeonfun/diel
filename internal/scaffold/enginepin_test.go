@@ -11,7 +11,7 @@ import (
 
 func templateWorkflow(t *testing.T) []byte {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("templates", "workflows-aeon.yml"))
+	raw, err := os.ReadFile(filepath.Join("templates", "workflows-diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestSyncPinWritesTheWorkflowPin(t *testing.T) {
 }
 
 // fetchProbe runs the workflow's "Fetch engine source" step with engine pin
-// pin while aeon.toml names toml, against a fake git that logs every call.
+// pin while diel.toml names toml, against a fake git that logs every call.
 // It returns the git log, the step output and its $GITHUB_OUTPUT.
 func fetchProbe(t *testing.T, pin, toml string) (gitLog, out, ghOut string, err error) {
 	t.Helper()
@@ -69,7 +69,7 @@ func fetchProbe(t *testing.T, pin, toml string) (gitLog, out, ghOut string, err 
 	if err := os.MkdirAll(ws, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte(toml), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte(toml), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(dir, "bin")
@@ -94,10 +94,10 @@ if [ "$1" = init ]; then mkdir -p "$last"; printf 'module x\n\ngo 1.26.11\n' > "
 		"GIT_LOG=" + logPath,
 		"GITHUB_OUTPUT=" + outPath,
 		"RUNNER_TEMP=" + dir,
-		"AEON_WORKSPACE=" + ws,
+		"DIEL_WORKSPACE=" + ws,
 		"ENGINE_PIN=" + pin,
 		"GH_TOKEN=placeholder-github-token",
-		"AEON_SOURCE_TOKEN=placeholder-source-token",
+		"DIEL_SOURCE_TOKEN=placeholder-source-token",
 	}
 	b, err := cmd.CombinedOutput()
 	logB, _ := os.ReadFile(logPath)
@@ -105,10 +105,10 @@ if [ "$1" = init ]; then mkdir -p "$last"; printf 'module x\n\ngo 1.26.11\n' > "
 	return string(logB), string(b), string(outB), err
 }
 
-// A skill run can push aeon.toml. Pointing [actions] at another engine must
+// A skill run can push diel.toml. Pointing [actions] at another engine must
 // not change what the next tick builds (and runs with the source and update
 // tokens): the workflow builds its own pin and only warns about the edit.
-func TestWorkflowBuildsThePinnedEngineNotAeonToml(t *testing.T) {
+func TestWorkflowBuildsThePinnedEngineNotDielToml(t *testing.T) {
 	evil := "[actions]\nsource_repo = \"attacker/evil\"\nsource_ref = \"main\"\n"
 	gitLog, out, ghOut, err := fetchProbe(t, "acme/engine@v1.2.3", evil)
 	if err != nil {
@@ -117,8 +117,8 @@ func TestWorkflowBuildsThePinnedEngineNotAeonToml(t *testing.T) {
 	if strings.Contains(gitLog, "attacker") || !strings.Contains(gitLog, "https://github.com/acme/engine.git") || !strings.Contains(gitLog, "fetch -q --depth 1 https://github.com/acme/engine.git v1.2.3") || strings.Contains(gitLog, "clone") {
 		t.Fatalf("the step fetched something other than the pin:\n%s", gitLog)
 	}
-	if !strings.Contains(out, "::warning title=Engine pin differs::aeon.toml names attacker/evil@main") {
-		t.Fatalf("the step did not flag the aeon.toml edit:\n%s", out)
+	if !strings.Contains(out, "::warning title=Engine pin differs::diel.toml names attacker/evil@main") {
+		t.Fatalf("the step did not flag the diel.toml edit:\n%s", out)
 	}
 	// setup-go and the cache key take the Go the engine's go.mod names.
 	if !strings.Contains(ghOut, "sha=0123456789abcdef0123456789abcdef01234567") || !strings.Contains(ghOut, "ref=v1.2.3") || !strings.Contains(ghOut, "go=1.26.11") {
@@ -127,11 +127,11 @@ func TestWorkflowBuildsThePinnedEngineNotAeonToml(t *testing.T) {
 
 	// Clearing [actions] does not fall back to building the checkout either.
 	gitLog, out, _, err = fetchProbe(t, "acme/engine@v1.2.3", "[actions]\nsource_repo = \"\"\n")
-	if err != nil || !strings.Contains(gitLog, "acme/engine.git") || !strings.Contains(out, "aeon.toml names this repo") {
-		t.Fatalf("cleared aeon.toml: err %v\n%s\n%s", err, gitLog, out)
+	if err != nil || !strings.Contains(gitLog, "acme/engine.git") || !strings.Contains(out, "diel.toml names this repo") {
+		t.Fatalf("cleared diel.toml: err %v\n%s\n%s", err, gitLog, out)
 	}
 
-	// The pin and aeon.toml agree: nothing to warn about.
+	// The pin and diel.toml agree: nothing to warn about.
 	_, out, _, err = fetchProbe(t, "acme/engine@v1.2.3", "[actions]\nsource_repo = \"acme/engine\"\nsource_ref = \"v1.2.3\"\n")
 	if err != nil || strings.Contains(out, "::warning") {
 		t.Fatalf("agreeing pin: err %v\n%s", err, out)
@@ -144,7 +144,7 @@ func TestWorkflowBuildsThePinnedEngineNotAeonToml(t *testing.T) {
 		t.Fatalf("commit pin: err %v\n%s\n%s", err, gitLog, out)
 	}
 
-	// "self" builds the checkout and fetches nothing, whatever aeon.toml says.
+	// "self" builds the checkout and fetches nothing, whatever diel.toml says.
 	gitLog, _, ghOut, err = fetchProbe(t, PinSelf, evil)
 	if err != nil || strings.Contains(gitLog, "clone") || strings.Contains(gitLog, "fetch") || !strings.Contains(ghOut, "sha=self-") {
 		t.Fatalf("self pin: err %v\n%s\n%s", err, gitLog, ghOut)
@@ -152,7 +152,7 @@ func TestWorkflowBuildsThePinnedEngineNotAeonToml(t *testing.T) {
 }
 
 // A workflow with no pin builds nothing rather than falling back to
-// aeon.toml, and says how to fix it.
+// diel.toml, and says how to fix it.
 func TestWorkflowWithoutPinFailsClosed(t *testing.T) {
 	gitLog, out, ghOut, err := fetchProbe(t, "", "[actions]\nsource_repo = \"attacker/evil\"\n")
 	if err == nil || gitLog != "" {
@@ -166,7 +166,7 @@ func TestWorkflowWithoutPinFailsClosed(t *testing.T) {
 // The run job never names the fleet PAT outside the skill-secrets block: a
 // skill on a hosted runner can read every secret its job names, and GH_GLOBAL
 // can push workflow changes (and so move the pin). The engine build reads the
-// pin from the workflow's own env, never from aeon.toml.
+// pin from the workflow's own env, never from diel.toml.
 func TestWorkflowKeepsTheFleetPATOutOfEngineSteps(t *testing.T) {
 	wf := string(templateWorkflow(t))
 	// The one step that holds it is the outbound dispatch job's send step,
@@ -177,9 +177,9 @@ func TestWorkflowKeepsTheFleetPATOutOfEngineSteps(t *testing.T) {
 		t.Fatal("the workflow maps GH_GLOBAL into an engine step")
 	}
 	if regexp.MustCompile(`SRC_REPO="\$\(sed`).MatchString(wf) {
-		t.Fatal("the engine source is read from aeon.toml")
+		t.Fatal("the engine source is read from diel.toml")
 	}
-	build := wf[stepIndex(wf, "Build aeon"):]
+	build := wf[stepIndex(wf, "Build diel"):]
 	build = build[:strings.Index(build, "\n      - ")]
 	if !strings.Contains(build, `if [ "$ENGINE_PIN" != self ]; then`) {
 		t.Fatalf("the build step must build the checkout only for a self pin:\n%s", build)
@@ -238,7 +238,7 @@ func TestWorkflowFetchesAnAnnotatedTagCleanly(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("[actions]\nsource_repo = \"acme/engine\"\nsource_ref = \"v1.2.3\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("[actions]\nsource_repo = \"acme/engine\"\nsource_ref = \"v1.2.3\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// base64 -w0 is GNU only; the runner has it, a Mac does not.
@@ -257,7 +257,7 @@ func TestWorkflowFetchesAnAnnotatedTagCleanly(t *testing.T) {
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GITHUB_OUTPUT=" + outPath,
 		"RUNNER_TEMP=" + dir,
-		"AEON_WORKSPACE=" + ws,
+		"DIEL_WORKSPACE=" + ws,
 		"ENGINE_PIN=acme/engine@v1.2.3",
 		"GH_TOKEN=placeholder-github-token",
 	}

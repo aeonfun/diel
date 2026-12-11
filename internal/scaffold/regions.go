@@ -5,14 +5,14 @@ import (
 	"strings"
 )
 
-// Managed regions are the parts of a workflow between a "# aeon:<name> begin"
-// and a "# aeon:<name> end" line: the engine pin, the outbound mode, the
-// schedule and the skill-secrets block. Aeon writes them from aeon.toml
-// (`aeon secrets workflow`, `aeon source set`, an update), so they differ from
+// Managed regions are the parts of a workflow between a "# diel:<name> begin"
+// and a "# diel:<name> end" line: the engine pin, the outbound mode, the
+// schedule and the skill-secrets block. Aeon writes them from diel.toml
+// (`diel secrets workflow`, `diel source set`, an update), so they differ from
 // the shipped template in every workspace and are not the operator's edits.
 
 const (
-	regionPrefix = "# aeon:"
+	regionPrefix = "# diel:"
 	regionBegin  = " begin"
 	regionEnd    = " end"
 )

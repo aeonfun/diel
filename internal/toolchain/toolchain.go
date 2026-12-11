@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/procgroup"
+	"github.com/aeonfun/diel/internal/procgroup"
 )
 
 // Status is the outcome of staging one tool.
@@ -218,7 +218,7 @@ var recipeEnvKeys = map[string]bool{
 	"HTTP_PROXY": true, "HTTPS_PROXY": true, "NO_PROXY": true,
 	"http_proxy": true, "https_proxy": true, "no_proxy": true,
 	"CI": true, "GITHUB_ACTIONS": true, "RUNNER_OS": true, "RUNNER_ARCH": true, "RUNNER_TEMP": true,
-	"AEON_SOLC_VERSIONS": true, "NAABU_VERSION": true, "GREYWALL_VERSION": true,
+	"DIEL_SOLC_VERSIONS": true, "NAABU_VERSION": true, "GREYWALL_VERSION": true,
 }
 
 var recipeEnvPrefixes = []string{"PIP_INDEX", "PIP_EXTRA_INDEX", "PIP_TRUSTED_HOST", "npm_config_registry", "NPM_CONFIG_REGISTRY"}
@@ -312,7 +312,7 @@ done
 	// forge keeps its own compilers in ~/.svm, which none of them read, so a host
 	// with only foundry has no solc for them, and an offline (local: / fixture:)
 	// audit must not fetch one mid-run. Installs every version in
-	// AEON_SOLC_VERSIONS (space separated, default "latest") and selects the
+	// DIEL_SOLC_VERSIONS (space separated, default "latest") and selects the
 	// first. Reuses slither's venv copy of solc-select when it is already there.
 	"solc": {
 		Name:  "solc",
@@ -331,7 +331,7 @@ if [ -z "$ss" ]; then
 elif [ ! -x "$TOOLCHAIN_BIN/solc" ] && [ -x "$(dirname "$ss")/solc" ]; then
   ln -sf "$(dirname "$ss")/solc" "$TOOLCHAIN_BIN/solc"
 fi
-versions="${AEON_SOLC_VERSIONS:-latest}"
+versions="${DIEL_SOLC_VERSIONS:-latest}"
 for v in $versions; do "$ss" install "$v" >/dev/null; done
 "$ss" use "${versions%% *}" >/dev/null
 solc --version >/dev/null`,

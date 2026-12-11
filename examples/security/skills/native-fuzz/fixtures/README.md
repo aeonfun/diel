@@ -3,7 +3,7 @@
 Regression fixtures for testing the `native-fuzz` skill pipeline with no external
 repo and no network access.
 
-Run one with `aeon run native-fuzz --var fixture:<name>`.
+Run one with `diel run native-fuzz --var fixture:<name>`.
 
 | Name | Language | Bug | Expected Result |
 |---|---|---|---|

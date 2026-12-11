@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // TestHeartbeatWiringMapsConfig: the exported wiring carries the loop's config
@@ -142,15 +142,15 @@ func TestHeartbeatMonolithFailureStillAlerts(t *testing.T) {
 	t.Run("scope rejected", func(t *testing.T) {
 		cfg := monolithCfg(t)
 		n := &recordNotify{}
-		o := &fakeOMP{text: `{"decision":"idle","reason":"nothing to do"}`, writeBad: filepath.Join(cfg.WorkspaceDir, "aeon.toml")}
+		o := &fakeOMP{text: `{"decision":"idle","reason":"nothing to do"}`, writeBad: filepath.Join(cfg.WorkspaceDir, "diel.toml")}
 		rec := monolithTick(t, cfg, o, n, pauseNow)
-		wantViolations(t, rec, "modified:aeon.toml")
+		wantViolations(t, rec, "modified:diel.toml")
 		a := n.monolithAlerts()
 		if len(a) != 1 || len(n.msgs) != 1 {
 			t.Fatalf("alerts = %d of %d sent, want the one failure alert", len(a), len(n.msgs))
 		}
 		wantContains(t, "title", a[0].Title, "monolith: failed ("+rec.ID+")")
-		wantContains(t, "body", a[0].Body, "broke its write scope", "modified:aeon.toml")
+		wantContains(t, "body", a[0].Body, "broke its write scope", "modified:diel.toml")
 	})
 	t.Run("dead credential", func(t *testing.T) {
 		cfg := failCfg(t, "openrouter", "openrouter")

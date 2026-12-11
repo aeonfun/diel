@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // failPushGit commits successfully but every push fails, so the only thing that
-// decides the ledger publish state is whether aeon pushes inline.
+// decides the ledger publish state is whether diel pushes inline.
 type failPushGit struct{}
 
 func (failPushGit) Commit(string, []string, string) (bool, error) { return true, nil }
@@ -26,7 +26,7 @@ func runHeartbeatPublish(t *testing.T) *ledger.Record {
 	t.Helper()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func runHeartbeatPublish(t *testing.T) *ledger.Record {
 	return rec
 }
 
-// Off Actions (laptop daemon / local run) aeon owns the push, so a failed
+// Off Actions (laptop daemon / local run) diel owns the push, so a failed
 // push must surface as pending.
 func TestPublishPendingOnInlinePushFailure(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
@@ -76,7 +76,7 @@ func TestPublishPushesInlineOnActions(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "true")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestCommittedEventPublishedOnActions(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "true")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,12 +161,12 @@ func TestGrantedWritePathsAreStaged(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "true")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Grant heartbeat write access to another skill's shared state (a dir and a
-	// file), mirroring vuln-scanner's aeon.toml grant.
+	// file), mirroring vuln-scanner's diel.toml grant.
 	sc := cfg.Skills["heartbeat"]
 	sc.Permissions.Write = []string{"memory/pending-disclosures", "memory/vuln-scanned.json"}
 	cfg.Skills["heartbeat"] = sc
@@ -205,7 +205,7 @@ func TestGrantedWritePathsAreStaged(t *testing.T) {
 // A shared-memory skill's candidate row must be staged, not just kept. Scope
 // grants memory/candidates (scope.go: shared-memory), so the file survives
 // revert - but if the publish set omits it the row is never committed and an
-// ephemeral Actions runner discards it, so `aeon rank` sees a queue that no
+// ephemeral Actions runner discards it, so `diel rank` sees a queue that no
 // scheduled run can ever fill. Same class as the granted-write bug above.
 func TestCandidateQueueIsStaged(t *testing.T) {
 	assertSharedMemoryWriteStaged(t,
@@ -221,7 +221,7 @@ func assertSharedMemoryWriteStaged(t *testing.T, rel, want string) {
 	t.Setenv("GITHUB_ACTIONS", "true")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestEventDedupeRecordIsStaged(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "true")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

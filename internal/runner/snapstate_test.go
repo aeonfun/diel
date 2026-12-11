@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 func useSnapState(t *testing.T) string {
@@ -39,7 +39,7 @@ func writeWSFile(t *testing.T, ws, rel, body string) {
 func TestCrashedRunWritesRevertedOnNextAcquire(t *testing.T) {
 	ws := t.TempDir()
 	state := useSnapState(t)
-	writeWSFile(t, ws, "aeon.toml", "version = 1\n")
+	writeWSFile(t, ws, "diel.toml", "version = 1\n")
 	writeWSFile(t, ws, "skills/other/SKILL.md", "# other\n")
 	id := ledger.NewID("alpha", time.Now())
 	store := ledger.New(ws)
@@ -78,7 +78,7 @@ func TestCrashedRunWritesRevertedOnNextAcquire(t *testing.T) {
 	if raw, _ := os.ReadFile(filepath.Join(ws, "output/alpha/result.md")); string(raw) != "kept\n" {
 		t.Fatal("in-scope write was reverted")
 	}
-	if raw, err := os.ReadFile(filepath.Join(ws, ".aeon", id, "reverted", "skills/other/SKILL.md")); err != nil || string(raw) != "# hijacked\n" {
+	if raw, err := os.ReadFile(filepath.Join(ws, ".diel", id, "reverted", "skills/other/SKILL.md")); err != nil || string(raw) != "# hijacked\n" {
 		t.Fatalf("reverted bytes not quarantined: %q %v", raw, err)
 	}
 	rec, _ := store.Load(id)
@@ -100,7 +100,7 @@ func TestCrashedRunWritesRevertedOnNextAcquire(t *testing.T) {
 func TestRunSnapshotLifecycle(t *testing.T) {
 	ws := t.TempDir()
 	state := useSnapState(t)
-	writeWSFile(t, ws, "aeon.toml", "version = 1\n")
+	writeWSFile(t, ws, "diel.toml", "version = 1\n")
 	writeWSFile(t, ws, "skills/other/SKILL.md", "# other\n")
 	id := ledger.NewID("alpha", time.Now())
 	snap, err := takeRunSnapshot(ws, id, "", scope.Allowed("own-memory", "alpha", id))
@@ -130,7 +130,7 @@ func TestRunSnapshotLifecycle(t *testing.T) {
 		}
 		return nil
 	})
-	// aeon.toml's blob is still named by the last snapshot; the old SKILL.md
+	// diel.toml's blob is still named by the last snapshot; the old SKILL.md
 	// bytes are not, and the edited ones were never backed up.
 	if blobs != 1 {
 		t.Fatalf("vault keeps %d blobs, want 1", blobs)
@@ -148,8 +148,8 @@ func TestPruneRunDirsKeepsWhatARunNeeds(t *testing.T) {
 		if err := store.Save(&ledger.Record{ID: id, Skill: skill, Status: status, Publish: publish, CreatedAt: at}); err != nil {
 			t.Fatal(err)
 		}
-		d := filepath.Join(ws, ".aeon", id)
-		writeWSFile(t, ws, ".aeon/"+id+"/omp.jsonl", "{}\n")
+		d := filepath.Join(ws, ".diel", id)
+		writeWSFile(t, ws, ".diel/"+id+"/omp.jsonl", "{}\n")
 		_ = os.Chtimes(d, at, at)
 		return id
 	}
@@ -157,14 +157,14 @@ func TestPruneRunDirsKeepsWhatARunNeeds(t *testing.T) {
 	partial := mk("digest", ledger.StatusPartial, ledger.PublishSkipped, old)
 	pending := mk("digest", ledger.StatusCompleted, ledger.PublishPending, old)
 	fresh := mk("digest", ledger.StatusCompleted, ledger.PublishPublished, now)
-	writeWSFile(t, ws, ".aeon/checkout/README", "not a run dir\n")
-	_ = os.Chtimes(filepath.Join(ws, ".aeon", "checkout"), old, old)
+	writeWSFile(t, ws, ".diel/checkout/README", "not a run dir\n")
+	_ = os.Chtimes(filepath.Join(ws, ".diel", "checkout"), old, old)
 
 	if n := pruneRunDirs(ws, store, now); n != 1 {
 		t.Fatalf("pruned %d dirs, want 1", n)
 	}
 	for id, want := range map[string]bool{gone: false, partial: true, pending: true, fresh: true, "checkout": true} {
-		_, err := os.Stat(filepath.Join(ws, ".aeon", id))
+		_, err := os.Stat(filepath.Join(ws, ".diel", id))
 		if (err == nil) != want {
 			t.Fatalf("%s present=%v, want %v", id, err == nil, want)
 		}
@@ -195,9 +195,9 @@ func TestSweepStaleScratchRemovesOnlyOldRunScratch(t *testing.T) {
 		t.Cleanup(func() { os.RemoveAll(p) })
 		return p
 	}
-	stale := mk("aeon-scan-vuln-scanner-sweeptest", old)
-	live := mk("aeon-snap-sweeptest", time.Now())
-	shared := mk("aeon-omp-home-sweeptest", old)
+	stale := mk("diel-scan-vuln-scanner-sweeptest", old)
+	live := mk("diel-snap-sweeptest", time.Now())
+	shared := mk("diel-omp-home-sweeptest", old)
 	sweepStaleScratch(ws, time.Now())
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Fatal("stale scan scratch kept")
@@ -209,7 +209,7 @@ func TestSweepStaleScratchRemovesOnlyOldRunScratch(t *testing.T) {
 	}
 }
 
-// A run killed mid-flight, then an operator edit (or an `aeon health` refresh)
+// A run killed mid-flight, then an operator edit (or an `diel health` refresh)
 // before the next run: recovery used to diff against the dead run's baseline
 // and revert the later edit too, blaming the dead run. A change made after the
 // run's last heartbeat plus aliveSlack is kept and named; the run's own
@@ -220,7 +220,7 @@ func TestCrashRecoveryKeepsChangesMadeAfterTheRunDied(t *testing.T) {
 	old := aliveSlack
 	aliveSlack = 0
 	t.Cleanup(func() { aliveSlack = old })
-	writeWSFile(t, ws, "aeon.toml", "version = 1\n")
+	writeWSFile(t, ws, "diel.toml", "version = 1\n")
 	writeWSFile(t, ws, "STRATEGY.md", "# plan\n")
 	id := ledger.NewID("slow", time.Now())
 	store := ledger.New(ws)
@@ -269,7 +269,7 @@ func TestCrashRecoveryWithLiveOrphansRevertsAll(t *testing.T) {
 	old := aliveSlack
 	aliveSlack = 0
 	t.Cleanup(func() { aliveSlack = old })
-	writeWSFile(t, ws, "aeon.toml", "version = 1\n")
+	writeWSFile(t, ws, "diel.toml", "version = 1\n")
 	id := ledger.NewID("slow", time.Now())
 	snap, err := takeRunSnapshot(ws, id, "", scope.Allowed("own-memory", "slow", id))
 	if err != nil {
@@ -290,7 +290,7 @@ func TestCrashRecoveryWithLiveOrphansRevertsAll(t *testing.T) {
 }
 
 // A dead run's last heartbeat is read from the manifest's ctime, floored by
-// the start time aeon recorded in it, never from its mtime: an unsandboxed
+// the start time diel recorded in it, never from its mtime: an unsandboxed
 // skill that set the manifest's mtime back an hour would otherwise make its
 // own writes look made after it died, and recovery would keep them.
 func TestCrashRecoveryIgnoresABackDatedManifest(t *testing.T) {
@@ -299,7 +299,7 @@ func TestCrashRecoveryIgnoresABackDatedManifest(t *testing.T) {
 	old := aliveSlack
 	aliveSlack = 0
 	t.Cleanup(func() { aliveSlack = old })
-	writeWSFile(t, ws, "aeon.toml", "version = 1\n")
+	writeWSFile(t, ws, "diel.toml", "version = 1\n")
 	id := ledger.NewID("slow", time.Now())
 	snap, err := takeRunSnapshot(ws, id, "", scope.Allowed("own-memory", "slow", id))
 	if err != nil {

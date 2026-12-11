@@ -313,7 +313,7 @@ func TestStoreRoundTripAndGuards(t *testing.T) {
 
 	future := strings.Replace(readFile(t, s.Path("sweep")), `"version": 1`, `"version": 99`, 1)
 	writeFile(t, s.Path("sweep"), future)
-	if _, err := s.Load("sweep"); err == nil || !strings.Contains(err.Error(), "newer aeon") {
+	if _, err := s.Load("sweep"); err == nil || !strings.Contains(err.Error(), "newer diel") {
 		t.Fatalf("a newer schema was read: %v", err)
 	}
 

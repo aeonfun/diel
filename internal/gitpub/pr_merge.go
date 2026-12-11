@@ -9,7 +9,7 @@ import (
 )
 
 // Merger applies or discards a held pull request in response to a human approval
-// decision. Aeon Next never merges on its own; runner.Approve calls this only after
+// decision. Diel never merges on its own; runner.Approve calls this only after
 // an operator explicitly approves (or rejects) the run. Git implements it over the
 // GitHub REST API, which is also the documented way to merge agent-authored PRs
 // whose commit bodies carry stray control characters that break `gh pr merge`.

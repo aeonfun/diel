@@ -28,8 +28,8 @@ type ChatTurn struct {
 // turn's model and tool calls under it.
 func (c *Client) BuildChat(turn ChatTurn) []Span {
 	t := trace{
-		id:      hashHex("aeon/chat/"+turn.ID, 16),
-		name:    "aeon:chat",
+		id:      hashHex("diel/chat/"+turn.ID, 16),
+		name:    "diel:chat",
 		session: turn.Session,
 		tags:    chatTags(c.Repo),
 		env:     c.Environment,

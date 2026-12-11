@@ -1,6 +1,6 @@
 # Dashboard (TUI)
 
-`aeon tui` is a full-screen dashboard: the skills and runs lists and a
+`diel tui` is a full-screen dashboard: the skills and runs lists and a
 sidebar over a settings chat. It runs skills in-process, one at a time, under
 the same run lock as the CLI. A run started while another is going (or while
 the daemon holds the lock) waits in a queue, shown in the sidebar, and starts
@@ -22,11 +22,11 @@ Anything that changes the workspace or reaches outside it asks `y`/`n` first
 disable, choose, approve, reject, sync, watchdog, reconcile, run-due, tick,
 resume, pack install, verify, remove and update, outbound approve and reject,
 and update apply. Enable and disable also re-render the Actions workflow's
-skill secret list, as `aeon pack enable` does.
+skill secret list, as `diel pack enable` does.
 
 In the chat a line starting with `/` is a local command (`/help` lists them,
 `tab` completes, `/<skill>` runs a skill); anything else goes to the settings
-assistant, which may edit only `aeon.toml`. Each change it makes is shown as a
+assistant, which may edit only `diel.toml`. Each change it makes is shown as a
 diff and held until you confirm it (`y` writes and commits it as `chat: update
 settings`, `n` discards it and leaves the file as it was). `up`/`down` scroll
 the transcript, `ctrl+p`/`ctrl+n` recall earlier input (a recalled `/command`
@@ -48,5 +48,5 @@ and `format` stay CLI-only.
 
 `/model` prints the provider runs use (what `auto` resolves to on this machine)
 and the model each tier runs on, then how to switch: `[omp] provider` and
-`[models]` in `aeon.toml` (or ask the chat to change them) for good, or
+`[models]` in `diel.toml` (or ask the chat to change them) for good, or
 `/run <skill> --model provider/model` for one run.

@@ -8,10 +8,10 @@ import (
 
 	"github.com/mattn/go-isatty"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
-// cmdOMP inspects or installs the omp binary a run resolves. Aeon Next's
+// cmdOMP inspects or installs the omp binary a run resolves. Diel's
 // behaviour is version-specific, so which omp is used - and whether it matches
 // the version this build was written against - is an operator-visible fact, not
 // an implementation detail.
@@ -35,7 +35,7 @@ func cmdOMP(args []string) int {
 		}
 		if r.Path == "" {
 			fmt.Println("resolved (none)")
-			fmt.Printf("\nomp is not installed. Run: aeon omp setup\n")
+			fmt.Printf("\nomp is not installed. Run: diel omp setup\n")
 			return 1
 		}
 		fmt.Printf("resolved %s\n", r.Path)
@@ -49,7 +49,7 @@ func cmdOMP(args []string) int {
 		}
 		fmt.Printf("version  %s\n", r.Version)
 		if !r.Matches {
-			fmt.Printf("\nmismatch: this build is pinned to %s. Run `aeon omp setup` to install it,\nor set %s to choose deliberately.\n", r.Pinned, omp.PathEnv)
+			fmt.Printf("\nmismatch: this build is pinned to %s. Run `diel omp setup` to install it,\nor set %s to choose deliberately.\n", r.Pinned, omp.PathEnv)
 			return 1
 		}
 		return 0
@@ -69,11 +69,11 @@ func cmdOMP(args []string) int {
 		}
 		fmt.Printf("omp %s ready at %s\n", r.Version, path)
 		if !r.Matches {
-			fmt.Fprintf(os.Stderr, "warning: %s points at omp %s, but this build is pinned to %s; unset it and run `aeon omp setup` to use the pinned build\n", omp.PathEnv, r.Version, r.Pinned)
+			fmt.Fprintf(os.Stderr, "warning: %s points at omp %s, but this build is pinned to %s; unset it and run `diel omp setup` to use the pinned build\n", omp.PathEnv, r.Version, r.Pinned)
 		}
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "usage: aeon omp [status|setup]\n")
+		fmt.Fprintf(os.Stderr, "usage: diel omp [status|setup]\n")
 		return 2
 	}
 }

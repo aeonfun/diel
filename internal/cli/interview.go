@@ -12,12 +12,12 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/mattn/go-isatty"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/setup"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/setup"
 )
 
-// initAnswers is the result of the `aeon init` interview (§15). It is an
+// initAnswers is the result of the `diel init` interview (§15). It is an
 // alias for setup.Answers so the interview and the TUI first-run wizard share one
 // apply path and can never drift.
 type initAnswers = setup.Answers
@@ -129,7 +129,7 @@ var aiChoices = []struct{ label, provider string }{
 }
 
 // checkProvider accepts a provider id or a common name for one ("claude",
-// "chatgpt", "grok") and returns the id aeon.toml takes; an unknown one gets
+// "chatgpt", "grok") and returns the id diel.toml takes; an unknown one gets
 // the nearest id as a hint.
 func checkProvider(s string) (string, string) {
 	if auth.KnownProvider(s) {
@@ -142,9 +142,9 @@ func checkProvider(s string) (string, string) {
 		}
 	}
 	if best != "" {
-		return "", fmt.Sprintf("%q is not a provider Aeon Next knows; did you mean %s? (aeon auth providers lists them all)", s, best)
+		return "", fmt.Sprintf("%q is not a provider Diel knows; did you mean %s? (diel auth providers lists them all)", s, best)
 	}
-	return "", fmt.Sprintf("%q is not a provider Aeon Next knows; try claude, chatgpt, grok or openrouter (aeon auth providers lists them all)", s)
+	return "", fmt.Sprintf("%q is not a provider Diel knows; try claude, chatgpt, grok or openrouter (diel auth providers lists them all)", s)
 }
 
 // askProvider asks which AI runs the skills and returns its provider id.
@@ -191,7 +191,7 @@ func askProvider(r *bufio.Reader, w io.Writer, def string) string {
 func collectAnswers(r io.Reader, w io.Writer, def initAnswers) initAnswers {
 	br := bufio.NewReader(r)
 	a := def
-	fmt.Fprintln(w, "Aeon Next setup. Press Enter to keep the answer in [brackets].")
+	fmt.Fprintln(w, "Diel setup. Press Enter to keep the answer in [brackets].")
 
 	fmt.Fprintln(w, "\n1. Which AI do you use?")
 	a.Provider = askProvider(br, w, def.Provider)
@@ -244,10 +244,10 @@ func collectAnswers(r io.Reader, w io.Writer, def initAnswers) initAnswers {
 	a.AllowPRs = askYN(br, w, "  let them open pull requests for you to review?", def.AllowPRs)
 	a.EnableEvolve = askYN(br, w, "  turn on evolve (it proposes fixes to failing skills)?", def.EnableEvolve)
 
-	fmt.Fprintln(w, "  GitHub Actions builds the Aeon Next engine from this repo. Enter keeps it.")
+	fmt.Fprintln(w, "  GitHub Actions builds the Diel engine from this repo. Enter keeps it.")
 	a.SourceRepo = askValid(br, w, "  engine repo (owner/name)", def.SourceRepo, func(s string) (string, string) {
 		if !setup.ValidRepoSlug(s) {
-			return "", "write it as owner/name, for example aeonfun/aeon-next"
+			return "", "write it as owner/name, for example aeonfun/diel"
 		}
 		return s, ""
 	})

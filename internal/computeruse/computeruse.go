@@ -22,8 +22,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
 )
 
 // Capability is the capability name a computer-use skill must declare.
@@ -171,7 +171,7 @@ func stopPath(workspace string) (string, error) {
 // legacyStopPath is where the marker lived before, inside the workspace. A
 // marker there still counts, so an upgrade never silently clears a stop.
 func legacyStopPath(workspace string) string {
-	return filepath.Join(workspace, ".aeon", "computer-use.stop")
+	return filepath.Join(workspace, ".diel", "computer-use.stop")
 }
 
 // Stopped reports whether the emergency stop is engaged. A stop path that

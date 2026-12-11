@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 type UsageSnap struct {

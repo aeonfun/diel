@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/agenthistory"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/agenthistory"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 const historyKey = "sk-ant-api03-BBBBBBBBBBBBBBBBBBBBBBBBBBBB"
@@ -37,13 +37,13 @@ func historyInstance(t *testing.T, grant string) *config.File {
 	root := t.TempDir()
 	cfg := requireTool(t, root, `tools = ["read", "write"]`, `capabilities = ["local_history_read"]`)
 	if grant != "" {
-		f, err := os.OpenFile(filepath.Join(root, "aeon.toml"), os.O_APPEND|os.O_WRONLY, 0o644)
+		f, err := os.OpenFile(filepath.Join(root, "diel.toml"), os.O_APPEND|os.O_WRONLY, 0o644)
 		if err != nil {
 			t.Fatal(err)
 		}
 		_, _ = f.WriteString("\n" + grant + "\n")
 		_ = f.Close()
-		if cfg, err = config.Load(filepath.Join(root, "aeon.toml")); err != nil {
+		if cfg, err = config.Load(filepath.Join(root, "diel.toml")); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 // autostashFixture is the two-clone setup of #514: local and other share a

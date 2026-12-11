@@ -4,7 +4,7 @@ name: scorer-eval
 # real internal/score judge over the labeled corpus and asserts its grades stay
 # in band and obey the ordering invariants. Run it when touching the scorer model,
 # buildPrompt, or RubricVersion - the offline `go` check cannot see judge drift
-# because golden_test excludes the model-driven Score. Auth is the aeon omp
+# because golden_test excludes the model-driven Score. Auth is the diel omp
 # profile's subscription vault (a durable setup-token), so a run spends no API
 # credits. Never runs on push or schedule.
 on:
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   eval:
-    if: github.repository == 'aeonfun/aeon-next'  # dev CI is product-repo only; instance repos are deployment copies
+    if: github.repository == 'aeonfun/diel'  # dev CI is product-repo only; instance repos are deployment copies
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
@@ -56,8 +56,8 @@ jobs:
 
       - name: Configure git
         run: |
-          git config --global user.name "aeon"
-          git config --global user.email "aeon@users.noreply.github.com"
+          git config --global user.name "diel"
+          git config --global user.email "diel@users.noreply.github.com"
           git config --global init.defaultBranch main
 
       - name: Run scorer-eval suite
@@ -67,7 +67,7 @@ jobs:
           # model is pinned because tier auto-select can land on an empty-text
           # model on a subscription, and reasoning models flake the same way.
           ANTHROPIC_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          AEON_LIVE_MODEL: anthropic/claude-haiku-5-5
+          DIEL_LIVE_MODEL: anthropic/claude-haiku-5-5
           RUN_FILTER: ${{ inputs.run }}
         run: |
           set -euo pipefail

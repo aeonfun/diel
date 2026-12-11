@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // TestUnbackedMCPTools covers the path to omp's opaque "Unknown tools" where a

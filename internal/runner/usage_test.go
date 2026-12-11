@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/pricing"
-	"github.com/aeonfun/aeon-next/internal/score"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/pricing"
+	"github.com/aeonfun/diel/internal/score"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 const fullScore = `{"score":5,"correctness":5,"usefulness":5,"strategy_alignment":5,"evidence":5,"scope_compliance":5,"memory_hygiene":5,"channel_formatting":5,"flags":[]}`
@@ -104,7 +104,7 @@ func TestRunSumsVariantsAndRecordsScorerUsage(t *testing.T) {
 	root := t.TempDir()
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\ntools = [\"read\", \"write\"]\nfeedback_mode = \"choose-best\"\nchoose_dimension = \"tone\"\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestRunRecordsQuotaAndWritesTurns(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestRunRecordsQuotaAndWritesTurns(t *testing.T) {
 	if rec.Quota == nil || rec.Quota.Providers["anthropic"] != 41 || rec.Quota.Providers["openai-codex"] != 7 || !rec.Quota.At.Equal(now) {
 		t.Fatalf("quota = %+v", rec.Quota)
 	}
-	b, err := os.ReadFile(filepath.Join(root, ".aeon", rec.ID, "turns.json"))
+	b, err := os.ReadFile(filepath.Join(root, ".diel", rec.ID, "turns.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,7 +354,7 @@ func TestUsageFooterNotGraded(t *testing.T) {
 	if !strings.Contains(eng.prompts[0], "HEARTBEAT_OK") || strings.Contains(eng.prompts[0], "📥 ") {
 		t.Fatalf("the scorer must grade the render without the footer:\n%s", eng.prompts[0])
 	}
-	receipt, err := os.ReadFile(filepath.Join(root, ".aeon", rec.ID, "notify.json"))
+	receipt, err := os.ReadFile(filepath.Join(root, ".diel", rec.ID, "notify.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

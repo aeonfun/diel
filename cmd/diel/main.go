@@ -3,8 +3,8 @@ package main
 import (
 	"os"
 
-	"github.com/aeonfun/aeon-next/internal/cli"
-	"github.com/aeonfun/aeon-next/internal/secrets"
+	"github.com/aeonfun/diel/internal/cli"
+	"github.com/aeonfun/diel/internal/secrets"
 )
 
 func main() {

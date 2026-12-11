@@ -10,9 +10,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // Regression tests for the setup wizard, the login picker, and /omp setup, from
@@ -93,7 +93,7 @@ func TestSetupStrategyOnlyAfterLogin(t *testing.T) {
 	}
 }
 
-// TestOMPSetupUnderOverride: with AEON_OMP_PATH set, /omp setup does not
+// TestOMPSetupUnderOverride: with DIEL_OMP_PATH set, /omp setup does not
 // confirm a download that cannot happen, the setup action refuses without
 // calling Ensure, and the overlay names the override instead of /omp setup.
 func TestOMPSetupUnderOverride(t *testing.T) {

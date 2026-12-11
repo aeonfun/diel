@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // recordingOMP is a REAL (non-fake) invoker: it deliberately omits Fake(), so
@@ -45,9 +45,9 @@ func writeDowngradeInstanceFor(t *testing.T, root, provider, tier string, allowD
 		ad = "allow_downgrade = true\n"
 	}
 	files := map[string]string{
-		"aeon.toml": `version = 1
+		"diel.toml": `version = 1
 [omp]
-binary = "/nonexistent/aeon-omp-downgrade-test"
+binary = "/nonexistent/diel-omp-downgrade-test"
 provider = "` + provider + `"
 [skills.dg]
 enabled = true
@@ -61,7 +61,7 @@ model = "` + tier + `"
 tools = ["read", "write"]
 ` + ad,
 		"skills/dg/SKILL.md": "# dg\nReply with DOWNGRADE_OK.\n",
-		"AGENTS.md":          "Aeon Next\n",
+		"AGENTS.md":          "Diel\n",
 		"STRATEGY.md":        "defaults\n",
 		"memory/MEMORY.md":   "index\n",
 	}
@@ -78,7 +78,7 @@ tools = ["read", "write"]
 
 func runDowngrade(t *testing.T, root string) (*recordingOMP, *ledger.Record, error) {
 	t.Helper()
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestDowngradeGate(t *testing.T) {
 	// not the missing-login one.
 	t.Setenv("MISTRAL_API_KEY", "mistral-downgrade-test")
 	// A broken override keeps model discovery off a cached or PATH omp.
-	t.Setenv(omp.PathEnv, "/nonexistent/aeon-omp-downgrade-test")
+	t.Setenv(omp.PathEnv, "/nonexistent/diel-omp-downgrade-test")
 
 	// A non-baseline tier (top) with allow_downgrade = false is skipped before any
 	// omp call, and the skip is fatal (returns an error). The bare tier keyword is
@@ -185,11 +185,11 @@ func TestDowngradeGate(t *testing.T) {
 // A run whose provider has no key names the key and the login, not the tier
 // rule (a fresh openrouter instance said "allow_downgrade=false").
 func TestNoLoginMessage(t *testing.T) {
-	if got := noLoginMessage("openrouter"); !strings.Contains(got, "OPENROUTER_API_KEY") || !strings.Contains(got, "aeon auth login openrouter") {
+	if got := noLoginMessage("openrouter"); !strings.Contains(got, "OPENROUTER_API_KEY") || !strings.Contains(got, "diel auth login openrouter") {
 		t.Fatalf("noLoginMessage = %q", got)
 	}
-	// A provider id Aeon Next does not know cannot be logged in to.
-	if got := noLoginMessage("nosuchprov"); !strings.Contains(got, "unknown provider nosuchprov") || strings.Contains(got, "aeon auth login") {
+	// A provider id Diel does not know cannot be logged in to.
+	if got := noLoginMessage("nosuchprov"); !strings.Contains(got, "unknown provider nosuchprov") || strings.Contains(got, "diel auth login") {
 		t.Fatalf("noLoginMessage(unknown) = %q", got)
 	}
 	// A key omp lists no models with is named as the likely cause.
@@ -199,7 +199,7 @@ func TestNoLoginMessage(t *testing.T) {
 	}
 }
 
-// A --model prefix Aeon Next or omp knows is never refused as unknown; the
+// A --model prefix Diel or omp knows is never refused as unknown; the
 // omp catalog is only read for one neither table has.
 func TestUnknownSelectorProviderKnownIDs(t *testing.T) {
 	for _, p := range []string{"openrouter", "anthropic", "openai", "google", "claude", "OpenRouter"} {

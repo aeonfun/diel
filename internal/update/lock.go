@@ -1,5 +1,5 @@
-// Package update is `aeon update`: it finds the newest engine on the
-// workspace's channel, brings the engine-owned workspace files, aeon.toml and
+// Package update is `diel update`: it finds the newest engine on the
+// workspace's channel, brings the engine-owned workspace files, diel.toml and
 // installed packs up to it with a three-way merge, moves the engine pin, and
 // swaps the local engine binaries with a way back. It also backs the update
 // check that scheduled ticks, doctor and the TUI report.
@@ -12,30 +12,30 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/merge3"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/setup"
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/merge3"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/setup"
+	"github.com/aeonfun/diel/internal/version"
 )
 
 // LockFile records, in the workspace, which engine version its engine-owned
 // files came from and what each one looked like as shipped. That shipped copy
 // is the base of the next update's three-way merge: a file still matching it
 // was never edited and is simply replaced.
-const LockFile = "aeon.lock"
+const LockFile = "diel.lock"
 
-// DefaultRepo is where the engine comes from when aeon.toml names no source.
-const DefaultRepo = "aeonfun/aeon-next"
+// DefaultRepo is where the engine comes from when diel.toml names no source.
+const DefaultRepo = "aeonfun/diel"
 
-// Lock is aeon.lock.
+// Lock is diel.lock.
 type Lock struct {
 	// Version is the tag or full commit the files came from; "" when unknown.
 	Version string `json:"version"`
 	Repo    string `json:"repo"`
 	// BaseRepo is where Version's templates live when that is not Repo: a
-	// lock migrated from MiniAeon keeps its last MiniAeon commit as the
+	// lock migrated from MiniDiel keeps its last MiniDiel commit as the
 	// merge base, and that commit is only in the old repo (now an archive).
 	// The next update reads the base there and drops the field.
 	BaseRepo  string            `json:"base_repo,omitempty"`
@@ -44,7 +44,7 @@ type Lock struct {
 	Files     map[string]string `json:"files"`
 }
 
-// ReadLock reads aeon.lock; ok is false when there is none.
+// ReadLock reads diel.lock; ok is false when there is none.
 func ReadLock(ws string) (Lock, bool, error) {
 	raw, err := os.ReadFile(filepath.Join(ws, LockFile))
 	if err != nil {
@@ -63,7 +63,7 @@ func ReadLock(ws string) (Lock, bool, error) {
 	return l, true, nil
 }
 
-// WriteLock writes aeon.lock (map keys come out sorted).
+// WriteLock writes diel.lock (map keys come out sorted).
 func WriteLock(ws string, l Lock) error {
 	raw, err := json.MarshalIndent(l, "", "  ")
 	if err != nil {
@@ -84,7 +84,7 @@ func BuildRef() string {
 	return ""
 }
 
-// InitLock records the files `aeon init` just wrote as this engine's
+// InitLock records the files `diel init` just wrote as this engine's
 // shipped copies. A workspace initialized by a release or a committed build
 // can then be updated with a real merge base from the start.
 func InitLock(ws string, cfg *config.File) error {
@@ -103,7 +103,7 @@ func InitLock(ws string, cfg *config.File) error {
 		// init keeps a file that was already there, so only a file that is
 		// this build's template on disk is recorded as shipped. The workflow's
 		// managed regions (engine pin, schedule, skill secrets) are written
-		// from aeon.toml right after scaffolding, so they do not count: a
+		// from diel.toml right after scaffolding, so they do not count: a
 		// workflow left out here had no merge base, and its first update
 		// conflicted on every line.
 		if disk, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(f.Path))); err == nil && scaffold.SameOutsideRegions(disk, f.Content) {
@@ -115,7 +115,7 @@ func InitLock(ws string, cfg *config.File) error {
 
 // SourceRepo is the repo the engine comes from: the one the workspace's
 // workflow pins, else the lock's, else [actions] source_repo, else
-// DefaultRepo. aeon.toml comes after the pin and the lock: a skill run can
+// DefaultRepo. diel.toml comes after the pin and the lock: a skill run can
 // push it (PinMismatch refuses an update while it disagrees with the pin).
 func SourceRepo(ws string, cfg *config.File, l Lock) string {
 	if pin, _, pinned := setup.WorkflowEnginePin(ws); pinned {
@@ -142,14 +142,14 @@ func channelOf(cfg *config.File) string {
 }
 
 // SelfSource reports whether ws is the engine's own source checkout, which is
-// updated with git, not with `aeon update`.
+// updated with git, not with `diel update`.
 func SelfSource(ws string) bool {
 	raw, err := os.ReadFile(filepath.Join(ws, "go.mod"))
 	if err != nil {
 		return false
 	}
 	for _, line := range strings.Split(string(raw), "\n") {
-		if strings.TrimSpace(line) == "module github.com/aeonfun/aeon-next" {
+		if strings.TrimSpace(line) == "module github.com/aeonfun/diel" {
 			return true
 		}
 	}

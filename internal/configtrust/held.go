@@ -12,28 +12,28 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
-// An aeon.toml changed while a local run was in flight is never applied as
+// An diel.toml changed while a local run was in flight is never applied as
 // is: the runner restores the file as the run started and saves the changed
 // version here, beside daemon.env and outside the workspace, where no run
-// writes. The operator applies it with `aeon daemon trust-config --held` (or
+// writes. The operator applies it with `diel daemon trust-config --held` (or
 // drops it with --drop-held). Whether the run is blamed for the change is the
 // runner's call (its tool log); the hold is the same either way, so no edit
-// of aeon.toml made during a run - [telemetry], [omp], [channels], a skill's
+// of diel.toml made during a run - [telemetry], [omp], [channels], a skill's
 // cron, anything - reaches a later run without the operator's command.
 
-// HeldEdit is one held aeon.toml version.
+// HeldEdit is one held diel.toml version.
 type HeldEdit struct {
 	RunID string `json:"run_id"`
 	// File is the held copy's name in HeldDir.
 	File string `json:"file"`
-	// Base is the sha256 of aeon.toml as the run started: the file the edit
-	// was made against. Applying is refused once aeon.toml no longer is it.
+	// Base is the sha256 of diel.toml as the run started: the file the edit
+	// was made against. Applying is refused once diel.toml no longer is it.
 	Base string    `json:"base"`
 	At   time.Time `json:"at"`
-	// Blamed is true when a tool call of the run named aeon.toml (the run
+	// Blamed is true when a tool call of the run named diel.toml (the run
 	// failed with a scope violation); false for an operator edit.
 	Blamed bool   `json:"blamed"`
 	Why    string `json:"why,omitempty"`
@@ -47,7 +47,7 @@ func HeldDir(workspace string) string {
 func heldIndex(workspace string) string { return filepath.Join(HeldDir(workspace), "held.json") }
 
 // HeldCommand is the one command that applies the newest held edit.
-const HeldCommand = "aeon daemon trust-config --held"
+const HeldCommand = "diel daemon trust-config --held"
 
 var safeRunID = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
@@ -57,7 +57,7 @@ func SumBytes(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// HoldEdit saves data (aeon.toml as the run left it) as a held edit of the
+// HoldEdit saves data (diel.toml as the run left it) as a held edit of the
 // run runID, made against the file whose bytes hash to base. It returns the
 // held copy's path.
 func HoldEdit(workspace, runID, base string, data []byte, blamed bool, why string, now time.Time) (string, error) {
@@ -65,7 +65,7 @@ func HoldEdit(workspace, runID, base string, data []byte, blamed bool, why strin
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	name := "aeon.toml." + safeRunID.ReplaceAllString(runID, "_")
+	name := "diel.toml." + safeRunID.ReplaceAllString(runID, "_")
 	p := filepath.Join(dir, name)
 	if err := os.WriteFile(p, data, 0o600); err != nil {
 		return "", err
@@ -109,19 +109,19 @@ func HeldBrief(workspace string) []string {
 		if h.Blamed {
 			who = "the run's own write (scope violation)"
 		}
-		out = append(out, fmt.Sprintf("aeon.toml edit held from run %s (%s): the file was restored as the run started; review %s, then `%s` to apply it or `aeon daemon trust-config --drop-held` to discard it",
+		out = append(out, fmt.Sprintf("diel.toml edit held from run %s (%s): the file was restored as the run started; review %s, then `%s` to apply it or `diel daemon trust-config --drop-held` to discard it",
 			h.RunID, who, filepath.Join(HeldDir(workspace), h.File), HeldCommand))
 	}
 	return out
 }
 
-// ErrHeldStale is returned when aeon.toml changed after the held edit was
+// ErrHeldStale is returned when diel.toml changed after the held edit was
 // made: applying it would silently undo the newer change.
-var ErrHeldStale = errors.New("aeon.toml changed since the held edit was made")
+var ErrHeldStale = errors.New("diel.toml changed since the held edit was made")
 
-// ApplyHeld writes the newest held edit over aeon.toml and drops every held
+// ApplyHeld writes the newest held edit over diel.toml and drops every held
 // edit. It refuses a held file that does not parse and one made against an
-// aeon.toml that has changed since (ErrHeldStale). The applied edit is
+// diel.toml that has changed since (ErrHeldStale). The applied edit is
 // returned; a zero HeldEdit means nothing was held.
 func ApplyHeld(workspace string) (HeldEdit, error) {
 	list, err := PendingHeld(workspace)
@@ -135,15 +135,15 @@ func ApplyHeld(workspace string) (HeldEdit, error) {
 		return h, err
 	}
 	if _, err := config.Load(p); err != nil {
-		return h, fmt.Errorf("held aeon.toml from run %s does not load: %v", h.RunID, err)
+		return h, fmt.Errorf("held diel.toml from run %s does not load: %v", h.RunID, err)
 	}
-	dst := filepath.Join(workspace, "aeon.toml")
+	dst := filepath.Join(workspace, "diel.toml")
 	cur, err := os.ReadFile(dst)
 	if err != nil {
 		return h, err
 	}
 	if h.Base != "" && SumBytes(cur) != h.Base {
-		return h, fmt.Errorf("%w (run %s); copy what you want from %s by hand, then `aeon daemon trust-config --drop-held`", ErrHeldStale, h.RunID, p)
+		return h, fmt.Errorf("%w (run %s); copy what you want from %s by hand, then `diel daemon trust-config --drop-held`", ErrHeldStale, h.RunID, p)
 	}
 	fi, err := os.Lstat(dst)
 	if err != nil {
@@ -152,7 +152,7 @@ func ApplyHeld(workspace string) (HeldEdit, error) {
 	if !fi.Mode().IsRegular() {
 		return h, fmt.Errorf("%s is not a regular file", dst)
 	}
-	tmp := dst + ".aeon-held.tmp"
+	tmp := dst + ".diel-held.tmp"
 	if err := os.WriteFile(tmp, data, fi.Mode().Perm()); err != nil {
 		return h, err
 	}

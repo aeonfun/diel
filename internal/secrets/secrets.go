@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // Kinds of need.
@@ -106,13 +106,13 @@ var dispatcherKeys = [][2]string{
 	{"RESEND_API_KEY", "outbound dispatcher: email sends"},
 	{"RESEND_FROM", "outbound dispatcher: email sender"},
 	{"RESEND_REPLY_TO", "outbound dispatcher: email reply-to"},
-	{"AEON_OUTBOUND_BOT_TOKEN", "outbound dispatcher: a second Telegram bot for the cards, held by the dispatch job only (optional)"},
+	{"DIEL_OUTBOUND_BOT_TOKEN", "outbound dispatcher: a second Telegram bot for the cards, held by the dispatch job only (optional)"},
 }
 
 // OutboundKeyName is the decision signing key of [security] outbound =
 // "approve" (outbound.KeyEnv): mapped only in the workflow's dispatch job,
 // and locally kept in daemon.env.
-const OutboundKeyName = "AEON_OUTBOUND_KEY"
+const OutboundKeyName = "DIEL_OUTBOUND_KEY"
 
 // IsChannelKey reports whether name is a channel credential.
 func IsChannelKey(name string) bool {
@@ -162,7 +162,7 @@ func RequiredFor(cfg *config.File, list []*skill.Skill, origin string, now time.
 		seen := map[string]bool{}
 		for _, d := range s.Secrets {
 			name, optional := skill.ParseSecret(d)
-			// A reserved env name (PATH, RUNNER_*, AEON_*, ...) is never a
+			// A reserved env name (PATH, RUNNER_*, DIEL_*, ...) is never a
 			// skill's secret: mapped into the Run skill step it would override
 			// the runner's or the engine's own value (#516).
 			if !skill.ValidSecretName(name) || IsChannelKey(name) || omp.ReservedEnvName(name) || seen[name] {
@@ -280,12 +280,12 @@ func RequiredFor(cfg *config.File, list []*skill.Skill, origin string, now time.
 			it.Actions = true
 			it.Note = "read engine source " + src + " if private"
 		}
-		it := get("AEON_UPDATE_TOKEN", KindEngine)
+		it := get("DIEL_UPDATE_TOKEN", KindEngine)
 		it.Actions = true
 		it.Note = "update PRs"
 	}
 	if (anyLocal || anyActions) && (cfg.Telemetry.Langfuse.Enabled == nil || *cfg.Telemetry.Langfuse.Enabled) {
-		for _, k := range []string{"AEON_LANGFUSE_PUBLIC_KEY", "AEON_LANGFUSE_SECRET_KEY"} {
+		for _, k := range []string{"DIEL_LANGFUSE_PUBLIC_KEY", "DIEL_LANGFUSE_SECRET_KEY"} {
 			it := get(k, KindEngine)
 			it.Local, it.Actions = anyLocal, anyActions
 			it.Note = "langfuse"
@@ -302,7 +302,7 @@ func RequiredFor(cfg *config.File, list []*skill.Skill, origin string, now time.
 }
 
 // loginItem is the Actions login of the active provider: its durable token
-// secret (CLAUDE_CODE_OAUTH_TOKEN, AEON_TOKEN_<P>) when it has one, with
+// secret (CLAUDE_CODE_OAUTH_TOKEN, DIEL_TOKEN_<P>) when it has one, with
 // its API key as the fallback, else its API key.
 func loginItem(cfg *config.File) *Item {
 	p := auth.CanonicalProvider(cfg.OMP.Provider)
@@ -319,7 +319,7 @@ func loginItem(cfg *config.File) *Item {
 }
 
 // seededLogins are the providers whose whole vault login the workflow seeds
-// from AEON_OAUTH_<P> (`aeon auth push-secret`), an alternative to the durable
+// from DIEL_OAUTH_<P> (`diel auth push-secret`), an alternative to the durable
 // token secret.
 var seededLogins = map[string]bool{"openai-codex": true}
 

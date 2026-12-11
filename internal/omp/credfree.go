@@ -41,13 +41,13 @@ func emptyConfigEnv(dir string) []string {
 // returns a path under /dev/null, which nothing can read, so the run fails
 // closed instead of falling back to the operator's config.
 func emptyConfigHome() (string, func()) {
-	dir, err := os.MkdirTemp("", "aeon-cfg-")
+	dir, err := os.MkdirTemp("", "diel-cfg-")
 	if err != nil {
-		return filepath.Join(os.DevNull, "aeon-cfg"), func() {}
+		return filepath.Join(os.DevNull, "diel-cfg"), func() {}
 	}
 	if err := os.Mkdir(filepath.Join(dir, "gh"), 0o700); err != nil {
 		_ = os.RemoveAll(dir)
-		return filepath.Join(os.DevNull, "aeon-cfg"), func() {}
+		return filepath.Join(os.DevNull, "diel-cfg"), func() {}
 	}
 	return dir, func() { _ = os.RemoveAll(dir) }
 }

@@ -11,12 +11,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
 )
 
-// Row is one line of `aeon secrets status`. It never carries a value.
+// Row is one line of `diel secrets status`. It never carries a value.
 type Row struct {
 	Item
 	NeededBy string `json:"needed_by"`
@@ -100,11 +100,11 @@ func Rows(in StatusInput) []Row {
 	return out
 }
 
-// Leftover is a repo secret left from MiniAeon, whose MINIAEON_* names Aeon
+// Leftover is a repo secret left from MiniDiel, whose MINIAEON_* names Aeon
 // Next never reads.
 type Leftover struct {
 	Name string `json:"name"`
-	// RenameTo is the AEON_* name Aeon Next reads in its place.
+	// RenameTo is the DIEL_* name Diel reads in its place.
 	RenameTo string `json:"rename_to"`
 	// Renamed is true when the repo already has RenameTo, so the leftover
 	// only needs removing.
@@ -120,7 +120,7 @@ func Leftovers(names map[string]bool) []Leftover {
 		if !ok || rest == "" {
 			continue
 		}
-		to := "AEON_" + rest
+		to := "DIEL_" + rest
 		out = append(out, Leftover{Name: n, RenameTo: to, Renamed: names[to]})
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].Name < out[b].Name })

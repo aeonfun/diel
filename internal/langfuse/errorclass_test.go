@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 func TestClassifyPort(t *testing.T) {
@@ -53,14 +53,14 @@ func TestToolProblem(t *testing.T) {
 		// probe, and its words (timeout, 404) do not set the class.
 		{"bash exit", memory, false, "WARNING", "tool_failed", "tool_failed: exit 1: no failure printed"},
 		{"crash after a dump", strings.Replace(memory, "Command exited", "Traceback (most recent call last):\n  File \"<stdin>\", line 5, in <module>\nKeyError: 'url'\nCommand exited", 1), false, "ERROR", "tool_failed", "tool_failed: exit 1: KeyError: 'url'"},
-		{"missing path with exit", "AGENTS.md\nls: cannot access '.aeon/x/': Not a directory\nCommand exited with code 2", false, "WARNING", "not_found", "not_found: exit 2: ls: cannot access '.aeon/x/': Not a directory"},
+		{"missing path with exit", "AGENTS.md\nls: cannot access '.diel/x/': Not a directory\nCommand exited with code 2", false, "WARNING", "not_found", "not_found: exit 2: ls: cannot access '.diel/x/': Not a directory"},
 		{"silent exit 127", "\nCommand exited with code 127", false, "ERROR", "tool_failed", "tool_failed: exit 127"},
 		{"stdout first line is not the reason", "RUN=run_x TIMEOUT=45\nfoo\nbash: line 1: nope: command not found\nCommand exited with code 127", false, "ERROR", "tool_failed", "tool_failed: exit 127: bash: line 1: nope: command not found"},
 		{"timeout exit", "running\nCommand exited with code 124", false, "ERROR", "timeout", "timeout: exit 124"},
 		{"refused stream", "Tool call was not executed because the provider stream ended with an error before the tool could run: Refusal (cyber): no", false, "ERROR", "refusal", "refusal: Tool call was not executed"},
 		{"refusal from stream end", "Tool call was not executed", true, "ERROR", "refusal", "refusal: Tool call was not executed"},
 		{"missing path", "Path 'memory/logs/-5' not found", false, "WARNING", "not_found", "not_found: Path 'memory/logs/-5' not found"},
-		{"guard", "Error: Aeon Next blocked this action (navigate): it took the browser off the allowlist", false, "ERROR", "tool_denied", "tool_denied: Error: Aeon Next blocked this action"},
+		{"guard", "Error: Diel blocked this action (navigate): it took the browser off the allowlist", false, "ERROR", "tool_denied", "tool_denied: Error: Diel blocked this action"},
 		{"empty", "", false, "ERROR", "tool_failed", "tool_failed: tool call failed"},
 	} {
 		level, class, reason := toolProblem(tc.result, tc.refused)
@@ -144,7 +144,7 @@ func TestToolProblemRealBashRows(t *testing.T) {
 		obs, result, level, want string
 	}{
 		// "ls memory/skills/vuln-verify 2>/dev/null" at the end of a status probe.
-		{"cdbf7090", "RUN=run_20261015T205746Z_vuln-verify_ff2bf2 DEADLINE=2026-10-15T21:42:46Z TIMEOUT=45 SCAN=/tmp/aeon-scan-vuln-verify-1\nThu Oct 15 20:58:00 UTC 2026\nevents\nfindings-ledger.json\npending-disclosures\nskill-health\n\nmemory/logs:\n2026-10-15.md\nok" + wall + "2", "WARNING", "tool_failed: exit 2: no failure printed"},
+		{"cdbf7090", "RUN=run_20261015T205746Z_vuln-verify_ff2bf2 DEADLINE=2026-10-15T21:42:46Z TIMEOUT=45 SCAN=/tmp/diel-scan-vuln-verify-1\nThu Oct 15 20:58:00 UTC 2026\nevents\nfindings-ledger.json\npending-disclosures\nskill-health\n\nmemory/logs:\n2026-10-15.md\nok" + wall + "2", "WARNING", "tool_failed: exit 2: no failure printed"},
 		{"856efd56", `{"api": "repos/example-org/py-widget", "clone_url": "https://github.com/example-org/py-widget.git", "host": "github.com"}` + "\nls: cannot access 'memory/skills/vuln-verify/': No such file or directory" + wall + "2", "WARNING", "not_found: exit 2: ls: cannot access 'memory/skills/vuln-verify/': No such file or directory"},
 		// A memory log whose text says "fail" and "0 failed" is still stdout.
 		{"a38b0c9c", "\n### patch-rewards\n- Added WF-1234 intent tests. core 3469/3469; 10 of 18 tag tests fail on base; 13/13 checks with 0 violations.\n- run_id: run_20261015T183527Z_scanner-recall_41b635\n- status: completed\n{\"api\": \"repos/example-org/py-widget\"}" + wall + "2", "WARNING", "tool_failed: exit 2: no failure printed"},
@@ -154,7 +154,7 @@ func TestToolProblemRealBashRows(t *testing.T) {
 		// grep exit 1: no match.
 		{"bb81e6f7", "== webframe_html5 acme/webframe/core/src/main/resources/template/html5/select.ftl 21\n== ex_simple acme/webframe-examples/select.ftl 196\n75:    var ${parameters.id}Group = new Array(${parameters.listSize} + ${startCount});\n== tel telosys-tools-demo/doubleselect.ftl 4" + "\n\nWall time: 1.38 seconds\n\nCommand exited with code 1", "WARNING", "tool_failed: exit 1: no failure printed"},
 		{"0c759259", "AGENTS.md\naeon.toml\nok\nrun_20261015T172256Z_variant-hunt_eecc33\noff\n45\nls: cannot access 'memory/skills/variant-hunt': No such file or directory\nmemory:\nMEMORY.md" + wall + "2", "WARNING", "not_found: exit 2: ls: cannot access 'memory/skills/variant-hunt': No such file or directory"},
-		{"d8cfc9f4", "ls: cannot access '.aeon/score-prompt.txt/': Not a directory\n.aeon/run_x/:\nomp.jsonl\nReason: `gh` is not authenticated (`gh auth status`: not logged into any GitHub hosts).\nTriggering event: issue #9001 (title \"Build failure on main: please triage\").\ngrep: .aeon/score-prompt.txt/omp.jsonl: Not a directory (os error 20)\ngrep: .aeon/self/omp.jsonl: No such file or directory (os error 2)" + wall + "2", "WARNING", "not_found: exit 2: ls: cannot access '.aeon/score-prompt.txt/': Not a directory"},
+		{"d8cfc9f4", "ls: cannot access '.diel/score-prompt.txt/': Not a directory\n.diel/run_x/:\nomp.jsonl\nReason: `gh` is not authenticated (`gh auth status`: not logged into any GitHub hosts).\nTriggering event: issue #9001 (title \"Build failure on main: please triage\").\ngrep: .diel/score-prompt.txt/omp.jsonl: Not a directory (os error 20)\ngrep: .diel/self/omp.jsonl: No such file or directory (os error 2)" + wall + "2", "WARNING", "not_found: exit 2: ls: cannot access '.diel/score-prompt.txt/': Not a directory"},
 		// grep -c printing 0.
 		{"a4defe94", "# Read-only GitHub access for target lookups. Outbound stays off, so no write ever leaves.\n[grants.github-read]\ncapabilities = [\"repository_read\"]\n0" + wall + "1", "WARNING", "tool_failed: exit 1: no failure printed"},
 		{"2c5741e5", "211:[skills.github-monitor]\n212-enabled = true\n17:# is scheduled only there; every other skill only on the owner\n\n[security]\noutbound = \"off\"\nok" + wall + "1", "WARNING", "tool_failed: exit 1: no failure printed"},

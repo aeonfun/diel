@@ -11,19 +11,19 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // A catalog pack not vendored in the workspace is fetched from the engine
 // source, with the same token an engine update uses.
 func init() { pack.FetchEngine = FetchSource }
 
-// gitBase is where engine sources are fetched from (AEON_GIT_BASE, for
+// gitBase is where engine sources are fetched from (DIEL_GIT_BASE, for
 // tests and mirrors; default github.com).
 func gitBase() string {
-	if b := strings.TrimRight(strings.TrimSpace(os.Getenv("AEON_GIT_BASE")), "/"); b != "" {
+	if b := strings.TrimRight(strings.TrimSpace(os.Getenv("DIEL_GIT_BASE")), "/"); b != "" {
 		return b
 	}
 	return "https://github.com"
@@ -36,7 +36,7 @@ const fetchTimeout = 5 * time.Minute
 // holds. The caller removes the dir. The token rides in env-only git config,
 // never the URL, so it is not written into the checkout's .git/config.
 func FetchSource(ctx context.Context, repo, ref string) (dir, commit string, err error) {
-	dir, err = os.MkdirTemp("", "aeon-src-")
+	dir, err = os.MkdirTemp("", "diel-src-")
 	if err != nil {
 		return "", "", err
 	}
@@ -101,9 +101,9 @@ func Build(ctx context.Context, src, ref, out string) error {
 	defer cancel()
 	args := []string{"build", "-trimpath", "-o", out}
 	if IsTag(ref) {
-		args = append(args, "-ldflags", "-X github.com/aeonfun/aeon-next/internal/version.Semver="+strings.TrimPrefix(ref, "v")+" -X github.com/aeonfun/aeon-next/internal/version.Tagged=true")
+		args = append(args, "-ldflags", "-X github.com/aeonfun/diel/internal/version.Semver="+strings.TrimPrefix(ref, "v")+" -X github.com/aeonfun/diel/internal/version.Tagged=true")
 	}
-	args = append(args, "./cmd/aeon")
+	args = append(args, "./cmd/diel")
 	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = src
 	var stderr bytes.Buffer

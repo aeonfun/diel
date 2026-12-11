@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/nested"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/nested"
+	"github.com/aeonfun/diel/internal/sandbox"
 )
 
 // TestMain points HOME and TMPDIR at throwaway directories for the whole package so no
@@ -17,14 +17,14 @@ import (
 // profile vaults under HOME (omp.RedactionValues) and reads them with sqlite3,
 // so an unisolated `go test` on a dev machine would query real credentials.
 // Tests that need a specific HOME still override it with t.Setenv. The live
-// suite (build tag live) is excluded: it runs against the real aeon
+// suite (build tag live) is excluded: it runs against the real diel
 // profile on purpose.
 func TestMain(m *testing.M) {
 	os.Exit(runIsolated(m))
 }
 
 func runIsolated(m *testing.M) int {
-	home, err := os.MkdirTemp("", "aeon-runner-test-home-")
+	home, err := os.MkdirTemp("", "diel-runner-test-home-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "runner tests: create isolated HOME:", err)
 		return 1
@@ -36,8 +36,8 @@ func runIsolated(m *testing.M) int {
 	}
 	// The isolated omp $HOME lives under os.TempDir(). Left at the real
 	// TMPDIR, a test's fake HOME would re-point the operator's shared view
-	// (aeon-omp-home/<profile>) at a dir deleted when the test ends.
-	tmp, err := os.MkdirTemp("", "aeon-runner-test-tmp-")
+	// (diel-omp-home/<profile>) at a dir deleted when the test ends.
+	tmp, err := os.MkdirTemp("", "diel-runner-test-tmp-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "runner tests: create TMPDIR:", err)
 		return 1

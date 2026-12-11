@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 // This file holds the two run-centric overlay loaders wired into overlay.go's
@@ -199,7 +199,7 @@ func sortedKeys(m map[string]float64) []string {
 	return keys
 }
 
-// rdCostStr renders a cost with "(est)" when Aeon Next priced it.
+// rdCostStr renders a cost with "(est)" when Diel priced it.
 func rdCostStr(u ledger.Usage) string {
 	s := fmt.Sprintf("$%.4f", u.CostUSD)
 	if u.Estimated {

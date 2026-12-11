@@ -125,7 +125,7 @@ var verbs = map[string]bool{
 	"node": true, "python": true, "python3": true, "uv": true, "pip": true, "pip3": true,
 	"go": true, "cargo": true, "make": true, "forge": true, "cast": true, "docker": true,
 	"kubectl": true, "vercel": true, "gcloud": true, "aws": true, "railway": true, "fly": true,
-	"aeon": true, "omp": true, "claude": true, "codex": true,
+	"diel": true, "omp": true, "claude": true, "codex": true,
 }
 
 // noise are file pokers and shell keywords that say nothing about a workflow.

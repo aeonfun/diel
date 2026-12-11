@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/mcpproxy"
-	"github.com/aeonfun/aeon-next/internal/mcptest"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/mcpproxy"
+	"github.com/aeonfun/diel/internal/mcptest"
 )
 
 // TestHelperMCPServer is not a real test: it is the fake MCP backend the tests
@@ -40,8 +40,8 @@ func TestRunProxyCatalogAnswersBeforeBackendIsReady(t *testing.T) {
 	}
 
 	// The proxy spawns its backend with its own env; make that the slow backend.
-	t.Setenv("AEON_FAKE_MCP", "ok")
-	t.Setenv("AEON_FAKE_MCP_DELAY", "2s")
+	t.Setenv("DIEL_FAKE_MCP", "ok")
+	t.Setenv("DIEL_FAKE_MCP_DELAY", "2s")
 	clientIn, toProxy := io.Pipe()
 	fromProxy, clientOut := io.Pipe()
 	errc := make(chan error, 1)
@@ -125,8 +125,8 @@ func TestRunProxyPostCheckResetsOffAllowlistPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AEON_FAKE_MCP", "tabs")
-	t.Setenv("AEON_FAKE_MCP_DELAY", "")
+	t.Setenv("DIEL_FAKE_MCP", "tabs")
+	t.Setenv("DIEL_FAKE_MCP_DELAY", "")
 	clientIn, toProxy := io.Pipe()
 	fromProxy, clientOut := io.Pipe()
 	logFile := filepath.Join(t.TempDir(), "spool.log")
@@ -195,9 +195,9 @@ func TestRunProxyClickOnSubmitWaitsForConfirm(t *testing.T) {
 	}
 	calls := filepath.Join(t.TempDir(), "calls")
 	backendCalls := func() string { b, _ := os.ReadFile(calls); return string(b) }
-	t.Setenv("AEON_FAKE_MCP", "tabs")
-	t.Setenv("AEON_FAKE_MCP_DELAY", "")
-	t.Setenv("AEON_FAKE_MCP_CALLS", calls)
+	t.Setenv("DIEL_FAKE_MCP", "tabs")
+	t.Setenv("DIEL_FAKE_MCP_DELAY", "")
+	t.Setenv("DIEL_FAKE_MCP_CALLS", calls)
 
 	// A stand-in broker: answer each held request in turn, first noting what
 	// the backend had received while the click was held.
@@ -332,8 +332,8 @@ func startCUProxyWith(t *testing.T, catalog *mcpproxy.Catalog, mode string, opts
 	cfg := &config.File{WorkspaceDir: ws}
 	cfg.ComputerUse = config.ComputerUse{Enabled: true, AllowDomains: []string{"example.com"}}
 	// RunProxy spawns its backend with its own env; make that the fake backend.
-	t.Setenv("AEON_FAKE_MCP", mode)
-	t.Setenv("AEON_FAKE_MCP_DELAY", "")
+	t.Setenv("DIEL_FAKE_MCP", mode)
+	t.Setenv("DIEL_FAKE_MCP_DELAY", "")
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	c := &cuClient{t: t, in: inW, lines: make(chan string, 32), errc: make(chan error, 1)}
@@ -453,7 +453,7 @@ func TestRunProxyRefusesWhatItCannotGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := filepath.Join(t.TempDir(), "calls")
-	t.Setenv("AEON_FAKE_MCP_CALLS", calls)
+	t.Setenv("DIEL_FAKE_MCP_CALLS", calls)
 	c := startCUProxy(t, catalog, "ok")
 	c.send(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}`)
 	c.next(5 * time.Second)
@@ -604,7 +604,7 @@ func TestRunProxyExitsWhenItsClientCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	pids := filepath.Join(t.TempDir(), "pids")
-	t.Setenv("AEON_FAKE_MCP_PIDS", pids)
+	t.Setenv("DIEL_FAKE_MCP_PIDS", pids)
 	configDir := BrowserUseDir("r-exit")
 	if err := ProvisionBrowserUse(configDir, config.ComputerUse{AllowDomains: []string{"example.com"}}); err != nil {
 		t.Fatal(err)

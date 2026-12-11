@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // A real omp v18.8.3 --mode json stream (message_update deltas dropped): one
@@ -129,7 +129,7 @@ func TestBuildRunFull(t *testing.T) {
 		t.Fatalf("no root span: %+v", spans)
 	}
 	ra := attrs(root)
-	if ra["langfuse.trace.name"] != "aeon:digest" || ra["langfuse.observation.type"] != "agent" || ra["langfuse.session.id"] != r.Record.ID {
+	if ra["langfuse.trace.name"] != "diel:digest" || ra["langfuse.observation.type"] != "agent" || ra["langfuse.session.id"] != r.Record.ID {
 		t.Fatalf("root attrs = %+v", ra)
 	}
 	if ra["langfuse.observation.output"] != "the digest" || !strings.Contains(ra["langfuse.observation.input"].(string), "rules") {
@@ -169,7 +169,7 @@ func TestBuildRunFull(t *testing.T) {
 		if s.TraceID != TraceID(r.Record.ID) {
 			t.Fatalf("span %s on trace %s", s.Name, s.TraceID)
 		}
-		if attrs(s)["langfuse.trace.name"] != "aeon:digest" || attrs(s)["langfuse.environment"] != "local" {
+		if attrs(s)["langfuse.trace.name"] != "diel:digest" || attrs(s)["langfuse.environment"] != "local" {
 			t.Fatalf("span %s misses the trace attributes", s.Name)
 		}
 		if s.End.Before(s.Start) {
@@ -332,7 +332,7 @@ func (rc *recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(body, &s)
 		rc.scores = append(rc.scores, s)
 	case "/api/public/projects":
-		_, _ = w.Write([]byte(`{"data":[{"id":"p1","name":"aeon"}]}`))
+		_, _ = w.Write([]byte(`{"data":[{"id":"p1","name":"diel"}]}`))
 		return
 	default:
 		w.WriteHeader(http.StatusNotFound)
@@ -365,7 +365,7 @@ func TestClientSendsOTLPAndScores(t *testing.T) {
 	if !ok || m.SentAt.IsZero() || m.Error != "" {
 		t.Fatalf("marker = %+v %v", m, ok)
 	}
-	if name, err := c.Check(context.Background()); err != nil || name != "aeon" {
+	if name, err := c.Check(context.Background()); err != nil || name != "diel" {
 		t.Fatalf("check = %q %v", name, err)
 	}
 }
@@ -422,14 +422,14 @@ func TestExportPendingSendsUnsentRuns(t *testing.T) {
 			t.Fatal(err)
 		}
 		if dir {
-			if err := os.MkdirAll(filepath.Join(ws, ".aeon", id), 0o755); err != nil {
+			if err := os.MkdirAll(filepath.Join(ws, ".diel", id), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}
 		return rec
 	}
 	child := mk("run_child", true)
-	if err := os.WriteFile(filepath.Join(ws, ".aeon", child.ID, "omp.jsonl"), fixture(t), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, ".diel", child.ID, "omp.jsonl"), fixture(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	mk("run_elsewhere", false) // exported from another machine: no run dir here
@@ -488,9 +488,9 @@ func TestFromConfig(t *testing.T) {
 
 func TestBuildChat(t *testing.T) {
 	start := time.Now().UTC()
-	spans := testClient().BuildChat(ChatTurn{ID: "c1", Session: "sess", Message: "set tz", Reply: "done", Start: start, End: start.Add(time.Second), Raw: fixture(t), Changed: []string{"aeon.toml"}})
+	spans := testClient().BuildChat(ChatTurn{ID: "c1", Session: "sess", Message: "set tz", Reply: "done", Start: start, End: start.Add(time.Second), Raw: fixture(t), Changed: []string{"diel.toml"}})
 	root := spans[0]
-	if a := attrs(root); a["langfuse.trace.name"] != "aeon:chat" || a["langfuse.session.id"] != "sess" || a["langfuse.observation.output"] != "done" {
+	if a := attrs(root); a["langfuse.trace.name"] != "diel:chat" || a["langfuse.session.id"] != "sess" || a["langfuse.observation.output"] != "done" {
 		t.Fatalf("chat root = %+v", a)
 	}
 	if _, ok := byName(spans, "bash"); !ok {
@@ -727,7 +727,7 @@ func TestOutcomePatchRewards(t *testing.T) {
 func TestLoadRunReadsInput(t *testing.T) {
 	ws := t.TempDir()
 	rec := outcomeRecord("vuln-scanner")
-	writeWS(t, ws, ".aeon/"+rec.ID+"/input.json", `{"var":"apache/struts","var_set":true,"skill_digest":"feedfacecafebeef00"}`)
+	writeWS(t, ws, ".diel/"+rec.ID+"/input.json", `{"var":"apache/struts","var_set":true,"skill_digest":"feedfacecafebeef00"}`)
 	r := LoadRun(&config.File{WorkspaceDir: ws}, rec)
 	if r.Var != "apache/struts" || skillVersion(r.SkillDigest) != "feedfacecafe" || Target(r) != "apache/struts" {
 		t.Fatalf("run = %+v", r)

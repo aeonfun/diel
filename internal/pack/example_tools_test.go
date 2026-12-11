@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/toolchain"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/toolchain"
 	"github.com/pelletier/go-toml/v2"
 )
 

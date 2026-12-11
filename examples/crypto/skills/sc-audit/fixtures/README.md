@@ -4,8 +4,8 @@ Small, deliberately vulnerable Foundry projects for regression-testing the sc-au
 pipeline (Slither, the agentic pass, and the Echidna/Medusa fuzz arm) with no
 external repo and no network target.
 
-Run one with `aeon run sc-audit --var fixture:<name>`. Fixture mode copies the
-fixture into `$AEON_SCAN_DIR`, audits the copy, and skips dedup, the findings
+Run one with `diel run sc-audit --var fixture:<name>`. Fixture mode copies the
+fixture into `$DIEL_SCAN_DIR`, audits the copy, and skips dedup, the findings
 ledger and disclosure, so it can be rerun at will.
 
 This README is the answer key. The skill copies only `fixtures/<name>/`, so the

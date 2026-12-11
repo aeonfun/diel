@@ -6,17 +6,17 @@ import (
 	"strings"
 )
 
-// The workflow's engine pin: `aeon secrets workflow`, `aeon source
-// set` and `aeon update` write [actions] source_repo@source_ref between
+// The workflow's engine pin: `diel secrets workflow`, `diel source
+// set` and `diel update` write [actions] source_repo@source_ref between
 // these markers in the workflow's top-level env, and the workflow builds that
-// engine and no other. It never reads the engine source from aeon.toml at run
-// time: a skill run can push aeon.toml, but not a workflow change (github.token
+// engine and no other. It never reads the engine source from diel.toml at run
+// time: a skill run can push diel.toml, but not a workflow change (github.token
 // never gets the workflows permission).
 const (
-	PinBegin = "# aeon:engine-source begin"
-	PinEnd   = "# aeon:engine-source end"
+	PinBegin = "# diel:engine-source begin"
+	PinEnd   = "# diel:engine-source end"
 	PinEnv   = "ENGINE_PIN"
-	// PinSelf builds the engine from the workspace repo's own cmd/aeon
+	// PinSelf builds the engine from the workspace repo's own cmd/diel
 	// (no [actions] source_repo).
 	PinSelf = "self"
 )
@@ -24,11 +24,11 @@ const (
 // WorkflowPath is the instance workflow, at the repository root (GitHub only
 // runs workflows from there, which is above a workspace in a subdirectory).
 func WorkflowPath(workspace string) string {
-	return filepath.Join(RepoRoot(workspace), ".github", "workflows", "aeon.yml")
+	return filepath.Join(RepoRoot(workspace), ".github", "workflows", "diel.yml")
 }
 
 // WorkflowPin is the engine pin raw carries. ok is false when raw has no pin
-// markers (a workflow from before the pin, which reads aeon.toml instead).
+// markers (a workflow from before the pin, which reads diel.toml instead).
 func WorkflowPin(raw []byte) (pin string, ok bool) {
 	in := false
 	for _, l := range strings.Split(string(raw), "\n") {

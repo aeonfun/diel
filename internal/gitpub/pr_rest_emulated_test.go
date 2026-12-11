@@ -82,7 +82,7 @@ func TestEmulatedCreatePRViaREST(t *testing.T) {
 
 	// A unique repo per run so re-running against the same emulate process does
 	// not collide on an existing name.
-	name := fmt.Sprintf("aeon-%d", time.Now().UnixNano())
+	name := fmt.Sprintf("diel-%d", time.Now().UnixNano())
 	ghDo(t, http.MethodPost, base+"/user/repos", token, map[string]any{"name": name, "auto_init": true}, nil)
 
 	var who struct {

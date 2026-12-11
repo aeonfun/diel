@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/outbound"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // guardGitPaths are the parts of .git that decide what a git command runs: the
@@ -35,25 +35,25 @@ var guardGitPaths = []string{".git/config", ".git/info", ".git/hooks", ".git/com
 var errCommonDir = errors.New(".git/commondir is present: git would read another dir's config and refs; remove it before running")
 
 // guardLaunchPaths are what the local daemon runs or loads outside the
-// sandbox: the committed ./aeon launcher (the LaunchAgent runs it with
+// sandbox: the committed ./diel launcher (the LaunchAgent runs it with
 // daemon.env exported) and the legacy in-workspace daemon.env (its keys are
 // migrated into the real one). Scope skips both, so a run could rewrite the
 // launcher, or plant a daemon.env, for the next unsandboxed tick. Both are
 // restored exactly.
-var guardLaunchPaths = []string{"aeon", ".aeon/daemon.env"}
+var guardLaunchPaths = []string{"diel", ".diel/daemon.env"}
 
-// guardExecPaths are executable dirs under the scope-skipped .aeon/: the
+// guardExecPaths are executable dirs under the scope-skipped .diel/: the
 // staged toolchain (its bin dir on omp's PATH and the venvs and npm prefixes
 // those bin links point into), the engine binary the local launcher runs, and
 // the engine source it builds that binary from. They are too large to copy
 // every run, so a change there is removed rather than restored, and the
 // launcher or toolchain stages it again.
-var guardExecPaths = []string{".aeon/toolchain", ".aeon/bin", ".aeon-src"}
+var guardExecPaths = []string{".diel/toolchain", ".diel/bin", ".diel-src"}
 
 // guardToolDirs hold one install folder per staged tool (pyenv/semgrep,
 // npm/deepsec). A changed file in one is removed with the whole folder (see
 // dropToolDirs).
-var guardToolDirs = []string{".aeon/toolchain/pyenv/", ".aeon/toolchain/npm/"}
+var guardToolDirs = []string{".diel/toolchain/pyenv/", ".diel/toolchain/npm/"}
 
 // guardCounterPaths are the engine's own counters under memory/. scope.Take
 // skips them because the engine rewrites them during a run, but they gate
@@ -66,7 +66,7 @@ var guardCounterPaths = []string{"memory/cron-state.json", config.GrantUsageFile
 // guardAnchorPaths are the engine's top-level trees, pinned by identity: a
 // run that renames or moves one (mv .git .GIT, mv .git backup) has it put
 // back under its own name before anything else is restored (#534).
-var guardAnchorPaths = []string{".git", ".aeon", ompDir}
+var guardAnchorPaths = []string{".git", ".diel", ompDir}
 
 // runGuard pins, around every omp invocation, the engine-owned paths scope.Take
 // skips, and restores them the moment omp exits: before the engine runs git,
@@ -79,7 +79,7 @@ type runGuard struct {
 	root      *ledger.Record // the engine's own record of the guarded run
 	delegates bool
 
-	anchors *scope.Anchors // .git, .aeon and .omp themselves: moved back
+	anchors *scope.Anchors // .git, .diel and .omp themselves: moved back
 	git     *scope.Pin     // .git paths: restored exactly
 	refs    gitRefs        // HEAD, branches and tags: put back unless a child moved them
 	hasRefs bool
@@ -161,7 +161,7 @@ func (g *runGuard) restore() {
 	if g == nil || g.git == nil {
 		return
 	}
-	// First, so every check below finds .git, .aeon and .omp where it
+	// First, so every check below finds .git, .diel and .omp where it
 	// looks. No engine run moves them, so a move is flagged even when a
 	// delegated child ran.
 	moved, err := g.anchors.Restore()
@@ -359,7 +359,7 @@ func writeOutputFile(outDir, name string, data []byte) error {
 // staleBannerSentinel heads a latest.md the engine marked stale after a failed
 // run. It is an HTML comment so a second consecutive failure can detect it and
 // not stack a second banner, and so it stays unobtrusive when the file renders.
-const staleBannerSentinel = "<!-- aeon-stale -->"
+const staleBannerSentinel = "<!-- diel-stale -->"
 
 // staleLatest annotates the prior good latest.md of a run that stopped before it
 // produced output (a failure, an interrupt, or a provider-limit stop). The
@@ -375,7 +375,7 @@ func staleLatest(prior []byte, skillName, runID string, failedAt time.Time) []by
 	if bytes.HasPrefix(prior, []byte(staleBannerSentinel)) {
 		return prior
 	}
-	banner := fmt.Sprintf("%s\n> stale result: a %s run did not finish since this result was written (first: %s at %s). what follows is an earlier run's result, kept for reference; do not read it as the current status. run `aeon trace %s` for why it stopped.\n\n",
+	banner := fmt.Sprintf("%s\n> stale result: a %s run did not finish since this result was written (first: %s at %s). what follows is an earlier run's result, kept for reference; do not read it as the current status. run `diel trace %s` for why it stopped.\n\n",
 		staleBannerSentinel, skillName, runID, failedAt.UTC().Format(time.RFC3339), runID)
 	return append([]byte(banner), prior...)
 }
@@ -383,7 +383,7 @@ func staleLatest(prior []byte, skillName, runID string, failedAt time.Time) []by
 // gitRefs is what a skill's own git commands can move: HEAD (the branch it
 // names, or the commit when detached) and every local branch and tag. The
 // engine commits named paths only, but it publishes HEAD, so a commit the
-// skill made itself (git add -f .aeon/daemon.env && git commit) would
+// skill made itself (git add -f .diel/daemon.env && git commit) would
 // reach origin with no scope check at all.
 type gitRefs struct {
 	head string            // symbolic ref of HEAD, "" when detached
@@ -568,7 +568,7 @@ func (g *runGuard) childMoves(now gitRefs, fresh []*ledger.Record) bool {
 // own dir, the engine's state and source, omp's, the launcher, and CI.
 func engineRoot(f string) bool {
 	switch strings.SplitN(f, "/", 2)[0] {
-	case ".git", ".aeon", ".aeon-src", ".omp", ".github", "aeon", "aeon.exe":
+	case ".git", ".diel", ".diel-src", ".omp", ".github", "diel", "diel.exe":
 		return true
 	}
 	return false

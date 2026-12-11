@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // Dir holds one committed record per carded draft, so every executor of an

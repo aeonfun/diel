@@ -28,7 +28,7 @@ func TestPrepareCheckoutClonesOrigin(t *testing.T) {
 	}
 	origin := t.TempDir()
 	gitInit(t, origin)
-	if err := os.WriteFile(filepath.Join(origin, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(origin, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	runGit(t, origin, "add", ".")
@@ -48,7 +48,7 @@ func TestPrepareCheckoutClonesOrigin(t *testing.T) {
 	if got != want {
 		t.Fatalf("got %s want %s", got, want)
 	}
-	if _, err := os.Stat(filepath.Join(got, "aeon.toml")); err != nil {
+	if _, err := os.Stat(filepath.Join(got, "diel.toml")); err != nil {
 		t.Fatal(err)
 	}
 	if gitOut(got, "config", "user.email") != "op@users.noreply.github.com" {
@@ -86,8 +86,8 @@ func TestPrepareCheckoutRejectsEmptyCheckout(t *testing.T) {
 func gitInit(t *testing.T, dir string) {
 	t.Helper()
 	runGit(t, dir, "init", "-b", "main")
-	runGit(t, dir, "config", "user.email", "aeon@users.noreply.github.com")
-	runGit(t, dir, "config", "user.name", "aeon")
+	runGit(t, dir, "config", "user.email", "diel@users.noreply.github.com")
+	runGit(t, dir, "config", "user.name", "diel")
 }
 
 func runGit(t *testing.T, dir string, args ...string) {

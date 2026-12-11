@@ -6,14 +6,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 // UsageGroups are the keys a UsageReport can group runs by.
 var UsageGroups = []string{"skill", "provider", "model", "day"}
 
 // UsageRow is one group's totals in a UsageReport. CostUSD is what the runs
-// themselves cost; EstimatedUSD is the part of it Aeon Next priced rather than
+// themselves cost; EstimatedUSD is the part of it Diel priced rather than
 // omp reported; SubscriptionUSD is the part run on a subscription, a list
 // price estimate nobody is billed; ScorerUSD is what grading them cost on top.
 type UsageRow struct {
@@ -254,7 +254,7 @@ func (r UsageReport) Text() string {
 			line(g)
 		}
 		line(r.Total)
-		fmt.Fprintf(&b, "\nspend (runs + scorer): $%.4f at list price, $%.4f of it billed to API keys (SUB is the share run on a subscription, priced at list price but not billed; EST the share Aeon Next priced itself)\n", r.Total.CostUSD+r.Total.ScorerUSD, r.BilledUSD)
+		fmt.Fprintf(&b, "\nspend (runs + scorer): $%.4f at list price, $%.4f of it billed to API keys (SUB is the share run on a subscription, priced at list price but not billed; EST the share Diel priced itself)\n", r.Total.CostUSD+r.Total.ScorerUSD, r.BilledUSD)
 	}
 	if len(r.Quota) > 0 {
 		b.WriteString("\nsubscription used (latest reading):\n")

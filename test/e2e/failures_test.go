@@ -13,7 +13,7 @@ import (
 // TestProviderFailureRemedies drives each main provider failure through the
 // compiled binary against the fake omp's .fail mode: the run record names the
 // class and what to do, a pausing class leaves the provider paused, and doctor
-// and `aeon provider` repeat the remedy until the pause is lifted.
+// and `diel provider` repeat the remedy until the pause is lifted.
 func TestProviderFailureRemedies(t *testing.T) {
 	root := repoRoot(t)
 	tmp := t.TempDir()

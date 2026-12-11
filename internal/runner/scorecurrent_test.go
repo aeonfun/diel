@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // TestScorerSeesCurrentResultAndEvent pins issue #332 end to end. The scope
-// diff is captured before Aeon Next writes the canonical result and before the
+// diff is captured before Diel writes the canonical result and before the
 // final event save, so the scorer used to get no output/<skill>/<run>.md and
 // the initial "running" event still on disk, and flagged a completed run for a
 // missing output file and an unfinalized event. The artifact set handed to the
@@ -24,7 +24,7 @@ func TestScorerSeesCurrentResultAndEvent(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestScorerSeesAnIdenticalRewrite(t *testing.T) {
 	root := t.TempDir()
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "output", "heartbeat", "status.txt"), "HEARTBEAT_OK same as before\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

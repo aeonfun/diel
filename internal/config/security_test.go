@@ -12,7 +12,7 @@ import (
 // stage-only (OutboundOn stays false) and turns on the engine dispatcher.
 func TestSecurityOutboundConfig(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	write := func(raw string) {
 		t.Helper()
 		if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
@@ -81,7 +81,7 @@ func TestSecurityOutboundConfig(t *testing.T) {
 	}
 }
 
-// On Actions the stricter of aeon.toml's mode and the workflow's pinned
+// On Actions the stricter of diel.toml's mode and the workflow's pinned
 // OUTBOUND_MODE holds, so a run that pushed outbound = "on" changes nothing
 // for later runs; off Actions the pin is ignored.
 func TestOutboundTakesTheStricterPin(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/gitsafe"
 )
 
 // TestMain asks the real git on PATH whether it takes --attr-source before

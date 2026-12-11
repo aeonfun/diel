@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // SchemaVersion is written to every campaign file. A file with a higher

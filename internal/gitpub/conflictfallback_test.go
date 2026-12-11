@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/statesync"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/statesync"
 )
 
 // diverged sets up a remote and two clones from one base commit, and returns

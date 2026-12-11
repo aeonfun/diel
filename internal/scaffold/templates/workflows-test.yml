@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # A state-only instance (aeon source set <owner/repo>) carries no Go
+      # A state-only instance (diel source set <owner/repo>) carries no Go
       # module; the engine is built and tested in its source repo. Skip instead
       # of failing every push with "directory prefix . does not contain main module".
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0

@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // TestRunsOnRuntimeExecutorOwner: a pinned skill is scheduled only on its
@@ -156,7 +156,7 @@ func ownerRepo(t *testing.T, origin string, workflow bool) string {
 		run("remote", "add", "origin", origin)
 	}
 	if workflow {
-		wf := filepath.Join(dir, ".github", "workflows", "aeon.yml")
+		wf := filepath.Join(dir, ".github", "workflows", "diel.yml")
 		if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
 			t.Fatal(err)
 		}

@@ -122,7 +122,7 @@ func catalogStamp(key string) string {
 		return ""
 	}
 	sum := sha256.Sum256([]byte(key))
-	return filepath.Join(base, "aeon", "omp-catalog", hex.EncodeToString(sum[:8])+"-"+openRouterProvider)
+	return filepath.Join(base, "diel", "omp-catalog", hex.EncodeToString(sum[:8])+"-"+openRouterProvider)
 }
 
 func envValue(env []string, key string) string {

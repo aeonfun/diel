@@ -68,7 +68,7 @@ Under `preset = aeo` the entity is read as a URL: protocol, query string, and tr
 4. Write this run's snapshot to `memory/skills/csv-metric-tracker/<UTC-stamp>.json`: per-entity and per-group totals, the grand total, `rows_matched`, and `rows_seen`.
 5. Diff against the previous snapshot (the newest json before this run): new `(entity, group)` pairs, lost ones (a pair dropping to zero is a real regression), and metric movement. On the first run, skip the diff and say so once.
 6. If `baseline_snapshot` is set, flag gaps: entities present there with a positive comparison_value but zero in this run's metric (under `aeo`: search-strong, AI-silent). Maintain `memory/skills/csv-metric-tracker/GAPS.md`, rewritten in full each run with aging preserved, highest-value first.
-7. Deliver. Write the card to `output/csv-metric-tracker/latest.md`; your final message is that card (Aeon Next delivers it). Lead with the group scoreboard, then what moved, then the top gap. If nothing aggregated and nothing moved, write `CSV_OK - nothing new` and stop.
+7. Deliver. Write the card to `output/csv-metric-tracker/latest.md`; your final message is that card (Diel delivers it). Lead with the group scoreboard, then what moved, then the top gap. If nothing aggregated and nothing moved, write `CSV_OK - nothing new` and stop.
 
 ## Format
 

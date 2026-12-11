@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // Issues found running a real instance: the per-skill cap, the run budget in
@@ -155,7 +155,7 @@ func TestCircuitPauseAlertNamesTheReset(t *testing.T) {
 	if len(a) != 2 {
 		t.Fatalf("alerts = %d, want the first failure and the pause", len(a))
 	}
-	wantContains(t, "body", a[1].Body, "aeon circuit reset heartbeat")
+	wantContains(t, "body", a[1].Body, "diel circuit reset heartbeat")
 }
 
 // billingFor reads which credential a provider's attempt pays with.

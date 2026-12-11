@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // eventFakeOMP stands in for omp in the run-event tests: it answers --version
@@ -28,7 +28,7 @@ for a in "$@"; do
   esac
 done
 case "$blob" in
-  *"Score this Aeon Next skill run"*)
+  *"Score this Diel skill run"*)
     cat <<'JSON'
 {"type":"turn_end","message":{"role":"assistant","content":[{"type":"text","text":"{\"score\":5,\"correctness\":5,\"usefulness\":5,\"strategy_alignment\":5,\"evidence\":5,\"scope_compliance\":5,\"memory_hygiene\":5,\"channel_formatting\":5,\"flags\":[]}"}],"usage":{"input_tokens":20,"output_tokens":20,"cost_usd":0.001}}}
 JSON
@@ -40,7 +40,7 @@ printf '{"type":"turn_end","message":{"role":"assistant","content":[{"type":"tex
 `
 
 // eventWorkspace sets up a hermetic run-event workspace: one skill on issues,
-// an issues.opened payload, and a fake omp behind AEON_OMP_PATH (never the
+// an issues.opened payload, and a fake omp behind DIEL_OMP_PATH (never the
 // real one). It returns the workspace and the fake's failure marker path.
 func eventWorkspace(t *testing.T, skillToml string) (ws, failMarker string) {
 	t.Helper()
@@ -65,7 +65,7 @@ func eventWorkspace(t *testing.T, skillToml string) (ws, failMarker string) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
 	t.Setenv("GITHUB_ACTIONS", "")
-	t.Setenv("AEON_UPDATE_CHECK", "off")
+	t.Setenv("DIEL_UPDATE_CHECK", "off")
 	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-runevent-fake")
 	for _, k := range []string{"TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "SLACK_WEBHOOK_URL", "DISCORD_WEBHOOK_URL", runner.JobDeadlineEnv} {
 		t.Setenv(k, "")
@@ -80,7 +80,7 @@ func eventWorkspace(t *testing.T, skillToml string) (ws, failMarker string) {
 			t.Fatal(err)
 		}
 	}
-	write("aeon.toml", "version = 1\n[skills.watcher]\nenabled = true\n")
+	write("diel.toml", "version = 1\n[skills.watcher]\nenabled = true\n")
 	write("skills/watcher/SKILL.md", "# watcher\n")
 	write("skills/watcher/skill.toml", skillToml)
 	event := filepath.Join(root, "event.json")
@@ -188,7 +188,7 @@ func TestRunEventFailedRunCommitsRelease(t *testing.T) {
 	t.Setenv("GIT_COMMITTER_EMAIL", "t@example.com")
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
-	if err := os.WriteFile(filepath.Join(ws, ".gitignore"), []byte(".aeon/\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, ".gitignore"), []byte(".diel/\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	git("init", "-q", "-b", "main")
@@ -204,7 +204,7 @@ func TestRunEventFailedRunCommitsRelease(t *testing.T) {
 	if added := git("log", "--diff-filter=A", "--format=%s", "--", "memory/dedupe"); added == "" {
 		t.Fatal("the run's commit did not carry the dedupe sighting")
 	}
-	if log := git("log", "-1", "--format=%s"); !strings.HasPrefix(log, "aeon: release event dedupe ") {
+	if log := git("log", "-1", "--format=%s"); !strings.HasPrefix(log, "diel: release event dedupe ") {
 		t.Fatalf("HEAD is %q, want the dedupe release commit", log)
 	}
 	if tracked := git("ls-files", "memory/dedupe"); tracked != "" {

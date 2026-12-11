@@ -24,8 +24,8 @@ func script(t *testing.T, dir, name, body string) string {
 
 func TestSwapEnginesKeepsPrevAndRollsBack(t *testing.T) {
 	ws := t.TempDir()
-	launcher := script(t, filepath.Dir(LauncherBin(ws)), "aeon", "echo old-launcher")
-	self := script(t, t.TempDir(), "aeon", "echo old-self")
+	launcher := script(t, filepath.Dir(LauncherBin(ws)), "diel", "echo old-launcher")
+	self := script(t, t.TempDir(), "diel", "echo old-self")
 	newBin := script(t, t.TempDir(), "new", "echo new")
 
 	done, err := SwapEngines(ws, newBin, "v0.1.0", "v0.2.0", shaB, self, io.Discard)
@@ -40,7 +40,7 @@ func TestSwapEnginesKeepsPrevAndRollsBack(t *testing.T) {
 			t.Fatalf("%s.prev missing", p)
 		}
 	}
-	if b, _ := os.ReadFile(filepath.Join(ws, ".aeon", "engine.ref")); strings.TrimSpace(string(b)) != "v0.2.0" {
+	if b, _ := os.ReadFile(filepath.Join(ws, ".diel", "engine.ref")); strings.TrimSpace(string(b)) != "v0.2.0" {
 		t.Fatalf("launcher stamp %q", b)
 	}
 
@@ -51,15 +51,15 @@ func TestSwapEnginesKeepsPrevAndRollsBack(t *testing.T) {
 	if b, _ := os.ReadFile(launcher); !strings.Contains(string(b), "old-launcher") {
 		t.Fatal("launcher not restored")
 	}
-	if b, _ := os.ReadFile(filepath.Join(ws, ".aeon", "engine.ref")); strings.TrimSpace(string(b)) != "v0.1.0" {
+	if b, _ := os.ReadFile(filepath.Join(ws, ".diel", "engine.ref")); strings.TrimSpace(string(b)) != "v0.1.0" {
 		t.Fatalf("launcher stamp after rollback %q", b)
 	}
 }
 
 func TestSwapEnginesUndoesABrokenEngine(t *testing.T) {
 	ws := t.TempDir()
-	launcher := script(t, filepath.Dir(LauncherBin(ws)), "aeon", "echo old")
-	broken := script(t, t.TempDir(), "new", `[ "$1" = version ] && exit 0; echo "aeon.toml does not load" >&2; exit 1`)
+	launcher := script(t, filepath.Dir(LauncherBin(ws)), "diel", "echo old")
+	broken := script(t, t.TempDir(), "new", `[ "$1" = version ] && exit 0; echo "diel.toml does not load" >&2; exit 1`)
 	if _, err := SwapEngines(ws, broken, "v0.1.0", "v0.2.0", "", "", io.Discard); err == nil {
 		t.Fatal("a new engine that cannot read the workspace must not stay")
 	}
@@ -72,7 +72,7 @@ func TestSwapEnginesUndoesABrokenEngine(t *testing.T) {
 // rollback must not put back that stale .prev.
 func TestRollbackSkipsAnEngineReplacedSince(t *testing.T) {
 	ws := t.TempDir()
-	launcher := script(t, filepath.Dir(LauncherBin(ws)), "aeon", "echo old")
+	launcher := script(t, filepath.Dir(LauncherBin(ws)), "diel", "echo old")
 	newBin := script(t, t.TempDir(), "new", "echo new")
 	if _, err := SwapEngines(ws, newBin, "v0.1.0", "v0.2.0", "", "", io.Discard); err != nil {
 		t.Fatal(err)
@@ -95,8 +95,8 @@ func TestRollbackSkipsAnEngineReplacedSince(t *testing.T) {
 // a refspec and refuses it.
 func TestFetchSourceTreatsADashRefAsARef(t *testing.T) {
 	base := t.TempDir()
-	t.Setenv("AEON_GIT_BASE", "file://"+base)
-	t.Setenv("AEON_SOURCE_TOKEN", "")
+	t.Setenv("DIEL_GIT_BASE", "file://"+base)
+	t.Setenv("DIEL_SOURCE_TOKEN", "")
 	repo := filepath.Join(base, "o", "r.git")
 	for _, args := range [][]string{{"init", "-q", repo}, {"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x"}} {
 		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {

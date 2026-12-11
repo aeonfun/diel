@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/nested"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/nested"
 )
 
 // ReadNested loads the engine runs run runID's skill started from its shell,

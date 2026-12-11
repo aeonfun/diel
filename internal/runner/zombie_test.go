@@ -66,7 +66,7 @@ func TestRunLockReclaimsAZombieHolder(t *testing.T) {
 	zpid, _ := startZombie(t)
 	ws := t.TempDir()
 	now := time.Now()
-	if err := os.MkdirAll(filepath.Join(ws, ".aeon", "run.lock"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(ws, ".diel", "run.lock"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	self, _ := os.Hostname()

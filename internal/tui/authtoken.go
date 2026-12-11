@@ -12,11 +12,11 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
 )
 
-// The `/token` flow is the in-TUI equivalent of `aeon auth token <provider>
+// The `/token` flow is the in-TUI equivalent of `diel auth token <provider>
 // --repo owner/name`: it pushes a subscription's durable, refresh-free OAuth
 // bearer to this workspace's repo as the CI secret the deploy workflow reads, so
 // a GitHub instance runs on the subscription instead of a paid API key. The repo
@@ -70,7 +70,7 @@ func (m model) startToken(provider, repo string) (tea.Model, tea.Cmd) {
 	return m.openTokenPaste(provider, target)
 }
 
-// runTokenMintConfirmed hands the terminal to `aeon auth token <provider>
+// runTokenMintConfirmed hands the terminal to `diel auth token <provider>
 // --repo <target>` once the operator confirmed. arg is "<provider> <target>",
 // both checked by startToken; the target is always passed explicitly, so the
 // CLI never falls back to its own origin lookup.
@@ -174,7 +174,7 @@ func (m model) viewTokenPaste(w, h int) string {
 	return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, box)
 }
 
-// tokenPushCmd runs `aeon auth token <provider> [--repo owner/name]` with the
+// tokenPushCmd runs `diel auth token <provider> [--repo owner/name]` with the
 // pasted token on the child's stdin (so it never appears in argv or the
 // transcript). An empty repo lets the CLI derive it from origin. It re-execs this
 // same binary so profile wiring and origin resolution match the CLI exactly.
@@ -182,7 +182,7 @@ func tokenPushCmd(cfg *config.File, provider, repo, token string) tea.Cmd {
 	return func() tea.Msg {
 		self, err := os.Executable()
 		if err != nil {
-			return tokenPushDoneMsg{provider: provider, err: fmt.Errorf("cannot locate the aeon binary: %v", err)}
+			return tokenPushDoneMsg{provider: provider, err: fmt.Errorf("cannot locate the diel binary: %v", err)}
 		}
 		c := exec.Command(self, authArgs("token", provider, repo)...)
 		c.Stdin = strings.NewReader(token + "\n")

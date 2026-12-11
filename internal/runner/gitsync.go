@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/configtrust"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/statesync"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/configtrust"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/statesync"
 )
 
 // syncConflictPrefix starts the outbox id of a sync conflict alert, and
@@ -70,12 +70,12 @@ func PushWorkspace(ctx context.Context, cfg *config.File, deps Deps) error {
 	return nil
 }
 
-// SyncWorkspace is `aeon sync`: PushWorkspace, then SettlePushed, so a run
+// SyncWorkspace is `diel sync`: PushWorkspace, then SettlePushed, so a run
 // whose commit that push carried no longer shows as publish pending. Only the
 // first push decides the result: once it landed, the work is on origin, and a
 // failed settle (its commit or its second push) is a warning the next sync or
 // reconcile retries. On Actions the settle step is skipped: the workflow's
-// publish step runs `aeon sync`, reads a failure as publication pending and
+// publish step runs `diel sync`, reads a failure as publication pending and
 // uploads a bundle, and the next tick's reconcile settles the records there.
 func SyncWorkspace(ctx context.Context, cfg *config.File, deps Deps) error {
 	if err := PushWorkspace(ctx, cfg, deps); err != nil {
@@ -100,7 +100,7 @@ func SettlePushed(ctx context.Context, cfg *config.File, deps Deps) (int, error)
 	if n == 0 {
 		return 0, nil
 	}
-	if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{"memory/events"}, "aeon: settle published"); err != nil {
+	if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{"memory/events"}, "diel: settle published"); err != nil {
 		return n, err
 	}
 	if !canPush(deps.Git, cfg.WorkspaceDir) {
@@ -151,12 +151,12 @@ func PushCommitted(ctx context.Context, cfg *config.File, deps Deps, before stri
 // left on this disk never reaches it. before is HEAD from before the retry.
 // It returns how many commits went to origin.
 func PublishRequeue(ctx context.Context, cfg *config.File, deps Deps, before string) (int, error) {
-	if _, err := (gitpub.Git{}).CommitPaths(cfg.WorkspaceDir, []string{"memory/outbox"}, "aeon: outbox retry (requeue)"); err != nil {
+	if _, err := (gitpub.Git{}).CommitPaths(cfg.WorkspaceDir, []string{"memory/outbox"}, "diel: outbox retry (requeue)"); err != nil {
 		return 0, fmt.Errorf("requeued, not committed: %w", err)
 	}
 	n, err := PushCommitted(ctx, cfg, deps, before)
 	if err != nil {
-		return 0, fmt.Errorf("requeue committed, not pushed (run aeon sync): %w", err)
+		return 0, fmt.Errorf("requeue committed, not pushed (run diel sync): %w", err)
 	}
 	return n, nil
 }
@@ -187,7 +187,7 @@ func settleSyncConflicts(ctx context.Context, cfg *config.File, deps Deps, r *st
 // per batch, through the durable outbox like the other engine alerts.
 func alertSyncConflicts(ctx context.Context, cfg *config.File, deps Deps, b statesync.Batch, op string, now time.Time) {
 	title := fmt.Sprintf("sync conflict: kept origin's version of %d file(s)", len(b.Paths))
-	body := fmt.Sprintf("The %s found these files changed both here and on origin, and could not merge them:\n%s\n\nOrigin's version was kept. The local versions are saved, and committed, under %s/ (list in %s).\n\nWhat to do: compare them and copy back anything you need, then remove the batch (`git rm -r -q %s %s`, commit, `aeon sync`); aeon doctor warns until it is gone.",
+	body := fmt.Sprintf("The %s found these files changed both here and on origin, and could not merge them:\n%s\n\nOrigin's version was kept. The local versions are saved, and committed, under %s/ (list in %s).\n\nWhat to do: compare them and copy back anything you need, then remove the batch (`git rm -r -q %s %s`, commit, `diel sync`); diel doctor warns until it is gone.",
 		op, "- "+strings.Join(b.Paths, "\n- "), b.Dir, b.Manifest(), b.Dir, b.Manifest())
 	fmt.Fprintf(os.Stderr, "%s: conflict on %s; kept origin's version, local saved under %s\n", op, strings.Join(b.Paths, ", "), b.Dir)
 	sendSyncAlert(ctx, cfg, deps, syncConflictPrefix+path.Base(b.Dir), title, body, now)
@@ -198,7 +198,7 @@ func alertSyncConflicts(ctx context.Context, cfg *config.File, deps Deps, b stat
 // decline wins unless the owner had already sent). One alert per sync.
 func alertOutboundConflicts(ctx context.Context, cfg *config.File, deps Deps, notes []string, op string, now time.Time) {
 	title := fmt.Sprintf("outbound: conflicting decisions on %d draft(s)", len(notes))
-	body := fmt.Sprintf("The %s found disclosure drafts decided differently here and on origin:\n- %s\n\nA decline wins over an approval, so nothing more is sent for them. Check `aeon outbound list`; approve again if you meant to send.",
+	body := fmt.Sprintf("The %s found disclosure drafts decided differently here and on origin:\n- %s\n\nA decline wins over an approval, so nothing more is sent for them. Check `diel outbound list`; approve again if you meant to send.",
 		op, strings.Join(notes, "\n- "))
 	fmt.Fprintf(os.Stderr, "%s: %s\n", op, strings.Join(notes, "; "))
 	// The id is the outbox file name: a random suffix keeps two alerts in
@@ -208,12 +208,12 @@ func alertOutboundConflicts(ctx context.Context, cfg *config.File, deps Deps, no
 	sendSyncAlert(ctx, cfg, deps, outboundConflictPrefix+now.UTC().Format("20060102T150405Z")+"-"+hex.EncodeToString(suffix[:]), title, body, now)
 }
 
-// alertConfigHeld tells the operator that an aeon.toml edit made during a run
+// alertConfigHeld tells the operator that an diel.toml edit made during a run
 // was reverted and held (holdConfigEdit), and the one command that applies
 // it. Status and doctor list it too until it is applied or dropped.
 func alertConfigHeld(ctx context.Context, cfg *config.File, deps Deps, runID, note string, now time.Time) {
-	title := "aeon.toml edit held (not applied)"
-	body := note + "\n\nNothing changed in aeon.toml: it was restored as the run started. Review the held file, then `" + configtrust.HeldCommand + "` to apply it, or `aeon daemon trust-config --drop-held` to discard it."
+	title := "diel.toml edit held (not applied)"
+	body := note + "\n\nNothing changed in diel.toml: it was restored as the run started. Review the held file, then `" + configtrust.HeldCommand + "` to apply it, or `diel daemon trust-config --drop-held` to discard it."
 	sendSyncAlert(ctx, cfg, deps, "config-held-"+runID, title, body, now)
 }
 
@@ -262,7 +262,7 @@ func KeepOwnerCurrent(checkout string, now time.Time) (s daemon.WorkspaceSync, o
 	if owner == filepath.Clean(checkout) {
 		return s, false
 	}
-	if _, err := os.Stat(filepath.Join(owner, "aeon.toml")); err != nil {
+	if _, err := os.Stat(filepath.Join(owner, "diel.toml")); err != nil {
 		return s, false
 	}
 	release, held, err := AcquireRunLock(owner, now)

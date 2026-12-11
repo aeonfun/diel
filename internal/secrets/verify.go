@@ -10,11 +10,11 @@ import (
 	"strings"
 )
 
-// VerifyWorkflow is the workflow `aeon secrets verify` dispatches. It
+// VerifyWorkflow is the workflow `diel secrets verify` dispatches. It
 // fingerprints the repo secrets it is asked about with a one-time key and
 // prints only the fingerprints; GitHub never returns a value, so this is how
 // a local value is compared with the stored one.
-const VerifyWorkflow = "aeon-secrets.yml"
+const VerifyWorkflow = "diel-secrets.yml"
 
 // VerifySlots is how many secrets one verify run checks (the workflow's
 // S00..S39 env lines).
@@ -62,7 +62,7 @@ type Remote struct {
 	Fingerprint string
 }
 
-var fpLine = regexp.MustCompile(`aeon-fp ([A-Z][A-Z0-9_]*) (set|unset) ([0-9a-f]*)\s*$`)
+var fpLine = regexp.MustCompile(`diel-fp ([A-Z][A-Z0-9_]*) (set|unset) ([0-9a-f]*)\s*$`)
 
 // ParseVerifyLog reads the fingerprint lines out of a verify run's log.
 func ParseVerifyLog(log string) map[string]Remote {

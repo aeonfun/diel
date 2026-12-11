@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // modelCatalog lists the omp model catalog. A var so tests inject a catalog
@@ -61,7 +61,7 @@ func runProviders(cfg *config.File) map[string]bool {
 var cyberAccess = auth.CyberPrograms
 
 // modelFindings checks every model a run can be asked for against the catalog
-// of the omp Aeon Next runs. A missing model is not a clean error: omp v18.6.3
+// of the omp Diel runs. A missing model is not a clean error: omp v18.6.3
 // runs a near match in its place (claude-haiku-5-5 runs as claude-haiku-4-5),
 // so a stale pin quietly changes the model, its price and its quality.
 func modelFindings(cfg *config.File) []Finding {
@@ -230,7 +230,7 @@ func modelSwapFindings(recs []*ledger.Record, now time.Time) []Finding {
 }
 
 // modelPin is one configured model: the tier it stands for (for a suggested
-// replacement), its value, and the aeon.toml key that sets it.
+// replacement), its value, and the diel.toml key that sets it.
 type modelPin struct {
 	tier, val, fix string
 }
@@ -255,7 +255,7 @@ func checkModels(cfg *config.File, pins []modelPin, models []auth.Model, catalog
 			if catalogErr != nil {
 				reason = catalogErr.Error()
 			}
-			out = append(out, Finding{"ok", fmt.Sprintf("model ids not checked against the omp catalog (%s); run `aeon omp setup` and log in, then rerun doctor", reason)})
+			out = append(out, Finding{"ok", fmt.Sprintf("model ids not checked against the omp catalog (%s); run `diel omp setup` and log in, then rerun doctor", reason)})
 		}
 		return out
 	}
@@ -322,7 +322,7 @@ func checkModels(cfg *config.File, pins []modelPin, models []auth.Model, catalog
 			}
 			what = fmt.Sprintf("%d pins (%s)", len(ps), strings.Join(keys, ", "))
 		}
-		out = append(out, Finding{"warn", fmt.Sprintf("%s: omp lists no %s models (not logged in, or not an omp provider id), so the id cannot be checked and a run on it fails. Run `aeon auth login %s`, or pin a provider you are logged in to", what, p, p)})
+		out = append(out, Finding{"warn", fmt.Sprintf("%s: omp lists no %s models (not logged in, or not an omp provider id), so the id cannot be checked and a run on it fails. Run `diel auth login %s`, or pin a provider you are logged in to", what, p, p)})
 	}
 	if checked > 0 {
 		out = append(out, Finding{"ok", fmt.Sprintf("%d model pin(s) found in the omp catalog", checked)})

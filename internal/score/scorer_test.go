@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 type fakeInvoker struct {
@@ -53,7 +53,7 @@ func TestRunPopulatesMetadata(t *testing.T) {
 		t.Errorf("flags = %v", rep.Flags)
 	}
 	// The scorer must be given the canonical + both channel renders in its prompt.
-	for _, want := range []string{"Score this Aeon Next skill run", "tg body", "slack body"} {
+	for _, want := range []string{"Score this Diel skill run", "tg body", "slack body"} {
 		if !strings.Contains(inv.last.Prompt, want) {
 			t.Errorf("scorer prompt missing %q", want)
 		}

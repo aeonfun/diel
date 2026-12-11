@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/tickwatch"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/tickwatch"
 )
 
 type tickNotifier struct {
@@ -220,7 +220,7 @@ func TestRecordTickWritesNothingThatIsCommitted(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range g.paths {
-		if strings.Contains(p, "tick") || strings.HasPrefix(p, ".aeon") {
+		if strings.Contains(p, "tick") || strings.HasPrefix(p, ".diel") {
 			t.Fatalf("reconcile commits %q", p)
 		}
 	}
@@ -252,7 +252,7 @@ func actionsEnv(t *testing.T, runID string) {
 	t.Helper()
 	t.Setenv("GITHUB_ACTIONS", "true")
 	t.Setenv("GITHUB_REPOSITORY", "o/r")
-	t.Setenv("GITHUB_WORKFLOW_REF", "o/r/.github/workflows/aeon.yml@refs/heads/main")
+	t.Setenv("GITHUB_WORKFLOW_REF", "o/r/.github/workflows/diel.yml@refs/heads/main")
 	t.Setenv("GITHUB_RUN_ID", runID)
 }
 

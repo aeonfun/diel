@@ -35,7 +35,7 @@ func (s *Store) ClaimSlot(key string, now time.Time, ttl time.Duration) (release
 	if ttl <= 0 {
 		ttl = ClaimStale
 	}
-	dir := filepath.Join(s.Root, ".aeon", "claims")
+	dir := filepath.Join(s.Root, ".diel", "claims")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, false, err
 	}

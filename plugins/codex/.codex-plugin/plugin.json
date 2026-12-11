@@ -1,13 +1,13 @@
 {
-  "name": "aeon",
+  "name": "diel",
   "version": "0.7.3",
-  "description": "Thin Codex wrapper around the Aeon Next CLI. Does not run omp itself.",
+  "description": "Thin Codex wrapper around the Diel CLI. Does not run omp itself.",
   "author": {
     "name": "aeonfun",
-    "url": "https://github.com/aeonfun/aeon-next"
+    "url": "https://github.com/aeonfun/diel"
   },
-  "repository": "https://github.com/aeonfun/aeon-next",
+  "repository": "https://github.com/aeonfun/diel",
   "license": "MIT",
-  "keywords": ["aeon", "omp", "skills"],
+  "keywords": ["diel", "omp", "skills"],
   "skills": "./skills/"
 }

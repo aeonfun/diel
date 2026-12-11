@@ -19,7 +19,7 @@ import (
 // answers --version and execs the test binary, so the fake keeps the pid Exec
 // started, and it can put a child in a process group of its own the way omp
 // runs a bash tool call without depending on the shell's job control.
-const fakeOMPHelperEnv = "AEON_FAKE_OMP_HELPER"
+const fakeOMPHelperEnv = "DIEL_FAKE_OMP_HELPER"
 
 // TestFakeOMPHelper is not a test: it is the fake omp's body. It starts
 // `sleep $FAKE_SLEEP` (in a new group, or in $FAKE_JOIN_PGID when set), writes

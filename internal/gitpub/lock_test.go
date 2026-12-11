@@ -13,7 +13,7 @@ import (
 func TestPublishLockExclusiveAndReleases(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
-	lockPath := filepath.Join(ws, ".aeon", "publish.lock")
+	lockPath := filepath.Join(ws, ".diel", "publish.lock")
 
 	release, err := acquirePublishLock(ws)
 	if err != nil {
@@ -47,7 +47,7 @@ func TestPublishLockExclusiveAndReleases(t *testing.T) {
 func TestPublishLockReclaimsStale(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
-	dir := filepath.Join(ws, ".aeon")
+	dir := filepath.Join(ws, ".diel")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

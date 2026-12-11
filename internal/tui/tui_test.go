@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/health"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/health"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 func TestScreenListsDueAndRuns(t *testing.T) {
 	root := t.TempDir()
-	mustWrite(t, filepath.Join(root, "aeon.toml"), `version = 1
+	mustWrite(t, filepath.Join(root, "diel.toml"), `version = 1
 [omp]
 binary = "omp"
 [skills.heartbeat]
@@ -24,7 +24,7 @@ schedule = "0 8 * * *"
 `)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nwrite_scope = \"own-memory\"\n")
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "SKILL.md"), "# hb\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ schedule = "0 8 * * *"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(got, "Aeon Next") || !strings.Contains(got, "r <skill> run") {
+	if !strings.Contains(got, "Diel") || !strings.Contains(got, "r <skill> run") {
 		t.Fatalf("%s", got)
 	}
 	if _, err := os.Stat(health.Dir(root)); !os.IsNotExist(err) {
@@ -63,7 +63,7 @@ func mustWrite(t *testing.T, path, body string) {
 // cannot race the daemon or a scheduled tick.
 func TestLoopRunRespectsRunLock(t *testing.T) {
 	root := t.TempDir()
-	mustWrite(t, filepath.Join(root, "aeon.toml"), `version = 1
+	mustWrite(t, filepath.Join(root, "diel.toml"), `version = 1
 [omp]
 binary = "omp"
 [skills.heartbeat]
@@ -72,7 +72,7 @@ schedule = "0 8 * * *"
 `)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nwrite_scope = \"own-memory\"\n")
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "SKILL.md"), "# hb\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

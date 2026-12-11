@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 func TestRedactSecretsMasksValues(t *testing.T) {
@@ -111,7 +111,7 @@ func TestRunRedactsSecretAndInjectsDate(t *testing.T) {
 		"name = \"heartbeat\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\ntools = [\"read\", \"write\"]\nsecrets = [\"LEAKKEY\"]\n")
 	t.Setenv("LEAKKEY", "leak-secret-longvalue-123")
 
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

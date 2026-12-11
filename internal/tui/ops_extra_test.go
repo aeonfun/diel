@@ -11,11 +11,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/computeruse"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/heartbeat"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/computeruse"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/heartbeat"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // opsActions runs cmd (recursing into batches) and collects every actionMsg it
@@ -533,7 +533,7 @@ func TestResolveDeadRunIDAmbiguous(t *testing.T) {
 }
 
 // TestOpsSource: /source shows the default, set validates the slug and edits
-// aeon.toml (reloading cfg), and clear confirms before reverting.
+// diel.toml (reloading cfg), and clear confirms before reverting.
 func TestOpsSource(t *testing.T) {
 	m := newReactModel(t)
 
@@ -547,23 +547,23 @@ func TestOpsSource(t *testing.T) {
 		t.Fatalf("invalid slug should print usage, got %q", opsLastLog(m))
 	}
 
-	m, cmd = opsSlash(m, "/source set acme/aeon v1.2")
-	if !m.confirmActive || m.confirmKind != "source-set" || cmd != nil || !strings.Contains(m.confirmPrompt, "acme/aeon@v1.2") {
+	m, cmd = opsSlash(m, "/source set acme/diel v1.2")
+	if !m.confirmActive || m.confirmKind != "source-set" || cmd != nil || !strings.Contains(m.confirmPrompt, "acme/diel@v1.2") {
 		t.Fatalf("set should confirm first; active=%v kind=%q prompt=%q", m.confirmActive, m.confirmKind, m.confirmPrompt)
 	}
 	tm, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
 	m = tm.(model)
 	a := opsOneAction(t, cmd)
-	if a.isErr || !a.reloadCfg || !strings.Contains(a.status, "acme/aeon@v1.2") {
+	if a.isErr || !a.reloadCfg || !strings.Contains(a.status, "acme/diel@v1.2") {
 		t.Fatalf("set = %+v", a)
 	}
 	tm, _ = m.Update(a)
 	m = tm.(model)
-	if m.cfg.Actions.SourceRepo != "acme/aeon" || m.cfg.Actions.SourceRef != "v1.2" {
+	if m.cfg.Actions.SourceRepo != "acme/diel" || m.cfg.Actions.SourceRef != "v1.2" {
 		t.Fatalf("cfg after reload = %+v", m.cfg.Actions)
 	}
 	m, _ = opsSlash(m, "/source")
-	if !strings.Contains(opsLastLog(m), "acme/aeon  ref v1.2") {
+	if !strings.Contains(opsLastLog(m), "acme/diel  ref v1.2") {
 		t.Fatalf("/source after set = %q", opsLastLog(m))
 	}
 
@@ -578,7 +578,7 @@ func TestOpsSource(t *testing.T) {
 	}
 	c, err := config.Load(m.cfg.Path)
 	if err != nil || c.Actions.SourceRepo != "" {
-		t.Fatalf("aeon.toml after clear: repo %q err %v", c.Actions.SourceRepo, err)
+		t.Fatalf("diel.toml after clear: repo %q err %v", c.Actions.SourceRepo, err)
 	}
 }
 

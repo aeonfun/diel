@@ -93,7 +93,7 @@ func descendants(procs []proc, pid int) []proc {
 
 // foreignGroup reports whether g is a group killTree and the reaper may signal
 // on omp's behalf: not init's or the kernel's, not omp's own (handled last and
-// separately), and never the group Aeon Next itself runs in.
+// separately), and never the group Diel itself runs in.
 func foreignGroup(g, root int) bool {
 	return g > 1 && g != root && g != syscall.Getpgrp()
 }
@@ -141,10 +141,10 @@ var (
 //     killed only if a recorded member, same pid and same start, is still in
 //     it. A group id is not reused while the group has a member, so that group
 //     is the one omp's tree made, not a later one that took the same number.
-//   - omp's pid is walked only while it is still Aeon Next's child with the
+//   - omp's pid is walked only while it is still Diel's child with the
 //     start time first seen, so a sample taken after omp was reaped cannot
 //     walk from an unrelated process that reused the pid.
-//   - foreignGroup applies throughout: never init's group, omp's or Aeon Next's.
+//   - foreignGroup applies throughout: never init's group, omp's or Diel's.
 //
 // The record holds only processes present in the latest snapshot. A process
 // that exited can never qualify for a reap, and a long run that spawns

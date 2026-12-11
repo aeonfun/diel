@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/update"
+	"github.com/aeonfun/diel/internal/update"
 )
 
 // An update committed in place (`update --here`, then `update continue`) in
@@ -24,7 +24,7 @@ func TestCommittedHintFollowsOrigin(t *testing.T) {
 		t.Fatalf("git remote: %v %s", err, out)
 	}
 	got := committedHint(rep, ws)
-	if !strings.Contains(got, "push") || !strings.Contains(got, "pull request") || strings.Contains(got, "aeon sync") {
+	if !strings.Contains(got, "push") || !strings.Contains(got, "pull request") || strings.Contains(got, "diel sync") {
 		t.Fatalf("github origin: %q", got)
 	}
 }

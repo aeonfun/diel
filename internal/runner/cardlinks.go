@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 var cardPathRe = regexp.MustCompile(`[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_.-]+)+/?`)

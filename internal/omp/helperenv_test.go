@@ -17,8 +17,8 @@ func TestHelperEnvCarriesNoCredentials(t *testing.T) {
 		"ANTHROPIC_OAUTH_TOKEN":    "sk-ant-oat-secret-value",
 		"GH_TOKEN":                 "gho_operator_login_secret",
 		"GH_GLOBAL":                "ghp_fleet_pat_secret",
-		"AEON_LANGFUSE_SECRET_KEY": "sk-lf-secret-value",
-		"AEON_OUTBOUND_KEY":        "outbound-signing-secret",
+		"DIEL_LANGFUSE_SECRET_KEY": "sk-lf-secret-value",
+		"DIEL_OUTBOUND_KEY":        "outbound-signing-secret",
 	}
 	for k, v := range secret {
 		t.Setenv(k, v)

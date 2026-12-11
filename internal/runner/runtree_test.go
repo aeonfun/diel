@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // psLstart is a process's start time the way the omp tracker records it.
@@ -84,11 +84,11 @@ func deadPid(t *testing.T) (int, string) {
 // holder record naming holder, and a tree record for it naming members.
 func lockWithTree(t *testing.T, ws string, holder int, started string, members []omp.Member) string {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(ws, ".aeon", "run.lock"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(ws, ".diel", "run.lock"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	recordHolder(t, ws, holder, started)
-	dir, err := openLockDir(filepath.Join(ws, ".aeon", "run.lock"))
+	dir, err := openLockDir(filepath.Join(ws, ".diel", "run.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func lockWithTree(t *testing.T, ws string, holder int, started string, members [
 func deadHolderInfo(t *testing.T, ws string, pid int, started string, now time.Time) {
 	t.Helper()
 	host, _ := os.Hostname()
-	if err := storeLockInfo(filepath.Join(ws, ".aeon", "run.lock", "info"), lockInfo{
+	if err := storeLockInfo(filepath.Join(ws, ".diel", "run.lock", "info"), lockInfo{
 		pid: pid, host: host, acquired: now, renewed: now, started: started,
 	}); err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestReclaimOfADeadHoldersLockEndsItsTree(t *testing.T) {
 	}
 }
 
-// What a run can write under .aeon (the lock's info) can name a dead pid
+// What a run can write under .diel (the lock's info) can name a dead pid
 // for a live holder. The engine's own holder record is what decides: a holder
 // it shows alive keeps its tree.
 func TestReclaimKeepsTheTreeOfALiveHolder(t *testing.T) {
@@ -298,7 +298,7 @@ func TestReleaseRemovesTheTreeRecord(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("acquire: ok=%v err=%v", ok, err)
 	}
-	dir, err := openLockDir(filepath.Join(ws, ".aeon", "run.lock"))
+	dir, err := openLockDir(filepath.Join(ws, ".diel", "run.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,10 +368,10 @@ func TestReadTreeRecordKeepsTheFirstRowsPastTheCap(t *testing.T) {
 func TestTreeRecordRoundTripsTheRootFlag(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(ws, ".aeon", "run.lock"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(ws, ".diel", "run.lock"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	dir, err := openLockDir(filepath.Join(ws, ".aeon", "run.lock"))
+	dir, err := openLockDir(filepath.Join(ws, ".diel", "run.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +401,7 @@ func TestOrphanReapNote(t *testing.T) {
 	if got := orphanReapNote(0); got != "" {
 		t.Fatalf("note for nothing ended = %q", got)
 	}
-	want := "aeon: ended 2 orphaned omp group(s) left by the previous run\n"
+	want := "diel: ended 2 orphaned omp group(s) left by the previous run\n"
 	if got := orphanReapNote(2); got != want {
 		t.Fatalf("note = %q, want %q", got, want)
 	}
@@ -448,7 +448,7 @@ func TestReclaimReportsTheGroupsItEnded(t *testing.T) {
 		defer release()
 	}
 	// The reclaim names the dead holder first, then the groups it ended.
-	if want := "aeon: ended 2 orphaned omp group(s) left by the previous run\n"; !strings.HasPrefix(out, "aeon: reclaimed the run lock from a dead holder (pid ") || !strings.HasSuffix(out, want) {
+	if want := "diel: ended 2 orphaned omp group(s) left by the previous run\n"; !strings.HasPrefix(out, "diel: reclaimed the run lock from a dead holder (pid ") || !strings.HasSuffix(out, want) {
 		t.Fatalf("stderr = %q, want the reclaim line then %q", out, want)
 	}
 }

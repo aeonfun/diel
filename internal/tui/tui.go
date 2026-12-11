@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/health"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/health"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 func Screen(cfg *config.File) (string, error) {
@@ -29,7 +29,7 @@ func Screen(cfg *config.File) (string, error) {
 	cron, _ := store.LoadCron()
 	names, _ := due.Skills(cfg, skills, cron, time.Now().UTC())
 	var b strings.Builder
-	b.WriteString("Aeon Next\n")
+	b.WriteString("Diel\n")
 	b.WriteString("due: ")
 	if len(names) == 0 {
 		b.WriteString("(none)")

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // TickConfig is the slice of instance config the loop reads. Kept as a plain
@@ -119,7 +119,7 @@ func Tick(ctx context.Context, workspace string, tc TickConfig, deps TickDeps) (
 
 	out.Decision, out.ParseErr = Parse(runOutput(workspace, rec))
 	runSucceeded := rec != nil && rec.SkillSuccess != nil && *rec.SkillSuccess
-	// A run Aeon Next rejected because it broke its write scope still leaves the
+	// A run Diel rejected because it broke its write scope still leaves the
 	// agent's text in its result file, and that text can parse. Acting on it would
 	// start a child skill on the say-so of a rejected run, so only a successful
 	// run's decision is carried out.

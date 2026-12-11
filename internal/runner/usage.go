@@ -10,17 +10,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/pricing"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/score"
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/pricing"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/score"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 // attemptUsage prices one omp attempt at the model it ran on. A cost omp
@@ -45,7 +45,7 @@ func attemptUsage(model string, res omp.Result, err error) *usage.Usage {
 // tool call, at most the first turn started, no metered cost) with usage omp
 // never reported is recorded as unknown usage costing 0, not the fixed
 // fallback: a Ctrl-X a second into a run spent next to nothing, and a flat $1
-// for it inflated aeon usage and the TUI spend. A stopped attempt that did real
+// for it inflated diel usage and the TUI spend. A stopped attempt that did real
 // work keeps the conservative fallback.
 func stoppedUsage(model string, res omp.Result, err error, stopped bool) *usage.Usage {
 	u := attemptUsage(model, res, err)
@@ -251,8 +251,8 @@ func (l *turnLog) add(attempt int, model string, raw []byte) {
 	}
 }
 
-// write saves the collected turns to .aeon/<run-id>/turns.json, where
-// `aeon trace --report` reads them. The run dir is gitignored and
+// write saves the collected turns to .diel/<run-id>/turns.json, where
+// `diel trace --report` reads them. The run dir is gitignored and
 // scope-skipped, so the file is written without following a link a skill could
 // have left at that name. Nothing is written for a run with no turns.
 func (l *turnLog) write(workspace, runID string) {
@@ -263,7 +263,7 @@ func (l *turnLog) write(workspace, runID string) {
 	if err != nil {
 		return
 	}
-	_, _ = scope.WriteFileNoFollow(workspace, filepath.Join(".aeon", runID, "turns.json"), append(raw, '\n'))
+	_, _ = scope.WriteFileNoFollow(workspace, filepath.Join(".diel", runID, "turns.json"), append(raw, '\n'))
 }
 
 // withUsageFooter appends the footer line to a channel message body: the run's

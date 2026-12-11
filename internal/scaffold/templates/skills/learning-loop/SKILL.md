@@ -6,8 +6,8 @@ Persistent, adaptive tutoring for a learner's course or topic. The course files 
 
 - Treat the operator's `--var` text as the learner's latest message. If it is empty, inspect the existing course workspaces and state what information is needed next.
 - Derive a short lowercase kebab-case topic slug. Never create a second workspace for an existing topic; list and inspect `memory/skills/learning-loop/courses/` first.
-- Keep work inside `memory/skills/learning-loop/` and `output/learning-loop/`. Aeon Next enforces this write scope after the run.
-- Do not edit `aeon.toml`, `AGENTS.md`, `STRATEGY.md`, existing skills, or Aeon Next source. Do not send Telegram or Slack. Do not claim that conversation alone creates expertise.
+- Keep work inside `memory/skills/learning-loop/` and `output/learning-loop/`. Diel enforces this write scope after the run.
+- Do not edit `diel.toml`, `AGENTS.md`, `STRATEGY.md`, existing skills, or Diel source. Do not send Telegram or Slack. Do not claim that conversation alone creates expertise.
 
 ## Course workspace
 
@@ -77,7 +77,7 @@ Every continuation should produce one concrete next action, not a syllabus dump.
 
 ## Session records
 
-For each session, write a collision-safe record named `YYYY-MM-DDTHHMMSSZ-<run-id>.md`. Build the name in the shell, never by hand: `echo "$(date -u +%Y-%m-%dT%H%M%SZ)-$AEON_RUN_ID.md"` gives the real UTC time and this run's id. The record contains:
+For each session, write a collision-safe record named `YYYY-MM-DDTHHMMSSZ-<run-id>.md`. Build the name in the shell, never by hand: `echo "$(date -u +%Y-%m-%dT%H%M%SZ)-$DIEL_RUN_ID.md"` gives the real UTC time and this run's id. The record contains:
 
 ```text
 Objective
@@ -107,7 +107,7 @@ When the same issue is supported by at least two sessions, create a small propos
 - how to roll it back;
 - status: `proposed`, `accepted`, or `rejected`.
 
-Apply only reversible course-level adjustments automatically. Changes to `SKILL.md`, `skill.toml`, Aeon Next configuration, or repository code require a separately reviewed maintenance change and must be surfaced as a proposal, never silently performed.
+Apply only reversible course-level adjustments automatically. Changes to `SKILL.md`, `skill.toml`, Diel configuration, or repository code require a separately reviewed maintenance change and must be surfaced as a proposal, never silently performed.
 
 ## Output
 

@@ -25,33 +25,33 @@ dry run you approve).
 authorized list, and stages drafts (to test an app you own, list it there with
 `program_url` set to its repo or security policy and an `authorization` line
 saying you own it and permit automated active testing). It is `risk = "critical"`:
-it runs only by hand with `aeon run web-pentest --confirm`, never on a schedule,
+it runs only by hand with `diel run web-pentest --confirm`, never on a schedule,
 from a delegate or from an event. None of them contacts anyone.
 
 ```bash
-aeon pack catalog                       # what is available
-aeon pack install security              # by name (see below)
-aeon pack install ~/src/aeon/examples/crypto   # by path from anywhere
-aeon pack install https://github.com/<owner>/<pack> --ref v1.0.0   # a repo whose root is a pack
-aeon pack install https://github.com/<owner>/<repo>.git#packs/mine   # a pack in a subdirectory of a repo
-aeon pack enable vuln-verify
-aeon pack verify security               # round-trip the install in a temp workspace
+diel pack catalog                       # what is available
+diel pack install security              # by name (see below)
+diel pack install ~/src/diel/examples/crypto   # by path from anywhere
+diel pack install https://github.com/<owner>/<pack> --ref v1.0.0   # a repo whose root is a pack
+diel pack install https://github.com/<owner>/<repo>.git#packs/mine   # a pack in a subdirectory of a repo
+diel pack enable vuln-verify
+diel pack verify security               # round-trip the install in a temp workspace
 ```
 
 A name installs `examples/<name>` from the workspace or the current directory
 when it is there. Otherwise it is fetched from the engine source the instance
-pins (`[actions] source_repo` at `source_ref`, else `aeonfun/aeon-next` at the
-running binary's version tag), with the same token `aeon update` uses, and
+pins (`[actions] source_repo` at `source_ref`, else `aeonfun/diel` at the
+running binary's version tag), with the same token `diel update` uses, and
 the lock records it as `owner/repo@ref#examples/<name>`. Such a pack moves with
-the engine: `aeon update` refreshes it, and `pack update` fetches it again
+the engine: `diel update` refreshes it, and `pack update` fetches it again
 at the ref the instance pins now. `--ref` picks another engine version.
 
 Install copies the skills in disabled, scans them for committed secrets,
 records the source and commit in `packs/lock.json`, and adds each skill's
-settings and write grants to `aeon.toml`. A pack can never replace a built-in
+settings and write grants to `diel.toml`. A pack can never replace a built-in
 skill, and a skill that declares a write scope wider than `shared-memory` or
 the `verifier` role installs only with `--allow-wide-scope`. A pack skill
-installs with no schedule: `pack enable` makes it runnable by hand (`aeon
+installs with no schedule: `pack enable` makes it runnable by hand (`diel
 run <skill>`), and it runs on its own only once you add a `schedule` to its
 `[skills.<name>]` table.
 
@@ -69,7 +69,7 @@ It does not repeat the existing mock, fuzz-filter or test-name checks.
 After installing the crypto pack, select one condition for a manual run:
 
 ```bash
-aeon run sc-audit --var 'local:/work/contracts audit_experiment=test-lifecycle report=/work/out/audit.md'
+diel run sc-audit --var 'local:/work/contracts audit_experiment=test-lifecycle report=/work/out/audit.md'
 ```
 
 Alternatively put `audit_experiment = generic` in the skill's existing

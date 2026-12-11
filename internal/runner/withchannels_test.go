@@ -3,8 +3,8 @@ package runner
 import (
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // TestWithChannelsAppliesLinkPreviews: [channels.telegram] link_previews reaches

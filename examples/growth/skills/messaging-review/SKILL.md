@@ -38,7 +38,7 @@ Lessons this skill has learned live in `memory/skills/messaging-review/LEARNINGS
    - `LEARNINGS.md`, newest first, ending with "Playbook upgrades to consider" for confirmed lessons the playbook lacks;
    - `references.txt`;
    - a timestamped `<UTC>.json` snapshot built from the extractor output files, never retyped. Keep the 30 newest snapshots and delete older `<UTC>.json` files in that directory.
-7. Your final message is the result Aeon Next delivers:
+7. Your final message is the result Diel delivers:
    - one line per page with its worst finding and the rewrite;
    - any adopted rewrites;
    - the lesson of the day;

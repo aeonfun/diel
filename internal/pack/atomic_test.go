@@ -29,10 +29,10 @@ func TestSetSkillEnabledReplacesConfigAtomically(t *testing.T) {
 		t.Fatal(err)
 	}
 	if raw, _ := os.ReadFile(w); string(raw) != body {
-		t.Fatalf("aeon.toml was rewritten in place:\n%s", raw)
+		t.Fatalf("diel.toml was rewritten in place:\n%s", raw)
 	}
 	if raw, _ := os.ReadFile(cfgPath); string(raw) == body {
-		t.Fatal("aeon.toml was not updated")
+		t.Fatal("diel.toml was not updated")
 	}
 }
 

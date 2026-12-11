@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // Function is the single thing the self-directed loop does on one tick (§17).
@@ -121,7 +121,7 @@ func Parse(raw string) (Decision, error) {
 }
 
 // bindHandoff re-decodes an act decision's handoff through ledger.ParseHandoff,
-// the same strict path as `aeon delegate --handoff`, so an unknown or
+// the same strict path as `diel delegate --handoff`, so an unknown or
 // misspelled envelope key is rejected instead of silently dropped. An absent or
 // null handoff stays nil.
 func bindHandoff(obj string, d *Decision) error {

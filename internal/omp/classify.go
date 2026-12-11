@@ -25,7 +25,7 @@ var (
 )
 
 // The failure classes Classify returns. Each belongs to a family, the coarser
-// name aeon.toml [cascade] on used before the classes were split (see Family).
+// name diel.toml [cascade] on used before the classes were split (see Family).
 const (
 	ClassTimeout               = "timeout"
 	ClassRateLimited           = "rate_limited"

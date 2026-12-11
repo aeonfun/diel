@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/configtrust"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/configtrust"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/sandbox"
 )
 
 // realSandboxExec undoes TestMain's pin for one test: sandbox-exec counts as
@@ -40,7 +40,7 @@ func sandboxedHome(t *testing.T) string {
 	if _, err := os.Stat(sandbox.ExecPath); err != nil {
 		t.Skip("no sandbox-exec")
 	}
-	home, err := os.MkdirTemp("/private/tmp", "aeon-sandbox-home-")
+	home, err := os.MkdirTemp("/private/tmp", "diel-sandbox-home-")
 	if err != nil {
 		t.Skip(err)
 	}
@@ -58,9 +58,9 @@ func TestSandboxWorkspaceInsideDeniedDir(t *testing.T) {
 	t.Parallel()
 	home := sandboxedHome(t)
 	bin := filepath.Join(home, "bin")
-	for _, ws := range []string{filepath.Join(home, ".config", "aeon-ws"), filepath.Join(home, "ws"), filepath.Join(bin, "ws")} {
+	for _, ws := range []string{filepath.Join(home, ".config", "diel-ws"), filepath.Join(home, "ws"), filepath.Join(bin, "ws")} {
 		t.Run(strings.TrimPrefix(ws, home+"/"), func(t *testing.T) {
-			if err := os.MkdirAll(filepath.Join(ws, ".aeon"), 0o755); err != nil {
+			if err := os.MkdirAll(filepath.Join(ws, ".diel"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			prof, cleanup, err := sandbox.WriteProfile(sandbox.MacOSProfile(sandboxOptions(home, ws, []string{"PATH=" + bin + ":/usr/bin:/bin"})))
@@ -78,7 +78,7 @@ func TestSandboxWorkspaceInsideDeniedDir(t *testing.T) {
 				filepath.Join(home, ".config", "launch-evil"),
 				filepath.Join(bin, "git"),
 				filepath.Join(home, ".zshrc"),
-				filepath.Join(ws, ".aeon", "daemon.env"),
+				filepath.Join(ws, ".diel", "daemon.env"),
 			} {
 				if err := write(denied); err == nil {
 					t.Errorf("a sandboxed write to %s went through", denied)
@@ -98,7 +98,7 @@ func TestSandboxWorkspaceHoldingDeniedDirRefused(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("OPENROUTER_API_KEY", "or-key")
 	t.Setenv("GITHUB_ACTIONS", "")
-	cfg, err := config.Load(filepath.Join(home, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(home, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestSandboxDeniesSiblingOmpHomes(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	tmp, err := os.MkdirTemp("", "aeon-iso-tmp-")
+	tmp, err := os.MkdirTemp("", "diel-iso-tmp-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestSandboxDeniesSiblingOmpHomes(t *testing.T) {
 	wsA, wsB := filepath.Join(home, "wsA"), filepath.Join(home, "wsB")
 	secret := func(ws string) string {
 		t.Helper()
-		_, iso, err := omp.IsolatedHomeFor("aeon", ws)
+		_, iso, err := omp.IsolatedHomeFor("diel", ws)
 		if err != nil || iso == "" {
 			t.Fatalf("IsolatedHomeFor(%s) = %q, %v", ws, iso, err)
 		}
@@ -225,7 +225,7 @@ func TestSandboxDeniesSiblingOmpHomes(t *testing.T) {
 	if err := os.MkdirAll(wsA, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	o, err := withOmpHomes(sandboxOptions(home, wsA, []string{"PATH=/usr/bin:/bin"}), "aeon", wsA)
+	o, err := withOmpHomes(sandboxOptions(home, wsA, []string{"PATH=/usr/bin:/bin"}), "diel", wsA)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestSandboxDeniesSiblingOmpHomes(t *testing.T) {
 	}
 }
 
-// A held aeon.toml edit is stored unredacted (0600, beside daemon.env): a
+// A held diel.toml edit is stored unredacted (0600, beside daemon.env): a
 // sandboxed run may not read it, neither in the user config dir nor in the
 // in-workspace fallback used when there is no config dir.
 func TestSandboxDeniesHeldConfigEdits(t *testing.T) {
@@ -265,7 +265,7 @@ func TestSandboxDeniesHeldConfigEdits(t *testing.T) {
 		out, err := exec.Command(sandbox.ExecPath, "-f", prof, "/bin/cat", held).CombinedOutput()
 		cleanup()
 		if err == nil || strings.Contains(string(out), "held-secret") {
-			t.Errorf("HOME=%q: a sandboxed run read the held aeon.toml copy %s: %q", h, held, out)
+			t.Errorf("HOME=%q: a sandboxed run read the held diel.toml copy %s: %q", h, held, out)
 		}
 	}
 }

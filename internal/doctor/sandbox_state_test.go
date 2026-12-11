@@ -4,9 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/sandbox"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // pinSandboxExec makes sandbox-exec count as present (or missing) for one
@@ -75,12 +75,12 @@ func TestSandboxStateFindings(t *testing.T) {
 
 	// A skill with no tool that runs code (the default heartbeat) cannot reach
 	// a login on purpose, so off macOS it gets a note, not a warning.
-	if f := sandboxStateFindings(cfg, list, "linux"); !has(f, "ok", "digest run here without a sandbox (Aeon Next has no local sandbox on linux yet") || hasLevel(f, "warn") {
+	if f := sandboxStateFindings(cfg, list, "linux"); !has(f, "ok", "digest run here without a sandbox (Diel has no local sandbox on linux yet") || hasLevel(f, "warn") {
 		t.Fatalf("a skill without a shell tool is not warned about:\n%s", msgs(f))
 	}
 	digest.Tools = []string{"read", "bash"}
 	f = sandboxStateFindings(cfg, list, "linux")
-	if !has(f, "warn", "digest run here without a sandbox: Aeon Next has no local sandbox on linux yet") || !has(f, "warn", "secret-tool lookup") || !has(f, "warn", "a container, a VM") {
+	if !has(f, "warn", "digest run here without a sandbox: Diel has no local sandbox on linux yet") || !has(f, "warn", "secret-tool lookup") || !has(f, "warn", "a container, a VM") {
 		t.Fatalf("off macOS the deliberate-access gap is open:\n%s", msgs(f))
 	}
 	if has(f, "warn", "osxkeychain") || has(f, "warn", "on a Mac") {

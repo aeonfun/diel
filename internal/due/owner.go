@@ -5,11 +5,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // Owner resolves which executor ("actions" or "local") owns the instance's
@@ -37,7 +37,7 @@ func Owner(cfg *config.File) (owner, why string) {
 	if ledger.CurrentExecutor() == "actions" {
 		return "actions", "default: this tick runs on GitHub Actions"
 	}
-	wf := filepath.Join(scaffold.RepoRoot(cfg.WorkspaceDir), ".github", "workflows", "aeon.yml")
+	wf := filepath.Join(scaffold.RepoRoot(cfg.WorkspaceDir), ".github", "workflows", "diel.yml")
 	if _, err := os.Stat(wf); err == nil {
 		origin := gitpub.OriginURL(cfg.WorkspaceDir)
 		github, known := gitpub.GitHubRemoteKnown(origin)

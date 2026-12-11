@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // TestEngineLogEntryHasTheRealOutcome: the engine's daily log entry is written
@@ -30,7 +30,7 @@ func TestEngineLogEntryHasTheRealOutcome(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeInstance(t, root)
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}

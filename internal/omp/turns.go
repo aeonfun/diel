@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 // Turns splits an omp JSONL stream into its model turns: each turn's usage and

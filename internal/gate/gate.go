@@ -23,8 +23,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/procgroup"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/procgroup"
+	"github.com/aeonfun/diel/internal/sandbox"
 )
 
 // Spec is the human-PR gate: a shell command to run and the files whose content

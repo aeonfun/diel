@@ -1,5 +1,5 @@
 // Package postrun validates durable state contracts after an agent exits but
-// before Aeon Next accepts, delivers, or publishes its result.
+// before Diel accepts, delivers, or publishes its result.
 package postrun
 
 import (

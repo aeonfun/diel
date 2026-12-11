@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 func outboundCfg(t *testing.T, mode string) *config.File {
@@ -20,7 +20,7 @@ func outboundCfg(t *testing.T, mode string) *config.File {
 	root := t.TempDir()
 	writeInstance(t, root)
 	if mode != "" {
-		path := filepath.Join(root, "aeon.toml")
+		path := filepath.Join(root, "diel.toml")
 		b, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -33,7 +33,7 @@ func outboundCfg(t *testing.T, mode string) *config.File {
 			t.Fatal(err)
 		}
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func jsonQuote(s string) string {
 	return `"` + s + `"`
 }
 
-// Outbound off: the system prompt says so, $AEON_OUTBOUND is "off", and a
+// Outbound off: the system prompt says so, $DIEL_OUTBOUND is "off", and a
 // run whose trace shows a third-party write is failed, recorded, not published.
 func TestRunOutboundOffBlocksAndFails(t *testing.T) {
 	t.Parallel()
@@ -88,12 +88,12 @@ func TestRunOutboundOffBlocksAndFails(t *testing.T) {
 	}
 	foundEnv := false
 	for _, e := range fake.last.ExtraEnv {
-		if e == "AEON_OUTBOUND=off" {
+		if e == "DIEL_OUTBOUND=off" {
 			foundEnv = true
 		}
 	}
 	if !foundEnv {
-		t.Fatalf("AEON_OUTBOUND=off not exported: %v", fake.last.ExtraEnv)
+		t.Fatalf("DIEL_OUTBOUND=off not exported: %v", fake.last.ExtraEnv)
 	}
 }
 
@@ -118,7 +118,7 @@ func TestRunOutboundOffAllowsReads(t *testing.T) {
 }
 
 // Outbound on: the same write trace is not blocked, the notice is absent, and
-// $AEON_OUTBOUND is "on".
+// $DIEL_OUTBOUND is "on".
 func TestRunOutboundOnDoesNotBlock(t *testing.T) {
 	t.Parallel()
 	cfg := outboundCfg(t, "on")
@@ -138,18 +138,18 @@ func TestRunOutboundOnDoesNotBlock(t *testing.T) {
 	}
 	foundEnv := false
 	for _, e := range fake.last.ExtraEnv {
-		if e == "AEON_OUTBOUND=on" {
+		if e == "DIEL_OUTBOUND=on" {
 			foundEnv = true
 		}
 	}
 	if !foundEnv {
-		t.Fatalf("AEON_OUTBOUND=on not exported: %v", fake.last.ExtraEnv)
+		t.Fatalf("DIEL_OUTBOUND=on not exported: %v", fake.last.ExtraEnv)
 	}
 }
 
 // Outbound approve: a model run is exactly an "off" run. The outbound keys a
 // skill lists are withheld, the run is told the engine sends after approval,
-// $AEON_OUTBOUND is "approve", and a third-party write fails the run.
+// $DIEL_OUTBOUND is "approve", and a third-party write fails the run.
 func TestRunOutboundApproveWithholdsAndFails(t *testing.T) {
 	cfg := outboundCfg(t, "approve")
 	mustWrite(t, filepath.Join(cfg.WorkspaceDir, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\ntools = [\"read\", \"write\"]\n"+
@@ -186,8 +186,8 @@ func TestRunOutboundApproveWithholdsAndFails(t *testing.T) {
 	if !strings.Contains(fake.last.AppendSys, "Outbound is APPROVE") || strings.Contains(fake.last.AppendSys, "Outbound is OFF") {
 		t.Fatalf("system prompt:\n%s", fake.last.AppendSys)
 	}
-	if !slices.Contains(fake.last.ExtraEnv, "AEON_OUTBOUND=approve") {
-		t.Fatalf("AEON_OUTBOUND=approve not exported: %v", fake.last.ExtraEnv)
+	if !slices.Contains(fake.last.ExtraEnv, "DIEL_OUTBOUND=approve") {
+		t.Fatalf("DIEL_OUTBOUND=approve not exported: %v", fake.last.ExtraEnv)
 	}
 }
 
@@ -219,8 +219,8 @@ func TestAlertOutboundConflicts(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n[channels.telegram]\nenabled = true\n[grants.notify]\ncapabilities = [\"sends_notifications\"]\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n[channels.telegram]\nenabled = true\n[grants.notify]\ncapabilities = [\"sends_notifications\"]\n")
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,8 +245,8 @@ func TestOutboundConflictAlertsDoNotOverwrite(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n[channels.telegram]\nenabled = true\n[grants.notify]\ncapabilities = [\"sends_notifications\"]\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n[channels.telegram]\nenabled = true\n[grants.notify]\ncapabilities = [\"sends_notifications\"]\n")
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -88,9 +88,9 @@ func TestValidateAcceptsAnyValidSkillName(t *testing.T) {
 // directly.
 func TestValidateRejectsReservedArtifacts(t *testing.T) {
 	for _, path := range []string{
-		".aeon/daemon.env", ".git/config", ".omp/mcp.json",
+		".diel/daemon.env", ".git/config", ".omp/mcp.json",
 		"memory/events/run_20260928T120000Z_scan_a1b2c3.json",
-		"aeon.toml", "AGENTS.md", "agents.md", "skills/scan/SKILL.md", "scripts/x.sh", "soul/voice.md",
+		"diel.toml", "AGENTS.md", "agents.md", "skills/scan/SKILL.md", "scripts/x.sh", "soul/voice.md",
 	} {
 		s := State{RunID: "run_20260928T120000Z_scan_a1b2c3", Skill: "scan", Sequence: 1, Stage: "clone.complete", Artifacts: []Artifact{{Path: path, SHA256: strings.Repeat("a", 64)}}}
 		if err := s.Validate(); err == nil || !strings.Contains(err.Error(), "cannot be a checkpoint artifact") {
@@ -132,12 +132,12 @@ func TestVerifyArtifacts(t *testing.T) {
 	}
 
 	// Replaced by a symlink to engine state: refused even with a matching hash.
-	write(".aeon/daemon.env", "v1\n")
-	if err := os.Symlink(filepath.Join(ws, ".aeon", "daemon.env"), filepath.Join(ws, "output", "scan", "result.json")); err != nil {
+	write(".diel/daemon.env", "v1\n")
+	if err := os.Symlink(filepath.Join(ws, ".diel", "daemon.env"), filepath.Join(ws, "output", "scan", "result.json")); err != nil {
 		t.Fatal(err)
 	}
 	if err := VerifyArtifacts(ws, state); err == nil || !strings.Contains(err.Error(), "cannot be a checkpoint artifact") {
-		t.Fatalf("artifact linked to .aeon: %v", err)
+		t.Fatalf("artifact linked to .diel: %v", err)
 	}
 }
 
@@ -181,7 +181,7 @@ func TestLockSerializesAndBreaksStaleLock(t *testing.T) {
 		t.Fatalf("lock after release: %v", err)
 	}
 	// Leave the lock behind as a killed call would, aged past lockStale.
-	lockPath := filepath.Join(ws, ".aeon", runID, "checkpoint.lock")
+	lockPath := filepath.Join(ws, ".diel", runID, "checkpoint.lock")
 	old := time.Now().Add(-2 * lockStale)
 	if err := os.Chtimes(lockPath, old, old); err != nil {
 		t.Fatal(err)

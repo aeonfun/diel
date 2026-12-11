@@ -9,12 +9,12 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // Regression tests for the operator actions a live PTY session of the TUI
-// turned up: scoped commits, pack install reporting, hand edits of aeon.toml,
+// turned up: scoped commits, pack install reporting, hand edits of diel.toml,
 // and busy checks before a confirm.
 
 // firstDisabledSkill is a skill the scaffold ships disabled, to toggle on.
@@ -29,12 +29,12 @@ func firstDisabledSkill(t *testing.T, m model) string {
 	return ""
 }
 
-// TestToggleCommitsOnlyAeonToml: /enable (and x) commits aeon.toml, plus the
+// TestToggleCommitsOnlyDielToml: /enable (and x) commits diel.toml, plus the
 // workflow when the skill's schedule or secrets changed it, and /source set
-// aeon.toml and the workflow that carries the engine pin. A file the operator
+// diel.toml and the workflow that carries the engine pin. A file the operator
 // had staged stays staged and out of the commit; it used to ride along with
 // the toggle.
-func TestToggleCommitsOnlyAeonToml(t *testing.T) {
+func TestToggleCommitsOnlyDielToml(t *testing.T) {
 	m := newPackModel(t)
 	ws := m.cfg.WorkspaceDir
 	mustWrite(t, filepath.Join(ws, "notes.txt"), "operator work\n")
@@ -45,8 +45,8 @@ func TestToggleCommitsOnlyAeonToml(t *testing.T) {
 	if msg.isErr || !strings.Contains(msg.status, "committed") {
 		t.Fatalf("toggle status = %+v", msg)
 	}
-	if files := gitIn(t, ws, "show", "--name-only", "--format=", "HEAD"); files != "aeon.toml" && files != ".github/workflows/aeon.yml\naeon.toml" {
-		t.Fatalf("toggle commit holds %q, want aeon.toml and at most the workflow", files)
+	if files := gitIn(t, ws, "show", "--name-only", "--format=", "HEAD"); files != "diel.toml" && files != ".github/workflows/diel.yml\naeon.toml" {
+		t.Fatalf("toggle commit holds %q, want diel.toml and at most the workflow", files)
 	}
 	if got := gitIn(t, ws, "diff", "--cached", "--name-only"); got != "notes.txt" {
 		t.Fatalf("staged after toggle = %q, want notes.txt still staged", got)
@@ -56,10 +56,10 @@ func TestToggleCommitsOnlyAeonToml(t *testing.T) {
 	if msg.isErr || !strings.Contains(msg.status, "committed") {
 		t.Fatalf("source status = %+v", msg)
 	}
-	if files := gitIn(t, ws, "show", "--name-only", "--format=", "HEAD"); files != ".github/workflows/aeon.yml\naeon.toml" {
-		t.Fatalf("source commit holds %q, want aeon.toml and the workflow", files)
+	if files := gitIn(t, ws, "show", "--name-only", "--format=", "HEAD"); files != ".github/workflows/diel.yml\naeon.toml" {
+		t.Fatalf("source commit holds %q, want diel.toml and the workflow", files)
 	}
-	if wf := gitIn(t, ws, "show", "HEAD:.github/workflows/aeon.yml"); !strings.Contains(wf, `ENGINE_PIN: "owner/engine@main"`) {
+	if wf := gitIn(t, ws, "show", "HEAD:.github/workflows/diel.yml"); !strings.Contains(wf, `ENGINE_PIN: "owner/engine@main"`) {
 		t.Fatalf("source commit did not pin the engine:\n%s", wf)
 	}
 	if got := gitIn(t, ws, "diff", "--cached", "--name-only"); got != "notes.txt" {
@@ -145,7 +145,7 @@ func TestPackInstallRejectsBareWord(t *testing.T) {
 // package takes, scp remotes without a user included, and refuses the paths it
 // refuses (a slash before the colon, ./, a Windows drive) before the confirm.
 func TestPackInstallSourceShapeMatchesPack(t *testing.T) {
-	for _, src := range []string{"github.com:aeonfun/aeon-next.git", "gh-work:org/repo", "myhost:/srv/git/pack.git"} {
+	for _, src := range []string{"github.com:aeonfun/diel.git", "gh-work:org/repo", "myhost:/srv/git/pack.git"} {
 		tm, _ := newReactModel(t).execSlash("/pack install " + src)
 		if !tm.(model).confirmActive {
 			t.Errorf("/pack install %s should reach the confirm", src)
@@ -170,7 +170,7 @@ func TestPackInstallSourceShapeMatchesPack(t *testing.T) {
 	}
 }
 
-// TestHandEditedConfigAdopted: an aeon.toml edited outside the TUI is picked up
+// TestHandEditedConfigAdopted: an diel.toml edited outside the TUI is picked up
 // by the next snapshot (a pure read) and adopted by Update, so /tick sees the
 // heartbeat enabled without a restart. An unchanged file is not re-read, and a
 // broken edit keeps the loaded config and says why.
@@ -202,7 +202,7 @@ func TestHandEditedConfigAdopted(t *testing.T) {
 	}
 	snap := load(m.cfg)
 	if snap.cfg == nil || !snap.cfg.Heartbeat.Enabled {
-		t.Fatal("a changed aeon.toml should be re-read into the snapshot")
+		t.Fatal("a changed diel.toml should be re-read into the snapshot")
 	}
 	tm, _ := m.Update(loadedMsg{snap: snap})
 	m = tm.(model)
@@ -214,14 +214,14 @@ func TestHandEditedConfigAdopted(t *testing.T) {
 		t.Fatal("/tick should see the hand-enabled heartbeat")
 	}
 	if again := load(m.cfg); again.cfg != nil {
-		t.Fatal("an unchanged aeon.toml must not be re-read")
+		t.Fatal("an unchanged diel.toml must not be re-read")
 	}
 	mustWrite(t, path, edited+"\n[[[broken\n")
 	if err := os.Chtimes(path, later.Add(time.Minute), later.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	bad := load(m.cfg)
-	if bad.cfg != nil || bad.err == nil || !strings.Contains(bad.err.Error(), "aeon.toml") {
+	if bad.cfg != nil || bad.err == nil || !strings.Contains(bad.err.Error(), "diel.toml") {
 		t.Fatalf("a broken edit should keep the config and report it; cfg=%v err=%v", bad.cfg != nil, bad.err)
 	}
 }

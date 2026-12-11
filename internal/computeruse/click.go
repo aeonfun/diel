@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/mcpproxy"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/mcpproxy"
 )
 
 // A click names its target by position, not by meaning: browser-use's

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // A skill's cyber_access_program reaches omp as an engine-written extension
@@ -30,7 +30,7 @@ func TestCyberAccessProgramExtension(t *testing.T) {
 			if err := os.WriteFile(man, append([]byte(tc.line), raw...), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -65,7 +65,7 @@ func TestCyberAccessProgramExtension(t *testing.T) {
 			if len(exts) != 1 {
 				t.Fatalf("extensions = %v, want one", exts)
 			}
-			wantDir := filepath.Join(cfg.WorkspaceDir, ".aeon", rec.ID, "omp-ext")
+			wantDir := filepath.Join(cfg.WorkspaceDir, ".diel", rec.ID, "omp-ext")
 			if filepath.Dir(exts[0]) != wantDir {
 				t.Fatalf("extension at %s, want under %s", exts[0], wantDir)
 			}

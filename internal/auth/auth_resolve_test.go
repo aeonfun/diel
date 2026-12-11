@@ -3,7 +3,7 @@ package auth
 import (
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // TestResolveRunModelProviderQualified pins the finding-11 belt-and-braces path:

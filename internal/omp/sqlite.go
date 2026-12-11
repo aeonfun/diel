@@ -39,7 +39,7 @@ func sqliteInstall(goos string, has func(string) bool) string {
 	return "install the sqlite3 package with your package manager"
 }
 
-// HasSQLite reports whether the sqlite3 CLI is on PATH. Aeon Next reads the omp
+// HasSQLite reports whether the sqlite3 CLI is on PATH. Diel reads the omp
 // login vault with it: auth status and list, and masking saved credentials
 // from run output.
 func HasSQLite() bool {

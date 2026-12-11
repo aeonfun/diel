@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/daemon"
+	"github.com/aeonfun/diel/internal/daemon"
 )
 
 func chdir(t *testing.T, dir string) {
@@ -22,7 +22,7 @@ func chdir(t *testing.T, dir string) {
 
 // TestDaemonHelpHasNoSideEffects pins that a help flag prints usage and returns
 // 0 without reaching the install path. The check runs from a directory with no
-// aeon.toml: if --help did not short-circuit, cmdDaemon would fall through to
+// diel.toml: if --help did not short-circuit, cmdDaemon would fall through to
 // loadCfg and exit non-zero, so a clean exit here proves nothing was installed.
 func TestDaemonHelpHasNoSideEffects(t *testing.T) {
 	dir := t.TempDir()
@@ -43,7 +43,7 @@ func TestDaemonHelpHasNoSideEffects(t *testing.T) {
 	if _, err := os.Stat(daemon.EnvPath(dir)); !os.IsNotExist(err) {
 		t.Fatalf("daemon env file exists after --help: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".aeon", "checkout")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, ".diel", "checkout")); !os.IsNotExist(err) {
 		t.Fatalf("daemon checkout exists after --help: %v", err)
 	}
 }

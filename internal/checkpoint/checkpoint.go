@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 const maxArtifacts = 32
@@ -27,8 +27,8 @@ var stagePattern = regexp.MustCompile(`^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$`)
 // itself never copies arbitrary model text or tool output.
 //
 // A State is a claim by the run, not proof of anything. It is written under
-// .aeon/, which scope snapshots skip, so the model can write the file
-// directly as well as through `aeon tool checkpoint` - and the tool's scope
+// .diel/, which scope snapshots skip, so the model can write the file
+// directly as well as through `diel tool checkpoint` - and the tool's scope
 // check does not apply then. Anything that acts on a loaded State must re-check
 // its artifacts against the run's write scope itself.
 type State struct {
@@ -162,8 +162,8 @@ func ArtifactInScope(workspace, rel string, allow []string) (string, error) {
 }
 
 // CheckScope refuses a state that names an artifact its run could not have
-// written. `aeon tool checkpoint` applies the same rule on the way in, but a
-// checkpoint can also be written to .aeon/ directly, where no scope snapshot
+// written. `diel tool checkpoint` applies the same rule on the way in, but a
+// checkpoint can also be written to .diel/ directly, where no scope snapshot
 // sees it, so anything that acts on a loaded State must apply it again.
 func CheckScope(workspace string, state *State, allow []string) error {
 	for _, a := range state.Artifacts {
@@ -214,7 +214,7 @@ func resolveArtifact(workspace, rel string) (resolved, clean string, err error) 
 }
 
 // Reserved reports whether path may never be named as a checkpoint artifact,
-// whatever the run's write scope: the engine's local state under .aeon/
+// whatever the run's write scope: the engine's local state under .diel/
 // (daemon credentials among it), .git/ and .omp/, the run ledger under
 // memory/events/, and the agent's own instructions and config (scope.IsMutation).
 // None of them is a durable stage result. The engine rewrites or restores
@@ -223,12 +223,12 @@ func resolveArtifact(workspace, rel string) (resolved, clean string, err error) 
 // case, since the default macOS filesystem does.
 func Reserved(path string) bool {
 	p := strings.ToLower(strings.TrimPrefix(filepath.ToSlash(path), "./"))
-	for _, dir := range []string{".aeon", ".git", ".omp", "memory/events"} {
+	for _, dir := range []string{".diel", ".git", ".omp", "memory/events"} {
 		if p == dir || strings.HasPrefix(p, dir+"/") {
 			return true
 		}
 	}
-	for _, m := range []string{"aeon.toml", "agents.md", "strategy.md", "soul", "skills", "scripts"} {
+	for _, m := range []string{"diel.toml", "agents.md", "strategy.md", "soul", "skills", "scripts"} {
 		if p == m || strings.HasPrefix(p, m+"/") {
 			return true
 		}
@@ -248,7 +248,7 @@ func safeComponent(s string) bool {
 
 // Path returns the engine-owned local checkpoint path for runID.
 func Path(workspace, runID string) string {
-	return filepath.Join(workspace, ".aeon", runID, "checkpoint.json")
+	return filepath.Join(workspace, ".diel", runID, "checkpoint.json")
 }
 
 func Load(workspace, runID string) (*State, error) {

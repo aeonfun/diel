@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // TestScoreModelWordBoundaries pins the fuzzy-match fixes: tier marks match
@@ -121,9 +121,9 @@ func TestDefaultForNeedsTheCatalog(t *testing.T) {
 // a binary that does not exist.
 func noCatalog(t *testing.T) *config.File {
 	t.Helper()
-	t.Setenv(omp.PathEnv, "/nonexistent/aeon-omp-auth-test")
+	t.Setenv(omp.PathEnv, "/nonexistent/diel-omp-auth-test")
 	cfg := &config.File{}
-	cfg.OMP.Binary = "/nonexistent/aeon-omp-auth-test"
+	cfg.OMP.Binary = "/nonexistent/diel-omp-auth-test"
 	return cfg
 }
 

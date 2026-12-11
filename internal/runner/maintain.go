@@ -8,15 +8,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/checkpoint"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/health"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/checkpoint"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/health"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // maxStuckAttempts bounds how many times reconciliation re-dispatches a stuck
@@ -107,7 +107,7 @@ func Maintain(ctx context.Context, cfg *config.File, opts Options, deps Deps) (s
 			"memory/threads",
 			providerpause.File,
 			providerpause.AlertFile,
-		}, "aeon: reconcile"); err != nil {
+		}, "diel: reconcile"); err != nil {
 			return stuck, partial, retried, delivered, err
 		}
 	}
@@ -162,10 +162,10 @@ func ReconcileStuck(cfg *config.File, store *ledger.Store, now time.Time, after 
 			rec.Status = ledger.StatusPartial
 			rec.Error = "reconciled: torn tail while running (replay unsafe, operator retry required)"
 			// Advertise a resume only for a checkpoint that passes the same scope
-			// check Resume applies: it can be written straight to .aeon/, and
+			// check Resume applies: it can be written straight to .diel/, and
 			// pointing an operator at a forged one would have them resume from it.
 			if state := reconcileCheckpoint(cfg, rec); state != nil {
-				rec.Error = fmt.Sprintf("reconciled: torn tail while running; checkpoint %d (%s) available, inspect it then run aeon resume %s", state.Sequence, state.Stage, rec.ID)
+				rec.Error = fmt.Sprintf("reconciled: torn tail while running; checkpoint %d (%s) available, inspect it then run diel resume %s", state.Sequence, state.Stage, rec.ID)
 			}
 		} else {
 			rec.Status = ledger.StatusLost
@@ -204,7 +204,7 @@ func ReconcileStuck(cfg *config.File, store *ledger.Store, now time.Time, after 
 // RetryOutbox sends the queued outbox items this executor drains, as Maintain
 // does on a scheduler tick, and commits what it settled (the outbox files and
 // the records whose notify status changed). A run started by hand or by an
-// event (aeon run, run-event; on Actions a workflow_dispatch that names a
+// event (diel run, run-event; on Actions a workflow_dispatch that names a
 // skill) runs no tick, so without it a message that failed to send waited for
 // the next scheduled tick, which an instance with nothing scheduled never runs.
 func RetryOutbox(ctx context.Context, cfg *config.File, deps Deps, noGit bool) (int, error) {
@@ -214,7 +214,7 @@ func RetryOutbox(ctx context.Context, cfg *config.File, deps Deps, noGit bool) (
 		return n, err
 	}
 	if !noGit {
-		if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{"memory/events", "memory/outbox", "memory/threads"}, "aeon: outbox retry"); err != nil {
+		if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{"memory/events", "memory/outbox", "memory/threads"}, "diel: outbox retry"); err != nil {
 			return n, err
 		}
 	}

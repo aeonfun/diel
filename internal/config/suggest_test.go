@@ -17,18 +17,18 @@ func TestSuggest(t *testing.T) {
 }
 
 // A wrong enum names every allowed value and the likely one; a TOML mistake
-// names the line and the aeon.toml key, not the Go struct field.
+// names the line and the diel.toml key, not the Go struct field.
 func TestReadableConfigErrors(t *testing.T) {
 	if _, err := ParseBytes([]byte("version = 1\n[skills.heartbeat]\nwrite_scope = \"own\"\n"), t.TempDir()); err == nil ||
 		!strings.Contains(err.Error(), "use one of: ") || !strings.Contains(err.Error(), `did you mean "own-memory"?`) {
 		t.Fatalf("enum error = %v", err)
 	}
 	for in, want := range map[string][]string{
-		"version = 1\n[scheduler]\nmax_turns = \"lots\"\n":  {"aeon.toml line 3, scheduler.max_turns: must be a number, not a TOML string", `3| max_turns = "lots"`},
-		"version = 1\n[scheduler]\ntimezone = \"UTC\n":      {"aeon.toml line 3 col", "closing quote missing"},
-		"version = 1\n[skills.heartbeat]\nenabled = treu\n": {"aeon.toml line 3 col", `expected keyword "true"`},
+		"version = 1\n[scheduler]\nmax_turns = \"lots\"\n":  {"diel.toml line 3, scheduler.max_turns: must be a number, not a TOML string", `3| max_turns = "lots"`},
+		"version = 1\n[scheduler]\ntimezone = \"UTC\n":      {"diel.toml line 3 col", "closing quote missing"},
+		"version = 1\n[skills.heartbeat]\nenabled = treu\n": {"diel.toml line 3 col", `expected keyword "true"`},
 	} {
-		path := filepath.Join(t.TempDir(), "aeon.toml")
+		path := filepath.Join(t.TempDir(), "diel.toml")
 		if err := os.WriteFile(path, []byte(in), 0o644); err != nil {
 			t.Fatal(err)
 		}

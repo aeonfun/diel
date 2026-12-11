@@ -1,5 +1,5 @@
-// Package merge3 does the three-way file merge behind `aeon update` and
-// `aeon pack update`: the operator's copy, the copy Aeon Next shipped last
+// Package merge3 does the three-way file merge behind `diel update` and
+// `diel pack update`: the operator's copy, the copy Diel shipped last
 // time (the base) and the new one. It decides per file whether the new copy can
 // simply replace the old, whether the operator's edit wins, or whether both
 // changed and the two need a real merge, which `git merge-file` does.
@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// Hash is the sha256 hex of b, the form aeon.lock records.
+// Hash is the sha256 hex of b, the form diel.lock records.
 func Hash(b []byte) string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
@@ -137,7 +137,7 @@ const mergeTimeout = 30 * time.Second
 // reports whether it was clean. A nil base merges against an empty file, which
 // leaves every differing region as a conflict for the operator to settle.
 func File(ctx context.Context, ours, base, theirs []byte, oursLabel, baseLabel, theirsLabel string) ([]byte, bool, error) {
-	dir, err := os.MkdirTemp("", "aeon-merge-")
+	dir, err := os.MkdirTemp("", "diel-merge-")
 	if err != nil {
 		return nil, false, err
 	}

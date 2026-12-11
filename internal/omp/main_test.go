@@ -16,7 +16,7 @@ func TestMain(m *testing.M) {
 }
 
 func runIsolated(m *testing.M) int {
-	home, err := os.MkdirTemp("", "aeon-omp-test-home-")
+	home, err := os.MkdirTemp("", "diel-omp-test-home-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "omp tests: create isolated HOME:", err)
 		return 1
@@ -28,8 +28,8 @@ func runIsolated(m *testing.M) int {
 	}
 	// The isolated omp $HOME lives under os.TempDir(). Left at the real
 	// TMPDIR, a test's fake HOME would re-point the operator's shared view
-	// (aeon-omp-home/<profile>) at a dir deleted when the test ends.
-	tmp, err := os.MkdirTemp("", "aeon-omp-test-tmp-")
+	// (diel-omp-home/<profile>) at a dir deleted when the test ends.
+	tmp, err := os.MkdirTemp("", "diel-omp-test-tmp-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "omp tests: create TMPDIR:", err)
 		return 1

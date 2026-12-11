@@ -21,12 +21,12 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-isatty"
 
-	"github.com/aeonfun/aeon-next/internal/chat"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/chat"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/version"
 )
 
 // panel identifies which region holds focus: the skill roster, the run history,
@@ -182,7 +182,7 @@ type model struct {
 	// token-paste modal state: a masked one-line prompt for `/token <provider>`
 	// when the provider is not mintable (anthropic mints via a browser handoff;
 	// grok/cursor/etc. need a durable token pasted). On submit the token is fed to
-	// `aeon auth token <provider>` on stdin and pushed as the CI secret.
+	// `diel auth token <provider>` on stdin and pushed as the CI secret.
 	// tokenPasteRepo is the resolved target (explicit owner/name, else origin).
 	tokenPasteActive   bool
 	tokenPasteProvider string
@@ -231,8 +231,8 @@ type model struct {
 	chatStreaming bool
 	chatStart     time.Time // when the current stream began, for the elapsed timer
 	chatCancel    context.CancelFunc
-	// chatPending is an aeon.toml edit the settings assistant made, held until
-	// the operator confirms it (chat-apply); aeon.toml keeps its old bytes
+	// chatPending is an diel.toml edit the settings assistant made, held until
+	// the operator confirms it (chat-apply); diel.toml keeps its old bytes
 	// until then.
 	chatPending *chat.Pending
 
@@ -300,7 +300,7 @@ type model struct {
 
 	// first-run setup wizard: active on a freshly scaffolded workspace, it walks
 	// the operator through provider/strategy/voice/toggles and applies the same
-	// aeon.toml edits `aeon init` does, then drops into the dashboard.
+	// diel.toml edits `diel init` does, then drops into the dashboard.
 	wizardActive bool
 	wiz          wizardState
 
@@ -461,7 +461,7 @@ func (m *model) selectedSkill() *skill.Skill {
 }
 
 // Run starts the dashboard. Off a TTY (CI, pipes) it falls back to the plain
-// Screen/Loop reader so `aeon tui` still does something useful there.
+// Screen/Loop reader so `diel tui` still does something useful there.
 // firstRun is set when the workspace was just scaffolded, so the setup wizard
 // opens automatically over the dashboard.
 func Run(cfg *config.File, firstRun bool) error {
@@ -600,7 +600,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			selSkill = sk.Name
 		}
 		m.snap = msg.snap
-		if msg.snap.cfg != nil { // aeon.toml changed on disk; adopt the re-read
+		if msg.snap.cfg != nil { // diel.toml changed on disk; adopt the re-read
 			m.cfg = msg.snap.cfg
 		}
 		m.cursor = anchorRunCursor(m.filteredRuns(), selRun, m.cursor)
@@ -821,7 +821,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m.openOverlay(overlayEnvelope, "permissions - "+s.Name, s.Name)
 			}
 		case "x":
-			// Toggle the focused skill's enabled flag (edits + commits aeon.toml).
+			// Toggle the focused skill's enabled flag (edits + commits diel.toml).
 			// It fires instantly, so gate it behind a y/n confirm.
 			if s := m.selectedSkill(); s != nil {
 				want := "enable"
@@ -1020,7 +1020,7 @@ func normalizeKey(msg tea.KeyMsg) tea.KeyMsg {
 // critical skill says so too, since the same yes also grants the critical-run
 // confirmation.
 func disabledRunPrompt(name string, critical bool) string {
-	p := fmt.Sprintf("Run disabled skill %q? It is off in aeon.toml.", name)
+	p := fmt.Sprintf("Run disabled skill %q? It is off in diel.toml.", name)
 	if critical {
 		p += " It is also marked risk = critical."
 	}
@@ -1402,10 +1402,10 @@ func readOutput(path string) string {
 }
 
 // chooseHintRe is the CLI pick line a choose-best result ends with.
-var chooseHintRe = regexp.MustCompile(`aeon choose (\S+) a\|b\|neither`)
+var chooseHintRe = regexp.MustCompile(`diel choose (\S+) a\|b\|neither`)
 
 // tuiHints rewrites the CLI commands a result suggests into their TUI form, so
-// a choose-best result read here says /choose rather than aeon choose.
+// a choose-best result read here says /choose rather than diel choose.
 func tuiHints(s string) string {
 	return chooseHintRe.ReplaceAllStringFunc(s, func(hit string) string {
 		return "/choose a|b|neither " + shortRunID(chooseHintRe.FindStringSubmatch(hit)[1])
@@ -1422,7 +1422,7 @@ func (m model) viewHeader(w int) string {
 	}
 	// An update the last check found rides first, so it survives truncation.
 	if m.snap.update != "" {
-		meta = m.snap.update + " (aeon update) · " + meta
+		meta = m.snap.update + " (diel update) · " + meta
 	}
 	// Never let the meta push the header past one line: cap it to whatever is left
 	// after the wordmark and a couple of diagonals.

@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // Issue #384: on Actions the run's only publish commit lands before the
 // registered-PR (and self-evolution) approval is recorded, and the workflow's
-// "Push publication" step (aeon sync) only rebases and pushes - it never
+// "Push publication" step (diel sync) only rebases and pushes - it never
 // commits. So the settled event file with proposal_url and the pending approval
 // was saved to disk but never committed, and died with the ephemeral runner.
 // These tests run with GITHUB_ACTIONS=true against the real gitpub.Git on a real
@@ -27,7 +27,7 @@ import (
 // initRepo commits the fixture as the starting tree, like a fresh checkout.
 func initRepo(t *testing.T, root string) {
 	t.Helper()
-	mustWrite(t, filepath.Join(root, ".gitignore"), ".aeon/\n")
+	mustWrite(t, filepath.Join(root, ".gitignore"), ".diel/\n")
 	runGit(t, root, "init", "-q")
 	runGit(t, root, "config", "user.email", "test@example.com")
 	runGit(t, root, "config", "user.name", "test")
@@ -89,7 +89,7 @@ func runBuilderOnActions(t *testing.T, body string) (string, *ledger.Record) {
 	mustWrite(t, filepath.Join(root, "skills", "builder", "SKILL.md"), "# builder\nOpen a pull request.\n")
 	initRepo(t, root)
 	addOrigin(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestSelfEvolutionApprovalCommittedOnActions(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "skill.toml"), "name = \"evolve\"\nwrite_scope = \"skills\"\nrole = \"thinker\"\n")
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "SKILL.md"), "# evolve\n")
 	initRepo(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestEvolveCommitsGateRecordAndCardThread(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "skill.toml"), "name = \"evolve\"\nwrite_scope = \"skills\"\nrole = \"thinker\"\n")
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "SKILL.md"), "# evolve\n")
 	initRepo(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,8 +263,8 @@ func TestEvolveCommitsGateRecordAndCardThread(t *testing.T) {
 type failedPRGit struct{ gitpub.Git }
 
 func (failedPRGit) Propose(string, gitpub.Proposal) (string, error) {
-	return "https://github.com/example-org/instance/tree/aeon/evolve-x",
-		fmt.Errorf("pushed branch aeon/evolve-x and left it on origin (https://github.com/example-org/instance/tree/aeon/evolve-x), but opening the pull request failed: gh pr create: HTTP 403; open the pull request by hand or delete the branch")
+	return "https://github.com/example-org/instance/tree/diel/evolve-x",
+		fmt.Errorf("pushed branch diel/evolve-x and left it on origin (https://github.com/example-org/instance/tree/diel/evolve-x), but opening the pull request failed: gh pr create: HTTP 403; open the pull request by hand or delete the branch")
 }
 
 // A proposal whose pull request could not be opened has nothing to merge, so it
@@ -277,7 +277,7 @@ func TestProposalWithoutAPullRequestQueuesNoApproval(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "skill.toml"), "name = \"evolve\"\nwrite_scope = \"skills\"\nrole = \"thinker\"\n")
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "SKILL.md"), "# evolve\n")
 	initRepo(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +298,7 @@ func TestProposalWithoutAPullRequestQueuesNoApproval(t *testing.T) {
 	if !strings.Contains(rec.Error, "opening the pull request failed") || !strings.Contains(rec.Error, "HTTP 403") || strings.Contains(rec.Error, "propose: propose:") {
 		t.Fatalf("the cause is missing from the record: %q", rec.Error)
 	}
-	if !strings.HasSuffix(rec.ProposalURL, "/tree/aeon/evolve-x") {
+	if !strings.HasSuffix(rec.ProposalURL, "/tree/diel/evolve-x") {
 		t.Fatalf("the pushed branch is not recorded: %q", rec.ProposalURL)
 	}
 }

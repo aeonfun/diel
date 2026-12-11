@@ -10,12 +10,12 @@ func TestComputerUseProxySkipsGitHubCredentialDiscovery(t *testing.T) {
 	binDir := t.TempDir()
 	marker := filepath.Join(t.TempDir(), "gh-called")
 	gh := filepath.Join(binDir, "gh")
-	script := "#!/bin/sh\nprintf called > \"$AEON_GH_MARKER\"\nexit 1\n"
+	script := "#!/bin/sh\nprintf called > \"$DIEL_GH_MARKER\"\nexit 1\n"
 	if err := os.WriteFile(gh, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir)
-	t.Setenv("AEON_GH_MARKER", marker)
+	t.Setenv("DIEL_GH_MARKER", marker)
 	t.Setenv("GITHUB_ACTIONS", "")
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GH_GLOBAL", "")

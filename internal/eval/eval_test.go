@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/score"
+	"github.com/aeonfun/diel/internal/score"
 )
 
 // These tests cover the grading engine and corpus wellformedness with no model

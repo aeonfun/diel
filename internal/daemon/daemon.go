@@ -15,14 +15,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // LegacyLabel is the one fixed label every workspace shared before v0.2.3, so
 // installing for a second workspace silently replaced the first one's agent.
 // It is now only the prefix of the per-workspace label, and is still recognized
 // so status and uninstall can find and clean an old install.
-const LegacyLabel = "fun.aeon.aeon"
+const LegacyLabel = "fun.diel.diel"
 
 // Label is the LaunchAgent label for one workspace: the legacy prefix, the
 // workspace's folder name for readability in `launchctl list`, and a short hash
@@ -80,9 +80,9 @@ func labelSafe(s string) string {
 	return strings.Trim(b.String(), "-_")
 }
 
-// LogPath is the LaunchAgent's stdout and stderr: <ws>/.aeon/daemon.log.
+// LogPath is the LaunchAgent's stdout and stderr: <ws>/.diel/daemon.log.
 func LogPath(workspace string) string {
-	return filepath.Join(workspace, ".aeon", "daemon.log")
+	return filepath.Join(workspace, ".diel", "daemon.log")
 }
 
 // LogMaxBytes is the size past which RotateLog starts a new daemon.log.
@@ -123,20 +123,20 @@ func Plist(bin, workspace, checkout string, interval int) string {
 	// checkout cannot read it as ../daemon.env. The tick's shell does not
 	// export it: the engine loads it itself (LoadEnv, which refuses the keys
 	// that steer git, the loader, proxies and TLS), and the launcher reads only
-	// AEON_SOURCE_TOKEN from it.
+	// DIEL_SOURCE_TOKEN from it.
 	envFile := EnvPath(workspace)
 	launcher := LauncherPath(workspace)
 	// launchd often ignores EnvironmentVariables on user agents. Set PATH in the shell instead.
 	// WorkingDirectory is an isolated git checkout; logs stay in the operator tree.
 	// The tick never runs anything a pull can change: not the checkout's
-	// ./aeon, and not the engine aeon.toml or the workflow names. It runs
+	// ./diel, and not the engine diel.toml or the workflow names. It runs
 	// the launcher `daemon install` copied out of this engine (LauncherPath),
 	// which builds the engine pinned at install (EnginePinPath) into its own
 	// dir beside daemon.env, polls that pin's source and rebuilds when it
 	// moved. Without the copy it runs the installed binary, which
-	// AEON_ENGINE also names for a pin with nothing to build.
-	cmd := "export PATH=" + shQuote(path) + "; export HOME=" + shQuote(home) + "; export AEON_ENGINE=" + shQuote(bin) +
-		"; export AEON_LAUNCH_WS=\"$PWD\" AEON_ENGINE_DIR=" + shQuote(EngineDir(workspace)) + " AEON_ENGINE_PIN_FILE=" + shQuote(EnginePinPath(workspace)) + " AEON_ENV_FILE=" + shQuote(envFile) +
+	// DIEL_ENGINE also names for a pin with nothing to build.
+	cmd := "export PATH=" + shQuote(path) + "; export HOME=" + shQuote(home) + "; export DIEL_ENGINE=" + shQuote(bin) +
+		"; export DIEL_LAUNCH_WS=\"$PWD\" DIEL_ENGINE_DIR=" + shQuote(EngineDir(workspace)) + " DIEL_ENGINE_PIN_FILE=" + shQuote(EnginePinPath(workspace)) + " DIEL_ENV_FILE=" + shQuote(envFile) +
 		"; if [ -f " + shQuote(launcher) + " ]; then exec /bin/bash " + shQuote(launcher) + " run-due; else exec " + shQuote(bin) + " run-due; fi"
 	return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -227,7 +227,7 @@ func HomeOverrideNote(plist string) string {
 // ProtectedFolderError explains why a daemon cannot run a workspace inside a
 // privacy-protected folder and what to do instead.
 func ProtectedFolderError(workspace, folder string) error {
-	return fmt.Errorf("workspace %s is inside %s, which macOS privacy protection (TCC) keeps launchd out of: the first tick hangs reading its own directory and the daemon stops with no error. Move or clone the workspace elsewhere (for example ~/aeon/%s), then run aeon daemon install there; --force installs anyway", workspace, folder, filepath.Base(workspace))
+	return fmt.Errorf("workspace %s is inside %s, which macOS privacy protection (TCC) keeps launchd out of: the first tick hangs reading its own directory and the daemon stops with no error. Move or clone the workspace elsewhere (for example ~/diel/%s), then run diel daemon install there; --force installs anyway", workspace, folder, filepath.Base(workspace))
 }
 
 // Install writes and (with load) loads the workspace's LaunchAgent, with the
@@ -249,7 +249,7 @@ func Install(bin, workspace, pin string, interval int, load, force bool) (string
 	if folder := ProtectedFolder(workspace); folder != "" && !force {
 		return "", ProtectedFolderError(workspace, folder)
 	}
-	if err := os.MkdirAll(filepath.Join(workspace, ".aeon"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(workspace, ".diel"), 0o755); err != nil {
 		return "", err
 	}
 	if _, err := WriteEnv(workspace); err != nil {
@@ -314,7 +314,7 @@ func Uninstall(workspace string) (removed bool, kept []string, err error) {
 // Agent is an installed per-workspace LaunchAgent.
 type Agent struct {
 	Label, Plist, Workspace string
-	// Missing is set when the workspace or its aeon.toml is gone: the agent
+	// Missing is set when the workspace or its diel.toml is gone: the agent
 	// still ticks (launchd recreates the log folder) but has nothing to run.
 	Missing bool
 	// Unmounted is set with Missing when the workspace sits on a volume
@@ -353,9 +353,9 @@ func Agents() []Agent {
 		}
 		a := Agent{Label: strings.TrimSuffix(filepath.Base(p), ".plist"), Plist: p}
 		if m := stdoutPathRe.FindSubmatch(b); m != nil {
-			a.Workspace = strings.TrimSuffix(xmlUnescape(string(m[1])), string(filepath.Separator)+filepath.Join(".aeon", "daemon.log"))
+			a.Workspace = strings.TrimSuffix(xmlUnescape(string(m[1])), string(filepath.Separator)+filepath.Join(".diel", "daemon.log"))
 		}
-		if _, err := os.Stat(filepath.Join(a.Workspace, "aeon.toml")); a.Workspace == "" || err != nil {
+		if _, err := os.Stat(filepath.Join(a.Workspace, "diel.toml")); a.Workspace == "" || err != nil {
 			a.Missing = true
 			a.Unmounted = a.Workspace != "" && unmountedVolume(a.Workspace)
 		}
@@ -396,7 +396,7 @@ func OrphanNote() string {
 	var lines []string
 	for _, a := range Agents() {
 		if a.Unmounted {
-			lines = append(lines, fmt.Sprintf("LaunchAgent %s ticks %s, on a volume that is not mounted now; aeon daemon uninstall --orphans keeps it", a.Plist, a.Workspace))
+			lines = append(lines, fmt.Sprintf("LaunchAgent %s ticks %s, on a volume that is not mounted now; diel daemon uninstall --orphans keeps it", a.Plist, a.Workspace))
 			continue
 		}
 		if a.Missing {
@@ -404,7 +404,7 @@ func OrphanNote() string {
 			if ws == "" {
 				ws = "an unknown workspace"
 			}
-			lines = append(lines, fmt.Sprintf("orphaned LaunchAgent %s ticks %s, which no longer holds an aeon.toml; remove it with aeon daemon uninstall --orphans", a.Plist, ws))
+			lines = append(lines, fmt.Sprintf("orphaned LaunchAgent %s ticks %s, which no longer holds an diel.toml; remove it with diel daemon uninstall --orphans", a.Plist, ws))
 		}
 	}
 	return strings.Join(lines, "\n")
@@ -438,7 +438,7 @@ func Legacy() (workspace string, ok bool) {
 		return "", true
 	}
 	log := xmlUnescape(string(m[1]))
-	suffix := string(filepath.Separator) + filepath.Join(".aeon", "daemon.log")
+	suffix := string(filepath.Separator) + filepath.Join(".diel", "daemon.log")
 	if !strings.HasSuffix(log, suffix) {
 		return "", true
 	}
@@ -491,12 +491,12 @@ func LegacyNote(workspace string) string {
 		return ""
 	}
 	if SameWorkspace(ws, workspace) {
-		return "legacy LaunchAgent " + LegacyPlistPath() + " (label " + LegacyLabel + ") also ticks this workspace; `aeon daemon install` moves it to the per-workspace label, `aeon daemon uninstall` removes both"
+		return "legacy LaunchAgent " + LegacyPlistPath() + " (label " + LegacyLabel + ") also ticks this workspace; `diel daemon install` moves it to the per-workspace label, `diel daemon uninstall` removes both"
 	}
 	if ws == "" {
 		ws = "an unknown workspace"
 	}
-	return "legacy LaunchAgent " + LegacyPlistPath() + " (label " + LegacyLabel + ") ticks " + ws + "; reinstall the daemon there to give it its own label, or remove it with `aeon daemon uninstall --legacy`"
+	return "legacy LaunchAgent " + LegacyPlistPath() + " (label " + LegacyLabel + ") ticks " + ws + "; reinstall the daemon there to give it its own label, or remove it with `diel daemon uninstall --legacy`"
 }
 
 func status(label, path string) string {
@@ -556,15 +556,15 @@ func shQuote(s string) string {
 }
 
 // LauncherPath is the launcher the LaunchAgent runs: this engine's own copy of
-// the ./aeon launcher, beside daemon.env outside the workspace. The
+// the ./diel launcher, beside daemon.env outside the workspace. The
 // checkout's copy can change with any pull; this one only when the operator
-// runs `aeon daemon install`.
+// runs `diel daemon install`.
 func LauncherPath(workspace string) string {
 	return filepath.Join(filepath.Dir(EnvPath(workspace)), "launcher")
 }
 
 // EnginePinPath holds the engine the daemon builds, as the operator accepted
-// it at `aeon daemon install`: a pulled change to aeon.toml or the
+// it at `diel daemon install`: a pulled change to diel.toml or the
 // workflow does not move it.
 func EnginePinPath(workspace string) string {
 	return filepath.Join(filepath.Dir(EnvPath(workspace)), "engine.pin")
@@ -578,7 +578,7 @@ func EngineDir(workspace string) string {
 
 // LauncherTemplate is the launcher this engine ships.
 func LauncherTemplate() ([]byte, error) {
-	return fs.ReadFile(scaffold.Templates(), "aeon")
+	return fs.ReadFile(scaffold.Templates(), "diel")
 }
 
 // WriteLauncher writes LauncherTemplate to LauncherPath (dir 0700, file 0700).
@@ -621,7 +621,7 @@ func writePrivate(path string, body []byte, mode os.FileMode) error {
 
 // LauncherProblem says what is wrong with what the workspace's LaunchAgent
 // runs, or "" when there is no agent or nothing is: an agent from before
-// LauncherPath still runs the checkout's ./aeon and sources daemon.env,
+// LauncherPath still runs the checkout's ./diel and sources daemon.env,
 // or the launcher copy or the engine pin is missing, or the copy is not this
 // engine's.
 func LauncherProblem(workspace string) string {
@@ -631,17 +631,17 @@ func LauncherProblem(workspace string) string {
 	}
 	path := LauncherPath(workspace)
 	if !bytes.Contains(plist, []byte(xmlEscape(shQuote(path)))) {
-		return "the LaunchAgent runs the checkout's ./aeon, and the engine aeon.toml names, which any pull can change (a skill run on Actions can push them); run `aeon daemon install` so it runs the engine's own launcher and pinned engine"
+		return "the LaunchAgent runs the checkout's ./diel, and the engine diel.toml names, which any pull can change (a skill run on Actions can push them); run `diel daemon install` so it runs the engine's own launcher and pinned engine"
 	}
 	have, err := os.ReadFile(path)
 	if err != nil {
-		return "the LaunchAgent's launcher " + path + " is missing, so it runs the engine binary directly; run `aeon daemon install`"
+		return "the LaunchAgent's launcher " + path + " is missing, so it runs the engine binary directly; run `diel daemon install`"
 	}
 	if _, ok := ReadEnginePin(workspace); !ok {
-		return "the LaunchAgent has no engine pin (" + EnginePinPath(workspace) + "), so it runs the installed engine; run `aeon daemon install`"
+		return "the LaunchAgent has no engine pin (" + EnginePinPath(workspace) + "), so it runs the installed engine; run `diel daemon install`"
 	}
 	if want, err := LauncherTemplate(); err == nil && !bytes.Equal(have, want) {
-		return "the LaunchAgent's launcher " + path + " is not this engine's (an update changed it); run `aeon daemon install` to take the new one"
+		return "the LaunchAgent's launcher " + path + " is not this engine's (an update changed it); run `diel daemon install` to take the new one"
 	}
 	return ""
 }

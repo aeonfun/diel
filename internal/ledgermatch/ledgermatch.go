@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/repotarget"
+	"github.com/aeonfun/diel/internal/repotarget"
 )
 
 const Usage = "--ledger <file> --repo <target> --clone <dir> < candidates.json"
@@ -207,7 +207,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var ledgerPath, repoRaw, clone string
 	for i := 0; i < len(args); i++ {
 		if i+1 >= len(args) {
-			fmt.Fprintf(stderr, "usage: aeon tool ledger-match %s\n", Usage)
+			fmt.Fprintf(stderr, "usage: diel tool ledger-match %s\n", Usage)
 			return 2
 		}
 		switch args[i] {
@@ -218,13 +218,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		case "--clone":
 			clone = args[i+1]
 		default:
-			fmt.Fprintf(stderr, "unknown argument %q\nusage: aeon tool ledger-match %s\n", args[i], Usage)
+			fmt.Fprintf(stderr, "unknown argument %q\nusage: diel tool ledger-match %s\n", args[i], Usage)
 			return 2
 		}
 		i++
 	}
 	if ledgerPath == "" || repoRaw == "" || clone == "" {
-		fmt.Fprintf(stderr, "usage: aeon tool ledger-match %s\n", Usage)
+		fmt.Fprintf(stderr, "usage: diel tool ledger-match %s\n", Usage)
 		return 2
 	}
 	if info, err := os.Stat(clone); err != nil || !info.IsDir() {

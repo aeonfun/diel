@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
+	"github.com/aeonfun/diel/internal/channels"
 )
 
 // A dead letter Actions queued is requeued on the laptop, but only an Actions

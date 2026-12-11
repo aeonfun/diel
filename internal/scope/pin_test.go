@@ -308,7 +308,7 @@ func TestWriteAndReadNoFollow(t *testing.T) {
 	}
 }
 
-// The runner's quarantine lives under .aeon/, which scope does not check.
+// The runner's quarantine lives under .diel/, which scope does not check.
 // A link planted on the way to it, or at a quarantined name, must not carry
 // the recovery copy outside the workspace; it is removed and reported.
 func TestRevertQuarantineRefusesPlantedLinks(t *testing.T) {
@@ -319,7 +319,7 @@ func TestRevertQuarantineRefusesPlantedLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeT(t, root, "illegal.txt", "skill bytes\n", 0o644)
-	runDir := filepath.Join(root, ".aeon", "run_1")
+	runDir := filepath.Join(root, ".diel", "run_1")
 	if err := os.MkdirAll(runDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +338,7 @@ func TestRevertQuarantineRefusesPlantedLinks(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(links, []string{".aeon/run_1/reverted"}) {
+	if !slices.Equal(links, []string{".diel/run_1/reverted"}) {
 		t.Fatalf("links = %v", links)
 	}
 	if _, err := os.Stat(filepath.Join(outside, "illegal.txt")); !os.IsNotExist(err) {
@@ -363,7 +363,7 @@ func TestRevertQuarantineRefusesPlantedLinks(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(links, []string{".aeon/run_1/reverted/illegal.txt"}) {
+	if !slices.Equal(links, []string{".diel/run_1/reverted/illegal.txt"}) {
 		t.Fatalf("links = %v", links)
 	}
 	if _, err := os.Stat(filepath.Join(outside, "victim")); !os.IsNotExist(err) {

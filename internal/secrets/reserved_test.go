@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // reservedSamples are one env name per reserved exact name and prefix (#516).
@@ -15,7 +15,7 @@ var reservedSamples = []string{
 	"NODE_OPTIONS", "PYTHONPATH", "PYTHONSTARTUP", "PERL5OPT", "RUBYOPT",
 	"TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_APPROVER_IDS", "SLACK_WEBHOOK_URL",
 	"GITHUB_ACTIONS", "RUNNER_TEMP", "ACTIONS_RUNTIME_TOKEN",
-	"AEON_JOB_DEADLINE", "AEON_WORKSPACE", "AEON_UPDATE_TOKEN",
+	"DIEL_JOB_DEADLINE", "DIEL_WORKSPACE", "DIEL_UPDATE_TOKEN",
 	"GIT_DIR", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0",
 	"INPUT_TOKEN", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES",
 }
@@ -23,7 +23,7 @@ var reservedSamples = []string{
 // A skill.toml that lists env names the shell, the runner, git or the engine
 // reads gets none of them mapped into the Run skill step: unset, each would be
 // an empty value overriding the real one (an empty PATH breaks the step, an
-// empty AEON_JOB_DEADLINE disables the tick budget). Its own secret is
+// empty DIEL_JOB_DEADLINE disables the tick budget). Its own secret is
 // still mapped (#516).
 func TestReservedNamesNeverReachTheWorkflow(t *testing.T) {
 	cfg := testCfg(t, "")
@@ -42,7 +42,7 @@ func TestReservedNamesNeverReachTheWorkflow(t *testing.T) {
 	forged := []Item{
 		{Name: "FAKE_API_KEY", Secret: "FAKE_API_KEY", Kind: KindSkill, Actions: true},
 		{Name: "PATH", Secret: "PATH", Kind: KindSkill, Actions: true},
-		{Name: "AEON_JOB_DEADLINE", Secret: "AEON_JOB_DEADLINE", Kind: KindSkill, Actions: true},
+		{Name: "DIEL_JOB_DEADLINE", Secret: "DIEL_JOB_DEADLINE", Kind: KindSkill, Actions: true},
 	}
 	if got := BlockNames(forged, nil); !slices.Equal(got, []string{"FAKE_API_KEY"}) {
 		t.Fatalf("BlockNames(forged) = %v", got)

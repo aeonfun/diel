@@ -9,17 +9,17 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // A skill with delegate rights can ask for one child run without a shell: it
 // writes output/<skill>/followup.json ({"skill": "...", "var": "..."}) and,
 // once its own run has finished and succeeded, the engine starts that child
 // the way the heartbeat loop does (an engine-trusted parent). The request
-// passes the same CanDelegateFrom check as `aeon delegate`, only a file this
+// passes the same CanDelegateFrom check as `diel delegate`, only a file this
 // run wrote counts (a stale one from an earlier run is ignored), only a
 // top-level run may ask (no chains), and at most one child is started.
 

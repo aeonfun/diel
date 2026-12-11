@@ -5,13 +5,13 @@ capabilities = ["public_web_read", "repository_read", "repository_write", "sends
 
 # These skills clone and scan third-party code. On a laptop, run them under the
 # macOS sandbox (on by default with outbound off; else [sandbox] mode =
-# "macos", or [skills.<name>] sandbox = "macos" in aeon.toml) so a skill's
+# "macos", or [skills.<name>] sandbox = "macos" in diel.toml) so a skill's
 # shell cannot reach your gh login, ssh keys, keychains, pass or SMTP. On
 # Actions the runner itself is the sandbox.
 
-# web-pentest's optional strix engine needs a model credential of its own. Aeon Next forwards a model-provider key a skill lists
+# web-pentest's optional strix engine needs a model credential of its own. Diel forwards a model-provider key a skill lists
 # in secrets only under a model_credentials grant naming that provider, so
-# grant just the providers you want it to spend in aeon.toml:
+# grant just the providers you want it to spend in diel.toml:
 #
 #   [grants.scanner-models]
 #   capabilities = ["model_credentials"]

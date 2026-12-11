@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 // commitScopeRepo is writeInstance in a real git repo with one commit, the
-// scaffold's .aeon/ ignored. choose makes heartbeat a choose-best skill.
+// scaffold's .diel/ ignored. choose makes heartbeat a choose-best skill.
 func commitScopeRepo(t *testing.T, choose bool) (string, *config.File) {
 	t.Helper()
 	t.Setenv("GITHUB_ACTIONS", "")
@@ -23,13 +23,13 @@ func commitScopeRepo(t *testing.T, choose bool) (string, *config.File) {
 	if choose {
 		mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nwrite_scope = \"own-memory\"\nfeedback_mode = \"choose-best\"\nchoose_dimension = \"tone\"\n")
 	}
-	mustWrite(t, filepath.Join(root, ".gitignore"), ".aeon/\n")
+	mustWrite(t, filepath.Join(root, ".gitignore"), ".diel/\n")
 	runGit(t, root, "init", "-q")
 	runGit(t, root, "config", "user.email", "test@users.noreply.github.com")
 	runGit(t, root, "config", "user.name", "test")
 	runGit(t, root, "add", "-A")
 	runGit(t, root, "commit", "-q", "-m", "init")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,23 +8,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // JobDeadlineEnv names when an Actions tick's skills must be done (RFC 3339 or
 // Unix seconds). The workflow sets it to the job's start plus its timeout, less
 // a margin for the steps that publish after the run. Unset (a local run) means
 // no tick budget.
-const JobDeadlineEnv = "AEON_JOB_DEADLINE"
+const JobDeadlineEnv = "DIEL_JOB_DEADLINE"
 
 // postRunReserve is what a run needs after omp exits, inside the job deadline:
 // scoring, notifying, committing and pushing.
 const postRunReserve = 3 * time.Minute
 
-// MaxSkillTimeout caps a skill's run budget from aeon.toml or skill.toml. Only
+// MaxSkillTimeout caps a skill's run budget from diel.toml or skill.toml. Only
 // an explicit --timeout goes past it.
 const MaxSkillTimeout = 120 * time.Minute
 
@@ -51,8 +51,8 @@ func ParseRunTimeout(val string) (time.Duration, error) {
 // (RFC 3339, UTC) and the whole budget in minutes. Per-run values go in the env,
 // never the prompt, so the system prompt stays byte-stable.
 const (
-	RunDeadlineEnv       = "AEON_RUN_DEADLINE"
-	RunTimeoutMinutesEnv = "AEON_RUN_TIMEOUT_MINUTES"
+	RunDeadlineEnv       = "DIEL_RUN_DEADLINE"
+	RunTimeoutMinutesEnv = "DIEL_RUN_TIMEOUT_MINUTES"
 )
 
 // minRunBudget is the least time a run is started with. With less left, the
@@ -174,7 +174,7 @@ func DeferForBudget(cfg *config.File, opts Options, deps Deps, name, reason stri
 		return rec, err
 	}
 	if !opts.NoGit {
-		if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{filepath.Join("memory", "events", rec.ID+".json")}, fmt.Sprintf("aeon: defer %s %s", name, rec.ID)); err != nil {
+		if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{filepath.Join("memory", "events", rec.ID+".json")}, fmt.Sprintf("diel: defer %s %s", name, rec.ID)); err != nil {
 			return rec, err
 		}
 	}

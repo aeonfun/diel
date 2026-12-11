@@ -1,6 +1,6 @@
 # heartbeat
 
-Fixture skill. Proves the Aeon Next runner, write scope, ledger, and (if configured) channels.
+Fixture skill. Proves the Diel runner, write scope, ledger, and (if configured) channels.
 
 ## Do
 
@@ -17,8 +17,8 @@ HEARTBEAT_OK
 ## Do not
 
 - Do not notify.
-- Do not edit `aeon.toml`, `AGENTS.md`, `STRATEGY.md`, `soul/`, or any other skill's files.
+- Do not edit `diel.toml`, `AGENTS.md`, `STRATEGY.md`, `soul/`, or any other skill's files.
 - Do not use bash, web search, or git.
 - Do not invent health findings. This is not a fleet-status skill.
 
-If you cannot write the file, do NOT say `HEARTBEAT_OK`: end your final message with `AEON_STATUS: fail <one line why>` instead. This skill exists to catch exactly that failure, so reporting green when the write failed defeats it. Aeon Next reads that line and records the run as failed.
+If you cannot write the file, do NOT say `HEARTBEAT_OK`: end your final message with `DIEL_STATUS: fail <one line why>` instead. This skill exists to catch exactly that failure, so reporting green when the write failed defeats it. Diel reads that line and records the run as failed.

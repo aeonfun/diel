@@ -1,5 +1,5 @@
 // Package remedy turns a classified provider failure into the one thing the
-// operator should do about it. The run, the ledger, `aeon doctor` and the
+// operator should do about it. The run, the ledger, `diel doctor` and the
 // operator alert all read the same text, so the advice cannot drift between
 // them.
 //
@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // Failure is one failed attempt on one provider.
@@ -28,7 +28,7 @@ type Failure struct {
 	// AccessProgram is the codex cyber access program the attempt asked for
 	// (skill.toml cyber_access_program), "" when none was sent.
 	AccessProgram string
-	// ModelFlag is set when the model came from `aeon run --model`, a one-off
+	// ModelFlag is set when the model came from `diel run --model`, a one-off
 	// flag, not a [models] or skill pin.
 	ModelFlag bool
 }
@@ -81,7 +81,7 @@ const stamp = "2006-01-02 15:04 MST"
 func For(f Failure, env Env) string {
 	p := auth.CanonicalProvider(f.Provider)
 	if (p == "" || p == "auto") && Actionable(f.Class) && f.Class != omp.ClassModelNotFound {
-		return fmt.Sprintf("omp picked the provider itself ([omp] provider = auto), so Aeon Next cannot tell which one hit %s or pause it: name the provider in [omp] provider and the fallbacks in [cascade].order", f.Class)
+		return fmt.Sprintf("omp picked the provider itself ([omp] provider = auto), so Diel cannot tell which one hit %s or pause it: name the provider in [omp] provider and the fallbacks in [cascade].order", f.Class)
 	}
 	if p == "" || p == "auto" {
 		p = "the provider"
@@ -97,7 +97,7 @@ func For(f Failure, env Env) string {
 				p, keyEnv(p), storeKey(keyEnv(p), env), unpause(p, f.Until))
 		}
 		if d := durableInUse(p, env); d != "" {
-			// `aeon auth login` cannot fix a token the environment hands omp:
+			// `diel auth login` cannot fix a token the environment hands omp:
 			// it keeps winning over any new login until it is replaced.
 			return fmt.Sprintf("%s rejected the token in %s (expired, revoked or mistyped): %s%s", p, d, replaceToken(p, d), unpause(p, f.Until))
 		}
@@ -108,7 +108,7 @@ func For(f Failure, env Env) string {
 		}
 		add := "set " + keyEnv(p)
 		if env.OnActions {
-			add = fmt.Sprintf("add the %s repo secret and map it in .github/workflows/aeon.yml", keyEnv(p))
+			add = fmt.Sprintf("add the %s repo secret and map it in .github/workflows/diel.yml", keyEnv(p))
 		}
 		return fmt.Sprintf("no %s credential here: %s, or remove %s from [cascade].order%s", p, add, p, unpause(p, f.Until))
 	case omp.ClassSubscriptionExhausted:
@@ -135,9 +135,9 @@ func For(f Failure, env Env) string {
 			model = f.Model
 		}
 		if f.ModelFlag {
-			return fmt.Sprintf("%s does not serve %s (retired or mistyped): check the id given to --model; it is a one-off flag, so no pin in aeon.toml needs changing", p, model)
+			return fmt.Sprintf("%s does not serve %s (retired or mistyped): check the id given to --model; it is a one-off flag, so no pin in diel.toml needs changing", p, model)
 		}
-		return fmt.Sprintf("%s does not serve %s (retired or mistyped): repin [models] (or the skill's model) to a current id; `aeon doctor` checks the pins", p, model)
+		return fmt.Sprintf("%s does not serve %s (retired or mistyped): repin [models] (or the skill's model) to a current id; `diel doctor` checks the pins", p, model)
 	case omp.ClassRefusal:
 		if p == "openai-codex" && f.AccessProgram != "" {
 			// The program rode on the request (omp.WriteAccessProgramExtension),
@@ -173,9 +173,9 @@ func AllFailed(fs []Failure, env Env) string {
 // UnknownUsage is what to do when a configured subscription's usage cannot be
 // read, so the usage gate skips every scheduled run.
 func UnknownUsage(sub, provider string) string {
-	login := "`aeon auth login`"
+	login := "`diel auth login`"
 	if p := auth.CanonicalProvider(provider); p != "" && p != "auto" {
-		login = "`aeon auth login " + p + "`"
+		login = "`diel auth login " + p + "`"
 	}
 	return fmt.Sprintf("usage for [subscriptions.%s] cannot be read (a durable token has no usage row in the omp vault), so the usage gate skips every scheduled run: set allow_unknown_usage = true under [subscriptions.%s], or sign in with %s so omp can read usage", sub, sub, login)
 }
@@ -187,9 +187,9 @@ const NotSignedIn = "not signed in to any model provider"
 // a sign-in, on Actions the subscription token secret the workflow maps.
 func NoCredentials(env Env) string {
 	if !env.OnActions {
-		return "run `aeon auth login` to sign in (Claude Pro/Max, ChatGPT, Grok and more), or set a provider API key such as ANTHROPIC_API_KEY"
+		return "run `diel auth login` to sign in (Claude Pro/Max, ChatGPT, Grok and more), or set a provider API key such as ANTHROPIC_API_KEY"
 	}
-	return fmt.Sprintf("no provider secret reached this runner: on your machine run `aeon auth token anthropic --repo %s` to store the %s secret (it runs `claude setup-token`), or add another provider's secret and map it in .github/workflows/aeon.yml", env.repo(), auth.TokenSecretName("anthropic"))
+	return fmt.Sprintf("no provider secret reached this runner: on your machine run `diel auth token anthropic --repo %s` to store the %s secret (it runs `claude setup-token`), or add another provider's secret and map it in .github/workflows/diel.yml", env.repo(), auth.TokenSecretName("anthropic"))
 }
 
 // NoCredentialsFor is NoCredentials for an instance whose [omp] provider is
@@ -206,9 +206,9 @@ func NoCredentialsFor(provider string, env Env) string {
 	}
 	k := keyEnv(p)
 	if env.OnActions {
-		return fmt.Sprintf("no %s key reached this runner: add the %s repo secret (`aeon secrets set %s`) and map it in .github/workflows/aeon.yml", p, k, k)
+		return fmt.Sprintf("no %s key reached this runner: add the %s repo secret (`diel secrets set %s`) and map it in .github/workflows/diel.yml", p, k, k)
 	}
-	return fmt.Sprintf("[omp] provider = %q needs %s: export it, or keep it for this instance with `aeon secrets set %s --store daemon` (reads the key on stdin)", p, k, k)
+	return fmt.Sprintf("[omp] provider = %q needs %s: export it, or keep it for this instance with `diel secrets set %s --store daemon` (reads the key on stdin)", p, k, k)
 }
 
 // SignInStep is the first-run step that gives an instance on provider a
@@ -216,13 +216,13 @@ func NoCredentialsFor(provider string, env Env) string {
 func SignInStep(provider string) (cmd, why string) {
 	p := auth.CanonicalProvider(provider)
 	if p == "auto" || !auth.KnownProvider(p) {
-		return "aeon auth login", "sign in to Claude, ChatGPT, Grok..."
+		return "diel auth login", "sign in to Claude, ChatGPT, Grok..."
 	}
 	if subscription(p) {
-		return "aeon auth login " + p, "sign in to " + p
+		return "diel auth login " + p, "sign in to " + p
 	}
 	k := keyEnv(p)
-	return "aeon secrets set " + k + " --store daemon", "paste your " + p + " API key (or export " + k + ")"
+	return "diel secrets set " + k + " --store daemon", "paste your " + p + " API key (or export " + k + ")"
 }
 
 // signIn is how to replace a subscription login: locally a fresh sign-in, on
@@ -230,19 +230,19 @@ func SignInStep(provider string) (cmd, why string) {
 // the workflow maps.
 func signIn(p string, env Env) string {
 	if !env.OnActions {
-		return fmt.Sprintf("run `aeon auth login %s` to sign in again", p)
+		return fmt.Sprintf("run `diel auth login %s` to sign in again", p)
 	}
 	if auth.DurableTokenEnv(p) != "" {
-		s := fmt.Sprintf("on your machine run `aeon auth token %s --repo %s` to mint a fresh durable token into the %s secret", p, env.repo(), auth.TokenSecretName(p))
+		s := fmt.Sprintf("on your machine run `diel auth token %s --repo %s` to mint a fresh durable token into the %s secret", p, env.repo(), auth.TokenSecretName(p))
 		if p == "anthropic" {
 			s += " (it runs `claude setup-token`)"
 		}
 		return s
 	}
-	// A vault login (AEON_OAUTH_<P>) is not mapped or seeded by the
+	// A vault login (DIEL_OAUTH_<P>) is not mapped or seeded by the
 	// workflow, so a pushed copy would never reach the run: point at a durable
 	// token, which the workflow does map.
-	return fmt.Sprintf("%s signs in only through the omp vault, which a runner does not keep: on your machine run `aeon auth token anthropic --repo %s` to store a durable %s token (it runs `claude setup-token`) and put a provider with a durable token first in [cascade].order, or run this skill locally", p, env.repo(), auth.TokenSecretName("anthropic"))
+	return fmt.Sprintf("%s signs in only through the omp vault, which a runner does not keep: on your machine run `diel auth token anthropic --repo %s` to store a durable %s token (it runs `claude setup-token`) and put a provider with a durable token first in [cascade].order, or run this skill locally", p, env.repo(), auth.TokenSecretName("anthropic"))
 }
 
 // durableInUse is the env var that handed p's durable token to this local
@@ -266,7 +266,7 @@ func replaceToken(p, name string) string {
 	if p == "anthropic" {
 		mint = "mint a new one with `claude setup-token`"
 	}
-	return fmt.Sprintf("%s and put it in %s (export it, or `aeon secrets set %s --store daemon`), or unset %s and run `aeon auth login %s`", mint, name, name, name, p)
+	return fmt.Sprintf("%s and put it in %s (export it, or `diel secrets set %s --store daemon`), or unset %s and run `diel auth login %s`", mint, name, name, name, p)
 }
 
 func storeKey(name string, env Env) string {
@@ -282,7 +282,7 @@ func unpause(p string, until time.Time) string {
 	if until.IsZero() {
 		return ""
 	}
-	return fmt.Sprintf(". %s is paused until %s; after the fix run `aeon provider unpause %s` to retry now", p, until.UTC().Format(stamp), p)
+	return fmt.Sprintf(". %s is paused until %s; after the fix run `diel provider unpause %s` to retry now", p, until.UTC().Format(stamp), p)
 }
 
 // subscription reports whether p is signed in with a login (a vault grant or a

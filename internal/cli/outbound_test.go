@@ -6,15 +6,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/outbound"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
-// `aeon outbound`: list shows a staged draft; dispatch cards it; show
+// `diel outbound`: list shows a staged draft; dispatch cards it; show
 // prints the card; approve needs the carded --version and only records it
 // (never sends, even on the owner with GH_GLOBAL set); --dry-run prints the
 // exact request and changes nothing; reject declines. A decision is signed
-// with AEON_OUTBOUND_KEY, and refused without it. Outside approve every
+// with DIEL_OUTBOUND_KEY, and refused without it. Outside approve every
 // subcommand but list refuses, and dispatch is a quiet no-op. It runs as the
 // Actions owner (the dispatch job), where no sandbox is asked for.
 func TestOutboundCommand(t *testing.T) {
@@ -41,7 +41,7 @@ func TestOutboundCommand(t *testing.T) {
 		t.Fatalf("dispatch with outbound off: exit %d", code)
 	}
 
-	toml := filepath.Join(dir, "aeon.toml")
+	toml := filepath.Join(dir, "diel.toml")
 	raw, err := os.ReadFile(toml)
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +140,7 @@ func TestOutboundApproveKeyFromPass(t *testing.T) {
 		t.Setenv(k, "")
 	}
 	bin := t.TempDir()
-	mustWriteFile(t, filepath.Join(bin, "pass"), "#!/bin/sh\n[ \"$1\" = show ] && [ \"$2\" = aeon/outbound-key ] && echo pass-test-key-0123456789abcdef0123456789\n")
+	mustWriteFile(t, filepath.Join(bin, "pass"), "#!/bin/sh\n[ \"$1\" = show ] && [ \"$2\" = diel/outbound-key ] && echo pass-test-key-0123456789abcdef0123456789\n")
 	if err := os.Chmod(filepath.Join(bin, "pass"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestOutboundApproveKeyFromPass(t *testing.T) {
 	}
 	chdir(t, dir)
 	mustWriteFile(t, filepath.Join(dir, "memory", "pending-disclosures", "acme-widget-auth.md"), "---\nrepo: acme/widget\nchannel: pvr\ntitle: Widget auth bypass\nstatus: pending-operator-send\n---\n\n<!-- REPORT-BODY-START -->\nDetails.\n<!-- REPORT-BODY-END -->\n")
-	toml := filepath.Join(dir, "aeon.toml")
+	toml := filepath.Join(dir, "diel.toml")
 	raw, _ := os.ReadFile(toml)
 	mustWriteFile(t, toml, strings.Replace(string(raw), "\n[scheduler]\n", "\n[scheduler]\nowner = \"actions\"\n", 1)+
 		"\n[security]\noutbound = \"approve\"\n[grants.disclose]\ncapabilities = [\"outbound_send\"]\ntargets = [\"acme/widget\"]\n")
@@ -167,7 +167,7 @@ func TestOutboundApproveKeyFromPass(t *testing.T) {
 		t.Fatalf("unmapped pass entry: exit %d %q", code, stderr)
 	}
 	raw, _ = os.ReadFile(toml)
-	mustWriteFile(t, toml, string(raw)+"\n[secrets.pass]\nAEON_OUTBOUND_KEY = \"aeon/outbound-key\"\n")
+	mustWriteFile(t, toml, string(raw)+"\n[secrets.pass]\nDIEL_OUTBOUND_KEY = \"diel/outbound-key\"\n")
 	if code := cmdOutbound([]string{"approve", "acme-widget-auth", "--version", v, "--key-from", "pass", "--no-git"}); code != 0 {
 		t.Fatalf("approve --key-from pass: exit %d", code)
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/update"
+	"github.com/aeonfun/diel/internal/update"
 )
 
 // TestUpdateCheckReportsAStaleBinary: after an update PR merged, the workspace
@@ -17,14 +17,14 @@ func TestUpdateCheckReportsAStaleBinary(t *testing.T) {
 	t.Cleanup(func() { selfBinary = orig })
 	st := update.Status{Repo: "o/r", Channel: "stable", Current: "v0.2.0", CurrentFrom: "pin", Latest: "v0.2.0"}
 
-	selfBinary = func() (string, string) { return "/home/u/.local/bin/aeon", "v0.1.0" }
+	selfBinary = func() (string, string) { return "/home/u/.local/bin/diel", "v0.1.0" }
 	var b bytes.Buffer
 	writeCheck(&b, st, false)
 	out := b.String()
 	if strings.HasPrefix(out, "up to date") {
 		t.Fatalf("a stale binary reported as up to date:\n%s", out)
 	}
-	if !strings.Contains(out, "this machine's binary: v0.1.0 -> v0.2.0 (/home/u/.local/bin/aeon)") {
+	if !strings.Contains(out, "this machine's binary: v0.1.0 -> v0.2.0 (/home/u/.local/bin/diel)") {
 		t.Fatalf("stale binary not reported:\n%s", out)
 	}
 	// --quiet still says so: the binary is something to act on.
@@ -35,7 +35,7 @@ func TestUpdateCheckReportsAStaleBinary(t *testing.T) {
 	}
 
 	// The binary on the latest release, or not a release install: up to date.
-	for _, self := range [][2]string{{"/home/u/.local/bin/aeon", "v0.2.0"}, {"", "v0.1.0"}} {
+	for _, self := range [][2]string{{"/home/u/.local/bin/diel", "v0.2.0"}, {"", "v0.1.0"}} {
 		selfBinary = func() (string, string) { return self[0], self[1] }
 		b.Reset()
 		writeCheck(&b, st, false)

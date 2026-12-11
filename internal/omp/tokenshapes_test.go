@@ -45,7 +45,7 @@ func TestRedactKnownTokenShapes(t *testing.T) {
 		"the ghp_ prefix marks a GitHub token",
 		"OpenRouter keys start with sk-or-v1-",
 		"AKIA is the AWS access key prefix",
-		"see https://github.com/aeonfun/aeon-next/pull/12 and sha 0930f80a1b2c3d4e5f60718293a4b5c6d7e8f901",
+		"see https://github.com/aeonfun/diel/pull/12 and sha 0930f80a1b2c3d4e5f60718293a4b5c6d7e8f901",
 		"xoxb- tokens come from Slack",
 	} {
 		if got := RedactString(nil, plain); got != plain {

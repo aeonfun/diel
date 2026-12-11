@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/setup"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/toolchain"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/setup"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/toolchain"
 )
 
 // artifactClient is the Actions artifact API fetch and the unpublished
@@ -43,14 +43,14 @@ func cmdFetch(args []string) int {
 			fmt.Fprintf(os.Stderr, "unknown flag %s\n", a)
 			return 2
 		case id != "":
-			fmt.Fprintf(os.Stderr, "unexpected argument %s\nusage: aeon fetch <run-id> | --unpublished\n", a)
+			fmt.Fprintf(os.Stderr, "unexpected argument %s\nusage: diel fetch <run-id> | --unpublished\n", a)
 			return 2
 		default:
 			id = a
 		}
 	}
 	if unpublished == (id != "") {
-		fmt.Fprintln(os.Stderr, "usage: aeon fetch <run-id> | --unpublished")
+		fmt.Fprintln(os.Stderr, "usage: diel fetch <run-id> | --unpublished")
 		return 2
 	}
 	cfg, err := loadCfg()
@@ -129,19 +129,19 @@ func runDirHint(workspace string, rec *ledger.Record) string {
 	if rec == nil || rec.ActionsRunID == 0 {
 		return ""
 	}
-	if fi, err := os.Stat(filepath.Join(workspace, ".aeon", rec.ID)); err == nil && fi.IsDir() {
+	if fi, err := os.Stat(filepath.Join(workspace, ".diel", rec.ID)); err == nil && fi.IsDir() {
 		return ""
 	}
-	return fmt.Sprintf("this run ran on GitHub Actions (run %d); get its trace and transcript with: aeon fetch %s", rec.ActionsRunID, rec.ID)
+	return fmt.Sprintf("this run ran on GitHub Actions (run %d); get its trace and transcript with: diel fetch %s", rec.ActionsRunID, rec.ID)
 }
 
 // cmdToolchain is what the Actions workflow calls around its toolchain
 // cache: `key` prints the cache key for the tools the enabled skills declare
-// ("" when none does), `stage` installs them into .aeon/toolchain before
+// ("" when none does), `stage` installs them into .diel/toolchain before
 // any skill runs, so the cache is saved from a toolchain no skill touched.
 func cmdToolchain(args []string) int {
 	if len(args) != 1 || (args[0] != "key" && args[0] != "stage") {
-		fmt.Fprintln(os.Stderr, "usage: aeon toolchain key|stage")
+		fmt.Fprintln(os.Stderr, "usage: diel toolchain key|stage")
 		return 2
 	}
 	cfg, err := loadCfg()
@@ -164,7 +164,7 @@ func cmdToolchain(args []string) int {
 	}
 	ctx, stop := interruptible()
 	defer stop()
-	res := toolchain.EnsureNamed(ctx, names, filepath.Join(cfg.WorkspaceDir, ".aeon", "toolchain", "bin"),
+	res := toolchain.EnsureNamed(ctx, names, filepath.Join(cfg.WorkspaceDir, ".diel", "toolchain", "bin"),
 		func(f string, a ...any) { fmt.Fprintf(os.Stderr, f+"\n", a...) })
 	fmt.Println(toolchain.Describe(res))
 	return 0

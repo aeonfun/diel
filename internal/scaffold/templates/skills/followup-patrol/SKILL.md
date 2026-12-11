@@ -16,7 +16,7 @@ Catch-all escalation audit. Reads the open-loop backlog in `memory/MEMORY.md` pl
 3. **Read the issue tracker** if `memory/issues/INDEX.md` exists: parse the `## Open` table (ID, title, severity, detected date), age each row, and add them as a separate section. Skip if absent.
 4. **Write `memory/topics/follow-up-status.md`** (overwrite) with a table per tier (CRITICAL / HIGH / MEDIUM / WATCH) and an Open Issues table. This file holds the full itemized breakdown.
 5. **Decide whether to report.** If zero CRITICAL and zero HIGH items, write `FOLLOWUP_PATROL_OK - nothing overdue` and stop (silent success, no card). Otherwise emit the card in step 6.
-6. **Emit the card** as your final message (Aeon Next delivers channels from it) and also write it to `output/followup-patrol/latest.md`. Collapse tiers to totals; do not list items per tier (the breakdown already lives in the status file). One headline, at most ~3 body lines, exactly one `Action:` line, one pointer:
+6. **Emit the card** as your final message (Diel delivers channels from it) and also write it to `output/followup-patrol/latest.md`. Collapse tiers to totals; do not list items per tier (the breakdown already lives in the status file). One headline, at most ~3 body lines, exactly one `Action:` line, one pointer:
 
 ```
 followup-patrol - <DATE>: <C> CRITICAL, <H> HIGH open loops past threshold

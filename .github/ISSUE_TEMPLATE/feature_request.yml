@@ -1,5 +1,5 @@
 name: Feature or skill request
-description: Something Aeon Next should do, a new skill, or a docs gap.
+description: Something Diel should do, a new skill, or a docs gap.
 title: "[feat]: "
 labels: ["enhancement"]
 body:
@@ -30,8 +30,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: aeon --version
-      placeholder: aeon x.y.z
+      label: diel --version
+      placeholder: diel x.y.z
   - type: input
     id: os
     attributes:

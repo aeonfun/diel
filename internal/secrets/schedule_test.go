@@ -20,12 +20,12 @@ func TestTemplateScheduleIsManaged(t *testing.T) {
 }
 
 func TestSyncSchedule(t *testing.T) {
-	raw := []byte("on:\n  schedule:\n    # aeon:schedule begin\n    - cron: \"*/15 * * * *\"\n    # aeon:schedule end\n  repository_dispatch:\n")
+	raw := []byte("on:\n  schedule:\n    # diel:schedule begin\n    - cron: \"*/15 * * * *\"\n    # diel:schedule end\n  repository_dispatch:\n")
 	out, changed, err := SyncSchedule(raw, []string{"4 0,3 * * *", "19 7 * * *"})
 	if err != nil || !changed {
 		t.Fatalf("changed=%v err=%v", changed, err)
 	}
-	want := "on:\n  schedule:\n    # aeon:schedule begin\n    - cron: \"4 0,3 * * *\"\n    - cron: \"19 7 * * *\"\n    # aeon:schedule end\n  repository_dispatch:\n"
+	want := "on:\n  schedule:\n    # diel:schedule begin\n    - cron: \"4 0,3 * * *\"\n    - cron: \"19 7 * * *\"\n    # diel:schedule end\n  repository_dispatch:\n"
 	if string(out) != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out, want)
 	}
@@ -37,12 +37,12 @@ func TestSyncSchedule(t *testing.T) {
 	if out, changed, err := SyncSchedule(hand, []string{"4 */3 * * *"}); err != nil || changed || string(out) != string(hand) {
 		t.Fatalf("unmarked schedule touched: changed=%v err=%v", changed, err)
 	}
-	if _, _, err := SyncSchedule([]byte("    # aeon:schedule begin\n"), nil); err == nil {
+	if _, _, err := SyncSchedule([]byte("    # diel:schedule begin\n"), nil); err == nil {
 		t.Fatal("an unpaired marker must fail")
 	}
 }
 
-// `aeon secrets workflow` (Sync) writes the enabled skills' ticks into
+// `diel secrets workflow` (Sync) writes the enabled skills' ticks into
 // the template, and --check then finds it up to date.
 func TestSyncWritesSkillSchedule(t *testing.T) {
 	cfg := testCfg(t, `

@@ -7,18 +7,18 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // TestWizardAppliesSetup drives the first-run wizard end to end (no TTY) and
-// checks it wrote the same aeon.toml/STRATEGY.md edits `aeon init` would.
+// checks it wrote the same diel.toml/STRATEGY.md edits `diel init` would.
 func TestWizardAppliesSetup(t *testing.T) {
 	dir := t.TempDir()
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestWizardAppliesSetup(t *testing.T) {
 		t.Fatal("wizard should have finished after the last step")
 	}
 	// The config-only answers are applied immediately.
-	got, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	got, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestSetupSlashReopensWizard(t *testing.T) {
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestSetupInPalette(t *testing.T) {
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestWizardEscSkipsRest(t *testing.T) {
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestWizardEscSkipsRest(t *testing.T) {
 	if m.wizardActive {
 		t.Fatal("esc should end the wizard")
 	}
-	got, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	got, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

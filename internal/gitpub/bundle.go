@@ -43,8 +43,8 @@ type BundleCheck func(changed []BundleChange) error
 // ingestRef and ingestBranch hold a bundle's commits while ApplyBundle replays
 // them; both are removed before it returns.
 const (
-	ingestRef    = "refs/aeon/ingest"
-	ingestBranch = "aeon-ingest"
+	ingestRef    = "refs/diel/ingest"
+	ingestBranch = "diel-ingest"
 )
 
 // ApplyBundle replays the commits of a git bundle made on another checkout of
@@ -183,7 +183,7 @@ func (Git) ApplyBundle(workspace, bundle string, resolve ConflictResolver, check
 // Renames are not detected so both ends show.
 func bundleChanges(workspace, base string) ([]BundleChange, error) {
 	// git prints paths from the repository root; the workspace may be a
-	// subdirectory of it (AEON_WORKSPACE).
+	// subdirectory of it (DIEL_WORKSPACE).
 	prefix, err := output(workspace, "rev-parse", "--show-prefix")
 	if err != nil {
 		return nil, err

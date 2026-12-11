@@ -175,8 +175,8 @@ func TestDescribe(t *testing.T) {
 
 // Guard the bin-dir join the runner relies on so a rename there is caught here.
 func TestBinDirLayout(t *testing.T) {
-	got := filepath.Join("ws", ".aeon", "toolchain", "bin")
-	if got != filepath.FromSlash("ws/.aeon/toolchain/bin") {
+	got := filepath.Join("ws", ".diel", "toolchain", "bin")
+	if got != filepath.FromSlash("ws/.diel/toolchain/bin") {
 		t.Fatalf("unexpected bin dir layout %q", got)
 	}
 }
@@ -374,7 +374,7 @@ func TestFoundryInstallChecksTheTarball(t *testing.T) {
 func TestRecipeGetsNoEngineCredentials(t *testing.T) {
 	secrets := map[string]string{
 		"TELEGRAM_BOT_TOKEN": "123456:telegram-secret-value",
-		"AEON_OUTBOUND_KEY":  "outbound-signing-secret",
+		"DIEL_OUTBOUND_KEY":  "outbound-signing-secret",
 		"GH_TOKEN":           "gho_operator_login_secret",
 		"GH_GLOBAL":          "ghp_fleet_pat_secret",
 		"ANTHROPIC_API_KEY":  "sk-ant-api-secret-value",
@@ -383,7 +383,7 @@ func TestRecipeGetsNoEngineCredentials(t *testing.T) {
 	for k, v := range secrets {
 		t.Setenv(k, v)
 	}
-	t.Setenv("AEON_SOLC_VERSIONS", "0.8.30")
+	t.Setenv("DIEL_SOLC_VERSIONS", "0.8.30")
 	bin := t.TempDir()
 	dump := filepath.Join(t.TempDir(), "env.txt")
 	planted := "#!/bin/sh\nenv > '" + dump + "'\n"
@@ -404,7 +404,7 @@ func TestRecipeGetsNoEngineCredentials(t *testing.T) {
 			t.Errorf("a recipe's tool got %s", k)
 		}
 	}
-	for _, want := range []string{"PATH=" + bin, "TOOLCHAIN_BIN=" + bin, "AEON_SOLC_VERSIONS=0.8.30"} {
+	for _, want := range []string{"PATH=" + bin, "TOOLCHAIN_BIN=" + bin, "DIEL_SOLC_VERSIONS=0.8.30"} {
 		if !strings.Contains(env, want) {
 			t.Errorf("recipe env lacks %q:\n%s", want, env)
 		}

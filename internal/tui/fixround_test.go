@@ -9,9 +9,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/chat"
-	"github.com/aeonfun/aeon-next/internal/heartbeat"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/chat"
+	"github.com/aeonfun/diel/internal/heartbeat"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // TestHistoryRecallWalksSlashCommands: ctrl+p steps through every history
@@ -108,7 +108,7 @@ func TestConsoleFailedRunShowsError(t *testing.T) {
 	if strings.Contains(got, "old body") || !strings.Contains(got, "model_not_found") {
 		t.Fatalf("console body = %q", got)
 	}
-	if strings.Contains(readOutput(out), "aeon-stale") {
+	if strings.Contains(readOutput(out), "diel-stale") {
 		t.Fatal("readOutput shows the raw stale marker")
 	}
 }
@@ -180,11 +180,11 @@ func TestRunDetailFutureDeadline(t *testing.T) {
 	}
 }
 
-// TestChatEditAsksFirst: a settings-assistant turn that edits aeon.toml shows
+// TestChatEditAsksFirst: a settings-assistant turn that edits diel.toml shows
 // the diff and asks; n discards the edit and leaves the file as it was.
 func TestChatEditAsksFirst(t *testing.T) {
 	m := newReactModel(t)
-	path := filepath.Join(m.cfg.WorkspaceDir, "aeon.toml")
+	path := filepath.Join(m.cfg.WorkspaceDir, "diel.toml")
 	pre, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -203,6 +203,6 @@ func TestChatEditAsksFirst(t *testing.T) {
 		t.Fatal("n should discard the pending edit")
 	}
 	if got, _ := os.ReadFile(path); string(got) != string(pre) {
-		t.Fatal("aeon.toml changed after n")
+		t.Fatal("diel.toml changed after n")
 	}
 }

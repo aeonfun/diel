@@ -1,6 +1,6 @@
 # Configuration
 
-`aeon.toml` (`version = 1`) is the only config file. `aeon init` writes a
+`diel.toml` (`version = 1`) is the only config file. `diel init` writes a
 short one with only what a first run needs: the provider, the model tiers, the
 scheduler time zone and run limits, the channels, maintenance, the heartbeat
 loop (off), the grants, the Actions engine source and one
@@ -8,11 +8,11 @@ loop (off), the grants, the Actions engine source and one
 commented `var` where the skill takes one). Every other key keeps the default
 below until you add it; [A fuller example](#a-fuller-example) shows the common
 ones. Loading is lenient: a key no setting reads is ignored, and
-`aeon doctor` names it. Defaults in parentheses.
+`diel doctor` names it. Defaults in parentheses.
 
 | Section | Keys |
 | --- | --- |
-| `[omp]` | `provider` (`auto`), `profile` (`aeon`), `binary` (`omp`) |
+| `[omp]` | `provider` (`auto`), `profile` (`diel`), `binary` (`omp`) |
 | `[scheduler]` | `timezone` (`UTC`), `tick_seconds` (300), `catch_up_hours` (12), `circuit_fails` (3), `circuit_pause_hours` (6), `stuck_after_minutes` (45), `tick_silence_minutes` (120; negative turns it off), `lock_skip_alert_ticks` (30; negative turns it off), `daily_cost_cap_usd` (0 turns it off; negative is rejected), `cost_cap_basis` (`billed`: only API-key usage counts toward the daily caps; `list` also counts subscription runs at list price), `max_run_cost_usd`, `max_tool_calls`, `max_turns` (0 turns a cap off), `owner` (`actions` or `local`, see [Actions](actions.md); to switch, [Moving the schedule](actions.md#moving-the-schedule)) |
 | `[models]` | `top`, `standard`, `small`, `scorer` (empty = the provider's default), `max_output_tokens`; `[models.thinking]` per tier |
 | `[cascade]` | `order`, `usage_threshold_percent` (0 disables proactive switching), `on` (`unavailable`, `rate_limited`, `quota_exceeded`, `timeout`, `auth`; `refusal` opt-in) |
@@ -34,10 +34,10 @@ ones. Loading is lenient: a key no setting reads is ignored, and
 Each skill also has a `skills/<name>/skill.toml` manifest. The fields it shares
 with `[skills.<name>]` (runtime, model, role, risk, write_scope, on_missed_run,
 on, when, requires, min_score, allow_downgrade, approval, merge_method,
-timeout_minutes) are defaults that `aeon.toml` overrides, except `risk`:
-`aeon.toml` can make a skill's risk stricter than its `skill.toml`, never
+timeout_minutes) are defaults that `diel.toml` overrides, except `risk`:
+`diel.toml` can make a skill's risk stricter than its `skill.toml`, never
 looser, so a skill whose new version asks for `critical` gets it on an updated
-workspace whose `aeon.toml` still says `high`. These live only in
+workspace whose `diel.toml` still says `high`. These live only in
 the manifest: `name`, `entrypoint`, `capabilities`, `tools`, `secrets` (a
 trailing `?` marks one optional), `toolchain`, `external_scratch`,
 `required_tool_work`, `violation_keep`, `refusal_keep` (paths a run the
@@ -90,21 +90,21 @@ hour later that night (03:30). A schedule that runs every hour (`0 * * * *`)
 follows elapsed time, so it also runs in the repeated hour.
 
 A few environment variables change the engine itself:
-- `AEON_OMP_PATH` runs that omp binary instead of the pinned build
-  (`aeon omp setup` installs the pin).
-- `AEON_UPDATE_CHECK=off` stops scheduled ticks from looking for an update.
-- `AEON_OPERATOR` is the name `react`, `approve` and `outbound` record
+- `DIEL_OMP_PATH` runs that omp binary instead of the pinned build
+  (`diel omp setup` installs the pin).
+- `DIEL_UPDATE_CHECK=off` stops scheduled ticks from looking for an update.
+- `DIEL_OPERATOR` is the name `react`, `approve` and `outbound` record
   when `--by` is not given.
-- `AEON_API_BASE` (default `https://api.github.com`) and
-  `AEON_GIT_BASE` (default `https://github.com`) are where `update` and a
+- `DIEL_API_BASE` (default `https://api.github.com`) and
+  `DIEL_GIT_BASE` (default `https://github.com`) are where `update` and a
   pack fetched by name reach GitHub: a mirror, or a test server.
-- `AEON_SOLC_VERSIONS` lists the solc versions the toolchain installs for
+- `DIEL_SOLC_VERSIONS` lists the solc versions the toolchain installs for
   a skill that needs solc (space separated, default `latest`; the first is
   selected).
 
 ## A fuller example
 
-Copy the parts you want into `aeon.toml`. Each value shown is an example, not
+Copy the parts you want into `diel.toml`. Each value shown is an example, not
 the default, unless the comment says so.
 
 ```toml
@@ -182,11 +182,11 @@ channel = "edge"   # default "stable"
 check = false      # default true
 
 [secrets]
-pass_prefix = "aeon/myinstance"
+pass_prefix = "diel/myinstance"
 [secrets.pass]
 RESEND_API_KEY = "api/resend"
 
-# On once AEON_LANGFUSE_PUBLIC_KEY and AEON_LANGFUSE_SECRET_KEY are set.
+# On once DIEL_LANGFUSE_PUBLIC_KEY and DIEL_LANGFUSE_SECRET_KEY are set.
 [telemetry.langfuse]
 host = "https://us.cloud.langfuse.com"
 content = "output"   # default "full"; "metadata" sends no text
@@ -201,5 +201,5 @@ max_tool_calls = 100
 ```
 
 A workspace made by an older `init` keeps its longer file: every key in it
-still applies, and `aeon update` only adds the tables of new built-in skills.
+still applies, and `diel update` only adds the tables of new built-in skills.
 

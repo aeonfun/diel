@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestSubcommandHelp: `aeon init --help` printed "unknown flag --help".
+// TestSubcommandHelp: `diel init --help` printed "unknown flag --help".
 // Every command in the dispatch switch now answers -h/--help with its own
 // usage lines and exits 0, without running.
 func TestSubcommandHelp(t *testing.T) {
@@ -41,7 +41,7 @@ func TestSubcommandHelp(t *testing.T) {
 			if !ok || code != 0 {
 				t.Fatalf("%s %s: handled=%v exit=%d", c, flag, ok, code)
 			}
-			if !strings.Contains(out, "aeon "+c) {
+			if !strings.Contains(out, "diel "+c) {
 				t.Fatalf("%s %s printed no usage for it:\n%s", c, flag, out)
 			}
 		}
@@ -59,7 +59,7 @@ func TestSubcommandHelp(t *testing.T) {
 	}
 	// init --help shows init's line.
 	_, out := captureStdout(t, func() int { c, _ := subcommandHelp([]string{"init", "--help"}); return c })
-	if !strings.Contains(out, "aeon init [--force] [--provider name]") || strings.Contains(out, "aeon run ") {
+	if !strings.Contains(out, "diel init [--force] [--provider name]") || strings.Contains(out, "diel run ") {
 		t.Fatalf("init --help:\n%s", out)
 	}
 }
@@ -71,12 +71,12 @@ func TestHelpStdoutAndPerCommand(t *testing.T) {
 	t.Setenv("GH_GLOBAL", "x")
 	for _, args := range [][]string{{"help"}, {"-h"}, {"--help"}} {
 		code, out := captureStdout(t, func() int { return Main(args) })
-		if code != 0 || !strings.Contains(out, "aeon run <skill>") {
+		if code != 0 || !strings.Contains(out, "diel run <skill>") {
 			t.Fatalf("%v: exit %d, stdout missing the usage", args, code)
 		}
 	}
 	code, out := captureStdout(t, func() int { return Main([]string{"help", "sync"}) })
-	if code != 0 || strings.TrimSpace(out) != "Usage:\n"+strings.TrimRight(commandUsage("sync"), "\n") || strings.Count(out, "aeon ") != 1 {
+	if code != 0 || strings.TrimSpace(out) != "Usage:\n"+strings.TrimRight(commandUsage("sync"), "\n") || strings.Count(out, "diel ") != 1 {
 		t.Fatalf("help sync: exit %d\n%s", code, out)
 	}
 	if code := Main([]string{"help", "bogus"}); code != 2 {
@@ -84,21 +84,21 @@ func TestHelpStdoutAndPerCommand(t *testing.T) {
 	}
 	seen := map[string]bool{}
 	for _, l := range strings.Split(usageText(), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(l), "aeon ") && seen[l] {
+		if strings.HasPrefix(strings.TrimSpace(l), "diel ") && seen[l] {
 			t.Errorf("usage line listed twice: %q", l)
 		}
 		seen[l] = true
 	}
 }
 
-// `aeon --help` used to be 85 flat lines of every command, CI plumbing
+// `diel --help` used to be 85 flat lines of every command, CI plumbing
 // included, and a typo printed all of it again. --help is now the everyday
 // commands, `help all` the grouped full list, and a typo one suggestion.
 func TestShortHelpAndTypos(t *testing.T) {
 	t.Setenv("GH_TOKEN", "x")
 	t.Setenv("GH_GLOBAL", "x")
 	_, short := captureStdout(t, func() int { return Main([]string{"--help"}) })
-	if n := strings.Count(short, "\n  aeon "); n < 10 || n > 14 {
+	if n := strings.Count(short, "\n  diel "); n < 10 || n > 14 {
 		t.Fatalf("--help lists %d commands, want about 10:\n%s", n, short)
 	}
 	for _, plumbing := range []string{"run-event", "toolchain", "computer-use proxy", "mcp proxy", "auth seed"} {
@@ -106,7 +106,7 @@ func TestShortHelpAndTypos(t *testing.T) {
 			t.Errorf("--help shows %q", plumbing)
 		}
 	}
-	if !strings.Contains(short, "aeon help all") {
+	if !strings.Contains(short, "diel help all") {
 		t.Fatalf("--help does not point to help all:\n%s", short)
 	}
 	code, all := captureStdout(t, func() int { return Main([]string{"help", "all"}) })
@@ -118,17 +118,17 @@ func TestShortHelpAndTypos(t *testing.T) {
 			t.Errorf("help all has no %q group", group)
 		}
 	}
-	if !strings.Contains(all, "aeon run-event") {
+	if !strings.Contains(all, "diel run-event") {
 		t.Fatal("help all lost a command")
 	}
 
-	for typo, want := range map[string]string{"statsu": "aeon status", "enable": "aeon pack enable", "providers": "aeon auth providers", "lst": "aeon skills", "bogus": ""} {
+	for typo, want := range map[string]string{"statsu": "diel status", "enable": "diel pack enable", "providers": "diel auth providers", "lst": "diel skills", "bogus": ""} {
 		code, stderr := captureStderr(t, func() int { return Main([]string{typo}) })
 		first, _, _ := strings.Cut(stderr, "\n")
 		if code != 2 || (want != "" && !strings.Contains(first, "Did you mean: "+want+"?")) || (want == "" && strings.Contains(first, "Did you mean")) {
 			t.Errorf("%s: exit %d, first line %q", typo, code, first)
 		}
-		if strings.Contains(stderr, "run-event") || !strings.Contains(stderr, "aeon help all") {
+		if strings.Contains(stderr, "run-event") || !strings.Contains(stderr, "diel help all") {
 			t.Errorf("%s: a typo should print the short help, got:\n%s", typo, stderr)
 		}
 	}

@@ -9,7 +9,7 @@ import (
 
 // Issue #334: repo-radar and vuln-scanner canonicalize every exact target
 // before anything is fetched or cloned. One implementation now serves both
-// skills (`aeon tool repo-target`), so the feed and the scanner cannot
+// skills (`diel tool repo-target`), so the feed and the scanner cannot
 // drift apart on identity.
 
 func run(args ...string) (string, string, int) {
@@ -174,7 +174,7 @@ func TestOutputContract(t *testing.T) {
 	if code != 2 || errOut != wantErr {
 		t.Fatalf("exit %d stderr %q, want %q", code, errOut, wantErr)
 	}
-	if _, errOut, code := run(); code != 2 || !strings.HasPrefix(errOut, "usage: aeon tool repo-target") {
+	if _, errOut, code := run(); code != 2 || !strings.HasPrefix(errOut, "usage: diel tool repo-target") {
 		t.Fatalf("no args: exit %d stderr %q", code, errOut)
 	}
 }

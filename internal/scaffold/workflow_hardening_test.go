@@ -19,7 +19,7 @@ func stepIndex(wf, name string) int {
 // clone's .git/config, readable by the agent in the skill step), and that the
 // clone is removed before any skill runs.
 func TestScaffoldWorkflowKeepsTokenOutOfEngineClone(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("templates", "workflows-aeon.yml"))
+	raw, err := os.ReadFile(filepath.Join("templates", "workflows-diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestScaffoldWorkflowKeepsTokenOutOfEngineClone(t *testing.T) {
 		t.Fatal("engine clone should authenticate via env-only git config")
 	}
 	rm, run := stepIndex(wf, "Remove engine source"), stepIndex(wf, "Run skill")
-	if rm < 0 || run < 0 || rm > run || !strings.Contains(wf, `rm -rf "$RUNNER_TEMP/aeon-src"`) {
+	if rm < 0 || run < 0 || rm > run || !strings.Contains(wf, `rm -rf "$RUNNER_TEMP/diel-src"`) {
 		t.Fatalf("the engine source clone must be removed before the skill step (rm=%d run=%d)", rm, run)
 	}
 }
@@ -41,7 +41,7 @@ func TestScaffoldWorkflowKeepsTokenOutOfEngineClone(t *testing.T) {
 // caches): every cache is restored with actions/cache/restore and saved with
 // actions/cache/save in a step that precedes the skill run.
 func TestScaffoldWorkflowSavesCachesBeforeTheAgent(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("templates", "workflows-aeon.yml"))
+	raw, err := os.ReadFile(filepath.Join("templates", "workflows-diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,8 +65,8 @@ func TestScaffoldWorkflowSavesCachesBeforeTheAgent(t *testing.T) {
 			t.Fatalf("a cache save runs after the skill step at offset %d", s[0])
 		}
 	}
-	build := stepIndex(wf, "Build aeon")
-	saveBin := stepIndex(wf, "Save aeon binary")
+	build := stepIndex(wf, "Build diel")
+	saveBin := stepIndex(wf, "Save diel binary")
 	installOMP, saveOMP := stepIndex(wf, "Install omp"), stepIndex(wf, "Save omp")
 	if build < 0 || saveBin < build || installOMP < 0 || saveOMP < installOMP {
 		t.Fatal("saves must follow the build and the checksum-verified omp install")
@@ -81,7 +81,7 @@ func TestScaffoldWorkflowSavesCachesBeforeTheAgent(t *testing.T) {
 // job exports its deadline to run-due, and a cancelled or timed-out job still
 // bundles and uploads the commits it could not push, and uploads its run dirs.
 func TestScaffoldWorkflowKeepsATimedOutTicksWork(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("templates", "workflows-aeon.yml"))
+	raw, err := os.ReadFile(filepath.Join("templates", "workflows-diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,8 +99,8 @@ func TestScaffoldWorkflowKeepsATimedOutTicksWork(t *testing.T) {
 	}
 	timeout := regexp.MustCompile(`(?m)^    timeout-minutes: (\d+)$`).FindStringSubmatch(wf[strings.Index(wf, "\n  run:\n"):])
 	deadline := regexp.MustCompile(`date -u -d '\+(\d+) minutes'`).FindStringSubmatch(body("Set tick deadline"))
-	if timeout == nil || deadline == nil || !strings.Contains(body("Set tick deadline"), "AEON_JOB_DEADLINE=") {
-		t.Fatal("the job must export AEON_JOB_DEADLINE from its timeout")
+	if timeout == nil || deadline == nil || !strings.Contains(body("Set tick deadline"), "DIEL_JOB_DEADLINE=") {
+		t.Fatal("the job must export DIEL_JOB_DEADLINE from its timeout")
 	}
 	if timeout[1] != "130" || deadline[1] != "125" {
 		t.Fatalf("timeout-minutes %s with a deadline %s minutes in: keep the deadline 5 minutes inside the timeout", timeout[1], deadline[1])
@@ -146,7 +146,7 @@ func TestScaffoldWorkflowKeepsATimedOutTicksWork(t *testing.T) {
 // authenticate from GH_TOKEN in the step env instead, so the steps that run
 // the engine must carry it.
 func TestWorkflowsKeepCheckoutCredentialOffDisk(t *testing.T) {
-	files := []string{filepath.Join("templates", "workflows-aeon.yml")}
+	files := []string{filepath.Join("templates", "workflows-diel.yml")}
 	repo, err := filepath.Glob(filepath.Join("..", "..", ".github", "workflows", "*.yml"))
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +204,7 @@ func TestWorkflowsKeepCheckoutCredentialOffDisk(t *testing.T) {
 // alerts the operator from a step that precedes the skill step, since no engine
 // is there to do it.
 func TestScaffoldWorkflowAlertsOnSetupFailure(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("templates", "workflows-aeon.yml"))
+	raw, err := os.ReadFile(filepath.Join("templates", "workflows-diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestScaffoldWorkflowAlertsOnSetupFailure(t *testing.T) {
 // only, no permissions, no checkout, no engine, and secrets only through the
 // 40 named slots, each one fingerprinted and never echoed.
 func TestSecretsVerifyWorkflow(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("templates", "workflows-aeon-secrets.yml"))
+	raw, err := os.ReadFile(filepath.Join("templates", "workflows-diel-secrets.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,10 +256,10 @@ func TestSecretsVerifyWorkflow(t *testing.T) {
 	}
 	found := false
 	for _, f := range mf {
-		found = found || strings.HasSuffix(f.Path, ".github/workflows/aeon-secrets.yml")
+		found = found || strings.HasSuffix(f.Path, ".github/workflows/diel-secrets.yml")
 	}
 	if !found {
-		t.Fatal("aeon update must ship the verify workflow")
+		t.Fatal("diel update must ship the verify workflow")
 	}
 }
 

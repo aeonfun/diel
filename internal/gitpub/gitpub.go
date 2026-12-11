@@ -17,7 +17,7 @@ import (
 
 	"github.com/mattn/go-isatty"
 
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/gitsafe"
 )
 
 // Publisher commits a run's own paths. Git's Commit is path-scoped (it is
@@ -537,7 +537,7 @@ func unmergedPaths(workspace string) ([]string, error) {
 }
 
 func acquirePublishLock(workspace string) (func(), error) {
-	dir := filepath.Join(workspace, ".aeon")
+	dir := filepath.Join(workspace, ".diel")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -798,7 +798,7 @@ func (Git) Propose(workspace string, p Proposal) (string, error) {
 		return "", err
 	}
 	_ = run(workspace, "worktree", "prune")
-	wt, err := os.MkdirTemp("", "aeon-wt-")
+	wt, err := os.MkdirTemp("", "diel-wt-")
 	if err != nil {
 		return "", err
 	}
@@ -900,10 +900,10 @@ func porcelainPath(line string) string {
 
 func ignoreDirty(path string) bool {
 	path = filepath.ToSlash(path)
-	if path == ".aeon" || strings.HasPrefix(path, ".aeon/") {
+	if path == ".diel" || strings.HasPrefix(path, ".diel/") {
 		return true
 	}
-	if path == "aeon" || path == ".DS_Store" {
+	if path == "diel" || path == ".DS_Store" {
 		return true
 	}
 	// memory/proposals/<runID>/ is this same proposal's own bookkeeping
@@ -954,7 +954,7 @@ func firstLine(s string) string {
 		s = s[:i]
 	}
 	if s == "" {
-		return "aeon: proposal"
+		return "diel: proposal"
 	}
 	return s
 }
@@ -995,7 +995,7 @@ func createPRViaGh(dir string, p Proposal) (string, error) {
 	if _, err := exec.LookPath("gh"); err != nil {
 		return "", err
 	}
-	body := filepath.Join(dir, ".aeon", "pr-body.md")
+	body := filepath.Join(dir, ".diel", "pr-body.md")
 	if err := os.MkdirAll(filepath.Dir(body), 0o755); err != nil {
 		return "", err
 	}
@@ -1195,7 +1195,7 @@ var haveGH = func() bool {
 // with the shell's builtin printf, so it never appears in a process's argv.
 // git appends the action (get, store, erase); only get answers.
 const (
-	gitTokenEnv         = "AEON_GIT_TOKEN"
+	gitTokenEnv         = "DIEL_GIT_TOKEN"
 	envCredentialHelper = `!f() { if [ "$1" = get ]; then printf 'username=x-access-token\npassword=%s\n' "$` + gitTokenEnv + `"; fi; }; f`
 )
 
@@ -1203,7 +1203,7 @@ const (
 // process. Git otherwise inherits the platform credential helper; on macOS an
 // isolated HOME can make credential-osxkeychain open a native dialog and block
 // forever. GIT_TERMINAL_PROMPT=0 only silences git's own terminal prompt, not a
-// GUI helper, so when Aeon Next has a GitHub token we also clear any inherited
+// GUI helper, so when Diel has a GitHub token we also clear any inherited
 // helper for github.com and supply a non-interactive replacement: gh when it is
 // on PATH, otherwise a shell helper that prints the token from the git
 // process's env. Either way the token lives only in the engine's environment
@@ -1214,7 +1214,7 @@ func gitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	env := gitsafe.Env(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never"))
 	// Git commit/fetch may start `git maintenance run --auto --detach`. The
 	// parent command can return while that process is still writing .git, which
-	// races workspace cleanup and any immediate follow-up operation. Aeon Next
+	// races workspace cleanup and any immediate follow-up operation. Diel
 	// owns the publication operation, so keep it synchronous by suppressing the
 	// detached post-command maintenance for every engine-owned invocation.
 	//

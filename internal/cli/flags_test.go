@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // Bad flags fail with usage (exit 2) before any work, instead of being
@@ -52,26 +52,26 @@ func TestSourceSetRefNeedsAValue(t *testing.T) {
 	}
 	t.Chdir(ws)
 	for _, args := range [][]string{
-		{"set", "o/aeon", "--ref"},
-		{"set", "o/aeon", "--ref", "--no-git"},
-		{"set", "o/aeon", "--branch", "main"},
+		{"set", "o/diel", "--ref"},
+		{"set", "o/diel", "--ref", "--no-git"},
+		{"set", "o/diel", "--branch", "main"},
 	} {
 		if got := cmdSource(args); got != 2 {
 			t.Errorf("source %v: exit %d, want 2", args, got)
 		}
 	}
-	raw, err := os.ReadFile(filepath.Join(ws, "aeon.toml"))
+	raw, err := os.ReadFile(filepath.Join(ws, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(raw), "o/aeon") {
-		t.Fatal("a rejected source set must not touch aeon.toml")
+	if strings.Contains(string(raw), "o/diel") {
+		t.Fatal("a rejected source set must not touch diel.toml")
 	}
-	if got := cmdSource([]string{"set", "o/aeon", "--ref", "v0.1.0"}); got != 0 {
+	if got := cmdSource([]string{"set", "o/diel", "--ref", "v0.1.0"}); got != 0 {
 		t.Fatalf("source set with a ref: exit %d, want 0", got)
 	}
-	raw, _ = os.ReadFile(filepath.Join(ws, "aeon.toml"))
-	if !strings.Contains(string(raw), "o/aeon") || !strings.Contains(string(raw), "v0.1.0") {
+	raw, _ = os.ReadFile(filepath.Join(ws, "diel.toml"))
+	if !strings.Contains(string(raw), "o/diel") || !strings.Contains(string(raw), "v0.1.0") {
 		t.Fatalf("source set did not write the repo and ref:\n%s", raw)
 	}
 }

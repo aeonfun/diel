@@ -1,6 +1,6 @@
 //go:build emulated
 
-// Package emulated drives Aeon Next's real outbound code against emulate
+// Package emulated drives Diel's real outbound code against emulate
 // (github.com/vercel-labs/emulate), a stateful, production-fidelity local
 // replacement for third-party APIs. It sits between the offline e2e suite (which
 // fakes every external call) and the live suite (which hits the real Slack): the
@@ -29,7 +29,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
+	"github.com/aeonfun/diel/internal/channels"
 )
 
 // emulate seeds #general as channel C000000001 and routes the default incoming
@@ -105,7 +105,7 @@ func TestEmulatedSlackDelivery(t *testing.T) {
 	// A unique title so the assertion survives a channel that already holds
 	// messages from a prior test in the same emulate process.
 	title := fmt.Sprintf("deploy failed %d", time.Now().UnixNano())
-	t.Setenv("SLACK_WEBHOOK_URL", base+"/services/aeon/bot/hook")
+	t.Setenv("SLACK_WEBHOOK_URL", base+"/services/diel/bot/hook")
 
 	res := channels.New().Send(context.Background(), channels.Message{
 		Slack:    true,
@@ -134,7 +134,7 @@ func TestEmulatedSlackDelivery(t *testing.T) {
 func TestEmulatedSlackInfoUnlabeled(t *testing.T) {
 	base := slackBase(t)
 	title := fmt.Sprintf("digest %d", time.Now().UnixNano())
-	t.Setenv("SLACK_WEBHOOK_URL", base+"/services/aeon/bot/hook")
+	t.Setenv("SLACK_WEBHOOK_URL", base+"/services/diel/bot/hook")
 
 	res := channels.New().Send(context.Background(), channels.Message{
 		Slack:    true,

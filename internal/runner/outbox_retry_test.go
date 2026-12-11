@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // A message that failed to send (Telegram "chat not found" on an Actions

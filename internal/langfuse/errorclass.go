@@ -174,7 +174,7 @@ func probeExit(result, code string) (probe bool, missing string) {
 }
 
 // toolProblem classifies a failed tool call from its result text: refusal when
-// the stream ended on one, timeout on a deadline, tool_denied when Aeon Next's
+// the stream ended on one, timeout on a deadline, tool_denied when Diel's
 // own guard blocked it, not_found (a WARNING, the model just looks elsewhere)
 // for a missing path, tool_failed otherwise. A shell exit 1 or 2 that printed
 // no real failure is a probe that came back empty (probeExit): a WARNING,
@@ -192,7 +192,7 @@ func toolProblem(result string, refused bool) (level, class, reason string) {
 		class = "refusal"
 	case code == "124" || (code == "" && text == "timeout") || strings.Contains(strings.ToLower(lastLine(result)), "timed out"):
 		class = "timeout"
-	case strings.Contains(result, "Aeon Next blocked this action"):
+	case strings.Contains(result, "Diel blocked this action"):
 		class = "tool_denied"
 	case probe && missing != "":
 		return "WARNING", "not_found", "exit " + code + ": " + missing

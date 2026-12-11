@@ -8,9 +8,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // TestDrainOutboxSendsOnlyThisExecutorsItems: the outbox is committed, so an
@@ -29,7 +29,7 @@ func TestDrainOutboxSendsOnlyThisExecutorsItems(t *testing.T) {
 		t.Run(c.owner, func(t *testing.T) {
 			root := t.TempDir()
 			writeInstance(t, root)
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}

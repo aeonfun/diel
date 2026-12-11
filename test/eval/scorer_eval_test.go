@@ -9,8 +9,8 @@
 //
 //	go test -tags eval -run TestScorer -v -count=1 ./test/eval/
 //
-// Auth mirrors the live suite: the aeon omp profile's subscription vault, or
-// a provider key in the env. Set AEON_LIVE_MODEL to pin the scorer tier to a
+// Auth mirrors the live suite: the diel omp profile's subscription vault, or
+// a provider key in the env. Set DIEL_LIVE_MODEL to pin the scorer tier to a
 // concrete model id (recommended - tier auto-select can land on an empty-text
 // model). With no auth the suite skips rather than fails.
 package eval_test
@@ -22,29 +22,29 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/eval"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/score"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/eval"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/score"
 )
 
 // evalWS materializes the minimal workspace score.Run reads (STRATEGY/SOUL/STYLE
-// + a loadable aeon.toml) and returns the loaded config. AEON_LIVE_MODEL, if
+// + a loadable diel.toml) and returns the loaded config. DIEL_LIVE_MODEL, if
 // set, pins every tier - including scorer - to one concrete model id.
 func evalWS(t *testing.T) *config.File {
 	t.Helper()
 	root := t.TempDir()
 	models := ""
-	if m := strings.TrimSpace(os.Getenv("AEON_LIVE_MODEL")); m != "" {
+	if m := strings.TrimSpace(os.Getenv("DIEL_LIVE_MODEL")); m != "" {
 		models = "\n[models]\ntop = \"" + m + "\"\nstandard = \"" + m + "\"\nsmall = \"" + m + "\"\nscorer = \"" + m + "\"\n"
 	}
 	files := map[string]string{
-		"aeon.toml":        "version = 1\n\n[omp]\nprovider = \"auto\"\nprofile = \"aeon\"\nbinary = \"omp\"\n" + models,
-		"AGENTS.md":        "Aeon Next control plane.\n",
+		"diel.toml":        "version = 1\n\n[omp]\nprovider = \"auto\"\nprofile = \"diel\"\nbinary = \"omp\"\n" + models,
+		"AGENTS.md":        "Diel control plane.\n",
 		"STRATEGY.md":      "Be useful, terse, and honest. Lead with the outcome. Cite evidence, do not assert. Report silent success when idle.\n",
 		"memory/MEMORY.md": "# index\n",
-		"soul/SOUL.md":     "You are an Aeon Next skill runner.\n",
+		"soul/SOUL.md":     "You are an Diel skill runner.\n",
 		"soul/STYLE.md":    "Plain text. Decision cards, not narration.\n",
 	}
 	for p, c := range files {
@@ -56,7 +56,7 @@ func evalWS(t *testing.T) *config.File {
 			t.Fatal(err)
 		}
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatalf("config.Load: %v", err)
 	}
@@ -71,14 +71,14 @@ func evalWS(t *testing.T) *config.File {
 func TestScorerCalibration(t *testing.T) {
 	cfg := evalWS(t)
 	if !auth.HasAuth(cfg) {
-		t.Skip("scorer-calibration needs the aeon profile authed or a provider key in the env")
+		t.Skip("scorer-calibration needs the diel profile authed or a provider key in the env")
 	}
 	_, scoreModel, _ := auth.ResolveRunModel(cfg, "scorer")
 	if scoreModel == "" {
-		scoreModel = strings.TrimSpace(os.Getenv("AEON_LIVE_MODEL"))
+		scoreModel = strings.TrimSpace(os.Getenv("DIEL_LIVE_MODEL"))
 	}
 	if scoreModel == "" {
-		t.Skip("scorer tier did not resolve to a concrete model; set AEON_LIVE_MODEL")
+		t.Skip("scorer tier did not resolve to a concrete model; set DIEL_LIVE_MODEL")
 	}
 	t.Logf("scoring with model %q, profile %q", scoreModel, auth.Profile(cfg))
 

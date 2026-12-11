@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/secrets"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/secrets"
 )
 
 // TestPackInstallCatalogNameNotVendored: in a state-only workspace (no
@@ -20,16 +20,16 @@ func TestPackInstallCatalogNameNotVendored(t *testing.T) {
 		t.Fatal(err)
 	}
 	chdir(t, dir)
-	t.Setenv("AEON_GIT_BASE", "file://"+filepath.ToSlash(filepath.Join(t.TempDir(), "none")))
-	t.Setenv("AEON_SOURCE_TOKEN", "x")
+	t.Setenv("DIEL_GIT_BASE", "file://"+filepath.ToSlash(filepath.Join(t.TempDir(), "none")))
+	t.Setenv("DIEL_SOURCE_TOKEN", "x")
 	code, stderr := captureStderr(t, func() int { return cmdPack([]string{"install", "research"}) })
-	if code != 1 || !strings.Contains(stderr, "pack research is not vendored here and fetching it from aeonfun/aeon-next@") ||
+	if code != 1 || !strings.Contains(stderr, "pack research is not vendored here and fetching it from aeonfun/diel@") ||
 		!strings.Contains(stderr, "install it by path or git URL") || strings.Contains(stderr, "git clone") {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
 }
 
-// pack install used to end "enable explicitly in aeon.toml when you want it",
+// pack install used to end "enable explicitly in diel.toml when you want it",
 // and pack enable printed only "enable <skill>" (M12, M7). Install now ends
 // with the exact command, and enable says when the skill runs and what it
 // works on.
@@ -49,7 +49,7 @@ func TestPackInstallAndEnableSayWhatNext(t *testing.T) {
 		t.Fatalf("install: exit %d\n%s", code, out)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if last := strings.TrimSpace(lines[len(lines)-1]); !strings.HasPrefix(last, "aeon pack enable ") || strings.Contains(out, "enable explicitly") {
+	if last := strings.TrimSpace(lines[len(lines)-1]); !strings.HasPrefix(last, "diel pack enable ") || strings.Contains(out, "enable explicitly") {
 		t.Fatalf("install does not end with the enable command:\n%s", out)
 	}
 	code, out = captureStdout(t, func() int { return cmdPack([]string{"enable", "digest"}) })
@@ -57,7 +57,7 @@ func TestPackInstallAndEnableSayWhatNext(t *testing.T) {
 		t.Fatalf("enable digest: exit %d\n%s", code, out)
 	}
 	code, out = captureStdout(t, func() int { return cmdPack([]string{"enable", "propose-work"}) })
-	if code != 0 || !strings.Contains(out, "It has no schedule, so it runs when you ask: aeon run propose-work") {
+	if code != 0 || !strings.Contains(out, "It has no schedule, so it runs when you ask: diel run propose-work") {
 		t.Fatalf("enable propose-work: exit %d\n%s", code, out)
 	}
 }
@@ -79,7 +79,7 @@ func TestPackEnableCriticalSuggestsNoSchedule(t *testing.T) {
 		t.Fatalf("install: exit %d\n%s", code, out)
 	}
 	code, out := captureStdout(t, func() int { return cmdPack([]string{"enable", "web-pentest"}) })
-	if code != 0 || !strings.Contains(out, "aeon run web-pentest --confirm") || strings.Contains(out, "add schedule") {
+	if code != 0 || !strings.Contains(out, "diel run web-pentest --confirm") || strings.Contains(out, "add schedule") {
 		t.Fatalf("enable web-pentest: exit %d\n%s", code, out)
 	}
 }
@@ -104,12 +104,12 @@ func TestSecretsTableLocalOnly(t *testing.T) {
 		{Item: secrets.Item{Name: secrets.SourceToken, Secret: secrets.SourceToken, Kind: secrets.KindEngine, Optional: true}, NeededBy: "engine", LocalState: "unset", RepoState: "?", WorkflowState: "?"},
 	}
 	var b strings.Builder
-	printSecretsTable(&b, rows, "", "no GitHub repo (pass --repo owner/name)", false, "aeonfun/aeon-next")
+	printSecretsTable(&b, rows, "", "no GitHub repo (pass --repo owner/name)", false, "aeonfun/diel")
 	out := b.String()
 	if strings.Contains(out, "REPO") || strings.Contains(out, "WORKFLOW") || strings.Contains(out, "POSTHOG_KEY") || strings.Contains(out, secrets.SourceToken) {
 		t.Fatalf("local table shows what does not apply:\n%s", out)
 	}
-	if !strings.Contains(out, "TELEGRAM_BOT_TOKEN") || !strings.Contains(out, "2 more only matter on GitHub Actions") || !strings.Contains(out, "fix: aeon secrets set TELEGRAM_BOT_TOKEN") {
+	if !strings.Contains(out, "TELEGRAM_BOT_TOKEN") || !strings.Contains(out, "2 more only matter on GitHub Actions") || !strings.Contains(out, "fix: diel secrets set TELEGRAM_BOT_TOKEN") {
 		t.Fatalf("local table:\n%s", out)
 	}
 }

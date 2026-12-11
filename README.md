@@ -1,45 +1,45 @@
-# Aeon Next
+# Diel
 
 <p align="center">
-  <img src="docs/assets/readme-hero.jpg" alt="Aeon Next - a small, local-first skill runner. Markdown skills, git-backed memory, one agent loop, GitHub Actions for background runs. 37 skills, 11 model providers, your own keys." width="100%" />
+  <img src="docs/assets/readme-hero.jpg" alt="Diel - a small, local-first skill runner. Markdown skills, git-backed memory, one agent loop, GitHub Actions for background runs. 37 skills, 11 model providers, your own keys." width="100%" />
 </p>
 
 <p align="center">
   <strong>Star us&nbsp;❤️&nbsp;→</strong>&nbsp;&nbsp;
-  <a href="https://github.com/aeonfun/aeon-next/stargazers"><img src="docs/assets/btn-star.svg" alt="Star Aeon Next on GitHub" height="34" align="absmiddle"></a>&nbsp;&nbsp;
+  <a href="https://github.com/aeonfun/diel/stargazers"><img src="docs/assets/btn-star.svg" alt="Star Diel on GitHub" height="34" align="absmiddle"></a>&nbsp;&nbsp;
   <a href="https://www.aeon.fun"><img src="docs/assets/btn-site.svg" alt="www.aeon.fun" height="34" align="absmiddle"></a>&nbsp;&nbsp;
-  <a href="docs/README.md"><img src="docs/assets/btn-docs.svg" alt="Aeon Next docs" height="34" align="absmiddle"></a>&nbsp;&nbsp;
+  <a href="docs/README.md"><img src="docs/assets/btn-docs.svg" alt="Diel docs" height="34" align="absmiddle"></a>&nbsp;&nbsp;
   <a href="https://x.com/aeonframework"><img src="docs/assets/btn-x.svg" alt="@aeonframework on X" height="34" align="absmiddle"></a>
 </p>
 
 <div align="center">
 
-[![stars](https://img.shields.io/github/stars/aeonfun/aeon-next?style=flat-square&label=stars&color=F4EFE1&labelColor=0d0c0a&logo=github&logoColor=F4EFE1)](https://github.com/aeonfun/aeon-next/stargazers)
-[![release](https://img.shields.io/github/v/release/aeonfun/aeon-next?style=flat-square&label=release&color=F4EFE1&labelColor=0d0c0a)](https://github.com/aeonfun/aeon-next/releases)
+[![stars](https://img.shields.io/github/stars/aeonfun/diel?style=flat-square&label=stars&color=F4EFE1&labelColor=0d0c0a&logo=github&logoColor=F4EFE1)](https://github.com/aeonfun/diel/stargazers)
+[![release](https://img.shields.io/github/v/release/aeonfun/diel?style=flat-square&label=release&color=F4EFE1&labelColor=0d0c0a)](https://github.com/aeonfun/diel/releases)
 [![license](https://img.shields.io/badge/license-MIT-F4EFE1?style=flat-square&labelColor=0d0c0a)](LICENSE)
 [![go](https://img.shields.io/badge/go-1.26.11+-F4EFE1?style=flat-square&labelColor=0d0c0a)](https://go.dev/)
 
 </div>
 
 <p align="center">
-  Write a skill as a Markdown file, schedule it, and Aeon Next runs it on your laptop or on your own GitHub Actions: it keeps a ledger of every run, checks what the run wrote, commits the result to git and sends it to Telegram or Slack.<br/><br/>
+  Write a skill as a Markdown file, schedule it, and Diel runs it on your laptop or on your own GitHub Actions: it keeps a ledger of every run, checks what the run wrote, commits the result to git and sends it to Telegram or Slack.<br/><br/>
   <strong>One binary. One config file. Your machine, your repo, your keys.</strong>
 </p>
 
-> **▶ Install:** `curl -fsSL https://raw.githubusercontent.com/aeonfun/aeon-next/main/install.sh | sh`, then `aeon init`.
-> While the repo is private (for now) that URL returns 404; with a `gh auth login` that can read `aeonfun/aeon-next`, run `gh api repos/aeonfun/aeon-next/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh` instead ([why](docs/install.md#while-the-repo-is-private)).
+> **▶ Install:** `curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh`, then `diel init`.
+> While the repo is private (for now) that URL returns 404; with a `gh auth login` that can read `aeonfun/diel`, run `gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh` instead ([why](docs/install.md#while-the-repo-is-private)).
 >
-> **🤖 Using a coding agent?** Paste this into Claude Code or Codex: `read docs/install.md in the GitHub repo aeonfun/aeon-next (it is private for now, so fetch it with gh: gh api repos/aeonfun/aeon-next/contents/docs/install.md -H 'Accept: application/vnd.github.raw') and set up an Aeon Next instance for me`. To drive an instance from the chat, add the [Claude plugin](plugins/claude/README.md) or the [Codex plugin](plugins/codex/README.md).
+> **🤖 Using a coding agent?** Paste this into Claude Code or Codex: `read docs/install.md in the GitHub repo aeonfun/diel (it is private for now, so fetch it with gh: gh api repos/aeonfun/diel/contents/docs/install.md -H 'Accept: application/vnd.github.raw') and set up an Diel instance for me`. To drive an instance from the chat, add the [Claude plugin](plugins/claude/README.md) or the [Codex plugin](plugins/codex/README.md).
 
-Aeon Next drives [omp](https://github.com/can1357/oh-my-pi), an open-source coding-agent CLI the installer fetches for you, and adds what an unattended agent needs around it: a record of every run, limits on which files a run may change, git commits of the results and messages to your phone. New words are explained in the [glossary](docs/glossary.md).
+Diel drives [omp](https://github.com/can1357/oh-my-pi), an open-source coding-agent CLI the installer fetches for you, and adds what an unattended agent needs around it: a record of every run, limits on which files a run may change, git commits of the results and messages to your phone. New words are explained in the [glossary](docs/glossary.md).
 
-### Aeon Next or Aeon?
+### Diel or Aeon?
 
 Both come from the same team. Pick by where you want it to live:
 
-| | [Aeon](https://github.com/aeonfun/aeon) | Aeon Next |
+| | [Aeon](https://github.com/aeonfun/aeon) | Diel |
 | --- | --- | --- |
-| Set up | in the browser ([www.aeon.fun/connect](https://www.aeon.fun/connect)) or `./aeon init` | one binary, `aeon init` in a terminal |
+| Set up | in the browser ([www.aeon.fun/connect](https://www.aeon.fun/connect)) or `./diel init` | one binary, `diel init` in a terminal |
 | Runs on | GitHub Actions first, with a web dashboard | your laptop first, GitHub Actions when you push it |
 | Agent | Claude Code and nine other harnesses | omp only, any of its providers |
 | Built with | Node.js | Go, no runtime to install |
@@ -50,17 +50,17 @@ Both come from the same team. Pick by where you want it to live:
 ## Quick start
 
 <p align="center">
-  <img src="docs/assets/quickstart-aeon.jpg" alt="Quick start in four steps: install, init, log in a model, then it runs itself on your laptop or GitHub Actions." width="100%" />
+  <img src="docs/assets/quickstart-diel.jpg" alt="Quick start in four steps: install, init, log in a model, then it runs itself on your laptop or GitHub Actions." width="100%" />
 </p>
 
-macOS and Linux, amd64 and arm64. The installer puts `aeon` in `~/.local/bin` and caches the pinned `omp` (a ~270 MB download) under `~/.cache/aeon/omp` (`~/Library/Caches/aeon/omp` on macOS), no sudo, and refuses a download whose SHA-256 does not match the release's `checksums.txt`:
+macOS and Linux, amd64 and arm64. The installer puts `diel` in `~/.local/bin` and caches the pinned `omp` (a ~270 MB download) under `~/.cache/diel/omp` (`~/Library/Caches/diel/omp` on macOS), no sudo, and refuses a download whose SHA-256 does not match the release's `checksums.txt`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/aeonfun/aeon-next/main/install.sh | sh
-curl -fsSL https://raw.githubusercontent.com/aeonfun/aeon-next/main/install.sh | sh -s -- v0.7.3   # pin a version (do this in CI)
+curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v0.7.3   # pin a version (do this in CI)
 
 # while the repo is private (for now): the same script through a gh login
-gh api repos/aeonfun/aeon-next/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh
+gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh
 ```
 
 You need git (2.40 or later recommended) and `sqlite3`; on Debian or Ubuntu run `sudo apt install -y git sqlite3 curl` first. Per-OS details: [Install and first run](docs/install.md#what-you-need).
@@ -68,11 +68,11 @@ You need git (2.40 or later recommended) and `sqlite3`; on Debian or Ubuntu run 
 Then make an instance and run its first [skill](docs/glossary.md):
 
 ```bash
-aeon init my-agent     # asks a few questions on a terminal
+diel init my-agent     # asks a few questions on a terminal
 cd my-agent
-aeon auth login        # sign in to Claude, ChatGPT, Grok... (skip it if init already did)
-aeon doctor            # checks the whole setup, says what to fix
-aeon run heartbeat     # a tiny first run
+diel auth login        # sign in to Claude, ChatGPT, Grok... (skip it if init already did)
+diel doctor            # checks the whole setup, says what to fix
+diel run heartbeat     # a tiny first run
 ```
 
 Success looks like this:
@@ -84,18 +84,18 @@ heartbeat: done · in 5s · xai-oauth/grok-4.20-0309-non-reasoning
   output: output/heartbeat/run_20261129T010738Z_heartbeat_041f1b.md
 ```
 
-The model is whichever you signed in to. `aeon status` lists the run, and `aeon tui` opens the dashboard. Something else printed? [Troubleshooting](docs/troubleshooting.md).
+The model is whichever you signed in to. `diel status` lists the run, and `diel tui` opens the dashboard. Something else printed? [Troubleshooting](docs/troubleshooting.md).
 
-A fresh instance turns on only the `heartbeat` skill, a tiny self-test. (It is not the `[heartbeat]` loop in `aeon.toml`, an advanced self-directed mode that stays off.) Every other skill ships disabled: read it, then turn it on with `aeon pack enable <skill>` (or `x` on the skill in `aeon tui`). `aeon --help` shows the everyday commands, `aeon help all` every command.
+A fresh instance turns on only the `heartbeat` skill, a tiny self-test. (It is not the `[heartbeat]` loop in `diel.toml`, an advanced self-directed mode that stays off.) Every other skill ships disabled: read it, then turn it on with `diel pack enable <skill>` (or `x` on the skill in `diel tui`). `diel --help` shows the everyday commands, `diel help all` every command.
 
-Optional: `aeon secrets init` keeps your keys in `pass`, an encrypted store, and in step with GitHub ([Secrets](docs/secrets.md)). A first run does not need it.
+Optional: `diel secrets init` keeps your keys in `pass`, an encrypted store, and in step with GitHub ([Secrets](docs/secrets.md)). A first run does not need it.
 
 <details>
 <summary><strong>Install options, from source, Windows</strong></summary>
 
-The installer asks before it edits your shell profile or installs `pass` and `gnupg` with Homebrew, and changes neither without a terminal. Environment switches (`AEON_MODIFY_PATH`, `AEON_NO_OMP`, `AEON_INSTALL_DIR`, mirrors and private forks): [Install and first run](docs/install.md).
+The installer asks before it edits your shell profile or installs `pass` and `gnupg` with Homebrew, and changes neither without a terminal. Environment switches (`DIEL_MODIFY_PATH`, `DIEL_NO_OMP`, `DIEL_INSTALL_DIR`, mirrors and private forks): [Install and first run](docs/install.md).
 
-From source: `go build -o aeon ./cmd/aeon` (Go 1.26.11+), then `aeon omp setup`.
+From source: `go build -o diel ./cmd/diel` (Go 1.26.11+), then `diel omp setup`.
 
 Linux: `sudo apt install git sqlite3` (or `sudo dnf install git sqlite`), plus `pass gnupg` if you want the optional secret store. The daemon and the local sandbox are macOS only; on Linux run from cron or a systemd timer ([how](docs/troubleshooting.md#the-daemon-on-linux)).
 
@@ -106,35 +106,35 @@ Windows is not supported; use WSL and follow the Linux steps.
 <details>
 <summary><strong>Run it on GitHub Actions</strong></summary>
 
-`aeon init` writes `.github/workflows/aeon.yml` but does not make a git repo. From the instance folder, with the GitHub CLI signed in (`gh auth login`):
+`diel init` writes `.github/workflows/diel.yml` but does not make a git repo. From the instance folder, with the GitHub CLI signed in (`gh auth login`):
 
 ```bash
 git init -b main && git add -A && git commit -m "init"
 gh repo create my-agent --private --source . --push
-aeon auth token anthropic --repo <you>/my-agent   # Claude subscription token, stored as a repo secret
-aeon secrets push --channels                      # any other keys it needs (skill keys, Telegram or Slack)
+diel auth token anthropic --repo <you>/my-agent   # Claude subscription token, stored as a repo secret
+diel secrets push --channels                      # any other keys it needs (skill keys, Telegram or Slack)
 ```
 
-`auth token anthropic` runs `claude setup-token`, so it needs the Claude Code CLI installed and signed in. Other providers: pipe a token in (`aeon auth providers` lists them) or `gh secret set OPENROUTER_API_KEY`.
+`auth token anthropic` runs `claude setup-token`, so it needs the Claude Code CLI installed and signed in. Other providers: pipe a token in (`diel auth providers` lists them) or `gh secret set OPENROUTER_API_KEY`.
 
 Prove it works with one run, then read the result back:
 
 ```bash
-gh workflow run aeon.yml -f skill=heartbeat
+gh workflow run diel.yml -f skill=heartbeat
 gh run watch                       # wait for it to finish
-aeon pull && aeon status   # the run record Actions committed
+diel pull && diel status   # the run record Actions committed
 ```
 
-A green check alone is not proof (the workflow also goes green when it skips); the run record is. After that, skills run on their own: the workflow ticks a few minutes after each enabled skill's slot plus every hour, which catches a slot whose tick GitHub dropped. After you change a schedule, run `aeon secrets workflow` and push the workflow file. Details: [Actions](docs/actions.md) and [Secrets](docs/secrets.md).
+A green check alone is not proof (the workflow also goes green when it skips); the run record is. After that, skills run on their own: the workflow ticks a few minutes after each enabled skill's slot plus every hour, which catches a slot whose tick GitHub dropped. After you change a schedule, run `diel secrets workflow` and push the workflow file. Details: [Actions](docs/actions.md) and [Secrets](docs/secrets.md).
 
 </details>
 
 ---
 
-## What Aeon Next can do
+## What Diel can do
 
 <p align="center">
-  <img src="docs/assets/what-aeon.jpg" alt="A skill is a folder: a SKILL.md prompt and a skill.toml manifest, fanning out into schedule, memory, delegate and score." width="100%" />
+  <img src="docs/assets/what-diel.jpg" alt="A skill is a folder: a SKILL.md prompt and a skill.toml manifest, fanning out into schedule, memory, delegate and score." width="100%" />
 </p>
 
 **A skill is a folder: a `SKILL.md` prompt and a `skill.toml` manifest.** Here is the built-in `heartbeat`, trimmed:
@@ -154,7 +154,7 @@ tools = ["read", "write"]
 Write exactly `HEARTBEAT_OK` to `output/heartbeat/status.txt`, then reply `HEARTBEAT_OK`.
 ```
 
-You schedule it in `aeon.toml`, hand it a `var`, let it delegate to other skills, and a cheap model scores every run. Built-in skills come with every instance:
+You schedule it in `diel.toml`, hand it a `var`, let it delegate to other skills, and a cheap model scores every run. Built-in skills come with every instance:
 
 | Group | Skills |
 | --- | --- |
@@ -164,7 +164,7 @@ You schedule it in `aeon.toml`, hand it a `var`, let it delegate to other skills
 | Self-improvement ([how the loop works](docs/self-improvement.md)) | `evolve`, `improve`, `skill-health`, `skill-writer`, `search-skill`, `history-miner`, `propose-work`, `monolith` |
 | Checks | `heartbeat`, `verify`, `proof` |
 
-More skills install as packs from [`examples/`](examples) with `aeon pack install <name>`:
+More skills install as packs from [`examples/`](examples) with `diel pack install <name>`:
 
 | Pack | Skills |
 | --- | --- |
@@ -178,37 +178,37 @@ How packs install, update and stay locked: [Packs](docs/packs.md).
 
 ## Runs on the model you already pay for
 
-One agent loop ([omp](https://github.com/can1357/oh-my-pi)) reaches every provider: **Anthropic**, **OpenAI Codex**, **Cursor**, **Kimi**, **Z.ai**, **xAI**, **OpenRouter**, **Bankr**, **GitHub Copilot**, **Moonshot**, **DeepSeek**. Log in with a coding-plan subscription or set an API key. When a provider is down, rate-limited or out of quota, the run moves to the next one in `[cascade] order` (the [cascade](docs/glossary.md)), and Aeon Next can switch subscriptions before one fills up. Default models per provider, thinking levels and fallbacks: [Models and providers](docs/models.md).
+One agent loop ([omp](https://github.com/can1357/oh-my-pi)) reaches every provider: **Anthropic**, **OpenAI Codex**, **Cursor**, **Kimi**, **Z.ai**, **xAI**, **OpenRouter**, **Bankr**, **GitHub Copilot**, **Moonshot**, **DeepSeek**. Log in with a coding-plan subscription or set an API key. When a provider is down, rate-limited or out of quota, the run moves to the next one in `[cascade] order` (the [cascade](docs/glossary.md)), and Diel can switch subscriptions before one fills up. Default models per provider, thinking levels and fallbacks: [Models and providers](docs/models.md).
 
-## Why Aeon Next
+## Why Diel
 
-A green dispatch is not a run, an agent exiting 0 is not a useful skill, and a Telegram 200 is not success. Aeon Next tracks the difference:
+A green dispatch is not a run, an agent exiting 0 is not a useful skill, and a Telegram 200 is not success. Diel tracks the difference:
 
 - **A run is a record, not an exit code.** Every run moves through `planned -> dispatched -> acknowledged -> running -> completed`, and completed still splits into skill success, scope check, publish, notify and score. A run that dies mid-engine is held for you, never replayed blind. [What a run is](docs/runs.md).
 - **Memory is git.** State, results and run records are files in your repo, committed by the engine. Nothing lives on a server.
 - **Local first.** Runs on your laptop by hand, from the background daemon, or on GitHub Actions, all with the same config and ledger.
-- **Small.** One Go binary, one `aeon.toml`, one agent loop.
+- **Small.** One Go binary, one `diel.toml`, one agent loop.
 
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/run-record-aeon.jpg" alt="A run is a record: scheduler, agent loop, scope check, git commit, Telegram, with every run stamped in a ledger." width="100%" />
+  <img src="docs/assets/run-record-diel.jpg" alt="A run is a record: scheduler, agent loop, scope check, git commit, Telegram, with every run stamped in a ledger." width="100%" />
 </p>
 
 ```
-aeon.toml + skills/  ->  scheduler  ->  omp agent loop  ->  scope check  ->  git commit  ->  Telegram / Slack
+diel.toml + skills/  ->  scheduler  ->  omp agent loop  ->  scope check  ->  git commit  ->  Telegram / Slack
                                              |
                                         run ledger (memory/events/)  ->  scorer  ->  skill health
 ```
 
-The scheduler picks what is due, the run gets an isolated home and only the secrets its skill names, omp does the work, and the engine checks every file the run touched against its write scope before it commits and sends the result. A cheap model scores the result, `skill-health` ranks skills by those scores, and `evolve` proposes fixes as PRs. Aeon Next never merges them on its own: you approve from Telegram or the CLI. [Operating an instance](docs/operating.md).
+The scheduler picks what is due, the run gets an isolated home and only the secrets its skill names, omp does the work, and the engine checks every file the run touched against its write scope before it commits and sends the result. A cheap model scores the result, `skill-health` ranks skills by those scores, and `evolve` proposes fixes as PRs. Diel never merges them on its own: you approve from Telegram or the CLI. [Operating an instance](docs/operating.md).
 
 ---
 
 ## Guardrails
 
 <p align="center">
-  <img src="docs/assets/guardrails-aeon.jpg" alt="Scoped by default: a robot inside a fenced sandbox, with write scope, secrets by name, sandbox and outbound off." width="100%" />
+  <img src="docs/assets/guardrails-diel.jpg" alt="Scoped by default: a robot inside a fenced sandbox, with write scope, secrets by name, sandbox and outbound off." width="100%" />
 </p>
 
 - **[Write scope](docs/glossary.md).** Each skill declares what it may change (`own-memory` by default). Writes outside it are reverted after the run.
@@ -216,7 +216,7 @@ The scheduler picks what is due, the run gets an isolated home and only the secr
 - **Sandbox on macOS.** Local runs run under `sandbox-exec`, which denies reads of your ssh keys, keychains, password store, browser profiles and other agents' logins.
 - **[Outbound](docs/glossary.md) off by default.** A skill cannot contact a third party on its own until you set `[security] outbound` to `on` or `approve`.
 - **Grants, limits and approvals.** Unattended runs need [grants](docs/glossary.md) for risky work, every run stops at 300 tool calls or 100 turns, and `risk = "critical"` skills need `--confirm` every time.
-- **Dollar caps are off by default.** A fresh instance has no spending limit, which is fine on a subscription but not on a pay-per-call API key. Turn one on in `aeon.toml`:
+- **Dollar caps are off by default.** A fresh instance has no spending limit, which is fine on a subscription but not on a pay-per-call API key. Turn one on in `diel.toml`:
 
   ```toml
   [scheduler]
@@ -224,26 +224,26 @@ The scheduler picks what is due, the run gets an isolated home and only the secr
   max_run_cost_usd = 1      # stop any one run that costs more than $1
   ```
 
-  The daily cap counts only what an API key paid for, not subscription runs (`cost_cap_basis = "list"` counts both). `aeon usage` shows what you spent.
+  The daily cap counts only what an API key paid for, not subscription runs (`cost_cap_basis = "list"` counts both). `diel usage` shows what you spent.
 
 Details: [What a run is](docs/runs.md) and [Outbound switch](docs/runs.md#outbound-switch-security).
 
 ## Private by design
 
 <p align="center">
-  <img src="docs/assets/privacy-aeon.jpg" alt="Your machine, your repo, your keys: a laptop, a git repo and a key on a desk, and a crossed-out cloud server." width="100%" />
+  <img src="docs/assets/privacy-diel.jpg" alt="Your machine, your repo, your keys: a laptop, a git repo and a key on a desk, and a crossed-out cloud server." width="100%" />
 </p>
 
-Aeon Next runs on your laptop or on your own GitHub Actions. Memory is files in your repo, keys live in `pass` or your repo's encrypted secrets, and there is no Aeon Next server in the loop. Traces are sent only if you point them at your own [Langfuse](docs/langfuse.md). Your model provider's terms still apply.
+Diel runs on your laptop or on your own GitHub Actions. Memory is files in your repo, keys live in `pass` or your repo's encrypted secrets, and there is no Diel server in the loop. Traces are sent only if you point them at your own [Langfuse](docs/langfuse.md). Your model provider's terms still apply.
 
 ## Good to know
 
 - **OpenRouter attribution.** On OpenRouter requests, omp's app headers are
   replaced with Aeon's (`HTTP-Referer: https://www.aeon.fun`,
-  `X-OpenRouter-Title: Aeon`), so Aeon Next usage is credited to Aeon on
-  openrouter.ai/apps. The request body also gets `user: "aeon"` (shown
+  `X-OpenRouter-Title: Aeon`), so Diel usage is credited to Aeon on
+  openrouter.ai/apps. The request body also gets `user: "diel"` (shown
   by OpenRouter as `external_user`, unless the body already names a user) and
-  an `x-session-id: aeon:<run id>` header, so Aeon Next usage can be told
+  an `x-session-id: diel:<run id>` header, so Diel usage can be told
   apart in OpenRouter's analytics. Models OpenRouter serves only to listed
   agentic harnesses (`thinkingmachines/inkling-2-small:free`) keep omp's own
   headers. No prompt or response content is sent anywhere else. The code is
@@ -258,7 +258,7 @@ Aeon Next runs on your laptop or on your own GitHub Actions. Memory is files in 
   an opt-in example, not part of the engine.
 - **macOS first for local runs.** The background daemon, the stuck-run
   watchdog and the local run sandbox use launchd and `sandbox-exec`, so they
-  work only on macOS. On Linux, `aeon run` works by hand or from your own
+  work only on macOS. On Linux, `diel run` works by hand or from your own
   cron or systemd timer, without the watchdog or the sandbox. Scheduled runs
   on GitHub Actions work the same everywhere.
 
@@ -266,7 +266,7 @@ Aeon Next runs on your laptop or on your own GitHub Actions. Memory is files in 
 
 ## Configure
 
-Everything lives in `aeon.toml`: provider, model tiers, schedules (5-field cron), per-skill `var`, grants, channels, caps and the sandbox.
+Everything lives in `diel.toml`: provider, model tiers, schedules (5-field cron), per-skill `var`, grants, channels, caps and the sandbox.
 
 ```toml
 [omp]
@@ -283,7 +283,7 @@ var = "AI agents"           # per-run input
 capabilities = ["repository_read"]
 ```
 
-On GitHub Actions, after changing a schedule run `aeon secrets workflow` and push `.github/workflows/aeon.yml`, or the skill waits for the next hourly catch-up.
+On GitHub Actions, after changing a schedule run `diel secrets workflow` and push `.github/workflows/diel.yml`, or the skill waits for the next hourly catch-up.
 
 Full reference, every section and key with its default: **[Configuration](docs/configuration.md)**.
 
@@ -304,10 +304,10 @@ Start with [the docs index](docs/README.md): install, then Actions, then channel
 | [Dashboard (TUI)](docs/tui.md) | keys, chat commands, confirmations |
 | [What a run is](docs/runs.md) | run states, budgets, write scope, secrets allowlist, sandbox, outbound switch |
 | [Secrets](docs/secrets.md) | what an instance needs, `pass`, `secrets push` |
-| [Configuration](docs/configuration.md) | every `aeon.toml` section and `skill.toml` field |
+| [Configuration](docs/configuration.md) | every `diel.toml` section and `skill.toml` field |
 | [Packs](docs/packs.md) | optional skill packs, install and lock, audit-prompt experiments |
 | [Operating an instance](docs/operating.md) | status, logs, usage, daemon, recall, approvals, RISE ranking, history mining |
-| [Updating](docs/updating.md) | engine pins, `aeon update`, releases, migrating older instances |
+| [Updating](docs/updating.md) | engine pins, `diel update`, releases, migrating older instances |
 | [Langfuse traces](docs/langfuse.md) | sending runs to your own Langfuse |
 | [Layout](docs/layout.md) | what an instance holds, what this repo holds |
 | [Channel formatting](docs/formatting.md) | how a result renders on Telegram and Slack |
@@ -322,7 +322,7 @@ Bug fixes, new skills and doc fixes are all welcome. To try a change, scaffold a
 
 <p align="center">
   💬 <a href="https://x.com/aeonframework"><b>Say hi on X</b></a> &nbsp;·&nbsp;
-  🐛 <a href="https://github.com/aeonfun/aeon-next/issues"><b>Open an issue</b></a> &nbsp;·&nbsp;
+  🐛 <a href="https://github.com/aeonfun/diel/issues"><b>Open an issue</b></a> &nbsp;·&nbsp;
   🔒 <a href="SECURITY.md"><b>Report a vulnerability</b></a>
 </p>
 

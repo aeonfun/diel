@@ -13,61 +13,61 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/merge3"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/merge3"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
-// A MiniAeon workflow the operator edited is not lost by the migration:
-// `aeon update migrate` keeps it as <name>.edited (GitHub Actions only reads
+// A MiniDiel workflow the operator edited is not lost by the migration:
+// `diel update migrate` keeps it as <name>.edited (GitHub Actions only reads
 // .yml and .yaml files, so it never runs), and the first update carries its
 // edits over to the new workflow. The edits are what the instance changed
-// from the MiniAeon template it came from (the lock's base version, read from
+// from the MiniDiel template it came from (the lock's base version, read from
 // the old repo like every other base file): both get today's names, and that
 // pair is merged onto the new template. The managed regions (engine pin,
 // outbound mode, schedule, skill secrets) take the new template's bodies on
-// both sides, since the update writes them from aeon.toml anyway.
+// both sides, since the update writes them from diel.toml anyway.
 
-// editedSuffix names the copy migrate keeps of an edited MiniAeon workflow.
+// editedSuffix names the copy migrate keeps of an edited MiniDiel workflow.
 const editedSuffix = ".edited"
 
-// legacyWorkflows maps each MiniAeon workflow's file name to today's.
+// legacyWorkflows maps each MiniDiel workflow's file name to today's.
 var legacyWorkflows = map[string]string{
-	"miniaeon.yml":         "aeon.yml",
-	"miniaeon-secrets.yml": "aeon-secrets.yml",
+	"miniaeon.yml":         "diel.yml",
+	"miniaeon-secrets.yml": "diel-secrets.yml",
 }
 
-// legacyWord is a MiniAeon name in workflow or skill text, with what follows
+// legacyWord is a MiniDiel name in workflow or skill text, with what follows
 // it on the line: "aeonfun/miniaeon" (the old engine repo) and "miniaeon"
 // followed by "-" are only renamed when they are one of the old engine's own
 // names, so an instance repo such as aeonfun/miniaeon-bd keeps its name.
-var legacyWord = regexp.MustCompile(`aeonfun/miniaeon(?:-[A-Za-z0-9_.]+)?|miniaeon(?:-[A-Za-z0-9_.]+)?|MINIAEON_|MiniAeon`)
+var legacyWord = regexp.MustCompile(`aeonfun/miniaeon(?:-[A-Za-z0-9_.]+)?|miniaeon(?:-[A-Za-z0-9_.]+)?|MINIAEON_|MiniDiel`)
 
 // legacyDashed are the old engine's own names that start with "miniaeon-",
 // and its repo.
 var legacyDashed = map[string]string{
 	"aeonfun/miniaeon":     DefaultRepo,
-	"miniaeon-ping":        "aeon-ping",
-	"miniaeon-secrets":     "aeon-secrets",
-	"miniaeon-secrets.yml": "aeon-secrets.yml",
-	"miniaeon-src":         "aeon-src",
-	"miniaeon-bin":         "aeon-bin",
-	"miniaeon-update":      "aeon-update",
+	"miniaeon-ping":        "diel-ping",
+	"miniaeon-secrets":     "diel-secrets",
+	"miniaeon-secrets.yml": "diel-secrets.yml",
+	"miniaeon-src":         "diel-src",
+	"miniaeon-bin":         "diel-bin",
+	"miniaeon-update":      "diel-update",
 }
 
-// renameLegacyText gives MiniAeon-era text today's names: MINIAEON_ env and
-// secret names become AEON_, "MiniAeon" becomes "Aeon Next", the miniaeon
-// command, markers, paths and the miniaeon-ping dispatch type become aeon
-// ones, and aeonfun/miniaeon becomes aeonfun/aeon-next. Names that only
+// renameLegacyText gives MiniDiel-era text today's names: MINIAEON_ env and
+// secret names become DIEL_, "MiniDiel" becomes "Diel", the miniaeon
+// command, markers, paths and the miniaeon-ping dispatch type become diel
+// ones, and aeonfun/miniaeon becomes aeonfun/diel. Names that only
 // start with "miniaeon-" (an instance repo like miniaeon-bd) stay.
 func renameLegacyText(s string) string {
 	return legacyWord.ReplaceAllStringFunc(s, func(m string) string {
 		switch m {
 		case "MINIAEON_":
-			return "AEON_"
-		case "MiniAeon":
-			return "Aeon Next"
+			return "DIEL_"
+		case "MiniDiel":
+			return "Diel"
 		case "miniaeon":
-			return "aeon"
+			return "diel"
 		}
 		if to, ok := legacyDashed[m]; ok {
 			return to
@@ -77,14 +77,14 @@ func renameLegacyText(s string) string {
 	})
 }
 
-// editedWorkflow is a kept MiniAeon workflow and the new one it carries over to.
+// editedWorkflow is a kept MiniDiel workflow and the new one it carries over to.
 type editedWorkflow struct {
-	old    string // workspace path of the MiniAeon workflow (as in the base tree)
+	old    string // workspace path of the MiniDiel workflow (as in the base tree)
 	edited string // workspace path of the kept copy (old + ".edited")
 	data   []byte
 }
 
-// keptWorkflow returns the kept MiniAeon workflow that carries over to the
+// keptWorkflow returns the kept MiniDiel workflow that carries over to the
 // new workflow at workspace path p, if migrate left one.
 func keptWorkflow(ws, p string) (editedWorkflow, bool) {
 	dir, name := path.Split(p)
@@ -106,8 +106,8 @@ func keptWorkflow(ws, p string) (editedWorkflow, bool) {
 	return editedWorkflow{}, false
 }
 
-// carryWorkflow merges the edits of a kept MiniAeon workflow (edited, against
-// base, the MiniAeon template it came from) onto theirs, the new workflow.
+// carryWorkflow merges the edits of a kept MiniDiel workflow (edited, against
+// base, the MiniDiel template it came from) onto theirs, the new workflow.
 // clean is false when the result has conflict markers.
 func carryWorkflow(ctx context.Context, edited, base, theirs []byte, baseLabel, theirsLabel string) (out []byte, clean bool, err error) {
 	ours := []byte(renameLegacyText(string(edited)))
@@ -116,12 +116,12 @@ func carryWorkflow(ctx context.Context, edited, base, theirs []byte, baseLabel, 
 		ours = scaffold.WithRegions(ours, tr)
 		b = scaffold.WithRegions(b, tr)
 	}
-	return merge3.File(ctx, ours, b, theirs, "your MiniAeon workflow", baseLabel, theirsLabel)
+	return merge3.File(ctx, ours, b, theirs, "your MiniDiel workflow", baseLabel, theirsLabel)
 }
 
 // carryKept is the update's result for the new workflow at p when migrate
-// kept an edited MiniAeon workflow for it: the edits merged onto the new
-// template (carried: the kept copy can go), or, when the MiniAeon template
+// kept an edited MiniDiel workflow for it: the edits merged onto the new
+// template (carried: the kept copy can go), or, when the MiniDiel template
 // cannot be read, the new template with a note to carry them by hand (and,
 // when the base version could not be fetched at all, the likely token cause
 // and how to retry).
@@ -132,11 +132,11 @@ func carryKept(ctx context.Context, base *baseTree, kw editedWorkflow, theirs []
 	}
 	if old == nil {
 		if repo := base.legacySource(); base.unfetched && repo != "" {
-			return merge3.Result{Action: merge3.Add, Content: theirs}, fmt.Sprintf("%s: your edited MiniAeon workflow is kept as %s, but its template (MiniAeon %s) could not be fetched to carry the edits over, most likely because the token cannot read %s (a token for %s only, say): with a gh login or AEON_SOURCE_TOKEN that reads %s, run `aeon update --to %s --here` again (after this update is committed, `aeon update rollback` first; if it stops on conflicts, `aeon update abort` first), or copy the edits to %s by hand, then delete %s", p, kw.edited, baseVer, repo, DefaultRepo, repo, to, p, kw.edited), false, nil
+			return merge3.Result{Action: merge3.Add, Content: theirs}, fmt.Sprintf("%s: your edited MiniDiel workflow is kept as %s, but its template (MiniDiel %s) could not be fetched to carry the edits over, most likely because the token cannot read %s (a token for %s only, say): with a gh login or DIEL_SOURCE_TOKEN that reads %s, run `diel update --to %s --here` again (after this update is committed, `diel update rollback` first; if it stops on conflicts, `diel update abort` first), or copy the edits to %s by hand, then delete %s", p, kw.edited, baseVer, repo, DefaultRepo, repo, to, p, kw.edited), false, nil
 		}
-		return merge3.Result{Action: merge3.Add, Content: theirs}, fmt.Sprintf("%s: your edited MiniAeon workflow is kept as %s, but its template (MiniAeon %s) could not be read to carry the edits over: copy them to %s by hand, then delete %s", p, kw.edited, baseVer, p, kw.edited), false, nil
+		return merge3.Result{Action: merge3.Add, Content: theirs}, fmt.Sprintf("%s: your edited MiniDiel workflow is kept as %s, but its template (MiniDiel %s) could not be read to carry the edits over: copy them to %s by hand, then delete %s", p, kw.edited, baseVer, p, kw.edited), false, nil
 	}
-	out, clean, err := carryWorkflow(ctx, kw.data, old, theirs, "MiniAeon "+baseVer, "aeon "+Display(to))
+	out, clean, err := carryWorkflow(ctx, kw.data, old, theirs, "MiniDiel "+baseVer, "diel "+Display(to))
 	if err != nil {
 		return r, "", false, err
 	}
@@ -146,9 +146,9 @@ func carryKept(ctx context.Context, base *baseTree, kw editedWorkflow, theirs []
 	return merge3.Result{Action: merge3.Conflict, Content: out}, fmt.Sprintf("%s: your edits to %s were carried over, but some clash with the new version: settle the marked sections (%s goes, it is in git history)", p, kw.old, kw.edited), true, nil
 }
 
-// instanceRef rewrites the MiniAeon names an instance's own files still use
+// instanceRef rewrites the MiniDiel names an instance's own files still use
 // and the engine no longer answers to: MINIAEON_* environment and secret names
-// (the engine exports and reads AEON_* only), the old workflow file names
+// (the engine exports and reads DIEL_* only), the old workflow file names
 // (gh workflow run miniaeon.yml) and the miniaeon-ping dispatch type.
 var instanceRef = regexp.MustCompile(`MINIAEON_|miniaeon-secrets\.yml|miniaeon\.yml|miniaeon-ping`)
 
@@ -156,9 +156,9 @@ func renameInstanceRefs(s string) string {
 	return instanceRef.ReplaceAllStringFunc(s, func(m string) string {
 		switch m {
 		case "MINIAEON_":
-			return "AEON_"
+			return "DIEL_"
 		case "miniaeon-ping":
-			return "aeon-ping"
+			return "diel-ping"
 		}
 		return legacyWorkflows[m]
 	})
@@ -170,7 +170,7 @@ func renameInstanceRefs(s string) string {
 // machine's own git-ignored dirs (the launcher's engine checkout, omp's home,
 // cloned scan targets). In a git checkout anything git ignores is left out
 // too; this list is what holds outside git.
-var instanceSkipDirs = map[string]bool{".git": true, ".aeon": true, ".miniaeon": true, ".miniaeon-src": true, ".aeon-src": true, ".omp": true, ".scan": true, "node_modules": true, "memory": true, "output": true, "packs": true}
+var instanceSkipDirs = map[string]bool{".git": true, ".diel": true, ".miniaeon": true, ".miniaeon-src": true, ".diel-src": true, ".omp": true, ".scan": true, "node_modules": true, "memory": true, "output": true, "packs": true}
 
 // instanceFile is an instance-owned file migrate rewrites to today's names.
 type instanceFile struct {
@@ -211,7 +211,7 @@ func gitIgnored(root string) map[string]bool {
 }
 
 // instanceRefs finds the instance's own files under ws (and the repo's
-// workflows when ws is a subdirectory) that still use MiniAeon names the
+// workflows when ws is a subdirectory) that still use MiniDiel names the
 // engine no longer reads. Engine-owned files (in the lock, which the update
 // replaces or merges), the config and lock, files migrate removes, and
 // anything git ignores are left out: an engine-owned file rewritten here

@@ -1,6 +1,6 @@
 # Strategy
 
-Aeon Next's north-star. Every skill reads this. Keep it short.
+Diel's north-star. Every skill reads this. Keep it short.
 
 > Status: unconfigured defaults. Remove this line once it is yours.
 

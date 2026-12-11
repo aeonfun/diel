@@ -9,22 +9,22 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/merge3"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/merge3"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 func TestRenameLegacyText(t *testing.T) {
 	for in, want := range map[string]string{
-		"types: [miniaeon-ping]":                              "types: [aeon-ping]",
-		"run: $MINIAEON_RUN_ID and $MINIAEON_SCAN_DIR":        "run: $AEON_RUN_ID and $AEON_SCAN_DIR",
-		"# miniaeon:schedule begin":                           "# aeon:schedule begin",
-		"group: miniaeon-${{ github.ref }}":                   "group: aeon-${{ github.ref }}",
-		"gh workflow run miniaeon.yml -R aeonfun/miniaeon-bd": "gh workflow run aeon.yml -R aeonfun/miniaeon-bd",
-		"ENGINE_PIN: aeonfun/miniaeon@9dac9dc":                "ENGINE_PIN: aeonfun/aeon-next@9dac9dc",
-		"name: MiniAeon":                                      "name: Aeon Next",
-		"path: ${{ runner.temp }}/miniaeon-bin":               "path: ${{ runner.temp }}/aeon-bin",
-		"rm -rf .miniaeon && ./miniaeon run":                  "rm -rf .aeon && ./aeon run",
-		"see miniaeon-secrets.yml":                            "see aeon-secrets.yml",
+		"types: [miniaeon-ping]":                              "types: [diel-ping]",
+		"run: $MINIAEON_RUN_ID and $MINIAEON_SCAN_DIR":        "run: $DIEL_RUN_ID and $DIEL_SCAN_DIR",
+		"# miniaeon:schedule begin":                           "# diel:schedule begin",
+		"group: miniaeon-${{ github.ref }}":                   "group: diel-${{ github.ref }}",
+		"gh workflow run miniaeon.yml -R aeonfun/miniaeon-bd": "gh workflow run diel.yml -R aeonfun/miniaeon-bd",
+		"ENGINE_PIN: aeonfun/miniaeon@9dac9dc":                "ENGINE_PIN: aeonfun/diel@9dac9dc",
+		"name: MiniDiel":                                      "name: Diel",
+		"path: ${{ runner.temp }}/miniaeon-bin":               "path: ${{ runner.temp }}/diel-bin",
+		"rm -rf .miniaeon && ./miniaeon run":                  "rm -rf .diel && ./diel run",
+		"see miniaeon-secrets.yml":                            "see diel-secrets.yml",
 		"clone miniaeon-bd":                                   "clone miniaeon-bd",
 	} {
 		if got := renameLegacyText(in); got != want {
@@ -33,35 +33,35 @@ func TestRenameLegacyText(t *testing.T) {
 	}
 }
 
-// oldWorkflow is this build's workflow template as MiniAeon shipped it: the
+// oldWorkflow is this build's workflow template as MiniDiel shipped it: the
 // same text under the old names.
 func oldWorkflow(t *testing.T) string {
 	t.Helper()
-	b, err := fs.ReadFile(scaffold.Templates(), "workflows-aeon.yml")
+	b, err := fs.ReadFile(scaffold.Templates(), "workflows-diel.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.NewReplacer("aeon-ping", "miniaeon-ping", "# aeon:", "# miniaeon:", "AEON_", "MINIAEON_", "Aeon Next", "MiniAeon").Replace(string(b))
+	return strings.NewReplacer("diel-ping", "miniaeon-ping", "# diel:", "# miniaeon:", "DIEL_", "MINIAEON_", "Diel", "MiniDiel").Replace(string(b))
 }
 
-// The operator's edits to the MiniAeon workflow land on the new one, under
+// The operator's edits to the MiniDiel workflow land on the new one, under
 // today's names, and a clash with the new template is a conflict.
 func TestCarryWorkflow(t *testing.T) {
 	old := oldWorkflow(t)
-	theirs, _ := fs.ReadFile(scaffold.Templates(), "workflows-aeon.yml")
+	theirs, _ := fs.ReadFile(scaffold.Templates(), "workflows-diel.yml")
 	edited := strings.Replace(old, "    types: [miniaeon-ping]\n", "    types: [miniaeon-ping]\n  # my trigger note: $MINIAEON_SCAN_DIR\n", 1)
 	out, clean, err := carryWorkflow(context.Background(), []byte(edited), []byte(old), theirs, "base", "new")
 	if err != nil || !clean {
 		t.Fatalf("clean %v err %v", clean, err)
 	}
-	if !strings.Contains(string(out), "    types: [aeon-ping]\n  # my trigger note: $AEON_SCAN_DIR\n") {
+	if !strings.Contains(string(out), "    types: [diel-ping]\n  # my trigger note: $DIEL_SCAN_DIR\n") {
 		t.Fatal("edit not carried over")
 	}
-	if want := strings.Replace(string(theirs), "    types: [aeon-ping]\n", "    types: [aeon-ping]\n  # my trigger note: $AEON_SCAN_DIR\n", 1); string(out) != want {
+	if want := strings.Replace(string(theirs), "    types: [diel-ping]\n", "    types: [diel-ping]\n  # my trigger note: $DIEL_SCAN_DIR\n", 1); string(out) != want {
 		t.Fatal("the carry-over changed more than the edit")
 	}
 	// The new template changes the line the operator also changed.
-	theirs2 := strings.Replace(string(theirs), "types: [aeon-ping]", "types: [aeon-ping, aeon-wake]", 1)
+	theirs2 := strings.Replace(string(theirs), "types: [diel-ping]", "types: [diel-ping, diel-wake]", 1)
 	edited2 := strings.Replace(old, "types: [miniaeon-ping]", "types: [miniaeon-ping, my-ping]", 1)
 	out, clean, err = carryWorkflow(context.Background(), []byte(edited2), []byte(old), []byte(theirs2), "base", "new")
 	if err != nil || clean || !merge3.HasMarkers(out) {
@@ -69,11 +69,11 @@ func TestCarryWorkflow(t *testing.T) {
 	}
 }
 
-// The first update after migrate carries the kept MiniAeon workflow's edits
+// The first update after migrate carries the kept MiniDiel workflow's edits
 // over to the new workflow (its template read from the base version) and
 // removes the kept copy; without that template it adds the new workflow and
 // says the copy is left to carry by hand.
-func TestApplyCarriesKeptMiniAeonWorkflow(t *testing.T) {
+func TestApplyCarriesKeptMiniDielWorkflow(t *testing.T) {
 	for _, haveTemplate := range []bool{true, false} {
 		f := newFixture(t, false)
 		old := oldWorkflow(t)
@@ -84,7 +84,7 @@ func TestApplyCarriesKeptMiniAeonWorkflow(t *testing.T) {
 			gitT(t, f.srcRoot, "commit", "-qm", "old workflow")
 			gitT(t, f.srcRoot, "tag", "-f", "v0.1.0")
 		}
-		wf := ".github/workflows/aeon.yml"
+		wf := ".github/workflows/diel.yml"
 		kept := ".github/workflows/miniaeon.yml" + editedSuffix
 		if err := os.Remove(filepath.Join(f.ws, filepath.FromSlash(wf))); err != nil {
 			t.Fatal(err)
@@ -107,7 +107,7 @@ func TestApplyCarriesKeptMiniAeonWorkflow(t *testing.T) {
 		_, keptErr := os.Stat(filepath.Join(f.ws, filepath.FromSlash(kept)))
 		notes := strings.Join(rep.Notes, "\n")
 		if haveTemplate {
-			if !strings.Contains(got, "    types: [aeon-ping]\n  # quip runner note\n") || actions(rep)[wf] != merge3.Merged {
+			if !strings.Contains(got, "    types: [diel-ping]\n  # quip runner note\n") || actions(rep)[wf] != merge3.Merged {
 				t.Fatalf("not carried over (%s):\n%s", actions(rep)[wf], notes)
 			}
 			if !os.IsNotExist(keptErr) || actions(rep)[kept] != merge3.Remove {
@@ -127,7 +127,7 @@ func TestApplyCarriesKeptMiniAeonWorkflow(t *testing.T) {
 	}
 }
 
-// Migrate keeps an edited MiniAeon workflow next to where it was, under a
+// Migrate keeps an edited MiniDiel workflow next to where it was, under a
 // name Actions does not run, and says the update carries it over.
 func TestMigrateKeepsEditedWorkflow(t *testing.T) {
 	ws := legacyWS(t, true, "")
@@ -158,14 +158,14 @@ func TestMigrateKeepsEditedWorkflow(t *testing.T) {
 	}
 }
 
-// An edited MiniAeon workflow next to a current aeon.yml (an earlier hand
+// An edited MiniDiel workflow next to a current diel.yml (an earlier hand
 // migration) is kept, but the update does not carry it onto a workflow that
 // is already there: migrate and every update after it say so.
 func TestKeptWorkflowNextToCurrentIsNoted(t *testing.T) {
 	ws := legacyWS(t, true, "")
 	p := filepath.Join(ws, ".github", "workflows", "miniaeon.yml")
 	write(t, p, read(t, p)+"# my runner\n")
-	write(t, filepath.Join(ws, ".github", "workflows", "aeon.yml"), "name: Aeon Next\non: push\n")
+	write(t, filepath.Join(ws, ".github", "workflows", "diel.yml"), "name: Diel\non: push\n")
 	gitT(t, ws, "add", "-A")
 	gitT(t, ws, "commit", "-qm", "half migrated")
 	rep, err := Migrate(ws, false)
@@ -173,7 +173,7 @@ func TestKeptWorkflowNextToCurrentIsNoted(t *testing.T) {
 		t.Fatal(err)
 	}
 	manual := strings.Join(rep.Manual, "\n")
-	if !strings.Contains(manual, "already there, so `aeon update` does not carry those edits over") || strings.Contains(manual, "carries those edits over") {
+	if !strings.Contains(manual, "already there, so `diel update` does not carry those edits over") || strings.Contains(manual, "carries those edits over") {
 		t.Fatalf("to-do: %s", manual)
 	}
 	if _, err := os.Stat(p + editedSuffix); err != nil {
@@ -197,7 +197,7 @@ func TestKeptWorkflowNextToCurrentIsNoted(t *testing.T) {
 	}
 }
 
-// Migrate renames the MiniAeon names in the instance's own files (custom
+// Migrate renames the MiniDiel names in the instance's own files (custom
 // skills, other workflows) to the ones the engine reads now, leaves
 // engine-owned files, memory and pack copies alone, and says the dispatch
 // type changed.
@@ -227,13 +227,13 @@ func TestMigrateRenamesInstanceRefs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, custom); got != "run = os.environ[\"AEON_RUN_ID\"]\nsubprocess.run([\"gh\", \"workflow\", \"run\", \"aeon.yml\", \"-R\", \"aeonfun/miniaeon-bd\"])\n" {
+	if got := read(t, custom); got != "run = os.environ[\"DIEL_RUN_ID\"]\nsubprocess.run([\"gh\", \"workflow\", \"run\", \"diel.yml\", \"-R\", \"aeonfun/miniaeon-bd\"])\n" {
 		t.Fatalf("custom skill:\n%s", got)
 	}
 	if st, _ := os.Stat(custom); st.Mode().Perm()&0o100 == 0 {
 		t.Fatal("lost its exec bit")
 	}
-	if got := read(t, other); !strings.Contains(got, "secrets.AEON_OUTBOUND_KEY") || !strings.Contains(got, "event_type=aeon-ping") {
+	if got := read(t, other); !strings.Contains(got, "secrets.DIEL_OUTBOUND_KEY") || !strings.Contains(got, "event_type=diel-ping") {
 		t.Fatalf("other workflow:\n%s", got)
 	}
 	for _, p := range []string{hist, runOut, pk, agentsMD} {
@@ -245,7 +245,7 @@ func TestMigrateRenamesInstanceRefs(t *testing.T) {
 	if !strings.Contains(steps, "skills/vuln-verify/vv.py") || !strings.Contains(steps, ".github/workflows/pinger.yml") || strings.Contains(steps, "AGENTS.md") {
 		t.Fatalf("steps:\n%s", steps)
 	}
-	if !strings.Contains(strings.Join(rep.Manual, "\n"), "aeon-ping") {
+	if !strings.Contains(strings.Join(rep.Manual, "\n"), "diel-ping") {
 		t.Fatalf("no dispatch type to-do: %v", rep.Manual)
 	}
 	if st := gitT(t, ws, "status", "--porcelain"); st != "" {
@@ -292,7 +292,7 @@ func TestMigrateRenamesInstanceRefsSubdir(t *testing.T) {
 			t.Errorf("%s was rewritten", p)
 		}
 	}
-	if !strings.Contains(read(t, pinger), "event_type=aeon-ping") {
+	if !strings.Contains(read(t, pinger), "event_type=diel-ping") {
 		t.Fatalf("own workflow not renamed:\n%s", read(t, pinger))
 	}
 	seen := map[string]int{}
@@ -316,9 +316,9 @@ func TestMigrateRenamesInstanceRefsSubdir(t *testing.T) {
 func TestMigrateLeavesIgnoredFiles(t *testing.T) {
 	for _, inRepo := range []bool{true, false} {
 		ws := legacyWS(t, inRepo, "")
-		files := []string{".aeon-src/internal/update/legacy.go", ".omp/log.jsonl", ".scan/t/x.sh"}
+		files := []string{".diel-src/internal/update/legacy.go", ".omp/log.jsonl", ".scan/t/x.sh"}
 		if inRepo {
-			write(t, filepath.Join(ws, ".gitignore"), ".aeon-src/\n.omp/\n.scan/\n*.log\n")
+			write(t, filepath.Join(ws, ".gitignore"), ".diel-src/\n.omp/\n.scan/\n*.log\n")
 			files = append(files, "debug.log", "skills/s/run.log")
 		}
 		for _, f := range files {
@@ -339,7 +339,7 @@ func TestMigrateLeavesIgnoredFiles(t *testing.T) {
 				t.Errorf("in git %v: %s rewritten to %q", inRepo, f, got)
 			}
 		}
-		if !strings.Contains(read(t, own), "AEON_RUN_ID") || strings.Contains(read(t, own), "MINIAEON_") {
+		if !strings.Contains(read(t, own), "DIEL_RUN_ID") || strings.Contains(read(t, own), "MINIAEON_") {
 			t.Errorf("in git %v: own file not renamed: %v", inRepo, rep.Steps)
 		}
 		if inRepo {
@@ -353,7 +353,7 @@ func TestMigrateLeavesIgnoredFiles(t *testing.T) {
 					t.Errorf("ignored %s with old names not listed: %v", f, rep.Manual)
 				}
 			}
-			if strings.Contains(manual, ".omp/log.jsonl") || strings.Contains(manual, ".aeon-src/") {
+			if strings.Contains(manual, ".omp/log.jsonl") || strings.Contains(manual, ".diel-src/") {
 				t.Errorf("ignored dir contents listed: %v", rep.Manual)
 			}
 			if !strings.Contains(manual, "left them as they are, but they still use") || strings.Contains(manual, "left it as is") {
@@ -384,32 +384,32 @@ func TestAlignToolsOrder(t *testing.T) {
 }
 
 // When the base version cannot be fetched at all (a source token that reads
-// only aeonfun/aeon-next, not aeonfun/miniaeon), the note names the likely
+// only aeonfun/diel, not aeonfun/miniaeon), the note names the likely
 // cause and how to retry, not just that the template could not be read.
 func TestCarryKeptNamesTokenCause(t *testing.T) {
-	t.Setenv("AEON_SOURCE_TOKEN", "")
+	t.Setenv("DIEL_SOURCE_TOKEN", "")
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
 	t.Setenv("GH_GLOBAL", "")
 	t.Setenv("GITHUB_ACTIONS", "true")
-	t.Setenv("AEON_GIT_BASE", "file://"+t.TempDir())
+	t.Setenv("DIEL_GIT_BASE", "file://"+t.TempDir())
 	ws := t.TempDir()
 	kw := editedWorkflow{old: ".github/workflows/miniaeon.yml", edited: ".github/workflows/miniaeon.yml" + editedSuffix, data: []byte(oldWorkflow(t))}
-	theirs := []byte("name: Aeon Next\n")
+	theirs := []byte("name: Diel\n")
 	base := &baseTree{ws: ws, repos: uniq(DefaultRepo, "aeonfun/miniaeon"), ref: "9dac9dc0000000000000000000000000000000ab"}
 	defer base.close()
-	r, note, carried, err := carryKept(context.Background(), base, kw, theirs, Display(base.ref), "5280c6b", ".github/workflows/aeon.yml")
+	r, note, carried, err := carryKept(context.Background(), base, kw, theirs, Display(base.ref), "5280c6b", ".github/workflows/diel.yml")
 	if err != nil || carried || r.Action != merge3.Add || string(r.Content) != string(theirs) {
 		t.Fatalf("result %v carried %v err %v", r.Action, carried, err)
 	}
-	for _, want := range []string{"could not be fetched", "the token cannot read aeonfun/miniaeon", "`aeon update --to 5280c6b --here` again", "`aeon update rollback` first", "`aeon update abort` first", "by hand"} {
+	for _, want := range []string{"could not be fetched", "the token cannot read aeonfun/miniaeon", "`diel update --to 5280c6b --here` again", "`diel update rollback` first", "`diel update abort` first", "by hand"} {
 		if !strings.Contains(note, want) {
 			t.Fatalf("note lacks %q:\n%s", want, note)
 		}
 	}
 	// Fetched, but the template is not in it: no token guess.
 	fetched := &baseTree{ws: ws, done: true, m: map[string][]byte{}}
-	_, note, _, _ = carryKept(context.Background(), fetched, kw, theirs, "v0.1.0", "v0.2.0", ".github/workflows/aeon.yml")
+	_, note, _, _ = carryKept(context.Background(), fetched, kw, theirs, "v0.1.0", "v0.2.0", ".github/workflows/diel.yml")
 	if strings.Contains(note, "token") || !strings.Contains(note, "could not be read") {
 		t.Fatalf("fetched base: %s", note)
 	}

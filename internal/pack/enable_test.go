@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // TestSetSkillEnabledFindsTheRealHeader: the skill's name in a comment, in a
@@ -72,7 +72,7 @@ func TestSetSkillEnabledRefusesConfigThatWontLoad(t *testing.T) {
 		t.Fatal("expected a refusal for a config that does not load")
 	}
 	if raw, _ := os.ReadFile(cfgPath); string(raw) != body {
-		t.Fatalf("refused edit wrote aeon.toml:\n%s", raw)
+		t.Fatalf("refused edit wrote diel.toml:\n%s", raw)
 	}
 }
 
@@ -86,7 +86,7 @@ func TestSkillBlockStopsAtSubTable(t *testing.T) {
 	if !enabledInConfig(cfgPath, "delta") {
 		t.Fatal("enabled with wide spacing should read as enabled")
 	}
-	if skillBlock(filepath.Join(root, "aeon.toml"), "del") != "" {
+	if skillBlock(filepath.Join(root, "diel.toml"), "del") != "" {
 		t.Fatal("a prefix of a skill name has no block")
 	}
 }
@@ -151,7 +151,7 @@ func assertOnlyPacks(t *testing.T, root string, want ...string) {
 // TestInstallLeavesNoHalfSkillWhenCopyFails: each new skill is copied to a
 // staging dir and renamed in only once every copy is whole, so a copy that
 // fails part way leaves no half skills/<name> (which the next install would
-// keep as is), aeon.toml unchanged and the operator's own skill dir as it was.
+// keep as is), diel.toml unchanged and the operator's own skill dir as it was.
 func TestInstallLeavesNoHalfSkillWhenCopyFails(t *testing.T) {
 	src := makePack(t, "half", map[string]string{"half-a": "", "half-b": "", "half-own": ""}, []string{"half-a", "half-b", "half-own"}, "")
 	root, cfgPath := newWorkspace(t)
@@ -188,7 +188,7 @@ func TestInstallLeavesNoHalfSkillWhenCopyFails(t *testing.T) {
 	assertOnlyDirs(t, filepath.Join(root, "skills"), "half-own")
 	assertOnlyPacks(t, root)
 	if raw, _ := os.ReadFile(cfgPath); string(raw) != string(before) {
-		t.Fatalf("failed install changed aeon.toml:\n%s", raw)
+		t.Fatalf("failed install changed diel.toml:\n%s", raw)
 	}
 	if raw, _ := os.ReadFile(filepath.Join(own, "SKILL.md")); string(raw) != "# edited by the operator\n" {
 		t.Fatalf("failed install touched the operator's skill: %q", raw)

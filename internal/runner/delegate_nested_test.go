@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 func nestedRecs(now time.Time) []*ledger.Record {
@@ -119,7 +119,7 @@ func TestNestedDelegationKeepsTheGrandchildsRecord(t *testing.T) {
 			"name = \""+name+"\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\ntools = [\"read\", \"write\"]\n")
 		mustWrite(t, filepath.Join(root, "skills", name, "SKILL.md"), "# "+name+"\nDelegate.\n")
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestNestedDelegationDeliversTheGrandchildsNotification(t *testing.T) {
 			"name = \""+name+"\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\ntools = [\"read\", \"write\"]\n")
 		mustWrite(t, filepath.Join(root, "skills", name, "SKILL.md"), "# "+name+"\nDelegate.\n")
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

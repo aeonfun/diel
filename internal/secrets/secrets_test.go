@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 func testCfg(t *testing.T, toml string) *config.File {
@@ -50,7 +50,7 @@ provider = "anthropic"
 [channels.telegram]
 enabled = true
 [actions]
-source_repo = "acme/aeon"
+source_repo = "acme/diel"
 [grants.repo]
 capabilities = ["repository_read"]
 [grants.models]
@@ -104,10 +104,10 @@ targets = ["openrouter"]
 	if login.Kind != KindLogin || login.Secret != "CLAUDE_CODE_OAUTH_TOKEN" || login.Optional || login.Local || !slices.Contains(login.Alt, "ANTHROPIC_API_KEY") {
 		t.Fatalf("login = %+v", login)
 	}
-	if it := items["AEON_SOURCE_TOKEN"]; it.Kind != KindEngine || !it.Optional || !slices.Contains(it.Alt, "GH_OPERATOR_TOKEN") || slices.Contains(it.Alt, "GH_GLOBAL") {
+	if it := items["DIEL_SOURCE_TOKEN"]; it.Kind != KindEngine || !it.Optional || !slices.Contains(it.Alt, "GH_OPERATOR_TOKEN") || slices.Contains(it.Alt, "GH_GLOBAL") {
 		t.Fatalf("source token = %+v", it)
 	}
-	for _, k := range []string{"AEON_UPDATE_TOKEN", "AEON_LANGFUSE_PUBLIC_KEY", "AEON_LANGFUSE_SECRET_KEY"} {
+	for _, k := range []string{"DIEL_UPDATE_TOKEN", "DIEL_LANGFUSE_PUBLIC_KEY", "DIEL_LANGFUSE_SECRET_KEY"} {
 		if it, ok := items[k]; !ok || !it.Optional || it.Kind != KindEngine {
 			t.Fatalf("%s = %+v", k, it)
 		}
@@ -123,10 +123,10 @@ func TestRequiredGitHubTokenWithoutGrantNeedsNoPAT(t *testing.T) {
 	if it := items["OPENROUTER_API_KEY"]; it.Kind != KindLogin || it.Secret != "OPENROUTER_API_KEY" {
 		t.Fatalf("api-key login = %+v", it)
 	}
-	if _, ok := items["AEON_LANGFUSE_PUBLIC_KEY"]; ok {
+	if _, ok := items["DIEL_LANGFUSE_PUBLIC_KEY"]; ok {
 		t.Fatal("langfuse is off")
 	}
-	if _, ok := items["AEON_SOURCE_TOKEN"]; ok {
+	if _, ok := items["DIEL_SOURCE_TOKEN"]; ok {
 		t.Fatal("no source_repo, no source token")
 	}
 	// A local-only instance needs no Actions login or engine tokens.
@@ -138,7 +138,7 @@ func TestRequiredGitHubTokenWithoutGrantNeedsNoPAT(t *testing.T) {
 
 func templateWorkflow(t *testing.T) []byte {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "scaffold", "templates", "workflows-aeon.yml"))
+	raw, err := os.ReadFile(filepath.Join("..", "scaffold", "templates", "workflows-diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,14 +160,14 @@ func TestParseTemplateWorkflow(t *testing.T) {
 	}{
 		{Item{Name: "ANTHROPIC_OAUTH_TOKEN", Secret: "CLAUDE_CODE_OAUTH_TOKEN", Kind: KindLogin}, true},
 		{Item{Name: "TELEGRAM_BOT_TOKEN", Secret: "TELEGRAM_BOT_TOKEN", Kind: KindChannel}, true},
-		{Item{Name: "AEON_SOURCE_TOKEN", Secret: "AEON_SOURCE_TOKEN", Kind: KindEngine}, true},
-		{Item{Name: "AEON_LANGFUSE_SECRET_KEY", Secret: "AEON_LANGFUSE_SECRET_KEY", Kind: KindEngine}, true},
+		{Item{Name: "DIEL_SOURCE_TOKEN", Secret: "DIEL_SOURCE_TOKEN", Kind: KindEngine}, true},
+		{Item{Name: "DIEL_LANGFUSE_SECRET_KEY", Secret: "DIEL_LANGFUSE_SECRET_KEY", Kind: KindEngine}, true},
 		// The update step reads it into GH_TOKEN.
-		{Item{Name: "AEON_UPDATE_TOKEN", Secret: "AEON_UPDATE_TOKEN", Kind: KindEngine}, true},
+		{Item{Name: "DIEL_UPDATE_TOKEN", Secret: "DIEL_UPDATE_TOKEN", Kind: KindEngine}, true},
 		{Item{Name: "RESEND_API_KEY", Secret: "RESEND_API_KEY", Kind: KindSkill}, false},
 		{Item{Name: "GH_GLOBAL", Secret: "GH_GLOBAL", Kind: KindSkill}, false},
-		// The update step maps AEON_SOURCE_TOKEN; the Run skill step never does.
-		{Item{Name: "AEON_SOURCE_TOKEN", Secret: "AEON_SOURCE_TOKEN", Kind: KindSkill}, false},
+		// The update step maps DIEL_SOURCE_TOKEN; the Run skill step never does.
+		{Item{Name: "DIEL_SOURCE_TOKEN", Secret: "DIEL_SOURCE_TOKEN", Kind: KindSkill}, false},
 	}
 	for _, c := range cases {
 		if got := w.Delivers(c.it); got != c.want {
@@ -177,7 +177,7 @@ func TestParseTemplateWorkflow(t *testing.T) {
 	if got := w.RepoSecrets(Item{Name: "ANTHROPIC_OAUTH_TOKEN", Secret: "CLAUDE_CODE_OAUTH_TOKEN", Kind: KindLogin}); !slices.Equal(got, []string{"CLAUDE_CODE_OAUTH_TOKEN"}) {
 		t.Fatalf("login repo secrets = %v", got)
 	}
-	if got := w.RepoSecrets(Item{Name: "AEON_SOURCE_TOKEN", Secret: "AEON_SOURCE_TOKEN", Kind: KindEngine}); !slices.Equal(got, []string{"AEON_SOURCE_TOKEN", "GH_OPERATOR_TOKEN"}) {
+	if got := w.RepoSecrets(Item{Name: "DIEL_SOURCE_TOKEN", Secret: "DIEL_SOURCE_TOKEN", Kind: KindEngine}); !slices.Equal(got, []string{"DIEL_SOURCE_TOKEN", "GH_OPERATOR_TOKEN"}) {
 		t.Fatalf("source token repo secrets = %v", got)
 	}
 	if len(w.Managed) != 0 {
@@ -197,7 +197,7 @@ func TestSyncWorkflowWritesNamedLinesOnly(t *testing.T) {
 		{Name: "ANTHROPIC_OAUTH_TOKEN", Secret: "ANTHROPIC_OAUTH_TOKEN", Kind: KindSkill, Actions: true},
 		{Name: "BREW_TOKEN", Secret: "BREW_TOKEN", Kind: KindSkill, Local: true},
 		{Name: "TELEGRAM_BOT_TOKEN", Secret: "TELEGRAM_BOT_TOKEN", Kind: KindChannel, Actions: true},
-		{Name: "AEON_UPDATE_TOKEN", Secret: "AEON_UPDATE_TOKEN", Kind: KindEngine, Actions: true},
+		{Name: "DIEL_UPDATE_TOKEN", Secret: "DIEL_UPDATE_TOKEN", Kind: KindEngine, Actions: true},
 	}
 	names := BlockNames(items, ParseWorkflow(raw))
 	if !slices.Equal(names, []string{"GH_GLOBAL", "RESEND_API_KEY"}) {

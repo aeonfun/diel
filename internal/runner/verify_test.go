@@ -15,9 +15,9 @@ func TestVerifyProposalCatchesBadArtifacts(t *testing.T) {
 		onDisk map[string]string // pre-existing workspace files, relative to root
 		wantR  string            // substring expected in a reason, or "" if it should pass
 	}{
-		{"good-config", []mutationFile{{Path: "aeon.toml", Kind: "modified", Bytes: []byte("version = 1\n")}}, nil, ""},
-		{"bad-config", []mutationFile{{Path: "aeon.toml", Kind: "modified", Bytes: []byte("version = 1\n[skills.x]\nrisk = \"bogus\"\n")}}, nil, "aeon.toml"},
-		{"bad-toml", []mutationFile{{Path: "aeon.toml", Kind: "modified", Bytes: []byte("this = = broken\n")}}, nil, "aeon.toml"},
+		{"good-config", []mutationFile{{Path: "diel.toml", Kind: "modified", Bytes: []byte("version = 1\n")}}, nil, ""},
+		{"bad-config", []mutationFile{{Path: "diel.toml", Kind: "modified", Bytes: []byte("version = 1\n[skills.x]\nrisk = \"bogus\"\n")}}, nil, "diel.toml"},
+		{"bad-toml", []mutationFile{{Path: "diel.toml", Kind: "modified", Bytes: []byte("this = = broken\n")}}, nil, "diel.toml"},
 		// A good skill ships its skill.toml and its entrypoint together.
 		{"good-skill", []mutationFile{
 			{Path: "skills/digest/skill.toml", Kind: "added", Bytes: []byte("name = \"digest\"\n")},

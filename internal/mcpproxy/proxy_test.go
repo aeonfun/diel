@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/mcptest"
+	"github.com/aeonfun/diel/internal/mcptest"
 )
 
 // proxyClient drives RunProxy the way omp does, over pipes, and times each reply.
@@ -32,8 +32,8 @@ func startProxy(t *testing.T, catalog *Catalog, mode, delay string) *proxyClient
 func startProxyWith(t *testing.T, opts Options, mode, delay string) *proxyClient {
 	t.Helper()
 	// RunProxy spawns its backend with its own env; make that the fake backend.
-	t.Setenv("AEON_FAKE_MCP", mode)
-	t.Setenv("AEON_FAKE_MCP_DELAY", delay)
+	t.Setenv("DIEL_FAKE_MCP", mode)
+	t.Setenv("DIEL_FAKE_MCP_DELAY", delay)
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	c := &proxyClient{t: t, in: inW, lines: make(chan string, 32), errc: make(chan error, 1), start: time.Now()}
@@ -274,7 +274,7 @@ func TestRunProxyExitsWhenItsClientCloses(t *testing.T) {
 	ShutdownGrace = 300 * time.Millisecond
 	t.Cleanup(func() { ShutdownGrace = old })
 	pids := filepath.Join(t.TempDir(), "pids")
-	t.Setenv("AEON_FAKE_MCP_PIDS", pids)
+	t.Setenv("DIEL_FAKE_MCP_PIDS", pids)
 	for _, catalog := range []*Catalog{testCatalog(t), nil} {
 		_ = os.Remove(pids)
 		c := startProxy(t, catalog, "linger", "")
@@ -304,8 +304,8 @@ func TestRunProxyStopsWithItsContext(t *testing.T) {
 	ShutdownGrace = 300 * time.Millisecond
 	t.Cleanup(func() { ShutdownGrace = old })
 	pids := filepath.Join(t.TempDir(), "pids")
-	t.Setenv("AEON_FAKE_MCP", "linger")
-	t.Setenv("AEON_FAKE_MCP_PIDS", pids)
+	t.Setenv("DIEL_FAKE_MCP", "linger")
+	t.Setenv("DIEL_FAKE_MCP_PIDS", pids)
 	inR, inW := io.Pipe()
 	defer inW.Close()
 	ctx, cancel := context.WithCancel(context.Background())

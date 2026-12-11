@@ -14,13 +14,13 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/aeonfun/aeon-next/internal/chat"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/chat"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // loginDoneMsg reports the result of an interactive `auth login`/`logout` that
@@ -37,12 +37,12 @@ type slashCmd struct{ name, args, desc string }
 
 var slashCmds = []slashCmd{
 	{"/help", "", "list all commands (alias /?)"},
-	{"/login", "[provider]", "log a subscription into the aeon profile"},
+	{"/login", "[provider]", "log a subscription into the diel profile"},
 	{"/logout", "[provider]", "remove a subscription from the profile"},
 	{"/token", "[provider] [owner/name]", "push a subscription's durable token to CI as a secret"},
 	{"/auth", "", "logged-in providers, usage, and loginable providers"},
 	{"/omp", "[status|setup]", "pinned omp status, or fetch the pinned build (setup asks first)"},
-	{"/version", "", "aeon build and pinned omp version"},
+	{"/version", "", "diel build and pinned omp version"},
 	{"/setup", "", "re-run the first-run setup wizard"},
 	{"/run", "<skill> [--model provider/model] [--no-git] [--no-score] [--no-notify] [--timeout D] [--] [var]", "run a skill now (optional flags, topic/query); /<skill> works too"},
 	{"/run-due", "", "run the complete scheduler tick: maintenance, due skills, heartbeat, outbound and sync (asks first)"},
@@ -77,8 +77,8 @@ var slashCmds = []slashCmd{
 	{"/source", "[set <owner/repo> [--ref <ref>]|clear]", "Actions source repo (set and clear ask first)"},
 	{"/packs", "", "installed packs and the pack catalog"},
 	{"/pack", "<install|verify|remove|update> <name> [--dry-run for update]", "install (name|path|url, --ref, --allow-wide-scope), verify, remove, or update packs (update: all when no name; asks first); bare /pack lists packs"},
-	{"/enable", "<skill>", "enable a skill in aeon.toml (selected if none; asks first)"},
-	{"/disable", "<skill>", "disable a skill in aeon.toml (selected if none; asks first)"},
+	{"/enable", "<skill>", "enable a skill in diel.toml (selected if none; asks first)"},
+	{"/disable", "<skill>", "disable a skill in diel.toml (selected if none; asks first)"},
 	{"/toolchain", "", "enabled skills' external tools on PATH"},
 	{"/daemon", "[status|install|uninstall]", "launchd scheduler status and controls (writes ask first)"},
 	{"/reconcile", "", "fix stuck/partial, retry outbox (asks first)"},
@@ -101,7 +101,7 @@ var slashCmds = []slashCmd{
 	{"/usage", "[skill|provider|model|day] [--since 7d]", "tokens, cost and subscription used (last 7 days unless --since)"},
 	{"/skills", "", "skill roster (schedule, scope, model, tools)"},
 	{"/clear", "", "clear the transcript"},
-	{"/quit", "", "exit aeon (alias /q)"},
+	{"/quit", "", "exit diel (alias /q)"},
 }
 
 // suggestion is one row in the autocomplete popup.
@@ -378,7 +378,7 @@ func (m model) execSlash(line string) (tea.Model, tea.Cmd) {
 		return m.openOverlay(overlayResources, "resources - registry", "")
 	case "/model":
 		if len(fields) != 1 {
-			m.logErr("usage: /model (switch with [omp] provider and [models] in aeon.toml, or /run <skill> --model provider/model)")
+			m.logErr("usage: /model (switch with [omp] provider and [models] in diel.toml, or /run <skill> --model provider/model)")
 			break
 		}
 		for _, ln := range modelSummary(m.cfg) {
@@ -560,9 +560,9 @@ func (m model) statusLines() []string {
 }
 
 // authProcess builds a tea.ExecProcess command that hands the terminal to an
-// interactive `aeon auth login|logout` (the omp device-code/browser flow),
+// interactive `diel auth login|logout` (the omp device-code/browser flow),
 // then resumes the TUI. It re-execs this same binary so the CLI's profile wiring
-// is reused verbatim; cwd is the workspace so the child finds aeon.toml.
+// is reused verbatim; cwd is the workspace so the child finds diel.toml.
 func (m model) authProcess(action, provider string) (tea.Cmd, error) {
 	// Refuse an unknown provider, or a logout of nothing, here: once the
 	// terminal is handed over the only thing back is "exit status 1".
@@ -571,7 +571,7 @@ func (m model) authProcess(action, provider string) (tea.Cmd, error) {
 	}
 	self, err := os.Executable()
 	if err != nil {
-		return nil, fmt.Errorf("cannot locate the aeon binary: %v", err)
+		return nil, fmt.Errorf("cannot locate the diel binary: %v", err)
 	}
 	args := []string{"auth", action}
 	if strings.TrimSpace(provider) != "" {
@@ -648,12 +648,12 @@ func waitChatCmd(ch chan tea.Msg) tea.Cmd {
 func (m *model) initChat() {
 	if m.chatSession == nil {
 		m.chatSession = chat.New(m.cfg, omp.Exec{}, gitpub.Git{})
-		// Hold each aeon.toml edit for a y/n confirm with its diff, as every
-		// other TUI aeon.toml write asks first.
-		m.chatSession.HoldAeon = true
+		// Hold each diel.toml edit for a y/n confirm with its diff, as every
+		// other TUI diel.toml write asks first.
+		m.chatSession.HoldDiel = true
 	}
 	ti := textinput.New()
-	ti.Placeholder = "tell aeon what settings to change"
+	ti.Placeholder = "tell diel what settings to change"
 	ti.Prompt = "> "
 	ti.Focus()
 	m.chatInput = ti
@@ -1027,7 +1027,7 @@ func (m *model) revSearchFrom(start int) {
 //
 // A turn snapshots the workspace and reverts every out-of-scope change when it
 // settles, exactly like a run, so a turn overlapping a run would revert that
-// run's outputs (and the run would revert the turn's aeon.toml edit). The turn
+// run's outputs (and the run would revert the turn's diel.toml edit). The turn
 // therefore holds the workspace run lock for its whole length. The lock is taken
 // on the turn's own goroutine, never the UI one, and never waited on: when a
 // run (TUI, daemon, or tick) holds it the turn is refused before omp is called,
@@ -1098,7 +1098,7 @@ func (m model) handleChatDelta(msg chatDeltaMsg) (tea.Model, tea.Cmd) {
 }
 
 // handleChatDone finalizes a turn: it commits the assistant text and a one-line
-// scope summary to the transcript, reloads aeon.toml from disk (the turn may have
+// scope summary to the transcript, reloads diel.toml from disk (the turn may have
 // changed it), and refreshes the dashboard snapshot.
 func (m model) handleChatDone(msg chatDoneMsg) (tea.Model, tea.Cmd) {
 	tr := msg.res
@@ -1141,7 +1141,7 @@ func (m model) handleChatDone(msg chatDoneMsg) (tea.Model, tea.Cmd) {
 		m.chatLog = append(m.chatLog, okStyle.Render("omp> ")+final)
 	}
 	m.chatLog = append(m.chatLog, chatSummary(tr))
-	// On a committing turn, show the aeon.toml diff for that commit below the summary.
+	// On a committing turn, show the diel.toml diff for that commit below the summary.
 	if tr.Committed != "" && m.cfg != nil {
 		m.chatLog = append(m.chatLog, commitDiff(m.cfg.WorkspaceDir, tr.Committed)...)
 	}
@@ -1149,7 +1149,7 @@ func (m model) handleChatDone(msg chatDoneMsg) (tea.Model, tea.Cmd) {
 		m.chatLog = append(m.chatLog, pendingDiff(tr.Pending)...)
 	}
 	m.chatDraft = ""
-	// aeon.toml may have changed; reload so the dashboard reflects new settings.
+	// diel.toml may have changed; reload so the dashboard reflects new settings.
 	if m.cfg != nil && m.cfg.Path != "" {
 		if c, err := config.Load(m.cfg.Path); err == nil {
 			m.cfg = c
@@ -1162,17 +1162,17 @@ func (m model) handleChatDone(msg chatDoneMsg) (tea.Model, tea.Cmd) {
 	}
 	if tr.Pending != nil && m.cfg != nil && m.confirmActive {
 		// Another confirm is open; never swap it out from under the operator.
-		m.logErr("settings: aeon.toml change not applied (another confirm was open); send the request again")
+		m.logErr("settings: diel.toml change not applied (another confirm was open); send the request again")
 	} else if tr.Pending != nil && m.cfg != nil {
 		m.chatPending = tr.Pending
-		mm, cmd := m.askConfirm("chat-apply", "", "Apply the settings assistant's aeon.toml change shown in the chat? It is written and committed only on yes.")
+		mm, cmd := m.askConfirm("chat-apply", "", "Apply the settings assistant's diel.toml change shown in the chat? It is written and committed only on yes.")
 		return mm, tea.Batch(cmd, loadCmd(m.cfg))
 	}
 	return m, loadCmd(m.cfg)
 }
 
 // chatApplyCmd writes and commits a confirmed settings-assistant edit under
-// the run lock, like every other aeon.toml write.
+// the run lock, like every other diel.toml write.
 func chatApplyCmd(cfg *config.File, sess *chat.Session, p *chat.Pending) tea.Cmd {
 	return lockedCfg(cfg, func() tea.Msg {
 		sha, err := sess.Apply(p)
@@ -1180,9 +1180,9 @@ func chatApplyCmd(cfg *config.File, sess *chat.Session, p *chat.Pending) tea.Cmd
 			return actionMsg{status: err.Error(), isErr: true}
 		}
 		if sha == "" {
-			return actionMsg{status: "settings: aeon.toml updated", reloadCfg: true}
+			return actionMsg{status: "settings: diel.toml updated", reloadCfg: true}
 		}
-		return actionMsg{status: "settings: aeon.toml updated (committed " + sha + ")", reloadCfg: true}
+		return actionMsg{status: "settings: diel.toml updated (committed " + sha + ")", reloadCfg: true}
 	})
 }
 
@@ -1195,7 +1195,7 @@ func chatSummary(tr chat.TurnResult) string {
 		msg := "turn cancelled"
 		switch {
 		case tr.Committed != "":
-			msg += " - aeon.toml edits made before the cancel were kept (committed " + tr.Committed + ")"
+			msg += " - diel.toml edits made before the cancel were kept (committed " + tr.Committed + ")"
 		case len(tr.Changed) > 0:
 			msg += " - kept edits made before the cancel: " + strings.Join(tr.Changed, ", ")
 		}
@@ -1206,9 +1206,9 @@ func chatSummary(tr chat.TurnResult) string {
 	case tr.Err != nil:
 		return errStyle.Render("turn error: " + tr.Err.Error())
 	case tr.Committed != "":
-		return labelStyle.Render("settings: aeon.toml updated (committed " + tr.Committed + ")")
+		return labelStyle.Render("settings: diel.toml updated (committed " + tr.Committed + ")")
 	case tr.Pending != nil:
-		return labelStyle.Render("settings: aeon.toml change ready, not applied yet (confirm below)")
+		return labelStyle.Render("settings: diel.toml change ready, not applied yet (confirm below)")
 	case len(tr.Changed) > 0:
 		return labelStyle.Render("settings: updated " + strings.Join(tr.Changed, ", "))
 	case len(tr.Reverted) > 0:

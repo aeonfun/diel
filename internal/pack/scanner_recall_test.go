@@ -48,8 +48,8 @@ func TestScannerRecallHelper(t *testing.T) {
 
 // scanner-recall blinds the nested scanner to the measured advisory so recall
 // is not measured against its own answer key. The blind must travel in the
-// nested run's config.md, like ref: a nested `aeon run` builds its model env
-// from an allowlist (omp.BuildEnv) and AEON_* is reserved, so an env var set
+// nested run's config.md, like ref: a nested `diel run` builds its model env
+// from an allowlist (omp.BuildEnv) and DIEL_* is reserved, so an env var set
 // on the command line never reaches the scanner model, the manifest never
 // records blind_to, and the mandatory gate voids every measurement.
 func TestScannerRecallBlindTravelsInConfig(t *testing.T) {
@@ -66,7 +66,7 @@ func TestScannerRecallBlindTravelsInConfig(t *testing.T) {
 	if !strings.Contains(sr, `printf 'blind_ghsa = %s\n' "<GHSA-id>" >> "$SUBWS/memory/skills/$scanner/config.md"`) {
 		t.Error("scanner-recall/SKILL.md no longer writes blind_ghsa into the nested scanner's config.md")
 	}
-	if strings.Contains(sr, "AEON_SCAN_BLIND") {
-		t.Error("scanner-recall/SKILL.md passes the blind as a AEON_* env var, which never reaches the nested model")
+	if strings.Contains(sr, "DIEL_SCAN_BLIND") {
+		t.Error("scanner-recall/SKILL.md passes the blind as a DIEL_* env var, which never reaches the nested model")
 	}
 }

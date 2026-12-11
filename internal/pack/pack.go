@@ -15,11 +15,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/version"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -62,10 +62,10 @@ func ResolveSource(src, workspace string) string {
 
 // EngineRepo is the engine source a catalog pack comes from when the workspace
 // pins none in [actions] source_repo.
-const EngineRepo = "aeonfun/aeon-next"
+const EngineRepo = "aeonfun/diel"
 
 // EnginePin is the engine source a workspace pins: [actions] source_repo and
-// source_ref in its aeon.toml, else EngineRepo and this binary's version tag.
+// source_ref in its diel.toml, else EngineRepo and this binary's version tag.
 func EnginePin(workspace string) (repo, ref string) {
 	var f struct {
 		Actions struct {
@@ -73,7 +73,7 @@ func EnginePin(workspace string) (repo, ref string) {
 			SourceRef  string `toml:"source_ref"`
 		} `toml:"actions"`
 	}
-	if raw, err := os.ReadFile(filepath.Join(workspace, "aeon.toml")); err == nil {
+	if raw, err := os.ReadFile(filepath.Join(workspace, "diel.toml")); err == nil {
 		_ = toml.Unmarshal(raw, &f)
 	}
 	return firstNonEmpty(strings.TrimSpace(f.Actions.SourceRepo), EngineRepo), firstNonEmpty(strings.TrimSpace(f.Actions.SourceRef), version.Tag())
@@ -86,7 +86,7 @@ func EnginePin(workspace string) (repo, ref string) {
 var FetchEngine func(ctx context.Context, repo, ref string) (dir, commit string, err error)
 
 // EngineSource is a pack directory inside an engine source repo at one ref. Its
-// lock form is owner/repo@ref#dir ("aeonfun/aeon-next@v0.7.3#examples/research").
+// lock form is owner/repo@ref#dir ("aeonfun/diel@v0.7.3#examples/research").
 type EngineSource struct {
 	Repo, Ref, Dir string
 }
@@ -158,7 +158,7 @@ type skillDefaults struct {
 
 // readSkillDefaults reads the settings a skill declares. A skill with no
 // skill.toml gets the defaults; one whose skill.toml does not parse fails the
-// install, since whatever half of it was read would land in aeon.toml.
+// install, since whatever half of it was read would land in diel.toml.
 func readSkillDefaults(dir string) (skillDefaults, error) {
 	var d skillDefaults
 	raw, err := os.ReadFile(filepath.Join(dir, "skill.toml"))
@@ -243,7 +243,7 @@ var engineOwnedStems = []string{
 // A pack may grant its skills paths under memory/ and output/, but not either
 // root, not a path the engine owns, and not another skill's own area
 // (memory/skills/<skill>, memory/<skill>, output/<skill>) unless that skill is
-// in the same pack. aeon.toml, soul/ and skills/ are the operator's, and a pack
+// in the same pack. diel.toml, soul/ and skills/ are the operator's, and a pack
 // that names one fails to install rather than quietly getting less than it
 // declared.
 func checkPermissionPaths(pack, skill string, write []string, own, others map[string]bool) error {
@@ -309,7 +309,7 @@ type Entry struct {
 	// available. VerifiedAt records when that pass happened.
 	Verified   bool   `json:"verified,omitempty"`
 	VerifiedAt string `json:"verified_at,omitempty"`
-	// Installed is what this install put in aeon.toml for each skill, for the
+	// Installed is what this install put in diel.toml for each skill, for the
 	// install output. It is not persisted in the lock.
 	Installed []InstalledSkill `json:"-"`
 	// Tracked is set when the lock records what the install created.
@@ -323,7 +323,7 @@ type Entry struct {
 	OwnedBlocks []string `json:"owned_blocks,omitempty"`
 }
 
-// InstalledSkill is the aeon.toml settings one pack skill runs with after an
+// InstalledSkill is the diel.toml settings one pack skill runs with after an
 // install. Kept is set when [skills.<name>] was already there: an install never
 // rewrites an existing block, so a reinstall or upgrade does not refresh the
 // settings or grants and the operator edits them by hand.
@@ -376,7 +376,7 @@ func saveLock(workspace string, l Lock) error {
 }
 
 // InstallWith installs a pack. Every skill's settings and grants are checked,
-// and the resulting aeon.toml is validated, before anything is written, so a
+// and the resulting diel.toml is validated, before anything is written, so a
 // refused pack leaves the workspace as it was.
 func InstallWith(workspace, src, ref string, opts InstallOptions) (Entry, error) {
 	src = strings.TrimSpace(src)
@@ -428,7 +428,7 @@ func installFrom(workspace, src, ref, root, commit string, opts InstallOptions, 
 			return Entry{}, fmt.Errorf("pack %s: skill name %q is reserved for engine state under memory/", man.Name, name)
 		}
 	}
-	cfgPath := filepath.Join(workspace, "aeon.toml")
+	cfgPath := filepath.Join(workspace, "diel.toml")
 	rawCfg, err := os.ReadFile(cfgPath)
 	if err != nil {
 		return Entry{}, err
@@ -487,7 +487,7 @@ func installFrom(workspace, src, ref, root, commit string, opts InstallOptions, 
 	}
 	if text != string(rawCfg) {
 		if _, err := config.ParseBytes([]byte(text), workspace); err != nil {
-			return Entry{}, fmt.Errorf("pack %s: aeon.toml would not load after install: %w", man.Name, err)
+			return Entry{}, fmt.Errorf("pack %s: diel.toml would not load after install: %w", man.Name, err)
 		}
 	}
 	scan := append(Scan(root), reserved...)
@@ -546,7 +546,7 @@ func installFrom(workspace, src, ref, root, commit string, opts InstallOptions, 
 		return Entry{}, err
 	}
 	defer os.RemoveAll(staged + ".old")
-	// aeon.toml is written last, once the skill dirs and the pack are in
+	// diel.toml is written last, once the skill dirs and the pack are in
 	// place, so a failed install leaves the config as it was.
 	if text != string(rawCfg) {
 		if err := ledger.WriteFileAtomic(cfgPath, []byte(text), 0o644); err != nil {
@@ -694,7 +694,7 @@ func Remove(workspace, name string) (Removed, error) {
 		_ = os.RemoveAll(filepath.Join(workspace, "skills", sk))
 	}
 	res := Removed{Dirs: dropDir, Kept: kept}
-	cfgPath := filepath.Join(workspace, "aeon.toml")
+	cfgPath := filepath.Join(workspace, "diel.toml")
 	if raw, err := os.ReadFile(cfgPath); err == nil {
 		out := string(raw)
 		for _, sk := range dropBlock {
@@ -856,7 +856,7 @@ func stripSkillSection(raw, name string) string {
 }
 
 // knownSkills names every skill already in the workspace: its skills/ dirs,
-// the [skills.*] tables in aeon.toml, and the builtins. A pack may not grant
+// the [skills.*] tables in diel.toml, and the builtins. A pack may not grant
 // itself their own areas.
 func knownSkills(workspace string, rawCfg []byte) map[string]bool {
 	out := map[string]bool{}
@@ -940,7 +940,7 @@ func fetch(src, ref string, batch bool) (root, commit string, cleanup func(), er
 	if err := refuseGitOption(url, ref); err != nil {
 		return "", "", cleanup, err
 	}
-	parent, err := os.MkdirTemp("", "aeon-pack-")
+	parent, err := os.MkdirTemp("", "diel-pack-")
 	if err != nil {
 		return "", "", cleanup, err
 	}
@@ -1018,7 +1018,7 @@ func CheckSourceShape(src string) error {
 			hint = fmt.Sprintf("; did you mean %s?", n)
 		}
 	}
-	return fmt.Errorf("%q is not a catalog pack (%s), an existing path or a git url; list the catalog with aeon pack catalog%s", src, strings.Join(names, ", "), hint)
+	return fmt.Errorf("%q is not a catalog pack (%s), an existing path or a git url; list the catalog with diel pack catalog%s", src, strings.Join(names, ", "), hint)
 }
 
 // fetchEngine fetches a pack out of an engine source repo.
@@ -1030,7 +1030,7 @@ func fetchEngine(es EngineSource) (root, commit string, cleanup func(), err erro
 	}
 	dir, commit, err := FetchEngine(context.Background(), es.Repo, es.Ref)
 	if err != nil {
-		return "", "", cleanup, fmt.Errorf("pack %s is not vendored here and fetching it from %s@%s failed: %v%s; install it by path or git URL (aeon pack install <path to a copy of %s>)", name, es.Repo, es.Ref, err, fetchAuthHint(err), es.Dir)
+		return "", "", cleanup, fmt.Errorf("pack %s is not vendored here and fetching it from %s@%s failed: %v%s; install it by path or git URL (diel pack install <path to a copy of %s>)", name, es.Repo, es.Ref, err, fetchAuthHint(err), es.Dir)
 	}
 	cleanup = func() { _ = os.RemoveAll(dir) }
 	if root, err = subdir(dir, es.Dir, es.String()); err != nil {
@@ -1263,11 +1263,11 @@ func listSkillDirs(root string) ([]string, error) {
 	return names, nil
 }
 
-// SetSkillEnabled sets enabled in [skills.<name>] and writes aeon.toml only
+// SetSkillEnabled sets enabled in [skills.<name>] and writes diel.toml only
 // once the edited config parses and reads the skill back with that value.
 func SetSkillEnabled(workspace, name, want string) error {
 	on := want == "true" || want == "enable" || want == "on"
-	path := filepath.Join(workspace, "aeon.toml")
+	path := filepath.Join(workspace, "diel.toml")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -1275,7 +1275,7 @@ func SetSkillEnabled(workspace, name, want string) error {
 	text := string(raw)
 	start, end, ok := skillSection(text, name)
 	if !ok {
-		return fmt.Errorf("skill %s is not in aeon.toml", name)
+		return fmt.Errorf("skill %s is not in diel.toml", name)
 	}
 	loc := enabledLine.FindStringSubmatchIndex(text[start:end])
 	if loc == nil {
@@ -1289,10 +1289,10 @@ func SetSkillEnabled(workspace, name, want string) error {
 	out := text[:from] + val + text[to:]
 	f, err := config.ParseBytes([]byte(out), workspace)
 	if err != nil {
-		return fmt.Errorf("aeon.toml would not load after setting skill %s enabled = %s: %w", name, val, err)
+		return fmt.Errorf("diel.toml would not load after setting skill %s enabled = %s: %w", name, val, err)
 	}
 	if f.Skills[name].Enabled != on {
-		return fmt.Errorf("aeon.toml does not read back skill %s enabled = %s; left unchanged", name, val)
+		return fmt.Errorf("diel.toml does not read back skill %s enabled = %s; left unchanged", name, val)
 	}
 	return ledger.WriteFileAtomic(path, []byte(out), 0o644)
 }
@@ -1345,7 +1345,7 @@ func disabledSkillBlock(name, runtime string, inst InstalledSkill) string {
 
 // tomlString quotes s as a TOML basic string. Go's %q is not TOML: it writes
 // escapes like \a and \x07 that TOML rejects, so a control character in pack
-// content would leave aeon.toml unloadable.
+// content would leave diel.toml unloadable.
 func tomlString(s string) string {
 	s = strings.ToValidUTF8(s, "\uFFFD")
 	var b strings.Builder

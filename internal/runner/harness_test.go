@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 func TestHighRiskNeedsScopedGrant(t *testing.T) {
@@ -15,7 +15,7 @@ func TestHighRiskNeedsScopedGrant(t *testing.T) {
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"),
 		"name = \"heartbeat\"\nwrite_scope = \"own-memory\"\nrisk = \"high\"\ncapabilities = [\"repository_write\"]\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestHighRiskNeedsScopedGrant(t *testing.T) {
 	}
 
 	// A narrowly-scoped grant lets it proceed.
-	cfg.Grants = map[string]config.Grant{"scoped": {Capabilities: []string{"repository_write"}, Targets: []string{"aeonfun/aeon-next"}}}
+	cfg.Grants = map[string]config.Grant{"scoped": {Capabilities: []string{"repository_write"}, Targets: []string{"aeonfun/diel"}}}
 	rec, err = Run(context.Background(), cfg, Options{Skill: "heartbeat", Scheduled: true, NoGit: true, NoScore: true, NoNotify: true}, deps)
 	if err != nil {
 		t.Fatal(err)

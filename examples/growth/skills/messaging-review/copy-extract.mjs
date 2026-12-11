@@ -130,7 +130,7 @@ try {
   for (let hop = 0; ; hop++) {
     const checked = await publicURL(next)
     if (checked.error) fail(checked.error)
-    const res = await fetch(checked.url, { headers: { 'user-agent': 'aeon-messaging-review/1' }, redirect: 'manual', signal: AbortSignal.timeout(20000) })
+    const res = await fetch(checked.url, { headers: { 'user-agent': 'diel-messaging-review/1' }, redirect: 'manual', signal: AbortSignal.timeout(20000) })
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
       if (hop >= MAX_REDIRECTS) fail(`too many redirects (> ${MAX_REDIRECTS})`)
       next = new URL(res.headers.get('location'), checked.url).href

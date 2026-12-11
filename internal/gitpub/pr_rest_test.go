@@ -5,14 +5,14 @@ import "testing"
 func TestSlugFromRemote(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
-		"https://github.com/aeonfun/aeon-next.git": "aeonfun/aeon-next",
-		"https://github.com/aeonfun/aeon-next":     "aeonfun/aeon-next",
-		"git@github.com:aeonfun/aeon-next.git":     "aeonfun/aeon-next",
-		"https://ghe.example.com/org/repo.git":     "org/repo",
-		"http://127.0.0.1:41000/admin/aeon":        "admin/aeon",
-		"git@ghe.example.com:team/tool":            "team/tool",
-		"":                                         "",
-		"not-a-url":                                "",
+		"https://github.com/aeonfun/diel.git":  "aeonfun/diel",
+		"https://github.com/aeonfun/diel":      "aeonfun/diel",
+		"git@github.com:aeonfun/diel.git":      "aeonfun/diel",
+		"https://ghe.example.com/org/repo.git": "org/repo",
+		"http://127.0.0.1:41000/admin/diel":    "admin/diel",
+		"git@ghe.example.com:team/tool":        "team/tool",
+		"":                                     "",
+		"not-a-url":                            "",
 	}
 	for in, want := range cases {
 		if got := slugFromRemote(in); got != want {

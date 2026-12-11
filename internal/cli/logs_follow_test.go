@@ -7,17 +7,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
-// TestLogsFollowTailsTheTraceUntilTheRunEnds: `aeon logs` printed the
+// TestLogsFollowTailsTheTraceUntilTheRunEnds: `diel logs` printed the
 // trace once, so a run in flight could not be watched. --follow keeps printing
 // what omp appends (whole lines, each once, across the final rewrite at exit)
 // until the record leaves running, then prints the settled status.
 func TestLogsFollowTailsTheTraceUntilTheRunEnds(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	chdir(t, ws)
@@ -31,7 +31,7 @@ func TestLogsFollowTailsTheTraceUntilTheRunEnds(t *testing.T) {
 	if err := store.Save(rec); err != nil {
 		t.Fatal(err)
 	}
-	trace := filepath.Join(ws, ".aeon", rec.ID, "omp.jsonl")
+	trace := filepath.Join(ws, ".diel", rec.ID, "omp.jsonl")
 	if err := os.MkdirAll(filepath.Dir(trace), 0o755); err != nil {
 		t.Fatal(err)
 	}

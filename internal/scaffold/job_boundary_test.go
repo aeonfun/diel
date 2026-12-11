@@ -30,7 +30,7 @@ func jobBody(t *testing.T, wf, name string) string {
 
 func shippedWorkflow(t *testing.T) string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("templates", "workflows-aeon.yml"))
+	raw, err := os.ReadFile(filepath.Join("templates", "workflows-diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,12 +46,12 @@ func shippedWorkflow(t *testing.T) string {
 func TestWorkflowKeepsEngineTokensOutOfTheSkillJob(t *testing.T) {
 	wf := shippedWorkflow(t)
 	run := jobBody(t, wf, "run")
-	for _, name := range []string{"AEON_SOURCE_TOKEN", "GH_OPERATOR_TOKEN", "AEON_UPDATE_TOKEN", "GH_GLOBAL", "AEON_OUTBOUND_KEY"} {
+	for _, name := range []string{"DIEL_SOURCE_TOKEN", "GH_OPERATOR_TOKEN", "DIEL_UPDATE_TOKEN", "GH_GLOBAL", "DIEL_OUTBOUND_KEY"} {
 		if strings.Contains(run, "secrets."+name) {
 			t.Errorf("the run job names secrets.%s", name)
 		}
 	}
-	for _, step := range []string{"Fetch engine source", "Build aeon", "Check for updates", "Open update PR"} {
+	for _, step := range []string{"Fetch engine source", "Build diel", "Check for updates", "Open update PR"} {
 		if strings.Contains(run, "- name: "+step+"\n") {
 			t.Errorf("the run job has the %q step", step)
 		}
@@ -63,7 +63,7 @@ func TestWorkflowKeepsEngineTokensOutOfTheSkillJob(t *testing.T) {
 	if !strings.Contains(engine, "- name: Check for updates\n") || !strings.Contains(update, "- name: Open update PR\n") {
 		t.Fatal("the update check and the update PR moved out of the engine and update jobs")
 	}
-	if !strings.Contains(update, "secrets.AEON_UPDATE_TOKEN") || strings.Contains(engine, "AEON_UPDATE_TOKEN") {
+	if !strings.Contains(update, "secrets.DIEL_UPDATE_TOKEN") || strings.Contains(engine, "DIEL_UPDATE_TOKEN") {
 		t.Fatal("only the update job holds the update token")
 	}
 	// The engine job restores nothing a skill could have written: no Go
@@ -79,10 +79,10 @@ func TestWorkflowKeepsEngineTokensOutOfTheSkillJob(t *testing.T) {
 	// bytes match the sha256 that job output.
 	for name, job := range map[string]string{"run": run, "update": update} {
 		install := strings.Index(job, "- name: Install engine\n")
-		if install < 0 || !strings.Contains(job, "ENGINE_SHA256: ${{ needs.engine.outputs.sha256 }}") || !strings.Contains(job, `echo "$ENGINE_SHA256  $IN/aeon" | sha256sum -c -`) {
+		if install < 0 || !strings.Contains(job, "ENGINE_SHA256: ${{ needs.engine.outputs.sha256 }}") || !strings.Contains(job, `echo "$ENGINE_SHA256  $IN/diel" | sha256sum -c -`) {
 			t.Fatalf("%s job does not check the engine artifact", name)
 		}
-		if first := strings.Index(job, "aeon-bin\""); first >= 0 && first < install {
+		if first := strings.Index(job, "diel-bin\""); first >= 0 && first < install {
 			t.Fatalf("%s job runs the engine before checking it", name)
 		}
 	}
@@ -111,7 +111,7 @@ func TestEngineCacheKeyNeedsTheSourceToken(t *testing.T) {
 		dir := t.TempDir()
 		out := filepath.Join(dir, "out")
 		cmd := exec.Command("bash", "-c", script)
-		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GITHUB_OUTPUT=" + out, "RUNNER_OS=Linux", "GO_VERSION=1.26.11", "SHA=" + sha, "AEON_SOURCE_TOKEN=" + token}
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GITHUB_OUTPUT=" + out, "RUNNER_OS=Linux", "GO_VERSION=1.26.11", "SHA=" + sha, "DIEL_SOURCE_TOKEN=" + token}
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%v\n%s", err, b)
 		}
@@ -119,7 +119,7 @@ func TestEngineCacheKeyNeedsTheSourceToken(t *testing.T) {
 		return strings.TrimPrefix(strings.TrimSpace(string(b)), "key=")
 	}
 	a, b := key("placeholder-token-a", sha), key("placeholder-token-b", sha)
-	if !strings.HasPrefix(a, "aeon-bin-Linux-go1.26.11-"+sha+"-") || len(a) != len("aeon-bin-Linux-go1.26.11-"+sha+"-")+32 {
+	if !strings.HasPrefix(a, "diel-bin-Linux-go1.26.11-"+sha+"-") || len(a) != len("diel-bin-Linux-go1.26.11-"+sha+"-")+32 {
 		t.Fatalf("key = %q", a)
 	}
 	if a == b || strings.Contains(a, "placeholder") {
@@ -156,20 +156,20 @@ func TestRunJobRefusesASwappedEngine(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := os.WriteFile(filepath.Join(in, "aeon"), engine, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(in, "diel"), engine, 0o644); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(in, "update-check.json"), upd, 0o644); err != nil {
 			t.Fatal(err)
 		}
 		cmd := exec.Command("bash", "-c", script)
-		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "RUNNER_TEMP=" + tmp, "AEON_WORKSPACE=" + ws, "ENGINE_SHA256=" + sum(built), "CHECK_SHA256=" + sum(check)}
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "RUNNER_TEMP=" + tmp, "DIEL_WORKSPACE=" + ws, "ENGINE_SHA256=" + sum(built), "CHECK_SHA256=" + sum(check)}
 		out, err := cmd.CombinedOutput()
 		if err == nil {
-			if _, serr := os.Stat(filepath.Join(ws, ".aeon", "update-check.json")); serr != nil {
+			if _, serr := os.Stat(filepath.Join(ws, ".diel", "update-check.json")); serr != nil {
 				t.Fatalf("update check not handed over: %v", serr)
 			}
-		} else if _, serr := os.Stat(filepath.Join(tmp, "aeon-bin")); serr == nil {
+		} else if _, serr := os.Stat(filepath.Join(tmp, "diel-bin")); serr == nil {
 			t.Fatal("a refused engine was installed")
 		}
 		return string(out), err
@@ -287,12 +287,12 @@ esac
 		{14, "other-tree", 101, false},       // not a listed handoff
 	}
 	runs := map[int]string{
-		101: `{"status":"completed","conclusion":"success","path":".github/workflows/aeon.yml","updated_at":"` + ago(5*time.Minute) + `"}`,
-		102: `{"status":"completed","conclusion":"failure","path":".github/workflows/aeon.yml","updated_at":"` + ago(10*time.Minute) + `"}`,
-		103: `{"status":"completed","conclusion":"failure","path":".github/workflows/aeon.yml","updated_at":"` + ago(2*time.Hour) + `"}`,
-		104: `{"status":"in_progress","conclusion":null,"path":".github/workflows/aeon.yml","updated_at":"` + ago(3*time.Hour) + `"}`,
+		101: `{"status":"completed","conclusion":"success","path":".github/workflows/diel.yml","updated_at":"` + ago(5*time.Minute) + `"}`,
+		102: `{"status":"completed","conclusion":"failure","path":".github/workflows/diel.yml","updated_at":"` + ago(10*time.Minute) + `"}`,
+		103: `{"status":"completed","conclusion":"failure","path":".github/workflows/diel.yml","updated_at":"` + ago(2*time.Hour) + `"}`,
+		104: `{"status":"in_progress","conclusion":null,"path":".github/workflows/diel.yml","updated_at":"` + ago(3*time.Hour) + `"}`,
 		105: `{"status":"completed","conclusion":"success","path":".github/workflows/other.yml","updated_at":"` + ago(time.Hour) + `"}`,
-		107: `{"status":"completed","conclusion":"success","path":".github/workflows/aeon.yml","updated_at":"` + ago(time.Hour) + `"}`,
+		107: `{"status":"completed","conclusion":"success","path":".github/workflows/diel.yml","updated_at":"` + ago(time.Hour) + `"}`,
 	}
 	files := map[string]string{"page-1.json": page(first), "page-2.json": page(second)}
 	for id, body := range runs {
@@ -310,7 +310,7 @@ esac
 			"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"),
 			"FAKE_GH=" + dir, "RUNNER_TEMP=" + dir, "GH_TOKEN=placeholder",
 			"GITHUB_REPOSITORY=o/r", "GITHUB_RUN_ID=500",
-			"GITHUB_WORKFLOW_REF=o/r/.github/workflows/aeon.yml@refs/heads/main",
+			"GITHUB_WORKFLOW_REF=o/r/.github/workflows/diel.yml@refs/heads/main",
 			"KEEP_FAILED_MINUTES=60", "EXTRA_HANDOFFS=audit-tree",
 		}
 		out, err := cmd.CombinedOutput()

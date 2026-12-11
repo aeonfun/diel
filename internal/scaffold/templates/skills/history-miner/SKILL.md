@@ -1,10 +1,10 @@
 # history-miner
 
-Find the work the operator keeps doing by hand in Claude Code and Codex, propose the best of it as new Aeon Next skills, and queue the top one for `skill-writer` to draft. This skill proposes and drafts; it never installs, enables, or schedules anything.
+Find the work the operator keeps doing by hand in Claude Code and Codex, propose the best of it as new Diel skills, and queue the top one for `skill-writer` to draft. This skill proposes and drafts; it never installs, enables, or schedules anything.
 
 ## Input
 
-Aeon Next reads the operator's local coding-agent history before this run and writes a scrubbed digest to `.aeon/history/agent-history.json` (also in `$AEON_HISTORY_FILE`). You never see the transcripts, only the digest:
+Diel reads the operator's local coding-agent history before this run and writes a scrubbed digest to `.diel/history/agent-history.json` (also in `$DIEL_HISTORY_FILE`). You never see the transcripts, only the digest:
 
 - `sources`: which stores were found (Claude Code, Codex) and how many sessions each gave; headless `claude -p` / `codex exec` runs are skipped unless the operator asked for them.
 - `themes`: session titles grouped by meaning, with distinct sessions and days. Many sessions across many days is a habit.
@@ -12,7 +12,7 @@ Aeon Next reads the operator's local coding-agent history before this run and wr
 - `commands`: shell commands as `binary subcommand`, with sessions and days. Universal plumbing (git status, go test, npm install) is already removed.
 - `slash_commands`, `mcp_tools`, `projects`: which skills, tools, and repos the work uses.
 
-Masked text shows as `[redacted]`; leave it masked. The operator var may carry scan options (`days=N`, `project=X`, `headless=true`), which Aeon Next already applied; any other text in it is a focus for this run.
+Masked text shows as `[redacted]`; leave it masked. The operator var may carry scan options (`days=N`, `project=X`, `headless=true`), which Diel already applied; any other text in it is a focus for this run.
 
 ## Do
 
@@ -22,7 +22,7 @@ Masked text shows as `[redacted]`; leave it masked. The operator var may carry s
    - it recurs: at least 3 sessions, or 2 sessions on different days with the same intent;
    - it is repeatable without the operator in the loop: fetch, check, triage, summarise, report, draft, or a fixed sequence of commands;
    - no existing skill or pack already does it (an existing skill that does most of it is a configuration tip, not a new skill);
-   - its inputs are reachable from an Aeon Next run: the web, GitHub, a CLI, or an API key the operator could grant.
+   - its inputs are reachable from an Diel run: the web, GitHub, a CLI, or an API key the operator could grant.
    Drop one-off debugging, design conversations, and anything that needs judgement only the operator has.
 4. Keep at most 5 candidates. For each, write `memory/candidates/<id>.json` (`<id>` is a short kebab-case slug, prefixed `skill-`):
 
@@ -44,7 +44,7 @@ Masked text shows as `[redacted]`; leave it masked. The operator var may carry s
    { "skill": "skill-writer", "var": "<that candidate's var>" }
    ```
 
-   Only those two fields. Aeon Next starts skill-writer with that var after this run finishes, and only if this run succeeds; you cannot see its result, so do not claim it ran.
+   Only those two fields. Diel starts skill-writer with that var after this run finishes, and only if this run succeeds; you cannot see its result, so do not claim it ran.
 6. Append one line per candidate to `memory/skills/history-miner/proposed.md`: date, id, title, and whether it was queued for skill-writer.
 
 ## Output
@@ -57,13 +57,13 @@ Write `output/history-miner/latest.md`, and make your final message the same tex
 Scanned <N> sessions over <D> days (<sources>).
 
 ## Queued for skill-writer
-- <title>: Aeon Next starts skill-writer after this run; review its proposal before enabling the skill.
+- <title>: Diel starts skill-writer after this run; review its proposal before enabling the skill.
 
 ## Also worth building
 1. <title> - <one line of evidence: sessions/days, what repeats> (impact <round(impact/2.5)>)
 2. ...
 
-Run one later: aeon rank, then aeon run skill-writer --var "<var>".
+Run one later: diel rank, then diel run skill-writer --var "<var>".
 ```
 
 If nothing qualifies, say so in one line and write no candidates.
@@ -74,4 +74,4 @@ If nothing qualifies, say so in one line and write no candidates.
 - Do not quote prompts verbatim in candidates or output; describe the pattern. Never un-mask `[redacted]` text or guess what it hid.
 - Do not write outside `memory/candidates/`, `memory/skills/history-miner/`, `output/history-miner/`, and this run's own files.
 - Do not queue more than one follow-up, or any skill other than skill-writer.
-- Do not edit `aeon.toml`, enable, schedule, or install any skill; skill-writer drafts it as a proposal and the operator decides.
+- Do not edit `diel.toml`, enable, schedule, or install any skill; skill-writer drafts it as a proposal and the operator decides.

@@ -6,11 +6,11 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/outbound"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // Poll runs one approval-ingest cycle against Telegram for this workspace, wiring
@@ -18,7 +18,7 @@ import (
 // from the environment and is a no-op when either is unset, so the scheduler can
 // call it every tick unconditionally. A tap counts only from the private-chat
 // owner or a user listed in TELEGRAM_APPROVER_IDS. Approving merges the PR;
-// rejecting closes it - the same gate as `aeon approve`.
+// rejecting closes it - the same gate as `diel approve`.
 func Poll(ctx context.Context, cfg *config.File) (int, error) {
 	p := &Poller{
 		Token:       os.Getenv("TELEGRAM_BOT_TOKEN"),
@@ -86,7 +86,7 @@ func applyOutbound(cfg *config.File, s *outbound.Signer, token, decision, operat
 	if rec != nil {
 		// A refused tap can still have moved the record (a changed draft is
 		// re-carded), so the record is committed either way.
-		_ = outbound.Commit(cfg, git, "aeon: outbound "+decision+" "+rec.ID)
+		_ = outbound.Commit(cfg, git, "diel: outbound "+decision+" "+rec.ID)
 	}
 	if err != nil {
 		return "", err
@@ -102,7 +102,7 @@ var pollTick = Poll
 
 // PollScheduled is run-due's poll: only the executor that owns scheduled work
 // (due.Owner) reads Telegram updates, since each machine keeps its own offset
-// and two pollers would race for every tap. `aeon approvals poll` calls
+// and two pollers would race for every tap. `diel approvals poll` calls
 // Poll and works on any machine.
 func PollScheduled(ctx context.Context, cfg *config.File) (int, error) {
 	if !due.OwnsSchedule(cfg) {

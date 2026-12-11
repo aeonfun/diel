@@ -8,17 +8,17 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/toolchain"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/toolchain"
 )
 
 // This file holds the packs, skills, and toolchain surface, the TUI side of
-// `aeon pack`: the /packs and /toolchain overlays (pure reads), and the
+// `diel pack`: the /packs and /toolchain overlays (pure reads), and the
 // /pack install|verify|remove and /enable|/disable actions. Install, verify and
-// remove change aeon.toml, packs/ or skills/, so they go through the y/n
+// remove change diel.toml, packs/ or skills/, so they go through the y/n
 // confirm and commit only the paths they touched (gitpub CommitPaths), leaving
 // anything else the operator staged alone.
 
@@ -303,11 +303,11 @@ func removePrompt(ent pack.Entry) string {
 	for _, sk := range ent.Skills {
 		dirs = append(dirs, "skills/"+sk)
 	}
-	return fmt.Sprintf("Remove pack %s? It deletes skills %s: their [skills.*] blocks in aeon.toml and %s.",
+	return fmt.Sprintf("Remove pack %s? It deletes skills %s: their [skills.*] blocks in diel.toml and %s.",
 		ent.Name, strings.Join(ent.Skills, ", "), strings.Join(dirs, ", "))
 }
 
-// installPackCmd installs a pack and commits what it wrote: aeon.toml, the lock,
+// installPackCmd installs a pack and commits what it wrote: diel.toml, the lock,
 // the pack copy, and each skill dir the install created (a skill dir that was
 // already there is not the install's to commit). Only those paths are
 // committed, so anything else the operator staged stays out. A pack the secret
@@ -350,7 +350,7 @@ func installPackCmd(cfg *config.File, req packInstallReq) tea.Cmd {
 			lines = append(lines, errStyle.Render("  "+note))
 			return packResultMsg{lines: lines, action: actionMsg{status: status + "; " + note, isErr: true, reloadCfg: true}}
 		}
-		paths := []string{"aeon.toml", "packs/lock.json", "packs/" + ent.Name}
+		paths := []string{"diel.toml", "packs/lock.json", "packs/" + ent.Name}
 		for _, sk := range ent.Installed {
 			if sk.DirCopied {
 				paths = append(paths, "skills/"+sk.Name)
@@ -363,13 +363,13 @@ func installPackCmd(cfg *config.File, req packInstallReq) tea.Cmd {
 }
 
 // packSkillState is the enabled state of a just-installed pack's skills, read
-// back from aeon.toml. A fresh install writes every skill disabled, but a
+// back from diel.toml. A fresh install writes every skill disabled, but a
 // reinstall keeps an existing [skills.<name>] block (Kept), enabled flag and
-// all, so "disabled" is only claimed when it is true. When aeon.toml does not
+// all, so "disabled" is only claimed when it is true. When diel.toml does not
 // load, a kept skill is reported as kept rather than guessed.
 func packSkillState(ws string, ent pack.Entry) string {
 	var on, off, kept []string
-	cfg, err := config.Load(filepath.Join(ws, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(ws, "diel.toml"))
 	for _, sk := range ent.Installed {
 		switch {
 		case err == nil && cfg.Skill(sk.Name).Enabled:
@@ -396,7 +396,7 @@ func packSkillState(ws string, ent pack.Entry) string {
 	return strings.Join(parts, "; ")
 }
 
-// removePackCmd removes an installed pack and commits the removal: aeon.toml,
+// removePackCmd removes an installed pack and commits the removal: diel.toml,
 // the lock, and the deletion of the pack and the skill dirs Remove really
 // deleted, and nothing else the operator staged. A skill dir the pack lists but
 // the operator owns is kept, so it is neither committed nor reported. A failed
@@ -413,7 +413,7 @@ func removePackCmd(cfg *config.File, ent pack.Entry) tea.Cmd {
 		for _, sk := range rm.Dirs {
 			gone = append(gone, "skills/"+sk)
 		}
-		paths := append([]string{"aeon.toml", "packs/lock.json"}, gone...)
+		paths := append([]string{"diel.toml", "packs/lock.json"}, gone...)
 		committed, cerr := (gitpub.Git{}).CommitPaths(ws, paths, "tui: remove pack "+ent.Name)
 		status, isErr := commitNote("removed pack "+ent.Name, committed, cerr)
 		lines := []string{okStyle.Render("  removed pack " + ent.Name + ": " + strings.Join(gone, ", "))}

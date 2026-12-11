@@ -21,7 +21,7 @@ func TestGitHubEventSender(t *testing.T) {
 		{"stranger edits a member's issue text", `{"action":"edited","sender":{"login":"eve"},"repository":{"owner":{"login":"acme"}},"issue":{"number":1,"user":{"login":"bob"},"author_association":"MEMBER"}}`, false},
 		{"owner edits a stranger's issue", `{"action":"edited","sender":{"login":"acme"},"repository":{"owner":{"login":"acme"}},"issue":{"number":1,"user":{"login":"eve"},"author_association":"NONE"}}`, true},
 		{"stranger opens a pull request", `{"action":"opened","sender":{"login":"eve"},"repository":{"owner":{"login":"acme"}},"pull_request":{"number":2,"user":{"login":"eve"},"author_association":"FIRST_TIME_CONTRIBUTOR"}}`, false},
-		{"dispatch without an item", `{"action":"aeon-ping","sender":{"login":"acme"}}`, true},
+		{"dispatch without an item", `{"action":"diel-ping","sender":{"login":"acme"}}`, true},
 	}
 	for _, c := range cases {
 		path := filepath.Join(t.TempDir(), "event.json")

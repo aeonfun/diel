@@ -7,12 +7,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/tickwatch"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/tickwatch"
 )
 
 // tickHistoryTimeout bounds the whole Actions run-list read for one tick.
@@ -30,7 +30,7 @@ const tickHistoryPages = 4
 //
 // Nothing is committed for the tick itself. On GitHub Actions the history is
 // the scheduler workflow's run list, read from the API; locally it is a record
-// in the gitignored .aeon/ dir. It is best-effort: a failed read or write
+// in the gitignored .diel/ dir. It is best-effort: a failed read or write
 // means no gap check this tick, never a failed tick.
 func RecordTick(ctx context.Context, cfg *config.File, deps Deps, now time.Time, githubEvent string) {
 	deps = deps.withDefaults().withChannels(cfg)

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/secrets"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/secrets"
 )
 
 // passStore makes a git-backed pass store with a fake pass (show and insert
@@ -29,7 +29,7 @@ func passStore(t *testing.T) string {
 d="$PASSWORD_STORE_DIR"
 case "$1" in
   show) if [ -f "$d/$2.plain" ]; then head -n1 "$d/$2.plain"; else echo "Error: $2 is not in the password store." >&2; exit 1; fi ;;
-  insert) p="$4"; mkdir -p "$(dirname "$d/$p")"; cat > "$d/$p.plain"; : > "$d/$p.gpg"; echo "$AEON_PASS_HOOK" > "$d/hookenv" ;;
+  insert) p="$4"; mkdir -p "$(dirname "$d/$p")"; cat > "$d/$p.plain"; : > "$d/$p.gpg"; echo "$DIEL_PASS_HOOK" > "$d/hookenv" ;;
   *) exit 1 ;;
 esac
 `
@@ -71,7 +71,7 @@ func putEntry(t *testing.T, store, path, value string) {
 // workspace's prefix reaches its repo (gh secret set, value on stdin) and its
 // daemon.env; entries of no workspace are left alone.
 func TestPassHookPushesChangedEntries(t *testing.T) {
-	cfg := secretsWorkspace(t, "\n[secrets]\npass_prefix = \"aeon/inst\"\n")
+	cfg := secretsWorkspace(t, "\n[secrets]\npass_prefix = \"diel/inst\"\n")
 	gitIn(t, cfg.WorkspaceDir, "init", "-q")
 	gitIn(t, cfg.WorkspaceDir, "remote", "add", "origin", "https://github.com/acme/inst.git")
 	store := passStore(t)
@@ -79,12 +79,12 @@ func TestPassHookPushesChangedEntries(t *testing.T) {
 	if err := secrets.Register(cfg.WorkspaceDir); err != nil {
 		t.Fatal(err)
 	}
-	putEntry(t, store, "aeon/inst/POSTHOG_KEY", "placeholder-hook-posthog")
+	putEntry(t, store, "diel/inst/POSTHOG_KEY", "placeholder-hook-posthog")
 	putEntry(t, store, "api/unrelated", "placeholder-unrelated")
 	gitIn(t, store, "add", "-A")
 	gitIn(t, store, "commit", "-qm", "Add given password")
 	code, stderr := captureStderr(t, func() int { return secretsPassHook([]string{"--store", store}) })
-	if code != 0 || strings.Contains(stderr, "placeholder") || !strings.Contains(stderr, "aeon: POSTHOG_KEY -> daemon.env and acme/inst") {
+	if code != 0 || strings.Contains(stderr, "placeholder") || !strings.Contains(stderr, "diel: POSTHOG_KEY -> daemon.env and acme/inst") {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
 	if got := readFile(t, filepath.Join(gh, "stdin.POSTHOG_KEY")); strings.TrimSpace(got) != "placeholder-hook-posthog" {
@@ -100,7 +100,7 @@ func TestPassHookPushesChangedEntries(t *testing.T) {
 
 	// A removal is reported, never deleted from the repo.
 	_ = os.Remove(filepath.Join(gh, "argv"))
-	gitIn(t, store, "rm", "-q", "aeon/inst/POSTHOG_KEY.gpg")
+	gitIn(t, store, "rm", "-q", "diel/inst/POSTHOG_KEY.gpg")
 	gitIn(t, store, "commit", "-qm", "Remove")
 	_, stderr = captureStderr(t, func() int { return secretsPassHook([]string{"--store", store}) })
 	if !strings.Contains(stderr, "POSTHOG_KEY left pass") {
@@ -130,7 +130,7 @@ func TestPassHookNoStoreAndGitError(t *testing.T) {
 // set NAME stores the value in pass (with the store's hook off, since set
 // pushes it itself), then daemon.env and the repo.
 func TestSecretsSetStoresInPassAndPushes(t *testing.T) {
-	cfg := secretsWorkspace(t, "\n[secrets]\npass_prefix = \"aeon/inst\"\n")
+	cfg := secretsWorkspace(t, "\n[secrets]\npass_prefix = \"diel/inst\"\n")
 	store := passStore(t)
 	gh := fakeGH(t)
 	in := filepath.Join(t.TempDir(), "stdin")
@@ -146,7 +146,7 @@ func TestSecretsSetStoresInPassAndPushes(t *testing.T) {
 	if code != 0 || strings.Contains(stderr, "placeholder") {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
-	if got := readFile(t, filepath.Join(store, "aeon", "inst", "POSTHOG_KEY.plain")); strings.TrimSpace(got) != "placeholder-set-pass" {
+	if got := readFile(t, filepath.Join(store, "diel", "inst", "POSTHOG_KEY.plain")); strings.TrimSpace(got) != "placeholder-set-pass" {
 		t.Fatalf("pass got %q", got)
 	}
 	if got := strings.TrimSpace(readFile(t, filepath.Join(store, "hookenv"))); got != "off" {
@@ -162,7 +162,7 @@ func TestSecretsSetStoresInPassAndPushes(t *testing.T) {
 	// Without a pass folder, set says how to get one.
 	cfg.Secrets.PassPrefix = ""
 	code, stderr = captureStderr(t, func() int { return secretsSet(cfg, []string{"POSTHOG_KEY", "--no-push"}, f) })
-	if code != 1 || !strings.Contains(stderr, "aeon secrets init") {
+	if code != 1 || !strings.Contains(stderr, "diel secrets init") {
 		t.Fatalf("no prefix: exit %d, stderr %q", code, stderr)
 	}
 }

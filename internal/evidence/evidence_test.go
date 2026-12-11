@@ -176,7 +176,7 @@ func TestStoreRoundTripAndGuards(t *testing.T) {
 	if err := os.WriteFile(s.Path("sweep"), []byte(strings.Replace(string(raw), `"version": 1`, `"version": 99`, 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Load("sweep"); err == nil || !strings.Contains(err.Error(), "newer aeon") {
+	if _, err := s.Load("sweep"); err == nil || !strings.Contains(err.Error(), "newer diel") {
 		t.Fatalf("a newer schema was read: %v", err)
 	}
 	zero := strings.Replace(string(raw), `"version": 1`, `"version": 0`, 1)

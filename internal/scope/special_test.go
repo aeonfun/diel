@@ -40,7 +40,7 @@ func within(t *testing.T, what string, fn func()) {
 // by leaving one behind. Persist skips it the same way.
 func TestTakeRecordsFIFOWithoutOpening(t *testing.T) {
 	root := t.TempDir()
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n")
 	mkfifo(t, filepath.Join(root, "memory", "pipe"))
 	var snap Snapshot
 	var err error
@@ -127,7 +127,7 @@ func TestDiffRevertRemovesAddedSpecialFile(t *testing.T) {
 // removed.
 func TestRevertRemovesReplacedSpecialFile(t *testing.T) {
 	root := t.TempDir()
-	p := filepath.Join(root, "aeon.pipe")
+	p := filepath.Join(root, "diel.pipe")
 	mkfifo(t, p)
 	before, err := Take(root)
 	if err != nil {

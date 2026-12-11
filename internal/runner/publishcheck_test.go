@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // TestLateWriteAbortsPublish: a process the omp call left running keeps
@@ -26,7 +26,7 @@ func TestLateWriteAbortsPublish(t *testing.T) {
 	writeInstance(t, root)
 	state := filepath.Join(root, "memory", "heartbeat", "state.md")
 	mustWrite(t, state, "before\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestLateWriteAbortsPublish(t *testing.T) {
 			t.Fatalf("%s = %q, %v; want %q", p, b, err, want)
 		}
 	}
-	q := filepath.Join(root, ".aeon", rec.ID, "reverted", "memory", "heartbeat", "note.md")
+	q := filepath.Join(root, ".diel", rec.ID, "reverted", "memory", "heartbeat", "note.md")
 	if b, err := os.ReadFile(q); err != nil || string(b) != "late\n" {
 		t.Fatalf("late bytes not quarantined: %q, %v", b, err)
 	}
@@ -108,7 +108,7 @@ func TestScrubbedWriteStillPublishes(t *testing.T) {
 	t.Setenv("OPENROUTER_API_KEY", "sk-or-scrubme-1234567890")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestStrayUnderARecordedReadOnlyDirIsReverted(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = os.Chmod(topics, 0o755) })
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -247,7 +247,7 @@ func TestUnrevertedPathAbortsPublish(t *testing.T) {
 	keep := filepath.Join(topics, "keep.md")
 	mustWrite(t, keep, "keep\n")
 	t.Cleanup(func() { _ = os.Chmod(topics, 0o755) })
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

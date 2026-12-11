@@ -10,7 +10,7 @@ import (
 )
 
 // TestIsolatedHomeNestedReentry reproduces the delegation ELOOP: a delegated
-// child's aeon process inherits HOME=iso from the parent omp process, so a
+// child's diel process inherits HOME=iso from the parent omp process, so a
 // second isolatedHome call computed the real ~/.omp as iso/.omp - the isolated
 // view itself - and pointed the view at itself, leaving every subsequent
 // ~/.omp read in the child failing with "too many levels of symbolic links".
@@ -20,7 +20,7 @@ func TestIsolatedHomeNestedReentry(t *testing.T) {
 
 	realHome := filepath.Join(tmp, "realhome")
 	realOmp := filepath.Join(realHome, ".omp")
-	realProfile := filepath.Join(realOmp, "profiles", "aeon")
+	realProfile := filepath.Join(realOmp, "profiles", "diel")
 	if err := os.MkdirAll(filepath.Join(realProfile, "agent"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -29,18 +29,18 @@ func TestIsolatedHomeNestedReentry(t *testing.T) {
 	}
 	t.Setenv("HOME", realHome)
 
-	iso := isoHome(t, "aeon", "")
+	iso := isoHome(t, "diel", "")
 	if iso == "" {
 		t.Fatal("top-level isolatedHome returned no isolation")
 	}
-	link := filepath.Join(iso, ".omp", "profiles", "aeon")
+	link := filepath.Join(iso, ".omp", "profiles", "diel")
 	if got, err := os.Readlink(link); err != nil || got != realProfile {
 		t.Fatalf("top-level link = %q (err %v), want %q", got, err, realProfile)
 	}
 
 	// Nested invocation: the child inherits HOME=iso.
 	t.Setenv("HOME", iso)
-	if got := isoHome(t, "aeon", ""); got != iso {
+	if got := isoHome(t, "diel", ""); got != iso {
 		t.Fatalf("nested isolatedHome = %q, want %q", got, iso)
 	}
 	if got, err := realOmpDir(); err != nil || got != realOmp {
@@ -79,14 +79,14 @@ func TestIsolatedHomeReplacesLegacyLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	legacy := filepath.Join(tmp, "aeon-omp-home", ".omp")
+	legacy := filepath.Join(tmp, "diel-omp-home", ".omp")
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(realOmp, legacy); err != nil {
 		t.Fatal(err)
 	}
-	if isoHome(t, "aeon", "") == "" {
+	if isoHome(t, "diel", "") == "" {
 		t.Fatal("isolatedHome returned no isolation")
 	}
 	if _, err := os.Lstat(legacy); !os.IsNotExist(err) {
@@ -103,7 +103,7 @@ func TestIsolatedHomeLinksCompilerCaches(t *testing.T) {
 	t.Setenv("TMPDIR", tmp)
 
 	realHome := filepath.Join(tmp, "realhome")
-	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "diel"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	svm := filepath.Join(realHome, "Library", "Application Support", "svm")
@@ -116,7 +116,7 @@ func TestIsolatedHomeLinksCompilerCaches(t *testing.T) {
 	}
 	t.Setenv("HOME", realHome)
 
-	iso := isoHome(t, "aeon", "")
+	iso := isoHome(t, "diel", "")
 	if iso == "" {
 		t.Fatal("isolatedHome returned no isolation")
 	}
@@ -134,7 +134,7 @@ func TestIsolatedHomeLinksCompilerCaches(t *testing.T) {
 		t.Fatalf("missing ~/.svm should not be linked, got err %v", err)
 	}
 	// A repeat call keeps the link.
-	if again := isoHome(t, "aeon", ""); again != iso {
+	if again := isoHome(t, "diel", ""); again != iso {
 		t.Fatalf("repeat isolatedHome = %q, want %q", again, iso)
 	}
 	if got, err := os.Readlink(link); err != nil || got != svm {
@@ -163,26 +163,26 @@ func TestIsolatedHomePerWorkspaceAndRealHome(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	mkHome := func(name string) string {
 		h := filepath.Join(tmp, name)
-		if err := os.MkdirAll(filepath.Join(h, ".omp", "profiles", "aeon"), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Join(h, ".omp", "profiles", "diel"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		return h
 	}
 	h1, h2 := mkHome("home1"), mkHome("home2")
 	t.Setenv("HOME", h1)
-	a := isoHome(t, "aeon", "/ws/a")
-	b := isoHome(t, "aeon", "/ws/b")
+	a := isoHome(t, "diel", "/ws/a")
+	b := isoHome(t, "diel", "/ws/b")
 	if a == b {
 		t.Fatalf("two workspaces share the isolated home %s", a)
 	}
-	if again := isoHome(t, "aeon", "/ws/a"); again != a {
+	if again := isoHome(t, "diel", "/ws/a"); again != a {
 		t.Fatalf("same workspace got %s then %s", a, again)
 	}
 	if other := isoHome(t, "other", "/ws/a"); other == a {
 		t.Fatal("two profiles share an isolated home")
 	}
 	t.Setenv("HOME", h2)
-	c := isoHome(t, "aeon", "/ws/a")
+	c := isoHome(t, "diel", "/ws/a")
 	if c == a {
 		t.Fatal("two real homes share an isolated home")
 	}
@@ -195,7 +195,7 @@ func TestIsolatedHomePerWorkspaceAndRealHome(t *testing.T) {
 			t.Fatalf("%s mode = %v (%v), want 0700", d, fi.Mode().Perm(), err)
 		}
 	}
-	if filepath.Base(filepath.Dir(a)) != "aeon-omp-"+strconv.Itoa(os.Getuid()) {
+	if filepath.Base(filepath.Dir(a)) != "diel-omp-"+strconv.Itoa(os.Getuid()) {
 		t.Fatalf("parent %s is not per-user", filepath.Dir(a))
 	}
 }
@@ -210,22 +210,22 @@ func TestIsolatedHomeRefusesForeignOrOpenParent(t *testing.T) {
 	t.Setenv("TMPDIR", tmp)
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	realHome := filepath.Join(tmp, "realhome")
-	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "diel"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	base := filepath.Join(tmp, "aeon-omp-"+strconv.Itoa(os.Getuid()))
+	base := filepath.Join(tmp, "diel-omp-"+strconv.Itoa(os.Getuid()))
 	if err := os.Mkdir(base, 0o777); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(base, 0o777); err != nil {
 		t.Fatal(err)
 	}
-	home, _, err := isolatedHome("aeon", "/ws/a")
+	home, _, err := isolatedHome("diel", "/ws/a")
 	if err == nil || home != "" || !strings.Contains(err.Error(), "mode 0777") {
 		t.Fatalf("open parent: home %q err %v, want a mode refusal", home, err)
 	}
-	env, _, err := ChildEnvWithCleanup(Request{Profile: "aeon", Workspace: "/ws/a"})
+	env, _, err := ChildEnvWithCleanup(Request{Profile: "diel", Workspace: "/ws/a"})
 	if err == nil || env != nil {
 		t.Fatalf("ChildEnvWithCleanup with an open parent: err %v, env set %v", err, env != nil)
 	}
@@ -240,7 +240,7 @@ func TestIsolatedHomeRefusesForeignOrOpenParent(t *testing.T) {
 	if err := os.Symlink(elsewhere, base); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := isolatedHome("aeon", "/ws/a"); err == nil || !strings.Contains(err.Error(), "not a directory") {
+	if _, _, err := isolatedHome("diel", "/ws/a"); err == nil || !strings.Contains(err.Error(), "not a directory") {
 		t.Fatalf("symlinked parent: err %v, want a refusal", err)
 	}
 	// Owner checks run on the real dir: a dir owned by root.
@@ -266,11 +266,11 @@ func TestIsolatedHomeLinuxPrefersRuntimeDir(t *testing.T) {
 	}
 	t.Setenv("XDG_RUNTIME_DIR", rt)
 	realHome := filepath.Join(tmp, "realhome")
-	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "diel"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	if got := isoHome(t, "aeon", "/ws/a"); filepath.Dir(got) != filepath.Join(rt, "aeon-omp") {
+	if got := isoHome(t, "diel", "/ws/a"); filepath.Dir(got) != filepath.Join(rt, "diel-omp") {
 		t.Fatalf("isolated home %s, want under %s", got, rt)
 	}
 }
@@ -284,11 +284,11 @@ func TestIsolatedHomeScrubsDaemonState(t *testing.T) {
 	t.Setenv("TMPDIR", tmp)
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	realHome := filepath.Join(tmp, "realhome")
-	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "diel"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	iso, scrub, err := isolatedHome("aeon", "/ws/a")
+	iso, scrub, err := isolatedHome("diel", "/ws/a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestIsolatedHomeScrubsDaemonState(t *testing.T) {
 		t.Fatalf("daemon WAL kept after cleanup (stat err %v)", err)
 	}
 	plant()
-	if _, _, err := isolatedHome("aeon", "/ws/a"); err != nil {
+	if _, _, err := isolatedHome("diel", "/ws/a"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dd, "daemon.db")); !os.IsNotExist(err) {
@@ -324,19 +324,19 @@ func TestIsolatedHomeRemovesLegacySharedHome(t *testing.T) {
 	t.Setenv("TMPDIR", tmp)
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	realHome := filepath.Join(tmp, "realhome")
-	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "diel"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	wal := filepath.Join(tmp, "aeon-omp-home", "aeon", ".omp", "run", "daemon", "daemon.db-wal")
+	wal := filepath.Join(tmp, "diel-omp-home", "diel", ".omp", "run", "daemon", "daemon.db-wal")
 	if err := os.MkdirAll(filepath.Dir(wal), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(wal, []byte("key"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	isoHome(t, "aeon", "/ws/a")
-	if _, err := os.Stat(filepath.Join(tmp, "aeon-omp-home")); !os.IsNotExist(err) {
+	isoHome(t, "diel", "/ws/a")
+	if _, err := os.Stat(filepath.Join(tmp, "diel-omp-home")); !os.IsNotExist(err) {
 		t.Fatalf("legacy shared home kept (stat err %v)", err)
 	}
 }
@@ -350,11 +350,11 @@ func TestIsolatedHomeRefusesSymlinkedOmp(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	realHome := filepath.Join(tmp, "realhome")
 	realOmp := filepath.Join(realHome, ".omp")
-	if err := os.MkdirAll(filepath.Join(realOmp, "profiles", "aeon"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(realOmp, "profiles", "diel"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	iso, scrub, err := isolatedHome("aeon", "/ws/a")
+	iso, scrub, err := isolatedHome("diel", "/ws/a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +376,7 @@ func TestIsolatedHomeRefusesSymlinkedOmp(t *testing.T) {
 		t.Fatal(err)
 	}
 	scrub()
-	if _, _, err := isolatedHome("aeon", "/ws/a"); err != nil {
+	if _, _, err := isolatedHome("diel", "/ws/a"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(realDB); err != nil {
@@ -397,11 +397,11 @@ func TestIsolatedHomeScrubsSiblingHomes(t *testing.T) {
 	t.Setenv("TMPDIR", tmp)
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	realHome := filepath.Join(tmp, "realhome")
-	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "diel"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	isoB, _, err := isolatedHome("aeon", "/ws/b")
+	isoB, _, err := isolatedHome("diel", "/ws/b")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,7 +412,7 @@ func TestIsolatedHomeScrubsSiblingHomes(t *testing.T) {
 	if err := os.WriteFile(wal, []byte("OPENROUTER_API_KEY=sk-or-v1-fake"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := isolatedHome("aeon", "/ws/a"); err != nil {
+	if _, _, err := isolatedHome("diel", "/ws/a"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(wal); !os.IsNotExist(err) {
@@ -420,7 +420,7 @@ func TestIsolatedHomeScrubsSiblingHomes(t *testing.T) {
 	}
 }
 
-// On Linux with $XDG_RUNTIME_DIR set, the old shared <tmp>/aeon-omp-home is
+// On Linux with $XDG_RUNTIME_DIR set, the old shared <tmp>/diel-omp-home is
 // removed too.
 func TestIsolatedHomeRemovesLegacyWithRuntimeDir(t *testing.T) {
 	if runtime.GOOS == "darwin" {
@@ -434,18 +434,18 @@ func TestIsolatedHomeRemovesLegacyWithRuntimeDir(t *testing.T) {
 	}
 	t.Setenv("XDG_RUNTIME_DIR", rt)
 	realHome := filepath.Join(tmp, "realhome")
-	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "diel"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	legacy := filepath.Join(tmp, "aeon-omp-home", "aeon", ".omp", "run", "daemon")
+	legacy := filepath.Join(tmp, "diel-omp-home", "diel", ".omp", "run", "daemon")
 	if err := os.MkdirAll(legacy, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := isolatedHome("aeon", "/ws/a"); err != nil {
+	if _, _, err := isolatedHome("diel", "/ws/a"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(tmp, "aeon-omp-home")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(tmp, "diel-omp-home")); !os.IsNotExist(err) {
 		t.Fatalf("legacy shared home kept with XDG_RUNTIME_DIR set (stat err %v)", err)
 	}
 }
@@ -457,11 +457,11 @@ func TestIsolatedHomeResetsPlantedDotfiles(t *testing.T) {
 	t.Setenv("TMPDIR", tmp)
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	realHome := filepath.Join(tmp, "realhome")
-	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "aeon"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(realHome, ".omp", "profiles", "diel"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	iso, _, err := isolatedHome("aeon", "/ws/a")
+	iso, _, err := isolatedHome("diel", "/ws/a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -474,7 +474,7 @@ func TestIsolatedHomeResetsPlantedDotfiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, _, err := isolatedHome("aeon", "/ws/a"); err != nil {
+	if _, _, err := isolatedHome("diel", "/ws/a"); err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{".bashrc", ".curlrc", ".gitconfig", ".config"} {

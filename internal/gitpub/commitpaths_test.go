@@ -23,8 +23,8 @@ func commitPathsRepo(t *testing.T) string {
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	root := t.TempDir()
 	runOr(t, root, "git", "init", "-q", "-b", "main")
-	runOr(t, root, "git", "config", "user.email", "aeon@users.noreply.github.com")
-	runOr(t, root, "git", "config", "user.name", "aeon")
+	runOr(t, root, "git", "config", "user.email", "diel@users.noreply.github.com")
+	runOr(t, root, "git", "config", "user.name", "diel")
 	write := func(rel, body string) {
 		t.Helper()
 		p := filepath.Join(root, rel)
@@ -142,7 +142,7 @@ func TestCommitLeavesOperatorStagedFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "d", "new.txt"), []byte("n\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	ok, err := Git{}.Commit(root, []string{"d", "memory/never-there"}, "aeon: run")
+	ok, err := Git{}.Commit(root, []string{"d", "memory/never-there"}, "diel: run")
 	if err != nil || !ok {
 		t.Fatalf("Commit = %v, %v", ok, err)
 	}

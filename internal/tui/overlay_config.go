@@ -8,11 +8,11 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/capability"
-	"github.com/aeonfun/aeon-next/internal/computeruse"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/capability"
+	"github.com/aeonfun/diel/internal/computeruse"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // This file holds the read-only loaders for the auth, grants, and computer-use

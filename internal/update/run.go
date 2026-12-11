@@ -11,10 +11,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/merge3"
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/merge3"
+	"github.com/aeonfun/diel/internal/version"
 )
 
 // RunOptions drive an update from the engine the operator is running.
@@ -40,8 +40,8 @@ func AutoMode(ws string) string {
 }
 
 // workDir holds the downloaded engine and the handoff report while an update
-// runs (inside the gitignored .aeon/).
-func workDir(ws string) string { return filepath.Join(ws, ".aeon", "update") }
+// runs (inside the gitignored .diel/).
+func workDir(ws string) string { return filepath.Join(ws, ".diel", "update") }
 
 // Run updates the workspace to o.To. The new engine does the work (its
 // templates and migrations are the ones that count), so unless this binary
@@ -96,7 +96,7 @@ func Run(ctx context.Context, o RunOptions) (Report, error) {
 		commit, _ := o.GitHub.Commit(ctx, o.Repo, o.To)
 		if _, err := SwapEngines(o.WS, bin, o.From, o.To, commit, self, o.Out); err != nil {
 			if !rep.Committed {
-				return rep, fmt.Errorf("%w; the workspace files are already updated, so rerun `aeon update` once the engine builds", err)
+				return rep, fmt.Errorf("%w; the workspace files are already updated, so rerun `diel update` once the engine builds", err)
 			}
 			if rerr := undoCommit(o.WS, false); rerr != nil {
 				return rep, fmt.Errorf("%w; undoing the update commit also failed: %v", err, rerr)
@@ -202,7 +202,7 @@ func Continue(ctx context.Context, ws string, gh GitHub, out io.Writer) (Report,
 		return rep, err
 	}
 	if !ok && inGit(ws) {
-		return rep, fmt.Errorf("nothing to commit for the update to %s: the files are back at the last commit; run `aeon update abort`, then `aeon update` again", Display(p.To))
+		return rep, fmt.Errorf("nothing to commit for the update to %s: the files are back at the last commit; run `diel update abort`, then `diel update` again", Display(p.To))
 	}
 	rep.Committed = ok
 	if p.Engine != "" {
@@ -212,7 +212,7 @@ func Continue(ctx context.Context, ws string, gh GitHub, out io.Writer) (Report,
 				if rerr := undoCommit(ws, true); rerr != nil {
 					return rep, fmt.Errorf("%w; undoing the update commit also failed: %v", err, rerr)
 				}
-				return rep, fmt.Errorf("%w; the update commit was undone and your resolved files are left staged, so `aeon update continue` can try again", err)
+				return rep, fmt.Errorf("%w; the update commit was undone and your resolved files are left staged, so `diel update continue` can try again", err)
 			}
 		}
 	}
@@ -311,7 +311,7 @@ func Rollback(ws string, out io.Writer) (reverted string, err error) {
 		}
 		args = append(args, target)
 		if email, _ := git(ws, "config", "user.email"); email == "" && os.Getenv("GIT_COMMITTER_EMAIL") == "" {
-			args = append([]string{"-c", "user.name=aeon", "-c", "user.email=aeon@users.noreply.github.com"}, args...)
+			args = append([]string{"-c", "user.name=diel", "-c", "user.email=diel@users.noreply.github.com"}, args...)
 		}
 		if _, err := git(ws, args...); err != nil {
 			conflicted, _ := git(ws, "diff", "--name-only", "--diff-filter=U")
@@ -321,7 +321,7 @@ func Rollback(ws string, out io.Writer) (reverted string, err error) {
 				hand = "git revert -m 1 " + target[:7]
 			}
 			if conflicted != "" {
-				return "", fmt.Errorf("%s does not revert cleanly: later commits changed %s. Nothing was rolled back (the engine binary too); revert it by hand with `%s`, settle the conflicts, then run `aeon update rollback` again for the binary", subject, strings.Join(strings.Fields(conflicted), ", "), hand)
+				return "", fmt.Errorf("%s does not revert cleanly: later commits changed %s. Nothing was rolled back (the engine binary too); revert it by hand with `%s`, settle the conflicts, then run `diel update rollback` again for the binary", subject, strings.Join(strings.Fields(conflicted), ", "), hand)
 			}
 			return "", fmt.Errorf("revert %s: %w", target[:7], err)
 		}

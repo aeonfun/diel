@@ -14,11 +14,11 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/health"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/health"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // TestLongChatInputScrollsOnOneRow: at 30x80 a ~100 character entry scrolls
@@ -193,7 +193,7 @@ func TestSplashCompactOnTinyTerminal(t *testing.T) {
 				t.Fatalf("%dx%d: row wider than the terminal: %q", h, w, l)
 			}
 		}
-		if !strings.Contains(view, "Aeon Next") || !strings.Contains(view, "Stable") {
+		if !strings.Contains(view, "Diel") || !strings.Contains(view, "Stable") {
 			t.Fatalf("%dx%d: the compact splash should show the logo and version:\n%s", h, w, view)
 		}
 		if strings.Contains(view, "█") {
@@ -247,14 +247,14 @@ func TestQuitMidTurnNotPersisted(t *testing.T) {
 }
 
 // wizardModel is a model over a freshly scaffolded workspace with the wizard
-// open, and the aeon.toml path.
+// open, and the diel.toml path.
 func wizardModel(t *testing.T) (model, string) {
 	t.Helper()
 	dir := t.TempDir()
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	cfg, err := config.Load(path)
 	if err != nil {
 		t.Fatal(err)
@@ -300,7 +300,7 @@ func TestWizardDoneLineWithoutDescription(t *testing.T) {
 }
 
 // TestWizardCtrlCAppliesNothing: ctrl+c mid-wizard (step 2 of 7) quits without
-// applying the answers entered so far; aeon.toml is left as scaffolded.
+// applying the answers entered so far; diel.toml is left as scaffolded.
 func TestWizardCtrlCAppliesNothing(t *testing.T) {
 	m, path := wizardModel(t)
 	before, err := os.ReadFile(path)
@@ -318,7 +318,7 @@ func TestWizardCtrlCAppliesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(after) != string(before) {
-		t.Fatalf("ctrl+c applied wizard answers to aeon.toml:\n%s", after)
+		t.Fatalf("ctrl+c applied wizard answers to diel.toml:\n%s", after)
 	}
 }
 

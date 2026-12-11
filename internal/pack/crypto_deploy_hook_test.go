@@ -38,7 +38,7 @@ var deployHookBundle = []string{
 func TestDeployUniHookInstallShipsBundle(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	ent, err := InstallWith(root, filepath.Join("..", "..", "examples", "crypto"), "", InstallOptions{})
@@ -83,7 +83,7 @@ func TestDeployUniHookSkillNamesItsBundle(t *testing.T) {
 		"`skill_root`",
 		"$SK/templates/chains.tsv",
 		"memory/skills/deploy-uni-hook/chains.tsv",
-		"$AEON_SCAN_DIR",
+		"$DIEL_SCAN_DIR",
 		"local:<path> hook:<Contract>",
 		"tree.before",
 		"--compilation-profile default",

@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/postrun"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/postrun"
 )
 
 // requireTool writes an instance whose heartbeat skill declares tools plus any
@@ -33,7 +33,7 @@ func requireTool(t *testing.T, root, tools, extra string) *config.File {
 	if err := os.WriteFile(manifest, append(b, []byte(extra+"\n")...), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestRequiredToolViolationDoesNotPublish(t *testing.T) {
 	if _, err := os.Stat(row); !os.IsNotExist(err) {
 		t.Fatalf("the rejected run's state row survived on disk: %v", err)
 	}
-	kept := filepath.Join(root, ".aeon", rec.ID, "reverted", "memory", "heartbeat", "scanned.json")
+	kept := filepath.Join(root, ".diel", rec.ID, "reverted", "memory", "heartbeat", "scanned.json")
 	if _, err := os.Stat(kept); err != nil {
 		t.Fatalf("the reverted row was not quarantined for recovery: %v", err)
 	}
@@ -297,7 +297,7 @@ func TestRequiredToolSkipNeedsTheDeclaredRowAndNothingElseWrong(t *testing.T) {
 	}
 }
 
-// A delegated child's ledger record is the edge `aeon trace` walks. The
+// A delegated child's ledger record is the edge `diel trace` walks. The
 // parent's violation reverts its own state, not the record of a run it started.
 func TestRequiredToolViolationKeepsDelegatedChildRecord(t *testing.T) {
 	t.Parallel()
@@ -424,7 +424,7 @@ func TestRequiredToolViolationAdoptsRegisteredPR(t *testing.T) {
 		"name = \"builder\"\nruntime = \"any\"\nwrite_scope = \"own-memory\"\ncapabilities = [\"repository_write\"]\n"+
 			"tools = [\"task\"]\n"+requireHunters+"\n")
 	mustWrite(t, filepath.Join(root, "skills", "builder", "SKILL.md"), "# builder\nOpen a pull request.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

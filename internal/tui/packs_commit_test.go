@@ -70,8 +70,8 @@ func TestPackInstallCommitIsScoped(t *testing.T) {
 			t.Fatalf("install commit swept in operator changes:\n%s", files)
 		}
 	}
-	if !strings.Contains(files, "packs/lock.json") || !strings.Contains(files, "aeon.toml") {
-		t.Fatalf("install commit should hold the lock and aeon.toml:\n%s", files)
+	if !strings.Contains(files, "packs/lock.json") || !strings.Contains(files, "diel.toml") {
+		t.Fatalf("install commit should hold the lock and diel.toml:\n%s", files)
 	}
 	if got := gitIn(t, ws, "diff", "--cached", "--name-only"); got != "notes.txt" {
 		t.Fatalf("staged after install = %q, want the operator's notes.txt still staged", got)

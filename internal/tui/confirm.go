@@ -33,7 +33,7 @@ func (m model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "n", "esc":
 		if m.confirmKind == "chat-apply" {
 			m.chatPending = nil
-			m.chatLog = append(m.chatLog, dimStyle.Render("settings: aeon.toml change discarded; the file is unchanged"))
+			m.chatLog = append(m.chatLog, dimStyle.Render("settings: diel.toml change discarded; the file is unchanged"))
 			m.refreshChatVP()
 		}
 		m.confirmActive = false

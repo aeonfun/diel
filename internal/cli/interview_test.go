@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 func TestCollectAnswers(t *testing.T) {
@@ -18,7 +18,7 @@ func TestCollectAnswers(t *testing.T) {
 		"", "smol", "", // models
 		"2026-10-01", "70", "15", // usage
 		"y", "y", "n", // maintenance/prs/evolve
-		"owner/aeon", // github source
+		"owner/diel", // github source
 	}, "\n") + "\n"
 	def := initAnswers{Provider: "auto", UsageTarget: 80, Reserve: 10, MaintenanceEnabled: false}
 	a := collectAnswers(strings.NewReader(script), io.Discard, def)
@@ -35,7 +35,7 @@ func TestCollectAnswers(t *testing.T) {
 	if !a.MaintenanceEnabled || !a.AllowPRs || a.EnableEvolve {
 		t.Fatalf("policy: %+v", a)
 	}
-	if a.SourceRepo != "owner/aeon" {
+	if a.SourceRepo != "owner/diel" {
 		t.Fatalf("source repo: %q", a.SourceRepo)
 	}
 	if !strings.Contains(a.Strategy, "ship") {
@@ -47,11 +47,11 @@ func TestCollectAnswers(t *testing.T) {
 // which AI in plain words, keeps the advanced ones behind one no-by-default
 // question, and rejects answers that would break the config.
 func TestCollectAnswersPlainAndValidated(t *testing.T) {
-	def := initAnswers{Provider: "auto", UsageTarget: 80, Reserve: 10, MaintenanceEnabled: true, SourceRepo: "aeonfun/aeon-next", SourceRef: "v1"}
+	def := initAnswers{Provider: "auto", UsageTarget: 80, Reserve: 10, MaintenanceEnabled: true, SourceRepo: "aeonfun/diel", SourceRef: "v1"}
 	var out strings.Builder
 	// Enter everywhere: auto, no strategy, no channels, no advanced setup.
 	a := collectAnswers(strings.NewReader(strings.Repeat("\n", 9)), &out, def)
-	if a.Provider != "auto" || a.ModelTop != "" || a.UsageTarget != 80 || !a.MaintenanceEnabled || a.SourceRepo != "aeonfun/aeon-next" || a.SourceRef != "v1" {
+	if a.Provider != "auto" || a.ModelTop != "" || a.UsageTarget != 80 || !a.MaintenanceEnabled || a.SourceRepo != "aeonfun/diel" || a.SourceRef != "v1" {
 		t.Fatalf("all defaults: %+v", a)
 	}
 	for _, jargon := range []string{"omp provider", "model selector", "reserve percent", "state-only"} {
@@ -80,7 +80,7 @@ func TestCollectAnswersPlainAndValidated(t *testing.T) {
 	}
 	out.Reset()
 	collectAnswers(strings.NewReader("5\nclaud\nchatgpt"+strings.Repeat("\n", 9)), &out, def)
-	if !strings.Contains(out.String(), `"claud" is not a provider Aeon Next knows; did you mean claude?`) {
+	if !strings.Contains(out.String(), `"claud" is not a provider Diel knows; did you mean claude?`) {
 		t.Fatalf("an unknown provider gets no hint:\n%s", out.String())
 	}
 

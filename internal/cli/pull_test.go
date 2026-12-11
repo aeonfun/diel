@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // laptopAndCloud is a workspace clone with the remote one commit ahead of it
@@ -36,9 +36,9 @@ func laptopAndCloud(t *testing.T) (ws, remote, tip string) {
 	git(root, "clone", "-q", remote, ws)
 	git(ws, "checkout", "-q", "-b", "main")
 	for rel, body := range map[string]string{
-		"aeon.toml":               "version = 1\n[omp]\nbinary = \"omp\"\n[skills.watcher]\nenabled = true\n",
+		"diel.toml":               "version = 1\n[omp]\nbinary = \"omp\"\n[skills.watcher]\nenabled = true\n",
 		"skills/watcher/SKILL.md": "# watcher\n",
-		".gitignore":              ".aeon/\n",
+		".gitignore":              ".diel/\n",
 	} {
 		p := filepath.Join(ws, rel)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -71,7 +71,7 @@ func headOf(t *testing.T, dir string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// aeon pull brings the workspace to the remote tip and pushes nothing.
+// diel pull brings the workspace to the remote tip and pushes nothing.
 func TestPullBringsWorkspaceUpToOrigin(t *testing.T) {
 	ws, remote, tip := laptopAndCloud(t)
 	chdir(t, ws)
@@ -91,7 +91,7 @@ func TestPullBringsWorkspaceUpToOrigin(t *testing.T) {
 	}
 }
 
-// aeon run pulls before it runs, so a hand run reads what the daemon and
+// diel run pulls before it runs, so a hand run reads what the daemon and
 // Actions published; --no-git skips the pull.
 func TestRunPullsFirst(t *testing.T) {
 	ws, _, tip := laptopAndCloud(t)

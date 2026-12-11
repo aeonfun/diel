@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // The expected value came from a real Actions run of the verify workflow's
@@ -60,10 +60,10 @@ func TestVerifyNamesPads(t *testing.T) {
 }
 
 func TestParseVerifyLog(t *testing.T) {
-	log := "verify\tFingerprint secrets\t2026-10-14T20:15:41.2Z aeon-fp GH_GLOBAL set 2ce56a8ebd465e31\n" +
-		"verify\tFingerprint secrets\t2026-10-14T20:15:41.3Z aeon-fp TELEGRAM_CHAT_ID set ab12\r\n" +
-		"verify\tFingerprint secrets\t2026-10-14T20:15:41.4Z aeon-fp MISSING_KEY unset \n" +
-		"verify\tFingerprint secrets\t2026-10-14T20:15:41.1Z   echo \"aeon-fp $name set $fp\"\n"
+	log := "verify\tFingerprint secrets\t2026-10-14T20:15:41.2Z diel-fp GH_GLOBAL set 2ce56a8ebd465e31\n" +
+		"verify\tFingerprint secrets\t2026-10-14T20:15:41.3Z diel-fp TELEGRAM_CHAT_ID set ab12\r\n" +
+		"verify\tFingerprint secrets\t2026-10-14T20:15:41.4Z diel-fp MISSING_KEY unset \n" +
+		"verify\tFingerprint secrets\t2026-10-14T20:15:41.1Z   echo \"diel-fp $name set $fp\"\n"
 	got := ParseVerifyLog(log)
 	if len(got) != 3 {
 		t.Fatalf("got %d entries: %v", len(got), got)
@@ -104,11 +104,11 @@ func TestCompare(t *testing.T) {
 func TestParseChanges(t *testing.T) {
 	got := parseChanges("A\taeon/x/NEW_KEY.gpg\nM\tapi/foo.gpg\nD\taeon/x/OLD_KEY.gpg\nR100\taeon/x/A_KEY.gpg\taeon/x/B_KEY.gpg\nM\t.gpg-id\nA\t.gitattributes\n")
 	want := []Change{
-		{Path: "aeon/x/NEW_KEY"},
+		{Path: "diel/x/NEW_KEY"},
 		{Path: "api/foo"},
-		{Path: "aeon/x/OLD_KEY", Removed: true},
-		{Path: "aeon/x/A_KEY", Removed: true},
-		{Path: "aeon/x/B_KEY"},
+		{Path: "diel/x/OLD_KEY", Removed: true},
+		{Path: "diel/x/A_KEY", Removed: true},
+		{Path: "diel/x/B_KEY"},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("parseChanges = %+v\nwant %+v", got, want)
@@ -118,7 +118,7 @@ func TestParseChanges(t *testing.T) {
 func TestOwnedAndPassPath(t *testing.T) {
 	store := t.TempDir()
 	t.Setenv("PASSWORD_STORE_DIR", store)
-	dir := filepath.Join(store, "aeon", "inst")
+	dir := filepath.Join(store, "diel", "inst")
 	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -127,11 +127,11 @@ func TestOwnedAndPassPath(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cfg := &config.File{Secrets: config.Secrets{PassPrefix: "aeon/inst/", Pass: map[string]string{"GH_GLOBAL": "api/github-pat", "TELEGRAM_BOT_TOKEN": "api/tg"}}}
+	cfg := &config.File{Secrets: config.Secrets{PassPrefix: "diel/inst/", Pass: map[string]string{"GH_GLOBAL": "api/github-pat", "TELEGRAM_BOT_TOKEN": "api/tg"}}}
 	got := Owned(cfg)
 	want := map[string]string{
-		"aeon/inst/GOOD_KEY":           "GOOD_KEY",
-		"aeon/inst/TELEGRAM_BOT_TOKEN": "TELEGRAM_BOT_TOKEN",
+		"diel/inst/GOOD_KEY":           "GOOD_KEY",
+		"diel/inst/TELEGRAM_BOT_TOKEN": "TELEGRAM_BOT_TOKEN",
 		"api/github-pat":               "GH_GLOBAL",
 		"api/tg":                       "TELEGRAM_BOT_TOKEN",
 	}
@@ -147,13 +147,13 @@ func TestOwnedAndPassPath(t *testing.T) {
 		t.Fatalf("OwnedNames = %v", OwnedNames(cfg))
 	}
 	it := Item{Name: "RESEND_API_KEY", Secret: "RESEND_API_KEY"}
-	if p := PassPath(cfg, it, ""); p != "aeon/inst/RESEND_API_KEY" {
+	if p := PassPath(cfg, it, ""); p != "diel/inst/RESEND_API_KEY" {
 		t.Fatalf("PassPath with the instance prefix = %q", p)
 	}
 	if p := PassPath(cfg, Item{Name: "GH_GLOBAL", Secret: "GH_GLOBAL"}, ""); p != "api/github-pat" {
 		t.Fatalf("[secrets.pass] must win over the prefix, got %q", p)
 	}
-	if !PassHas("aeon/inst/GOOD_KEY") || PassHas("aeon/inst/NOPE") || PassHas("../x") {
+	if !PassHas("diel/inst/GOOD_KEY") || PassHas("diel/inst/NOPE") || PassHas("../x") {
 		t.Fatal("PassHas reads the entry file")
 	}
 }
@@ -163,7 +163,7 @@ func TestDefaultPrefix(t *testing.T) {
 	if err := os.MkdirAll(ws, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got := DefaultPrefix(ws); got != "aeon/my-agent" {
+	if got := DefaultPrefix(ws); got != "diel/my-agent" {
 		t.Fatalf("DefaultPrefix = %q", got)
 	}
 	if !config.PassPathOK(DefaultPrefix(ws)) {
@@ -181,7 +181,7 @@ func gitInit(t *testing.T, dir string) {
 
 func TestInstallHook(t *testing.T) {
 	store := t.TempDir()
-	if err := InstallHook(store, "/x/aeon"); err == nil {
+	if err := InstallHook(store, "/x/diel"); err == nil {
 		t.Fatal("a store that is not a git repo has no hook to install")
 	}
 	gitInit(t, store)
@@ -197,11 +197,11 @@ func TestInstallHook(t *testing.T) {
 		t.Fatalf("hook body:\n%s", raw)
 	}
 	// Reinstalling replaces the block in place.
-	if err := InstallHook(store, "/y/aeon"); err != nil {
+	if err := InstallHook(store, "/y/diel"); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ = os.ReadFile(path)
-	if strings.Count(string(raw), hookBegin) != 1 || !strings.Contains(string(raw), "/y/aeon") || strings.Contains(string(raw), "/x/a") {
+	if strings.Count(string(raw), hookBegin) != 1 || !strings.Contains(string(raw), "/y/diel") || strings.Contains(string(raw), "/x/a") {
 		t.Fatalf("reinstall did not replace the block:\n%s", raw)
 	}
 
@@ -212,7 +212,7 @@ func TestInstallHook(t *testing.T) {
 	if err := os.WriteFile(own, []byte("#!/bin/bash\necho mine\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := InstallHook(other, "/x/aeon"); err != nil {
+	if err := InstallHook(other, "/x/diel"); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ = os.ReadFile(own)
@@ -227,7 +227,7 @@ func TestInstallHook(t *testing.T) {
 	if err := os.WriteFile(pyHook, []byte("#!/usr/bin/env python3\nprint(1)\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := InstallHook(py, "/x/aeon"); err == nil {
+	if err := InstallHook(py, "/x/diel"); err == nil {
 		t.Fatal("a python hook must not be edited")
 	}
 }
@@ -238,7 +238,7 @@ func TestHookSkipsWhenOff(t *testing.T) {
 	store := t.TempDir()
 	gitInit(t, store)
 	marker := filepath.Join(t.TempDir(), "ran")
-	fake := filepath.Join(t.TempDir(), "aeon")
+	fake := filepath.Join(t.TempDir(), "diel")
 	if err := os.WriteFile(fake, []byte("#!/bin/sh\ntouch "+marker+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestHookSkipsWhenOff(t *testing.T) {
 	}
 	commit(HookEnv + "=off")
 	if _, err := os.Stat(marker); err == nil {
-		t.Fatal("the hook ran with AEON_PASS_HOOK=off")
+		t.Fatal("the hook ran with DIEL_PASS_HOOK=off")
 	}
 	commit()
 	if _, err := os.Stat(marker); err != nil {
@@ -276,7 +276,7 @@ func TestRegister(t *testing.T) {
 	ws := t.TempDir()
 	gone := t.TempDir()
 	for _, w := range []string{ws, gone} {
-		if err := os.WriteFile(filepath.Join(w, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(w, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -286,7 +286,7 @@ func TestRegister(t *testing.T) {
 	if err := Register(gone); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(gone, "aeon.toml")); err != nil {
+	if err := os.Remove(filepath.Join(gone, "diel.toml")); err != nil {
 		t.Fatal(err)
 	}
 	if err := Register(ws); err != nil {

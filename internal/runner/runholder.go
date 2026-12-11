@@ -9,7 +9,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/aeonfun/aeon-next/internal/daemon"
+	"github.com/aeonfun/diel/internal/daemon"
 )
 
 // The run lock's info file sits in the workspace, where a run can write, so

@@ -14,11 +14,11 @@ func TestSecretEnvSkipsReservedNames(t *testing.T) {
 		"NODE_OPTIONS", "PYTHONPATH", "PYTHONSTARTUP", "PERL5OPT", "RUBYOPT",
 		"TELEGRAM_BOT_TOKEN", "SLACK_WEBHOOK_URL",
 		"GITHUB_ACTIONS", "RUNNER_TEMP", "ACTIONS_RUNTIME_TOKEN",
-		"AEON_JOB_DEADLINE", "AEON_WORKSPACE",
+		"DIEL_JOB_DEADLINE", "DIEL_WORKSPACE",
 		"GIT_DIR", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0",
 		"INPUT_TOKEN", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES",
 	}
-	for _, k := range []string{"RUNNER_TEMP", "AEON_JOB_DEADLINE", "GIT_DIR", "LD_PRELOAD", "NODE_OPTIONS"} {
+	for _, k := range []string{"RUNNER_TEMP", "DIEL_JOB_DEADLINE", "GIT_DIR", "LD_PRELOAD", "NODE_OPTIONS"} {
 		t.Setenv(k, "placeholder-"+k)
 	}
 	t.Setenv("FAKE_API_KEY", "placeholder-fake")
@@ -38,7 +38,7 @@ func TestSecretEnvSkipsReservedNames(t *testing.T) {
 		t.Fatalf("missing = %v", missing)
 	}
 	// It is no name rule: the operator still names engine secrets.
-	if !ValidSecretName("AEON_UPDATE_TOKEN") {
-		t.Fatal("AEON_UPDATE_TOKEN must stay a valid secret name")
+	if !ValidSecretName("DIEL_UPDATE_TOKEN") {
+		t.Fatal("DIEL_UPDATE_TOKEN must stay a valid secret name")
 	}
 }

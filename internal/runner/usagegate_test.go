@@ -7,16 +7,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/providerpause"
 )
 
 func TestUnknownUsageConservativeSkip(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestUsageReadBeforeEachRun(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestUsageGatePerProvider(t *testing.T) {
 		t.Helper()
 		root := t.TempDir()
 		writeInstance(t, root)
-		cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+		cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 		if err != nil {
 			t.Fatal(err)
 		}

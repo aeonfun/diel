@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // Installing the security pack must not flip [security] outbound: a fresh vuln
@@ -13,7 +13,7 @@ import (
 func TestInstallSecurityKeepsOutboundOff(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	src := filepath.Join("..", "..", "examples", "security")
@@ -23,7 +23,7 @@ func TestInstallSecurityKeepsOutboundOff(t *testing.T) {
 	if _, err := InstallWith(root, src, "", InstallOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

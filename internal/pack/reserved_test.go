@@ -29,7 +29,7 @@ func TestReservedSecretsAreFlagged(t *testing.T) {
 		t.Fatal(err)
 	}
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	ent, err := InstallWith(ws, src, "", InstallOptions{})

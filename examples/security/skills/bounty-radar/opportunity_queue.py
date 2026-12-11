@@ -638,7 +638,7 @@ def main() -> int:
     p_status.add_argument("--queue", required=True, type=Path)
     p_status.add_argument("--id", required=True)
     p_status.add_argument("--state", required=True, choices=sorted(OPPORTUNITY_STATES))
-    p_status.add_argument("--run-id", default=os.environ.get("AEON_RUN_ID"))
+    p_status.add_argument("--run-id", default=os.environ.get("DIEL_RUN_ID"))
     p_status.add_argument("--lease-hours", type=positive_hours, default=HUNT_LEASE_HOURS)
     args = parser.parse_args()
     try:

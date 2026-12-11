@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // fakeRun returns a TickDeps.Run that writes body as the heartbeat run's result
@@ -670,12 +670,12 @@ func TestTickNextWakeIsFloored(t *testing.T) {
 	}
 }
 
-// A run Aeon Next rejected (it broke its write scope) still leaves the agent's
+// A run Diel rejected (it broke its write scope) still leaves the agent's
 // text in the result file, wrapped in a rejection notice. That text can parse as
 // a decision, and acting on it would start a child skill on the say-so of a run
 // the engine did not accept.
 func TestTickDoesNotCarryOutADecisionFromAFailedRun(t *testing.T) {
-	rejected := "# Rejected Aeon Next result\n\n**Final status:** failed\n\nAeon rejected this run because scope enforcement found: `modified:aeon.toml`. The agent output below is preserved for investigation and is not an accepted clean or successful result.\n\n## Unaccepted agent output\n\n```json\n%s\n```\n"
+	rejected := "# Rejected Diel result\n\n**Final status:** failed\n\nDiel rejected this run because scope enforcement found: `modified:diel.toml`. The agent output below is preserved for investigation and is not an accepted clean or successful result.\n\n## Unaccepted agent output\n\n```json\n%s\n```\n"
 	decisions := map[string]string{
 		"act":    `{"function":"act","skill":"deploy","why":"ship it"}`,
 		"share":  `{"function":"share","message":"hello operator","why":"x"}`,

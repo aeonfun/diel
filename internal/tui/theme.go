@@ -8,7 +8,7 @@ import (
 	colorful "github.com/lucasb-eyer/go-colorful"
 )
 
-// The Aeon Next palette: a warm brand ramp from red-orange (#D45349) down to
+// The Diel palette: a warm brand ramp from red-orange (#D45349) down to
 // black, with gold (#DEA73C) as the single accent. Status is on-brand too - gold
 // reads as good, red as bad, dim gray as inert - so nothing green or blue ever
 // breaks the ramp. The *structure* is copied from Charm's Crush - a `title ────`
@@ -204,7 +204,7 @@ func dots(frame int) string {
 // logo is the gold-to-red wordmark shown in the header, led by the diamond mark
 // the way Crush leads its wordmark, so the header reads as a branded strip.
 func logo() string {
-	return okStyle.Render(iconDiamond+" ") + gradient("Aeon Next", brandGold, brandRed)
+	return okStyle.Render(iconDiamond+" ") + gradient("Diel", brandGold, brandRed)
 }
 
 // blockFont is a 5x7 pixel font (rows top to bottom, '#' = filled) for the splash

@@ -7,12 +7,12 @@ body:
     attributes:
       value: |
         Thanks for the report. Please remove secrets (API keys, tokens, chat ids) from anything you paste.
-        A security problem? Do not file it here: use [private vulnerability reporting](https://github.com/aeonfun/aeon-next/security/advisories/new).
+        A security problem? Do not file it here: use [private vulnerability reporting](https://github.com/aeonfun/diel/security/advisories/new).
   - type: input
     id: version
     attributes:
-      label: aeon --version
-      placeholder: aeon x.y.z
+      label: diel --version
+      placeholder: diel x.y.z
     validations:
       required: true
   - type: dropdown
@@ -36,7 +36,7 @@ body:
     attributes:
       label: What happened?
       description: The command you ran and what it printed.
-      placeholder: I ran aeon run digest and it printed ...
+      placeholder: I ran diel run digest and it printed ...
     validations:
       required: true
   - type: textarea
@@ -48,8 +48,8 @@ body:
   - type: textarea
     id: doctor
     attributes:
-      label: aeon doctor output
-      description: Run aeon doctor in the instance folder and paste the output. Remove secrets first.
+      label: diel doctor output
+      description: Run diel doctor in the instance folder and paste the output. Remove secrets first.
       render: text
     validations:
       required: true
@@ -57,14 +57,14 @@ body:
     id: record
     attributes:
       label: Run record (if a run failed)
-      description: The output of aeon status <run-id>, or the failing part of the Actions log.
+      description: The output of diel status <run-id>, or the failing part of the Actions log.
       render: text
   - type: checkboxes
     id: checks
     attributes:
       label: Before you submit
       options:
-        - label: I read [Troubleshooting](https://github.com/aeonfun/aeon-next/blob/main/docs/troubleshooting.md) and searched existing issues.
+        - label: I read [Troubleshooting](https://github.com/aeonfun/diel/blob/main/docs/troubleshooting.md) and searched existing issues.
           required: true
         - label: I removed all secrets from the text above.
           required: true

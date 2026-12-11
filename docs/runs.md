@@ -14,19 +14,19 @@ Telegram 200 is not skill success.
 A run's budget is `--timeout`, else `[skills.<name>] timeout_minutes`, else the
 skill's `timeout_minutes`, else 10 minutes (5 for a `small` skill), capped at
 120 minutes except for `--timeout` (at least 1s); on Actions it is also cut to what the job
-has left. omp gets it as `$AEON_RUN_DEADLINE` (UTC, RFC 3339) and
-`$AEON_RUN_TIMEOUT_MINUTES`, so a long skill paces itself to the real
+has left. omp gets it as `$DIEL_RUN_DEADLINE` (UTC, RFC 3339) and
+`$DIEL_RUN_TIMEOUT_MINUTES`, so a long skill paces itself to the real
 limit.
 
-A skill can start a whole engine run from its own shell (`aeon run` in a
+A skill can start a whole engine run from its own shell (`diel run` in a
 throwaway sub-workspace, as scanner-recall and injection-drill do). The nested
 run's ledger dies with that sub-workspace, so it reports to the run that
-started it through `$AEON_PARENT_USAGE_FILE` (the parent's
-`.aeon/<run-id>/nested.jsonl`): its spend is added to the parent's
+started it through `$DIEL_PARENT_USAGE_FILE` (the parent's
+`.diel/<run-id>/nested.jsonl`): its spend is added to the parent's
 `cost_usd` and kept under `nested_runs` on the parent's record, so the daily
-cost cap and `aeon usage` count it; it counts toward the parent's
+cost cap and `diel usage` count it; it counts toward the parent's
 `max_run_cost_usd` as soon as it exits and is never given a larger bound
-(`$AEON_PARENT_MAX_RUN_COST_USD`); and its model calls appear in the
+(`$DIEL_PARENT_MAX_RUN_COST_USD`); and its model calls appear in the
 parent's Langfuse trace as a `nested run: <skill>` span under the tool call
 that ran it. A run in the parent's own workspace (a delegated child) has its
 own record there and is not reported twice.
@@ -34,21 +34,21 @@ own record there and is not reported twice.
 Write scope is a post-run integrity check, not a sandbox. Default `own-memory`
 (`output/<skill>/`, `memory/skills/<skill>/`, `memory/<skill>/`, that run's
 event `memory/events/<run-id>.json`, and `memory/logs/`); illegal writes are
-reverted after the fact. No change to `aeon.toml` made while a local run is
+reverted after the fact. No change to `diel.toml` made while a local run is
 in flight is ever applied silently, whoever made it: the file is restored as
 the run started, and the changed version is held under `held/` beside
 `daemon.env` (outside the workspace, where no run writes, and unreadable to
-a sandboxed run). `aeon status` and
-`aeon doctor` list it, an alert goes to the notification channel if one is
-set up, and you apply it with `aeon daemon trust-config --held` (refused if
-`aeon.toml` changed again since; `--drop-held` discards it). Who made the
+a sandboxed run). `diel status` and
+`diel doctor` list it, an alert goes to the notification channel if one is
+set up, and you apply it with `diel daemon trust-config --held` (refused if
+`diel.toml` changed again since; `--drop-held` discards it). Who made the
 edit only decides blame: when one of the run's tool calls (omp's log of every
-call and its arguments) names `aeon.toml`, or a `.toml` from a shell command,
+call and its arguments) names `diel.toml`, or a `.toml` from a shell command,
 the run wrote it, which is a scope violation and fails the run; so does a
-changed `aeon.toml` that no longer loads. Otherwise,
+changed `diel.toml` that no longer loads. Otherwise,
 including a run with no tool log (a `bash` runtime skill), the run is not
 blamed and its record says "operator edit held" in `config_edit`. On Actions
-any `aeon.toml` write stays a plain violation. The omp child gets an allowlist, not the whole
+any `diel.toml` write stays a plain violation. The omp child gets an allowlist, not the whole
 environment: provider keys for the resolved provider, `GH_TOKEN` only when the
 skill declares `repository_read`/`repository_write` and that capability is
 granted, plus the env names a skill lists in `skill.toml` `secrets`. GitHub, git
@@ -59,7 +59,7 @@ need that grant even when listed in
 `secrets`; the run record names any it withheld under `withheld_secrets`, and
 `doctor` flags the skill. Model-provider credentials (`ANTHROPIC_*`,
 `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_*`, `OPENROUTER_API_KEY`, `XAI_*`,
-`AEON_OAUTH_*`, `AEON_TOKEN_*` and every other provider key omp reads)
+`DIEL_OAUTH_*`, `DIEL_TOKEN_*` and every other provider key omp reads)
 listed in `secrets` are withheld the same way unless a grant with the
 `model_credentials` capability covers them; its `targets` name the providers
 it allows (`targets = ["anthropic", "openrouter"]`, none = every provider).
@@ -79,8 +79,8 @@ canonical result is written to `output/<skill>/`; channels render from that
 file. Skills never send messages themselves.
 
 omp runs with an isolated `$HOME`: a private dir per workspace, profile and
-real home, under `$XDG_RUNTIME_DIR/aeon-omp` on Linux when set, else
-`<temp dir>/aeon-omp-<uid>`. That parent must be yours and mode 0700; if
+real home, under `$XDG_RUNTIME_DIR/diel-omp` on Linux when set, else
+`<temp dir>/diel-omp-<uid>`. That parent must be yours and mode 0700; if
 another user created it or it is open to others, the run is refused (remove it,
 or point `TMPDIR` at a private dir) rather than run with a home someone else
 can plant files in. omp's daemon database there (it holds the run's env,
@@ -120,7 +120,7 @@ custom ssh, pager, editor, askpass or global attributes file), so a planted
 `~/.gitconfig` cannot make its commit or push run a program. On git 2.40 or
 later they also read `.gitattributes` from an empty tree, so no filter, merge or
 diff driver runs; an older git keeps the in-tree `.gitattributes` and
-`aeon doctor` warns: upgrade git. Everything else (the workspace, toolchains, git over HTTPS, MCP servers, the
+`diel doctor` warns: upgrade git. Everything else (the workspace, toolchains, git over HTTPS, MCP servers, the
 network) works as before, and a repository grant still hands the run its token
 through the environment. It applies to local macOS runs only.
 
@@ -145,7 +145,7 @@ an explicit mode only: with no mode set, off macOS there is no sandbox to
 require, so the run goes on unsandboxed, its record says `sandbox: none: ...`
 and `doctor` warns; set `[sandbox] mode = "macos"` to have such runs refused.
 A local computer-use run is never sandboxed:
-Chrome's own sandbox cannot start inside `sandbox-exec`, and Aeon Next does not
+Chrome's own sandbox cannot start inside `sandbox-exec`, and Diel does not
 turn Chrome's sandbox off, so use a remote `computer_use` backend for a skill
 that must stay sandboxed. Because of that, a `computer_use` skill may not
 declare tools that run code (`bash`, `python`, `eval`, `task`, `ssh`...): the
@@ -168,7 +168,7 @@ and on a laptop the operator's own `gh auth token` plus the gh, git and ssh
 logins stored on the machine: a local run gets an empty config home for gh and
 git, no system or global git config, and ssh without the operator's keys,
 config or agent), tells the model through the
-system prompt and `$AEON_OUTBOUND` to stage drafts only, and then checks the
+system prompt and `$DIEL_OUTBOUND` to stage drafts only, and then checks the
 run's omp tool calls after the fact: a `gh pr create`, an issue or fork, a PVR
 POST to `security-advisories/reports`, any `git push` (to origin too: the
 engine publishes the run, so the agent never pushes), or a send to an email API
@@ -195,8 +195,8 @@ stays stage-only until you turn it on deliberately.
 engine-side dispatcher (internal/outbound, deterministic Go): each draft a skill
 stages in `memory/pending-disclosures/` with `channel: pvr` or `channel: email`
 becomes one approval card carrying the full text that would be sent (Telegram
-Send/Decline buttons, Slack with the commands, `aeon outbound show <id>`
-anywhere). A Send tap or `aeon outbound approve <id> --version <hash8>`
+Send/Decline buttons, Slack with the commands, `diel outbound show <id>`
+anywhere). A Send tap or `diel outbound approve <id> --version <hash8>`
 records a signed decision on that exact carded version; the dispatcher then
 files the GitHub private vulnerability report with `GH_GLOBAL`, or emails it
 through Resend (`RESEND_API_KEY`, `RESEND_FROM`, optional `RESEND_REPLY_TO`),
@@ -204,7 +204,7 @@ appends `memory/pvr-log.json` / `memory/email-log.json`, marks the draft
 `submitted`/`email-sent`, and replies. A decline is marked `operator-declined` on the dispatcher's next pass.
 Rules:
 
-- Every decision is signed with `AEON_OUTBOUND_KEY` (generate it with
+- Every decision is signed with `DIEL_OUTBOUND_KEY` (generate it with
   `openssl rand -hex 32`, keep it in pass). A record's state never authorizes
   a send: the dispatcher sends only on a signed approve of the draft's current
   bytes that no earlier send used, so a record a run forged or pushed (no
@@ -215,10 +215,10 @@ Rules:
   card (its tag in git history refuses a replay), and taps are read, signed
   and confirmed with Telegram only where the key is. On Actions the key is a
   repo secret mapped only into the dispatch job. To approve from a terminal,
-  map its pass entry (`[secrets.pass] AEON_OUTBOUND_KEY = "<path>"`) and
+  map its pass entry (`[secrets.pass] DIEL_OUTBOUND_KEY = "<path>"`) and
   add `--key-from pass`, which reads it for that one command; doctor errors
   when daemon.env holds it on a machine whose skill runs are not all
-  sandboxed. Optionally set `AEON_OUTBOUND_BOT_TOKEN` to a second bot in
+  sandboxed. Optionally set `DIEL_OUTBOUND_BOT_TOKEN` to a second bot in
   the same chat: only the dispatch job holds it, so the run job's bot never
   sees a disclosure tap.
 - `[scheduler] owner` must be set (config refuses approve without it), and only
@@ -231,11 +231,11 @@ Rules:
   records it and reaches the owner through git.
 - The dispatch job builds the engine the workflow pins (`ENGINE_PIN`) and
   refuses a `self` pin: it never builds the instance repo's own code. The mode
-  is pinned beside it (`OUTBOUND_MODE`, written by `aeon secrets
+  is pinned beside it (`OUTBOUND_MODE`, written by `diel secrets
   workflow`): the run job gates the dispatch job on it, and on Actions the
-  engine uses the stricter of it and aeon.toml's, so a run that pushed
+  engine uses the stricter of it and diel.toml's, so a run that pushed
   `outbound = "on"` changes nothing. The dispatch job deletes a committed
-  `.aeon/` before its engine step.
+  `.diel/` before its engine step.
 - Every send is claimed on origin first. The owner pulls (a failed pull sends
   nothing; cards still go out), commits the record as `sending` with a signed
   claim that uses up the approval, and pushes that as a plain fast-forward;
@@ -277,24 +277,24 @@ Under `"off"` and `"approve"` no outbound key (`GH_GLOBAL`, `RESEND_*`,
 into any step of the workflow's run job: `secrets workflow` leaves them out of
 Run skill, under approve the dispatcher's keys go only to the dispatch job,
 and doctor flags one still mapped in the run job. Reads keep using
-`AEON_GH_READ_TOKEN` locally and `github.token` on Actions. Under `"on"` the
+`DIEL_GH_READ_TOKEN` locally and `github.token` on Actions. Under `"on"` the
 mapping is unchanged.
 
 ```bash
-aeon outbound [list]                  # staged drafts and their state
-aeon outbound show <id>               # the current card, full text and version
-aeon outbound approve <id> --version <hash8> [--retry] [--dry-run] [--by <name>] [--key-from pass] [--no-git]
-aeon outbound reject <id> [--by <name>] [--key-from pass] [--no-git]
-aeon outbound dispatch [--dry-run] [--no-git]   # the owner's send pass; run-due and the workflow call it
+diel outbound [list]                  # staged drafts and their state
+diel outbound show <id>               # the current card, full text and version
+diel outbound approve <id> --version <hash8> [--retry] [--dry-run] [--by <name>] [--key-from pass] [--no-git]
+diel outbound reject <id> [--by <name>] [--key-from pass] [--no-git]
+diel outbound dispatch [--dry-run] [--no-git]   # the owner's send pass; run-due and the workflow call it
 ```
 
-`--by` names who decided (default `AEON_OPERATOR`). `dispatch` is what the
+`--by` names who decided (default `DIEL_OPERATOR`). `dispatch` is what the
 schedule owner runs each tick: it reads card taps, sends approved drafts and
 cards new ones. `--dry-run` prints what it would send and changes nothing;
 `--no-git` cards but sends nothing, since a send needs its claim on origin.
 
 A local run with outbound off still needs a token for authenticated GitHub
-reads (the keyless limit is low). Export `AEON_GH_READ_TOKEN` to a
+reads (the keyless limit is low). Export `DIEL_GH_READ_TOKEN` to a
 fine-grained, read-only PAT; the engine maps it to `GH_TOKEN` for the run and to
 nothing that can write. Without it, reads go keyless. On Actions `GH_TOKEN`
 stays `github.token`, the job's own instance-scoped token: by GitHub's design it
@@ -308,24 +308,24 @@ backstops for those.
 
 The local daemon's keys (Telegram and Slack, provider API keys) live in
 `daemon.env` outside the workspace, in a 0700 per-workspace folder under your
-user config dir (`~/Library/Application Support/aeon/<hash>/` on macOS,
-`~/.config/aeon/<hash>/` on Linux), file mode 0600. An older
-`.aeon/daemon.env` in the workspace is no longer read: anything in the
-workspace can come from the repo (a skill run can commit `.aeon/`, or
-`.aeon` as a symlink into a directory it controls). `doctor` names one that
-is still there; move its keys with `aeon secrets set NAME`. It also flags
-anything git tracks under `.aeon/`. On Actions no `daemon.env` is read at
+user config dir (`~/Library/Application Support/diel/<hash>/` on macOS,
+`~/.config/diel/<hash>/` on Linux), file mode 0600. An older
+`.diel/daemon.env` in the workspace is no longer read: anything in the
+workspace can come from the repo (a skill run can commit `.diel/`, or
+`.diel` as a symlink into a directory it controls). `doctor` names one that
+is still there; move its keys with `diel secrets set NAME`. It also flags
+anything git tracks under `.diel/`. On Actions no `daemon.env` is read at
 all; the workflow maps every key. A `daemon.env` only sets credentials: names
 that change what a process runs, trusts or talks to (`GIT_*`, `LD_*`, `DYLD_*`,
 `*_PROXY`, `*_BASE_URL`, `*_API_BASE`, `PATH`, `BASH_ENV`, CA bundles and the
 like) are never loaded from it. The LaunchAgent's shell does not export it
 either: the engine loads it itself, and the launcher reads only
-`AEON_SOURCE_TOKEN` from it. A skill runs as you, so the file mode does not stop it: the
+`DIEL_SOURCE_TOKEN` from it. A skill runs as you, so the file mode does not stop it: the
 macOS sandbox denies that folder (and the old path), and without the sandbox a
 skill with `read` or `bash` can still open it. Every value in it is masked from
 what a run commits or sends, whatever the provider, and `doctor` warns while
 skills this machine schedules (see `[scheduler] owner`) run unsandboxed next
-to it. A child a skill starts with `aeon
+to it. A child a skill starts with `diel
 delegate` does not send anything itself: its result, its provider and run
 failure alerts and its approval card are queued, and the parent run sends them
 after its own omp call, so the child never needs the channel keys. A queued
@@ -349,22 +349,22 @@ sandbox or not. Keep a separate omp profile holding only the logins skills
 need. Its token values
 are masked from output, but masking does not stop a skill from using or
 sending them out over the network. The real fix is to run skills as a separate
-user or in a container, which Aeon Next does not do yet; until then, give `bash`
+user or in a container, which Diel does not do yet; until then, give `bash`
 only to skills you trust, or pin untrusted ones to `runtime = "actions"`.
 
 A skill run on Actions can push to the instance repo. The run job holds
 `github.token` with contents and pull-request write, and a skill there has
 sudo, so it can read that token from the engine's process and push straight to
 main, past the write scope and the proposal review: changed skills, scripts,
-`aeon.toml` or `soul/`. Only the workflow itself is out of reach (the token has
+`diel.toml` or `soul/`. Only the workflow itself is out of reach (the token has
 no workflows permission), which is why the engine pin and the outbound mode
 live there. Two guards cover the rest on your own machine: before every local
-tick the daemon compares the security settings of `aeon.toml` (outbound,
+tick the daemon compares the security settings of `diel.toml` (outbound,
 sandbox, grants, secrets, per-skill runtime and sandbox, maintenance gate,
 tools, computer use, `[actions]`, scheduler owner) with what it ran under
 before the pull, and a pull that changed them is held, so no local run starts
-until you review it and run `aeon daemon trust-config` (or revert it);
-and on Actions the stricter of the workflow's outbound mode and `aeon.toml`'s
+until you review it and run `diel daemon trust-config` (or revert it);
+and on Actions the stricter of the workflow's outbound mode and `diel.toml`'s
 holds. A changed `SKILL.md`, `skill.toml` or script is not held: treat a
 prompt-injectable skill on Actions as able to change what later runs do, keep
 skills that read untrusted input free of secrets they do not need, and review

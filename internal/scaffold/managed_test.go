@@ -25,14 +25,14 @@ func TestManagedFilesForASubdirectoryWorkspace(t *testing.T) {
 	for _, f := range files {
 		by[f.Path] = f
 	}
-	wf, ok := by["../.github/workflows/aeon.yml"]
-	if !ok || !strings.Contains(string(wf.Content), `AEON_WORKSPACE: "agent"`) {
+	wf, ok := by["../.github/workflows/diel.yml"]
+	if !ok || !strings.Contains(string(wf.Content), `DIEL_WORKSPACE: "agent"`) {
 		t.Fatalf("workflow not rendered for the subdirectory: %v", ok)
 	}
-	if by["aeon"].Mode != 0o755 || by[".gitignore"].Content == nil || by["skills/heartbeat/SKILL.md"].Content == nil || by["AGENTS.md"].Content == nil {
+	if by["diel"].Mode != 0o755 || by[".gitignore"].Content == nil || by["skills/heartbeat/SKILL.md"].Content == nil || by["AGENTS.md"].Content == nil {
 		t.Fatal("launcher, .gitignore, AGENTS.md and built-in skills are managed")
 	}
-	for _, p := range []string{"aeon.toml", "STRATEGY.md", "soul/SOUL.md", "memory/MEMORY.md", "gitignore"} {
+	for _, p := range []string{"diel.toml", "STRATEGY.md", "soul/SOUL.md", "memory/MEMORY.md", "gitignore"} {
 		if _, ok := by[p]; ok {
 			t.Errorf("%s must stay the operator's", p)
 		}
@@ -54,7 +54,7 @@ func TestManagedFilesForASubdirectoryWorkspace(t *testing.T) {
 // update dispatch opens a PR with a token that can push workflow changes and
 // runs no skill, and a commit pin is fetched by id.
 func TestScaffoldWorkflowUpdateSteps(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("templates", "workflows-aeon.yml"))
+	raw, err := os.ReadFile(filepath.Join("templates", "workflows-diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestScaffoldWorkflowUpdateSteps(t *testing.T) {
 		t.Fatal("check step must be quiet and honor [update] check")
 	}
 	up := body("Open update PR")
-	for _, want := range []string{"AEON_UPDATE_TOKEN", "update --pr --yes"} {
+	for _, want := range []string{"DIEL_UPDATE_TOKEN", "update --pr --yes"} {
 		if !strings.Contains(up, want) {
 			t.Errorf("update step missing %q", want)
 		}

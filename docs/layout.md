@@ -1,9 +1,9 @@
 # Layout
 
-An instance (what `aeon init` writes):
+An instance (what `diel init` writes):
 
 ```
-aeon.toml          instance config (the only config parser)
+diel.toml          instance config (the only config parser)
 AGENTS.md          global run contract
 STRATEGY.md        north-star
 soul/              optional voice
@@ -12,17 +12,17 @@ packs/             installed optional packs + lock.json
 memory/            git-backed state
 output/<skill>/    canonical results
 scripts/           helper executables skills run (writing one is a self-modification)
-aeon           launcher: builds the pinned engine, then runs it
-aeon.lock      engine version and the shipped copy of each engine-owned file
-.gitignore         keeps .aeon/ (run dirs, checkpoints, the engine build) out of git
-.github/workflows/ aeon.yml (Actions ticks), aeon-secrets.yml (secrets verify), test.yml
+diel           launcher: builds the pinned engine, then runs it
+diel.lock      engine version and the shipped copy of each engine-owned file
+.gitignore         keeps .diel/ (run dirs, checkpoints, the engine build) out of git
+.github/workflows/ diel.yml (Actions ticks), diel-secrets.yml (secrets verify), test.yml
 ```
 
 What the engine trims on its own: run records in `memory/events/` move to
 `memory/events/archive/<YYYY-MM>/` once settled and 90 days old (each skill's
-newest, newest successful and newest scored run stay put; `aeon logs <id>`
+newest, newest successful and newest scored run stay put; `diel logs <id>`
 still finds an archived run), only on the executor that owns the schedule.
-`.aeon/<run-id>/` dirs go after 14 days unless the run is partial or still
+`.diel/<run-id>/` dirs go after 14 days unless the run is partial or still
 waiting to publish, and the LaunchAgent's `daemon.log` rolls to `daemon.log.1`
 past 8 MB. The scope snapshot a run is checked against lives outside the
 workspace (beside `daemon.env`), so a run killed mid-flight has its
@@ -35,7 +35,7 @@ instead, unless the dead run's omp was still running at that point.
 This repo is the engine source only, not an instance:
 
 ```
-cmd/aeon/      CLI
+cmd/diel/      CLI
 internal/          runner, ledger, scope, omp, channels, scorer
 internal/scaffold/templates/   what init writes, built-in skills included
 examples/          optional packs to install (crypto, growth, integrations, research, security)

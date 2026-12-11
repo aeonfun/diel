@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 	"golang.org/x/sys/unix"
 )
 
@@ -80,7 +80,7 @@ var errLockNotOwned = errors.New("run lock is no longer held by this run")
 var errLockOverdue = errors.New("run lock holder is past its step deadline")
 
 // AcquireRunLock takes an exclusive, workspace-scoped run lock so that two
-// Aeon Next runs never execute against the same workspace at the same time.
+// Diel runs never execute against the same workspace at the same time.
 //
 // This matters because scope enforcement snapshots the WHOLE workspace
 // (internal/scope.Take) before a run and reverts anything that changed outside
@@ -112,7 +112,7 @@ func AcquireRunLock(workspace string, now time.Time) (release func(), acquired b
 // reclaim guard, so a holder that slept past the stale backstop never deletes
 // the lock of the run that reclaimed it (#538).
 func AcquireRunLockToken(workspace string, now time.Time) (token string, release func(), acquired bool, err error) {
-	dir := filepath.Join(workspace, ".aeon")
+	dir := filepath.Join(workspace, ".diel")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", nil, false, err
 	}
@@ -180,7 +180,7 @@ func AcquireRunLockToken(workspace string, now time.Time) (token string, release
 		return "", nil, false, nil
 	}
 
-	// Serialize reclamation. Only the acquirer that creates .aeon/reclaim.lock
+	// Serialize reclamation. Only the acquirer that creates .diel/reclaim.lock
 	// may remove the stale run.lock and recreate it; everyone else backs off and
 	// retries on the next call. The guard is held for two syscalls, so a lingering
 	// one older than reclaimLockStale is a mid-reclaim crash: break it and retry
@@ -200,9 +200,9 @@ func AcquireRunLockToken(workspace string, now time.Time) (token string, release
 	}
 	// The reclaim used to be silent; say whose lock it was.
 	if pid, host, acquired, _ := readLockInfo(filepath.Join(path, "info")); pid > 0 {
-		fmt.Fprintf(os.Stderr, "aeon: reclaimed the run lock from a dead holder (pid %d on %s, held since %s)\n", pid, host, acquired.Local().Format("2006-01-02 15:04:05"))
+		fmt.Fprintf(os.Stderr, "diel: reclaimed the run lock from a dead holder (pid %d on %s, held since %s)\n", pid, host, acquired.Local().Format("2006-01-02 15:04:05"))
 	} else {
-		fmt.Fprintln(os.Stderr, "aeon: reclaimed a stale run lock")
+		fmt.Fprintln(os.Stderr, "diel: reclaimed a stale run lock")
 	}
 	reaped := reapDeadHolderTree(workspace, path)
 	orphansLive = reaped > 0
@@ -216,10 +216,10 @@ func AcquireRunLockToken(workspace string, now time.Time) (token string, release
 }
 
 // takeReclaimGuard makes one attempt at the reclaim guard
-// (.aeon/reclaim.lock). A guard older than reclaimLockStale was left by a
+// (.diel/reclaim.lock). A guard older than reclaimLockStale was left by a
 // process that died holding it, so it is broken and the guard tried once more.
 //
-// A run can write under .aeon, so the age counts both ways: a guard stamped
+// A run can write under .diel, so the age counts both ways: a guard stamped
 // more than reclaimLockStale in the future would otherwise never age, and every
 // release, reclaim and watchdog clear would wait on it forever (#586). Anything
 // at the path that is not a directory (a file, or a link) is not a guard the
@@ -398,7 +398,7 @@ func lockOwnedBy(dir *os.File, token string) bool {
 // front instead of after a confirm: the lock can change hands right after it
 // returns, so the action must still acquire the lock itself.
 func RunLockHeld(workspace string, now time.Time) bool {
-	path := filepath.Join(workspace, ".aeon", "run.lock")
+	path := filepath.Join(workspace, ".diel", "run.lock")
 	if _, err := os.Lstat(path); err != nil {
 		return false
 	}
@@ -417,7 +417,7 @@ func lockReclaimable(lockPath string, now time.Time) bool {
 	// never reclaimed; a divergence means one of them stopped being updated.
 	//
 	// Both are needed. The directory's mtime alone does not survive being carried
-	// between checkouts: an instance that commits .aeon/ gets every mtime
+	// between checkouts: an instance that commits .diel/ gets every mtime
 	// reset to checkout time on each fresh clone, so an abandoned lock looks
 	// brand new on every attempt and is never reclaimed - the run then fails
 	// forever with a message promising it would be reclaimed on the next one.
@@ -446,7 +446,7 @@ func lockReclaimable(lockPath string, now time.Time) bool {
 func RenewRunLock(workspace, token string, now time.Time) error {
 	lockInfoMu.Lock()
 	defer lockInfoMu.Unlock()
-	lockPath := filepath.Join(workspace, ".aeon", "run.lock")
+	lockPath := filepath.Join(workspace, ".diel", "run.lock")
 	dir, err := openLockDir(lockPath)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -491,7 +491,7 @@ func RenewRunLock(workspace, token string, now time.Time) error {
 // storeLockInfo writes run.lock/info. A zero deadline is left out: the holder
 // is between steps, or predates step deadlines.
 //
-// A run can write anywhere under .aeon, so nothing there is trusted: a
+// A run can write anywhere under .diel, so nothing there is trusted: a
 // symlink or named pipe at info would be written through or block, and a link
 // at run.lock itself would put info in another directory. The file is written
 // to a temp file and renamed over info, both relative to a run.lock opened
@@ -565,7 +565,7 @@ var selfStartToken = sync.OnceValue(func() string {
 func SetRunLockDeadline(workspace string, deadline time.Time) error {
 	lockInfoMu.Lock()
 	defer lockInfoMu.Unlock()
-	infoPath := filepath.Join(workspace, ".aeon", "run.lock", "info")
+	infoPath := filepath.Join(workspace, ".diel", "run.lock", "info")
 	l := parseLockInfo(infoPath)
 	if l.pid != os.Getpid() {
 		return nil
@@ -588,7 +588,7 @@ func lockOverdue(infoPath string, now time.Time) (time.Time, bool) {
 // token, even from this same process) is left alone and errLockNotOwned
 // returned. nil means it renewed, or there was no lock to renew.
 func renewLiveLock(workspace, token string, now time.Time) error {
-	lockPath := filepath.Join(workspace, ".aeon", "run.lock")
+	lockPath := filepath.Join(workspace, ".diel", "run.lock")
 	dir, err := openLockDir(lockPath)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -659,12 +659,12 @@ func lockHolderDead(lockPath string) bool {
 }
 
 // LockHolder describes who holds the workspace run lock, for a refusal
-// message: the pid, host and when it took the lock (.aeon/run.lock/info),
+// message: the pid, host and when it took the lock (.diel/run.lock/info),
 // and the run still marked running in the ledger, if any. It returns "" when
 // nothing is known. "another run holds this workspace" alone left the
 // operator to guess which run, skill or process to wait for.
 func LockHolder(workspace string) string {
-	pid, host, acquired, _ := readLockInfo(filepath.Join(workspace, ".aeon", "run.lock", "info"))
+	pid, host, acquired, _ := readLockInfo(filepath.Join(workspace, ".diel", "run.lock", "info"))
 	var parts []string
 	if pid > 0 {
 		p := fmt.Sprintf("pid %d", pid)
@@ -688,8 +688,8 @@ func LockHolder(workspace string) string {
 }
 
 // writableDirs are the workspace folders every run writes: the lock and run
-// scratch (.aeon), its record (memory/events) and memory around it.
-var writableDirs = []string{".aeon", "memory", "memory/events"}
+// scratch (.diel), its record (memory/events) and memory around it.
+var writableDirs = []string{".diel", "memory", "memory/events"}
 
 // WorkspaceWritable checks that a run can write the folders it needs, by
 // creating and removing a file in each. A read-only memory/ used to get as
@@ -702,7 +702,7 @@ func WorkspaceWritable(workspace string) error {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return fmt.Errorf("cannot write %s (%s): check the folder's permissions", rel, plainErr(err))
 		}
-		f, err := os.CreateTemp(dir, ".aeon-write-check-")
+		f, err := os.CreateTemp(dir, ".diel-write-check-")
 		if err != nil {
 			return fmt.Errorf("cannot write %s (%s): check the folder's permissions", rel, plainErr(err))
 		}

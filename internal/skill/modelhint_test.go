@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // model_hints names, per provider, the model a skill runs on in place of that

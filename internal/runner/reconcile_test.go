@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/checkpoint"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/checkpoint"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // seed writes a record straight to the store path, preserving the UpdatedAt we
@@ -149,7 +149,7 @@ func TestReconcileStuckRunningIsPartialNotReplayed(t *testing.T) {
 	// The digest skill's manifest decides the scope its checkpoint is checked
 	// against, so the reconciler can advertise a resume.
 	for rel, body := range map[string]string{
-		"aeon.toml":                "version = 1\n[skills.digest]\nenabled = true\n",
+		"diel.toml":                "version = 1\n[skills.digest]\nenabled = true\n",
 		"skills/digest/skill.toml": "name = \"digest\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\n",
 		"skills/digest/SKILL.md":   "# digest\n",
 	} {
@@ -161,7 +161,7 @@ func TestReconcileStuckRunningIsPartialNotReplayed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cfg, err := config.Load(filepath.Join(ws, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(ws, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestReconcileStuckRunningIsPartialNotReplayed(t *testing.T) {
 	if got.CompletedAt == nil {
 		t.Error("partial run should be stamped completed_at")
 	}
-	if !strings.Contains(got.Error, "checkpoint 2 (fetch.complete) available") || !strings.Contains(got.Error, "aeon resume run_20260604T130000Z_digest_a1b2c3") {
+	if !strings.Contains(got.Error, "checkpoint 2 (fetch.complete) available") || !strings.Contains(got.Error, "diel resume run_20260604T130000Z_digest_a1b2c3") {
 		t.Errorf("partial run checkpoint guidance = %q", got.Error)
 	}
 

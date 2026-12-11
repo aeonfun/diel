@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 const pvrDraft = `---
@@ -119,7 +119,7 @@ func hist(d Deps) func(id, tag string) (bool, error) {
 	return d.Sync.Used
 }
 
-// cliApprove is `aeon outbound approve <id> --version <carded>`: the
+// cliApprove is `diel outbound approve <id> --version <carded>`: the
 // draft is carded first (as the owner's tick would), then approved by the
 // version its card shows.
 func cliApprove(t *testing.T, cfg *config.File, d Deps, ref string, retry bool) (*Record, error) {
@@ -144,10 +144,10 @@ func setup(t *testing.T, extra string) (*config.File, *fakeNotify, *fakeSender, 
 	toml := "version = 1\n[security]\noutbound = \"approve\"\n[scheduler]\nowner = \"local\"\n[sandbox]\nmode = \"macos\"\n" +
 		"[channels.telegram]\nenabled = true\n[grants.notify]\ncapabilities = [\"sends_notifications\"]\n" +
 		"[grants.disclose]\ncapabilities = [\"outbound_send\"]\ntargets = [\"acme/widget\"]\n" + extra
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte(toml), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte(toml), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(ws, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(ws, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

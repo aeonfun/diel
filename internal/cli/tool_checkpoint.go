@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/checkpoint"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/checkpoint"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 func init() {
@@ -44,10 +44,10 @@ func runCheckpointTool(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 	}
-	workspace := strings.TrimSpace(os.Getenv("AEON_WORKSPACE"))
-	runID := strings.TrimSpace(os.Getenv("AEON_RUN_ID"))
+	workspace := strings.TrimSpace(os.Getenv("DIEL_WORKSPACE"))
+	runID := strings.TrimSpace(os.Getenv("DIEL_RUN_ID"))
 	if workspace == "" || runID == "" {
-		fmt.Fprintln(stderr, "checkpoint is available only inside a running Aeon Next skill")
+		fmt.Fprintln(stderr, "checkpoint is available only inside a running Diel skill")
 		return 1
 	}
 	state, err := recordCheckpoint(workspace, runID, stage, artifacts, time.Now().UTC())
@@ -60,12 +60,12 @@ func runCheckpointTool(args []string, stdout, stderr io.Writer) int {
 }
 
 func recordCheckpoint(workspace, runID, stage string, artifacts []string, now time.Time) (*checkpoint.State, error) {
-	// AEON_RUN_ID comes from the environment, which the model controls, so
+	// DIEL_RUN_ID comes from the environment, which the model controls, so
 	// it is checked before it is used to build any path.
 	if !checkpoint.ValidRunID(runID) {
 		return nil, fmt.Errorf("invalid run id %q", runID)
 	}
-	cfg, err := config.Load(filepath.Join(workspace, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(workspace, "diel.toml"))
 	if err != nil {
 		return nil, err
 	}

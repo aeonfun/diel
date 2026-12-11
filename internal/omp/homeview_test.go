@@ -10,7 +10,7 @@ import (
 
 // TestExecHomeHidesOtherVaults is the #350 regression. A skill run's shell
 // resolves ~ to the isolated $HOME omp runs under. That home used to link the
-// operator's whole ~/.omp, so a run on the aeon profile could cat the
+// operator's whole ~/.omp, so a run on the diel profile could cat the
 // operator's own omp vault (~/.omp/agent/agent.db) or another profile's vault
 // straight out of ~/.omp. The run must still reach its own profile's vault (omp
 // authenticates from it) and the shared native addons, and nothing else of the
@@ -34,7 +34,7 @@ func TestExecHomeHidesOtherVaults(t *testing.T) {
 				filepath.Join(realOmp, "profiles", "other", "agent", "agent.db"): "other-profile-vault",
 				filepath.Join(realOmp, "oauth", "native", "token"):               "operator-oauth",
 				filepath.Join(realOmp, "natives", "18.0.0", "pi_natives.node"):   "addon",
-				filepath.Join(realOmp, "profiles", "aeon", "agent", "mcp.json"):  "{}",
+				filepath.Join(realOmp, "profiles", "diel", "agent", "mcp.json"):  "{}",
 			} {
 				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 					t.Fatal(err)
@@ -50,7 +50,7 @@ for a in "$@"; do
   [ "$a" = "models" ] && { echo '{"models":[]}'; exit 0; }
 done
 out="` + dir + `/seen"
-cat "$HOME/.omp/profiles/aeon/agent/agent.db" > "$out-own" 2>/dev/null
+cat "$HOME/.omp/profiles/diel/agent/agent.db" > "$out-own" 2>/dev/null
 cat "$PI_NATIVES_DIR/18.0.0/pi_natives.node" > "$out-natives" 2>/dev/null
 cat "$HOME/.omp/agent/agent.db" "$HOME/.omp/agent/history.db" \
     "$HOME/.omp/profiles/other/agent/agent.db" "$HOME/.omp/oauth/native/token" > "$out-leak" 2>/dev/null
@@ -62,7 +62,7 @@ echo '{"type":"turn_end","message":{"role":"assistant","content":[{"type":"text"
 			}
 			t.Setenv(PathEnv, bin)
 			if _, err := (Exec{}).Run(context.Background(), Request{
-				Binary: bin, Workspace: dir, Prompt: "read the vaults", Profile: "aeon",
+				Binary: bin, Workspace: dir, Prompt: "read the vaults", Profile: "diel",
 				Model: tc.model, MaxOutputTokens: tc.limit,
 			}); err != nil {
 				t.Fatal(err)

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // A read-only memory/ used to print a "planned" record for a run never saved,

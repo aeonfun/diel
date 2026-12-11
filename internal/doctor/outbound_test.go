@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 func TestOutboundFindings(t *testing.T) {
@@ -79,7 +79,7 @@ func TestOutboundFindingsUnroutedAndRunStep(t *testing.T) {
 		}
 	}
 	write("memory/pending-disclosures/acme-x.md", "---\nrepo: acme/x\nstatus: pending-operator-send\ncontact_email: sec@acme.dev\n---\n")
-	write(".github/workflows/aeon.yml", "jobs:\n  run:\n    steps:\n      - name: Run skill\n        env:\n          GH_GLOBAL: ${{ secrets.GH_GLOBAL }}\n          GH_TOKEN: ${{ github.token }}\n        run: x\n")
+	write(".github/workflows/diel.yml", "jobs:\n  run:\n    steps:\n      - name: Run skill\n        env:\n          GH_GLOBAL: ${{ secrets.GH_GLOBAL }}\n          GH_TOKEN: ${{ github.token }}\n        run: x\n")
 	f := outboundFindings(cfg, nil, "linux")
 	if has(f, "warn", "acme-x") || !has(f, "warn", "Run skill: GH_GLOBAL") || has(f, "warn", "GH_TOKEN") {
 		t.Fatalf("off: no unrouted warning, the run step flagged:\n%s", msgs(f))
@@ -105,16 +105,16 @@ func TestApproveFindingsReadRepoSecrets(t *testing.T) {
 	repoSecretNames = func(string) map[string]bool { return map[string]bool{"GH_GLOBAL": true} }
 	t.Setenv("GITHUB_ACTIONS", "")
 	t.Setenv("GH_GLOBAL", "")
-	t.Setenv("AEON_OUTBOUND_KEY", "here-but-not-on-the-repo-0123456789abcdef")
+	t.Setenv("DIEL_OUTBOUND_KEY", "here-but-not-on-the-repo-0123456789abcdef")
 	cfg := &config.File{WorkspaceDir: ws}
 	cfg.Security.Outbound, cfg.Scheduler.Owner = "approve", "actions"
 	f := outboundFindings(cfg, nil, "darwin")
-	if !has(f, "error", "Repo acme/inst: AEON_OUTBOUND_KEY unset, GH_GLOBAL set") || has(f, "error", "To approve from this terminal") {
+	if !has(f, "error", "Repo acme/inst: DIEL_OUTBOUND_KEY unset, GH_GLOBAL set") || has(f, "error", "To approve from this terminal") {
 		t.Fatalf("repo secrets:\n%s", msgs(f))
 	}
-	repoSecretNames = func(string) map[string]bool { return map[string]bool{"GH_GLOBAL": true, "AEON_OUTBOUND_KEY": true} }
-	t.Setenv("AEON_OUTBOUND_KEY", "")
-	if f := outboundFindings(cfg, nil, "darwin"); has(f, "error", "AEON_OUTBOUND_KEY") || !has(f, "warn", "To approve from this terminal") {
+	repoSecretNames = func(string) map[string]bool { return map[string]bool{"GH_GLOBAL": true, "DIEL_OUTBOUND_KEY": true} }
+	t.Setenv("DIEL_OUTBOUND_KEY", "")
+	if f := outboundFindings(cfg, nil, "darwin"); has(f, "error", "DIEL_OUTBOUND_KEY") || !has(f, "warn", "To approve from this terminal") {
 		t.Fatalf("key on the repo, not here:\n%s", msgs(f))
 	}
 }
@@ -125,7 +125,7 @@ func TestApproveLocalOwnerNeedsSandbox(t *testing.T) {
 	pinSandboxExec(t, false)
 	cfg := &config.File{WorkspaceDir: t.TempDir()}
 	cfg.Security.Outbound, cfg.Scheduler.Owner = "approve", "local"
-	t.Setenv("AEON_OUTBOUND_KEY", "a-local-key-0123456789abcdef0123456789")
+	t.Setenv("DIEL_OUTBOUND_KEY", "a-local-key-0123456789abcdef0123456789")
 	if f := outboundFindings(cfg, nil, "darwin"); !has(f, "error", "[sandbox] mode = \"macos\" covers every skill run") {
 		t.Fatalf("no sandbox:\n%s", msgs(f))
 	}
@@ -145,7 +145,7 @@ func TestApproveLocalOwnerNeedsSandbox(t *testing.T) {
 	if f := outboundFindings(cfg, nil, "darwin"); hasLevel(f, "error") {
 		t.Fatalf("sandboxed with the key:\n%s", msgs(f))
 	}
-	t.Setenv("AEON_OUTBOUND_KEY", "")
+	t.Setenv("DIEL_OUTBOUND_KEY", "")
 	if f := outboundFindings(cfg, nil, "darwin"); !has(f, "error", "nothing is carded or sent") {
 		t.Fatalf("no key:\n%s", msgs(f))
 	}
@@ -181,7 +181,7 @@ func TestApproveKeyInDaemonEnvNeedsSandbox(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("GITHUB_ACTIONS", "")
 	ws := t.TempDir()
-	if err := daemon.MergeEnv(ws, map[string]string{"AEON_OUTBOUND_KEY": "in-daemon-env-0123456789abcdef0123456789"}); err != nil {
+	if err := daemon.MergeEnv(ws, map[string]string{"DIEL_OUTBOUND_KEY": "in-daemon-env-0123456789abcdef0123456789"}); err != nil {
 		t.Fatal(err)
 	}
 	cfg := &config.File{WorkspaceDir: ws}
@@ -196,14 +196,14 @@ func TestApproveKeyInDaemonEnvNeedsSandbox(t *testing.T) {
 }
 
 // The dispatch job is gated on the workflow's pinned mode, so a mode that
-// trails aeon.toml is flagged.
+// trails diel.toml is flagged.
 func TestStaleWorkflowPinIsFlagged(t *testing.T) {
 	ws := t.TempDir()
-	p := filepath.Join(ws, ".github", "workflows", "aeon.yml")
+	p := filepath.Join(ws, ".github", "workflows", "diel.yml")
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	wf := "env:\n  # aeon:outbound-mode begin\n  OUTBOUND_MODE: \"off\"\n  # aeon:outbound-mode end\njobs:\n  run:\n    steps:\n      - name: Run skill\n        run: x\n"
+	wf := "env:\n  # diel:outbound-mode begin\n  OUTBOUND_MODE: \"off\"\n  # diel:outbound-mode end\njobs:\n  run:\n    steps:\n      - name: Run skill\n        run: x\n"
 	if err := os.WriteFile(p, []byte(wf), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestStaleWorkflowPinIsFlagged(t *testing.T) {
 		t.Fatalf("an up to date pin was flagged:\n%s", msgs(f))
 	}
 	cfg.Security.Outbound, cfg.Scheduler.Owner = "approve", "actions"
-	if f := outboundFindings(cfg, nil, "darwin"); !has(f, "warn", "the workflow pins outbound \"off\", but aeon.toml says \"approve\"") {
+	if f := outboundFindings(cfg, nil, "darwin"); !has(f, "warn", "the workflow pins outbound \"off\", but diel.toml says \"approve\"") {
 		t.Fatalf("a stale mode was not flagged:\n%s", msgs(f))
 	}
 }

@@ -8,18 +8,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/langfuse"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/nested"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/langfuse"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/nested"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 func loadInstance(t *testing.T) *config.File {
 	t.Helper()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func envValue(env []string, key string) string {
 	return ""
 }
 
-// scanner-recall's shape: the parent skill's shell runs a whole `aeon run`
+// scanner-recall's shape: the parent skill's shell runs a whole `diel run`
 // in a throwaway sub-workspace. The nested run reports to the parent, so its
 // spend lands in the parent's usage (cost_usd, the caps) and its stream in the
 // parent's trace, and it is never handed more than the parent's cost bound.
@@ -114,7 +114,7 @@ func TestNestedRunRollsIntoItsParent(t *testing.T) {
 		t.Fatal("the parent's trace has no span for the nested run")
 	}
 	// The nested run's own workspace keeps nothing of the parent.
-	if _, err := os.Stat(filepath.Join(sub.WorkspaceDir, ".aeon", child.ID, nested.FileName)); err == nil {
+	if _, err := os.Stat(filepath.Join(sub.WorkspaceDir, ".diel", child.ID, nested.FileName)); err == nil {
 		t.Fatal("a nested run with no nested runs of its own wrote a report file")
 	}
 }
@@ -123,7 +123,7 @@ func TestNestedRunRollsIntoItsParent(t *testing.T) {
 // workspace's ledger already; reporting it too would count it twice.
 func TestParentReportIgnoresTheSameWorkspace(t *testing.T) {
 	cfg := loadInstance(t)
-	runDir := filepath.Join(cfg.WorkspaceDir, ".aeon", "run_parent")
+	runDir := filepath.Join(cfg.WorkspaceDir, ".diel", "run_parent")
 	if err := os.MkdirAll(runDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

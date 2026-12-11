@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/capability"
+	"github.com/aeonfun/diel/internal/capability"
 )
 
 // omp's headless -p mode snapshots the MCP tool list about 250ms after it
@@ -101,7 +101,7 @@ func Probe(ctx context.Context, dir, command string, args, env []string, timeout
 	if err != nil {
 		return nil, err
 	}
-	cwd, err := os.MkdirTemp("", "aeon-probe-")
+	cwd, err := os.MkdirTemp("", "diel-probe-")
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +191,7 @@ func Probe(ctx context.Context, dir, command string, args, env []string, timeout
 	}
 
 	init, err := call("probe-init", "initialize",
-		`{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"aeon-probe","version":"1"}}`)
+		`{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"diel-probe","version":"1"}}`)
 	if err != nil {
 		// A closed stdout normally means the backend has exited. Wait for that
 		// exit so os/exec finishes copying its stderr before reporting the
@@ -236,7 +236,7 @@ func Probe(ctx context.Context, dir, command string, args, env []string, timeout
 // probe and omp both start. A bare name is looked up on the PATH in env (the
 // one omp spawns the server with), then on this process's PATH, skipping every
 // relative entry and every entry inside workspace: those are places a run can
-// write (the staged .aeon/toolchain/bin among them), and the probe that
+// write (the staged .diel/toolchain/bin among them), and the probe that
 // runs the result is not sandboxed. A path is taken only when absolute and
 // outside workspace.
 func ResolveCommand(command, workspace string, env []string) (string, error) {

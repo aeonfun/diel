@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/sandbox"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // resolveTrigger derives the causal trigger recorded on a run. A caller may set
@@ -73,9 +73,9 @@ type DelegateOptions struct {
 	NoGit, NoNotify, NoScore bool
 }
 
-// RunIDEnv carries a run's own id into its omp child, so a `aeon delegate`
+// RunIDEnv carries a run's own id into its omp child, so a `diel delegate`
 // issued from inside the run can be checked against the run that issued it.
-const RunIDEnv = "AEON_RUN_ID"
+const RunIDEnv = "DIEL_RUN_ID"
 
 // Delegate runs child on behalf of a parent run (§5). It loads the parent
 // record, checks the parent's declared delegate targets and actions, then runs
@@ -96,7 +96,7 @@ func Delegate(ctx context.Context, cfg *config.File, parentRunID, child string, 
 	store := ledger.New(cfg.WorkspaceDir)
 	parent, err := store.Load(parentRunID)
 	if os.IsNotExist(err) {
-		return nil, fmt.Errorf("parent run %s: no such run (list runs: aeon status)", parentRunID)
+		return nil, fmt.Errorf("parent run %s: no such run (list runs: diel status)", parentRunID)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("parent run %s: %w", parentRunID, err)
@@ -315,7 +315,7 @@ func descendantRuns(recs []*ledger.Record, rootID string) []*ledger.Record {
 // accepted, with the write scope its skill is configured with.
 type delegatedRun struct {
 	*ledger.Record
-	// WriteScope is the child skill's configured write_scope (aeon.toml, then
+	// WriteScope is the child skill's configured write_scope (diel.toml, then
 	// skill.toml), never the one its record states.
 	WriteScope string
 }
@@ -327,7 +327,7 @@ type delegatedRun struct {
 // nothing a record claims is trusted on its own. A record is accepted only
 // when its id is one the engine issues for its skill (ledger.NewID), it was
 // dispatched with the "run" action, and the run it names as parent (root, or a
-// run accepted here) may delegate to its skill under aeon.toml, the same
+// run accepted here) may delegate to its skill under diel.toml, the same
 // CanDelegateFrom check Delegate made. Its write scope is taken from the
 // skill's own config, so a record cannot claim a wider one. root is the
 // engine's in-memory record of the parent run, not the copy on disk the skill
@@ -415,7 +415,7 @@ func delegatedRuns(cfg *config.File, store *ledger.Store, root *ledger.Record) (
 // cycle against its own allow-list during the parent's run; without folding
 // those surfaces into the parent's allow-list, the parent's post-run
 // Diff/Revert treats the child's ledger record and outputs as illegal writes
-// and deletes them, erasing the delegation edge from `aeon trace`.
+// and deletes them, erasing the delegation edge from `diel trace`.
 // Mirrors the parent's own allow-list construction in Run: scope.Allowed for
 // the child skill's configured write_scope, plus any delegated write grants.
 // An ignored record adds nothing, so what the parent wrote under its cover

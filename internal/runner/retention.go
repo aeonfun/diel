@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
-// runDirKeep is how long a run's private dir (.aeon/<run-id>/: the omp
+// runDirKeep is how long a run's private dir (.diel/<run-id>/: the omp
 // stream, overlay, turns, checkpoints, quarantined reverts) is kept. Its trace
 // is exported within hours (the export retries for 72 h) and Actions keeps a
 // run's uploaded copy for 14 days, so nothing reads an older one.
@@ -21,7 +21,7 @@ const runDirKeep = 14 * 24 * time.Hour
 // removed by age alone. Only real directories named like a run id are touched.
 // It returns how many it removed.
 func pruneRunDirs(workspace string, store *ledger.Store, now time.Time) int {
-	dir := filepath.Join(workspace, ".aeon")
+	dir := filepath.Join(workspace, ".diel")
 	ents, err := os.ReadDir(dir)
 	if err != nil {
 		return 0

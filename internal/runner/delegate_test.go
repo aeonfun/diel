@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // TestCleanRelPaths pins the sanitizer applied to a skill's declared
@@ -49,7 +49,7 @@ func TestDelegateRecordsParentEdge(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestDelegateTypedHandoffPersistsAndReachesChild(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,12 +136,12 @@ func TestDelegateTypedHandoffPersistsAndReachesChild(t *testing.T) {
 	}
 	var handoffPath string
 	for _, e := range childReq.ExtraEnv {
-		if strings.HasPrefix(e, "AEON_HANDOFF_FILE=") {
-			handoffPath = strings.TrimPrefix(e, "AEON_HANDOFF_FILE=")
+		if strings.HasPrefix(e, "DIEL_HANDOFF_FILE=") {
+			handoffPath = strings.TrimPrefix(e, "DIEL_HANDOFF_FILE=")
 		}
 	}
 	if handoffPath == "" {
-		t.Fatalf("child env missing AEON_HANDOFF_FILE: %v", childReq.ExtraEnv)
+		t.Fatalf("child env missing DIEL_HANDOFF_FILE: %v", childReq.ExtraEnv)
 	}
 	raw, err := os.ReadFile(handoffPath)
 	if err != nil {
@@ -165,7 +165,7 @@ func TestDelegateTypedHandoffRedactedInLedger(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", secret)
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestDelegateDeniedWithoutGrant(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +260,7 @@ func TestDelegatedChildAllowCoversChildSurface(t *testing.T) {
 // TestParentScopeRetainsDelegatedChildWrites reproduces the delegation bug: a
 // parent run's post-run scope Diff/Revert treated a completed child's ledger
 // record and outputs as illegal writes and deleted them, dropping the edge from
-// `aeon trace`. With the allow-list extension the child's writes are
+// `diel trace`. With the allow-list extension the child's writes are
 // permitted.
 func TestParentScopeRetainsDelegatedChildWrites(t *testing.T) {
 	t.Parallel()
@@ -313,7 +313,7 @@ func TestManualRunTriggerKind(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +338,7 @@ func TestDelegatedChildHonorsUnattendedGates(t *testing.T) {
 		t.Helper()
 		root := t.TempDir()
 		writeInstance(t, root)
-		cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+		cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -388,7 +388,7 @@ func TestDelegatedChildHonorsUnattendedGates(t *testing.T) {
 	})
 }
 
-// Issue #474: a child a skill starts with `aeon delegate` runs inside the
+// Issue #474: a child a skill starts with `diel delegate` runs inside the
 // parent's omp process tree, which has no channel credentials (and, sandboxed,
 // cannot read daemon.env). It queues its notification instead of sending, and
 // the parent engine delivers it after its own omp call.
@@ -396,7 +396,7 @@ func TestDelegatedChildQueuesNotificationForParent(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -485,7 +485,7 @@ func TestParentRunDeliversChildNotification(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "boss", "skill.toml"),
 		"name = \"boss\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\ntools = [\"read\", \"write\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "boss", "SKILL.md"), "# boss\nDelegate to heartbeat.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +508,7 @@ func TestParentRunDeliversChildNotification(t *testing.T) {
 		if runID == "" {
 			return nil // the scorer call
 		}
-		// What `aeon delegate heartbeat` does from the skill's shell.
+		// What `diel delegate heartbeat` does from the skill's shell.
 		child, err := Delegate(context.Background(), cfg, runID, "heartbeat", DelegateOptions{Action: "run", CallerRunID: runID},
 			Deps{OMP: &fakeOMP{text: "HEARTBEAT_OK from child\nall checks passed"}, Git: noopGit{}, Notify: n, Now: func() time.Time { return now }})
 		if err != nil {

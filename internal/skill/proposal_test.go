@@ -32,7 +32,7 @@ func TestCheckProposal(t *testing.T) {
 	if err := CheckProposal([]byte("name = \"digest\"\ncapabilities = [\"not_a_cap\"]\n"), "digest", present); err == nil || !strings.Contains(err.Error(), "capability") {
 		t.Fatalf("bad capability: got %v", err)
 	}
-	// model_credentials is granted in aeon.toml, never declared by a skill.
+	// model_credentials is granted in diel.toml, never declared by a skill.
 	if err := CheckProposal([]byte("name = \"digest\"\ncapabilities = [\"model_credentials\"]\n"), "digest", present); err == nil || !strings.Contains(err.Error(), "grant capability") {
 		t.Fatalf("grant-only capability: got %v", err)
 	}

@@ -87,7 +87,7 @@ func clip(s string) string {
 // TraceID is the trace id of a run: derived from the run id, so a re-send and
 // a later score land on the same trace.
 func TraceID(runID string) string {
-	return hashHex("aeon/trace/"+runID, 16)
+	return hashHex("diel/trace/"+runID, 16)
 }
 
 // spanID derives a span id from its trace and a path naming it within the
@@ -124,9 +124,9 @@ func encodeOTLP(spans []Span, release string) ([]byte, error) {
 	}
 	req := map[string]any{
 		"resourceSpans": []any{map[string]any{
-			"resource": map[string]any{"attributes": attrsJSON([]Attr{{"service.name", "aeon"}, {"service.version", release}})},
+			"resource": map[string]any{"attributes": attrsJSON([]Attr{{"service.name", "diel"}, {"service.version", release}})},
 			"scopeSpans": []any{map[string]any{
-				"scope": map[string]any{"name": "aeon", "version": release},
+				"scope": map[string]any{"name": "diel", "version": release},
 				"spans": out,
 			}},
 		}},

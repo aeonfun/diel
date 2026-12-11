@@ -5,7 +5,7 @@ shebang). A skill invokes one by relative path from the workspace root, e.g.
 `scripts/stage-deploy.sh` or a bare root-level `./ghsa-read`; the canonical home
 is here so the framework can treat them as one surface.
 
-These are operator-authored code, not data. Aeon Next treats `scripts/` the same
+These are operator-authored code, not data. Diel treats `scripts/` the same
 way it treats `soul/` and `skills/`:
 
 - Running a script is an unrestricted read - any skill may execute one.

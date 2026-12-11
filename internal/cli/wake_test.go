@@ -7,16 +7,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/heartbeat"
+	"github.com/aeonfun/diel/internal/heartbeat"
 )
 
-// TestWakeNowClearsTheWake: `aeon wake now` clears a far-off wake so the
+// TestWakeNowClearsTheWake: `diel wake now` clears a far-off wake so the
 // next heartbeat tick runs instead of waiting it out; any other argument is a
 // usage error that leaves the wake alone.
 func TestWakeNowClearsTheWake(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	chdir(t, ws)
@@ -43,7 +43,7 @@ func TestWakeNowClearsTheWake(t *testing.T) {
 func TestWakeSaysWhenTheLoopIsOff(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	chdir(t, ws)
@@ -67,7 +67,7 @@ func TestWakeSaysWhenTheLoopIsOff(t *testing.T) {
 func TestWakeSetSchedulesAndKeepsReason(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	chdir(t, ws)

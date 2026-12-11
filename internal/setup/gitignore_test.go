@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 func gitIn(t *testing.T, dir string, args ...string) (string, error) {
@@ -19,9 +19,9 @@ func gitIn(t *testing.T, dir string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// TestApplyKeepsLauncherTracked: the scaffold commits the ./aeon launcher,
+// TestApplyKeepsLauncherTracked: the scaffold commits the ./diel launcher,
 // so configuring a fresh workspace must not start ignoring it (the wizard used
-// to append /aeon, which dropped the launcher from `git add -A`), and on a
+// to append /diel, which dropped the launcher from `git add -A`), and on a
 // workspace whose .gitignore already covers the secrets dirs Apply leaves
 // .gitignore untouched rather than an uncommitted edit behind.
 func TestApplyKeepsLauncherTracked(t *testing.T) {
@@ -52,20 +52,20 @@ func TestApplyKeepsLauncherTracked(t *testing.T) {
 	if out, _ := gitIn(t, dir, "status", "--porcelain", "--", ".gitignore"); out != "" {
 		t.Fatalf("Apply must leave the scaffolded .gitignore unchanged, got %q", out)
 	}
-	if out, err := gitIn(t, dir, "check-ignore", "-q", "aeon"); err == nil {
-		t.Fatalf("./aeon launcher must not be ignored (%s)", out)
+	if out, err := gitIn(t, dir, "check-ignore", "-q", "diel"); err == nil {
+		t.Fatalf("./diel launcher must not be ignored (%s)", out)
 	}
-	if out, err := gitIn(t, dir, "ls-files", "--error-unmatch", "aeon"); err != nil {
-		t.Fatalf("./aeon launcher must stay tracked: %v %s", err, out)
+	if out, err := gitIn(t, dir, "ls-files", "--error-unmatch", "diel"); err != nil {
+		t.Fatalf("./diel launcher must stay tracked: %v %s", err, out)
 	}
 	// The secrets file Apply wrote is still ignored.
-	if _, err := gitIn(t, dir, "check-ignore", "-q", filepath.Join(".aeon", "daemon.env")); err != nil {
-		t.Fatal(".aeon/daemon.env must be ignored")
+	if _, err := gitIn(t, dir, "check-ignore", "-q", filepath.Join(".diel", "daemon.env")); err != nil {
+		t.Fatal(".diel/daemon.env must be ignored")
 	}
 }
 
 // TestEnsureGitignoreOnlySecrets: on a workspace with no .gitignore, only the
-// secret-holding dirs are added, never the /aeon launcher.
+// secret-holding dirs are added, never the /diel launcher.
 func TestEnsureGitignoreOnlySecrets(t *testing.T) {
 	dir := t.TempDir()
 	if err := ensureGitignore(dir); err != nil {
@@ -76,12 +76,12 @@ func TestEnsureGitignoreOnlySecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := string(b)
-	for _, want := range []string{".aeon/", ".omp/", ".scan/"} {
+	for _, want := range []string{".diel/", ".omp/", ".scan/"} {
 		if !containsLine(got, want) {
 			t.Fatalf(".gitignore missing %q:\n%s", want, got)
 		}
 	}
-	if containsLine(got, "/aeon") {
+	if containsLine(got, "/diel") {
 		t.Fatalf(".gitignore must not ignore the committed launcher:\n%s", got)
 	}
 }

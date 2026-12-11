@@ -14,15 +14,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/postrun"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/postrun"
+	"github.com/aeonfun/diel/internal/sandbox"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 type fakeOMP struct {
@@ -93,7 +93,7 @@ func TestManualModelOverridePinsProviderAndModel(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestRunProvisionsExternalScratch(t *testing.T) {
 	if err := os.WriteFile(manifest, append(b, []byte("external_scratch = true\n")...), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,12 +189,12 @@ func TestRunProvisionsExternalScratch(t *testing.T) {
 		text: "HEARTBEAT_OK",
 		inspect: func(req omp.Request) error {
 			for _, entry := range req.ExtraEnv {
-				if strings.HasPrefix(entry, "AEON_SCAN_DIR=") {
-					scratch = strings.TrimPrefix(entry, "AEON_SCAN_DIR=")
+				if strings.HasPrefix(entry, "DIEL_SCAN_DIR=") {
+					scratch = strings.TrimPrefix(entry, "DIEL_SCAN_DIR=")
 				}
 			}
 			if scratch == "" {
-				return errors.New("AEON_SCAN_DIR was not provisioned")
+				return errors.New("DIEL_SCAN_DIR was not provisioned")
 			}
 			if strings.HasPrefix(scratch, root+string(os.PathSeparator)) {
 				return fmt.Errorf("scratch %q is inside workspace %q", scratch, root)
@@ -248,7 +248,7 @@ func TestRunRejectsExternalScratchInsideWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("TMPDIR", inside)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestRunDisablesAsyncTasks(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +346,7 @@ func shadowTestConfig(t *testing.T, checks ...string) *config.File {
 	manifest += "post_run_checks = [\"" + strings.Join(checks, "\", \"") + "\"]\n"
 	mustWrite(t, filepath.Join(root, "skills", "vuln-scanner", "skill.toml"), manifest)
 	mustWrite(t, filepath.Join(root, "skills", "vuln-scanner", "SKILL.md"), "# vuln-scanner\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,7 +386,7 @@ func TestVulnScannerShadowModeForcesLocalNoCredentialRun(t *testing.T) {
 			t.Fatalf("shadow extra secrets still contain %s", name)
 		}
 	}
-	if !slices.Contains(fake.last.ExtraEnv, "AEON_SHADOW=1") {
+	if !slices.Contains(fake.last.ExtraEnv, "DIEL_SHADOW=1") {
 		t.Fatalf("shadow sentinel missing from extra env: %v", fake.last.ExtraEnv)
 	}
 	if !strings.Contains(fake.last.AppendSys, "SHADOW INVESTIGATION MODE IS ENFORCED BY AEON") {
@@ -407,12 +407,12 @@ func TestHeartbeatScope(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	okFile := filepath.Join(root, "output", "heartbeat", "status.txt")
-	badFile := filepath.Join(root, "aeon.toml")
+	badFile := filepath.Join(root, "diel.toml")
 	orig, _ := os.ReadFile(badFile)
 	fake := &fakeOMP{
 		writeOK:   okFile,
@@ -439,11 +439,11 @@ func TestHeartbeatScope(t *testing.T) {
 		t.Fatal("skill should not succeed with scope violation")
 	}
 	// A run failed by its violations alone says so; error used to be null.
-	if !strings.Contains(rec.Error, "broke its write scope") || !strings.Contains(rec.Error, "aeon.toml") {
+	if !strings.Contains(rec.Error, "broke its write scope") || !strings.Contains(rec.Error, "diel.toml") {
 		t.Fatalf("error = %q, want the violation named", rec.Error)
 	}
 	result, rerr := os.ReadFile(rec.ResultFile(root))
-	if rerr != nil || !strings.Contains(string(result), "# Rejected Aeon Next result") || !strings.Contains(string(result), "Final status:** failed") {
+	if rerr != nil || !strings.Contains(string(result), "# Rejected Diel result") || !strings.Contains(string(result), "Final status:** failed") {
 		t.Fatalf("rejected result = %q, %v", result, rerr)
 	}
 	if strings.Contains(string(result[:min(len(result), 120)]), "HEARTBEAT_OK") {
@@ -452,9 +452,9 @@ func TestHeartbeatScope(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "output", "heartbeat", "latest.md")); !os.IsNotExist(err) {
 		t.Fatalf("scope-violating run replaced latest.md: %v", err)
 	}
-	got, _ := os.ReadFile(filepath.Join(root, "aeon.toml"))
+	got, _ := os.ReadFile(filepath.Join(root, "diel.toml"))
 	if string(got) != string(orig) {
-		t.Fatalf("aeon.toml not reverted: %q", got)
+		t.Fatalf("diel.toml not reverted: %q", got)
 	}
 	if _, err := os.Stat(okFile); err != nil {
 		t.Fatal("allowed write missing")
@@ -473,7 +473,7 @@ func TestBackgroundedJobFailsRun(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -616,7 +616,7 @@ func TestRunFlagsCostOverCap(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -646,7 +646,7 @@ func TestCascadeOnRateLimit(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -903,7 +903,7 @@ func TestCascadeOnAuth(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -935,7 +935,7 @@ func TestNoCascadeOnSkillBug(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, _ := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, _ := config.Load(filepath.Join(root, "diel.toml"))
 	cfg.Cascade.Order = []string{"openai-codex", "openrouter"}
 	cfg.Cascade.On = []string{"unavailable", "rate_limited", "quota_exceeded", "timeout"}
 	seq := &seqOMP{errs: []error{fmt.Errorf("invalid skill prompt")}, text: "nope"}
@@ -961,7 +961,7 @@ func TestNotifyFailureWritesOutbox(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, _ := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, _ := config.Load(filepath.Join(root, "diel.toml"))
 	cfg.Channels.Telegram.Enabled = true
 	cfg.Grants = map[string]config.Grant{"notify": {Capabilities: []string{"sends_notifications"}}}
 	fake := &fakeOMP{text: sentResult}
@@ -1026,7 +1026,7 @@ func TestReconcileStuck(t *testing.T) {
 func TestGitHubTokenNotInheritedWithoutGrant(t *testing.T) {
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1070,7 +1070,7 @@ func TestGitHubTokenPassedWhenGranted(t *testing.T) {
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "github-monitor", "skill.toml"), "name = \"github-monitor\"\ncapabilities = [\"repository_read\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "github-monitor", "SKILL.md"), "# github-monitor\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1099,7 +1099,7 @@ func TestSkillSecretsPassedToOMP(t *testing.T) {
 		"secrets = [\"GH_GLOBAL\", \"POSTHOG_API_KEY?\"]\n"+
 		"tools = [\"bash\", \"read\", \"write\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "kpi-daily", "SKILL.md"), "# kpi\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1136,7 +1136,7 @@ func TestGitHubSecretWithheldWithoutGrant(t *testing.T) {
 		"name = \"scan\"\n"+
 		"secrets = [\"GH_TOKEN?\", \"GH_GLOBAL?\", \"GITLAB_TOKEN?\", \"POSTHOG_API_KEY?\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "scan", "SKILL.md"), "# scan\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1203,12 +1203,12 @@ func TestGitHubSecretWithheldWithoutGrant(t *testing.T) {
 func TestModelCredentialWithheldWithoutGrant(t *testing.T) {
 	root := t.TempDir()
 	writeInstance(t, root)
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n[omp]\nbinary = \"omp\"\nprovider = \"openrouter\"\n")
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n[omp]\nbinary = \"omp\"\nprovider = \"openrouter\"\n")
 	mustWrite(t, filepath.Join(root, "skills", "scan", "skill.toml"), ""+
 		"name = \"scan\"\n"+
 		"secrets = [\"CLAUDE_CODE_OAUTH_TOKEN?\", \"ANTHROPIC_OAUTH_TOKEN?\", \"OPENROUTER_API_KEY?\", \"POSTHOG_API_KEY?\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "scan", "SKILL.md"), "# scan\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1278,7 +1278,7 @@ func TestSandboxSwitch(t *testing.T) {
 	realSandboxExec(t)
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1354,7 +1354,7 @@ func TestMissingRequiredSecretSkips(t *testing.T) {
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "kpi-daily", "skill.toml"), "name = \"kpi-daily\"\nsecrets = [\"GH_GLOBAL\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "kpi-daily", "SKILL.md"), "# kpi\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1382,7 +1382,7 @@ func TestUsageGateSkipsScheduledThinker(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, _ := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, _ := config.Load(filepath.Join(root, "diel.toml"))
 	cfg.Subscriptions = map[string]config.Subscription{"primary": {UsageTargetPercent: 80, ReservePercent: 10}}
 	fake := &fakeOMP{text: "should not run"}
 	over := auth.UsageSnap{Known: true, Percent: 91, Provider: "openai-codex"}
@@ -1410,7 +1410,7 @@ func TestScoreGateSkipsScheduled(t *testing.T) {
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "skill.toml"), "name = \"evolve\"\nwrite_scope = \"skills\"\n")
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "SKILL.md"), "# evolve\n")
-	mustWrite(t, filepath.Join(root, "aeon.toml"), `version = 1
+	mustWrite(t, filepath.Join(root, "diel.toml"), `version = 1
 [omp]
 binary = "omp"
 [maintenance]
@@ -1425,7 +1425,7 @@ write_scope = "skills"
 requires = ["skill-health"]
 min_score = 3
 `)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1478,7 +1478,7 @@ func TestMCPWrittenForMatchingServer(t *testing.T) {
 	root := t.TempDir()
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nwrite_scope = \"own-memory\"\ntools = [\"github.diff\"]\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1510,7 +1510,7 @@ func TestEmptyToolsForcesNoTools(t *testing.T) {
 	root := t.TempDir()
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nwrite_scope = \"own-memory\"\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1538,7 +1538,7 @@ func TestRuntimeGateBlocksActionsSkillLocally(t *testing.T) {
 		deny = "local"
 	}
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nruntime = \""+deny+"\"\nwrite_scope = \"own-memory\"\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1573,7 +1573,7 @@ func TestCriticalRequiresConfirm(t *testing.T) {
 	root := t.TempDir()
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nrisk = \"critical\"\nwrite_scope = \"own-memory\"\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1604,7 +1604,7 @@ func TestCriticalNeverRunsUnattended(t *testing.T) {
 			root := t.TempDir()
 			writeInstance(t, root)
 			mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nrisk = \"critical\"\nwrite_scope = \"own-memory\"\n")
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1630,7 +1630,7 @@ func TestNotifySkippedWithoutGrant(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, _ := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, _ := config.Load(filepath.Join(root, "diel.toml"))
 	cfg.Channels.Telegram.Enabled = true
 	fake := &fakeOMP{text: "HEARTBEAT_OK"}
 	rec, err := Run(context.Background(), cfg, Options{Skill: "heartbeat", NoGit: true, NoScore: true}, Deps{
@@ -1652,7 +1652,7 @@ func TestChooseBestPendingThenPickA(t *testing.T) {
 	root := t.TempDir()
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nwrite_scope = \"own-memory\"\nfeedback_mode = \"choose-best\"\nchoose_dimension = \"tone\"\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1711,7 +1711,7 @@ func TestReactRecordsRewardSignal(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1738,7 +1738,7 @@ func TestReactRecordsRewardSignal(t *testing.T) {
 	if _, err := React(cfg, rec.ID, "up", "a", "", now(), noopGit{}, true); err == nil || strings.Contains(err.Error(), "--pick") || !strings.Contains(err.Error(), "not a choose-best run") {
 		t.Fatalf("pick on a non-choose-best run: %v", err)
 	}
-	// aeon choose shares the path: its error must not name react's flag.
+	// diel choose shares the path: its error must not name react's flag.
 	if _, err := Choose(cfg, rec.ID, "a", noopGit{}, true); err == nil || strings.Contains(err.Error(), "--pick") {
 		t.Fatalf("choose on a non-choose-best run: %v", err)
 	}
@@ -1789,7 +1789,7 @@ func TestAutoresearchAutoPicks(t *testing.T) {
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"),
 		"name = \"heartbeat\"\nwrite_scope = \"own-memory\"\nfeedback_mode = \"autoresearch\"\nvariants = 2\nchoose_dimension = \"tone\"\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1835,7 +1835,7 @@ func TestMutationGoesToProposeNotMain(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "SKILL.md"), "# evolve\n")
 	hb := filepath.Join(root, "skills", "heartbeat", "SKILL.md")
 	orig, _ := os.ReadFile(hb)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1894,7 +1894,7 @@ func mustWrite(t *testing.T, path, body string) {
 func writeInstance(t *testing.T, root string) {
 	t.Helper()
 	files := map[string]string{
-		"aeon.toml": `version = 1
+		"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.heartbeat]
@@ -1909,7 +1909,7 @@ model = "small"
 tools = ["read", "write"]
 `,
 		"skills/heartbeat/SKILL.md": "# heartbeat\nWrite HEARTBEAT_OK to output/heartbeat/status.txt\n",
-		"AGENTS.md":                 "Aeon Next\n",
+		"AGENTS.md":                 "Diel\n",
 		"STRATEGY.md":               "defaults\n",
 		"memory/MEMORY.md":          "index\n",
 	}
@@ -1933,7 +1933,7 @@ func TestFailedRunDoesNotReDeliverStaleOutput(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1992,7 +1992,7 @@ func TestFailedRunMarksLatestStale(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2061,7 +2061,7 @@ func TestSuccessfulRunAdoptsIdenticalOutput(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2106,7 +2106,7 @@ func TestOperatorVarConfigDefault(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2250,7 +2250,7 @@ func TestRunAppliesAndRecordsLimits(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2332,7 +2332,7 @@ func TestLimitStopKeepsScopeAndSkipsScoring(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeInstance(t, root)
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -2388,8 +2388,8 @@ func TestLimitStopKeepsScopeAndSkipsScoring(t *testing.T) {
 
 // A quiet success has nothing for the scorer to grade, and the judge call cost
 // more than the run on the Sonnet instances (traces-improv
-// aeon:scorer-on-quiet-heartbeat): one all-clear line from any role, or a
-// one-line result under a fresh AEON_NOTIFY: none card, is skipped with
+// diel:scorer-on-quiet-heartbeat): one all-clear line from any role, or a
+// one-line result under a fresh DIEL_NOTIFY: none card, is skipped with
 // the "quiet" flag. A longer result and a stale card from an earlier run are
 // still scored.
 func TestQuietSuccessSkipsScoring(t *testing.T) {
@@ -2420,7 +2420,7 @@ func TestQuietSuccessSkipsScoring(t *testing.T) {
 			if tc.staleCard {
 				mustWrite(t, cardPath, tc.card+"\n")
 			}
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -2467,14 +2467,14 @@ func TestQuietSuccessSkipsScoring(t *testing.T) {
 	}
 }
 
-// TestSettingsTimeoutOverride: [skills.<name>] timeout_minutes in aeon.toml
+// TestSettingsTimeoutOverride: [skills.<name>] timeout_minutes in diel.toml
 // overrides both the small-model default and the skill manifest's own budget,
 // without editing the packaged skill.toml.
 func TestSettingsTimeoutOverride(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2504,11 +2504,11 @@ func TestSettingsTimeoutOverride(t *testing.T) {
 
 // TestCascadeAutoOrder: an empty [cascade] order auto-populates from the
 // providers whose credential env is present, so adding a provider is just
-// setting its secret - no manual aeon.toml cascade wiring.
+// setting its secret - no manual diel.toml cascade wiring.
 func TestCascadeAutoOrder(t *testing.T) {
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2546,7 +2546,7 @@ func TestRunPassesMaxOutputTokens(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2634,7 +2634,7 @@ func TestShadowRunIgnoresOutboundOnAndAlertsNothing(t *testing.T) {
 	if !fake.last.EnvSpec.NoOutbound {
 		t.Fatalf("shadow run with outbound on got NoOutbound=false: %+v", fake.last.EnvSpec)
 	}
-	if !slices.Contains(fake.last.ExtraEnv, "AEON_OUTBOUND=off") {
+	if !slices.Contains(fake.last.ExtraEnv, "DIEL_OUTBOUND=off") {
 		t.Fatalf("shadow run exported outbound %v, want off", fake.last.ExtraEnv)
 	}
 	if notify.calls != 0 {

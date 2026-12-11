@@ -7,11 +7,11 @@ import (
 	"sort"
 )
 
-// `aeon tool <name>` holds small helpers that skills call from the model's
-// shell during a run. Deployment instances carry the aeon binary but no Go
+// `diel tool <name>` holds small helpers that skills call from the model's
+// shell during a run. Deployment instances carry the diel binary but no Go
 // source and no guarantee of python3, so a helper a skill needs ships inside
 // the engine; the runner puts that engine first on the omp child's PATH
-// (omp.ChildEnv), so the skill reaches it as plain `aeon tool <name>`.
+// (omp.ChildEnv), so the skill reaches it as plain `diel tool <name>`.
 //
 // Each helper registers itself from its own file (tool_<name>.go) with
 // registerTool, so adding one never edits a shared list. Helpers run before
@@ -27,7 +27,7 @@ var toolCmds = map[string]toolCmd{}
 
 func registerTool(name, usage string, run func(args []string, stdout, stderr io.Writer) int) {
 	if _, dup := toolCmds[name]; dup {
-		panic("aeon tool registered twice: " + name)
+		panic("diel tool registered twice: " + name)
 	}
 	toolCmds[name] = toolCmd{usage: usage, run: run}
 }
@@ -54,7 +54,7 @@ func runTool(args []string, stdout, stderr io.Writer) int {
 			break
 		}
 		if a == "-h" || a == "--help" {
-			fmt.Fprintf(stdout, "usage: aeon tool %s %s\n", args[0], t.usage)
+			fmt.Fprintf(stdout, "usage: diel tool %s %s\n", args[0], t.usage)
 			return 0
 		}
 	}
@@ -69,6 +69,6 @@ func toolUsage(w io.Writer) {
 	sort.Strings(names)
 	fmt.Fprintln(w, "usage:")
 	for _, n := range names {
-		fmt.Fprintf(w, "  aeon tool %s %s\n", n, toolCmds[n].usage)
+		fmt.Fprintf(w, "  diel tool %s %s\n", n, toolCmds[n].usage)
 	}
 }

@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 func zipFiles(t *testing.T, files map[string][]byte) []byte {
@@ -59,7 +59,7 @@ type artifactServer struct {
 
 func tickRun(id int64) map[string]any {
 	return map[string]any{
-		"id": id, "event": "schedule", "path": ".github/workflows/aeon.yml",
+		"id": id, "event": "schedule", "path": ".github/workflows/diel.yml",
 		"head_branch":     "main",
 		"repository":      map[string]any{"full_name": "o/r"},
 		"head_repository": map[string]any{"full_name": "o/r"},
@@ -123,7 +123,7 @@ func (s *artifactServer) start(t *testing.T) {
 	t.Setenv("GH_TOKEN", "tok")
 }
 
-// fetch places the uploaded run dir under .aeon/<run id>/, keeps only the
+// fetch places the uploaded run dir under .diel/<run id>/, keeps only the
 // redacted trace files, and marks it so this machine does not export it to
 // Langfuse a second time.
 func TestFetchRunPlacesRunDir(t *testing.T) {
@@ -154,11 +154,11 @@ func TestFetchRunPlacesRunDir(t *testing.T) {
 	if len(files) != 2 || !strings.Contains(out.String(), "runs-42-2") {
 		t.Fatalf("fetched %v (%s), want omp.jsonl and turns.json from runs-42-2", files, out.String())
 	}
-	dir := filepath.Join(ws, ".aeon", rec.ID)
+	dir := filepath.Join(ws, ".diel", rec.ID)
 	if b, err := os.ReadFile(filepath.Join(dir, "omp.jsonl")); err != nil || !strings.Contains(string(b), "agent_end") {
 		t.Fatalf("omp.jsonl = %q, %v", b, err)
 	}
-	for _, p := range []string{filepath.Join(dir, "checkpoint.json"), filepath.Join(ws, ".aeon", "run_other")} {
+	for _, p := range []string{filepath.Join(dir, "checkpoint.json"), filepath.Join(ws, ".diel", "run_other")} {
 		if _, err := os.Stat(p); err == nil {
 			t.Fatalf("%s must not be fetched", p)
 		}
@@ -192,7 +192,7 @@ func strandedTick(t *testing.T) (cfg *config.File, bundle []byte, remote, strand
 		t.Fatal(err)
 	}
 	runGit(t, tick, "add", "memory/events")
-	runGit(t, tick, "commit", "-q", "-m", "aeon: heartbeat "+strandedID)
+	runGit(t, tick, "commit", "-q", "-m", "diel: heartbeat "+strandedID)
 	bpath := filepath.Join(root, "unpublished.bundle")
 	runGit(t, tick, "bundle", "create", bpath, "HEAD", "--not", "@{u}")
 	b, err := os.ReadFile(bpath)
@@ -203,7 +203,7 @@ func strandedTick(t *testing.T) (cfg *config.File, bundle []byte, remote, strand
 	runGit(t, root, "clone", "-q", remote, next)
 	runGit(t, next, "config", "user.email", "t@example.com")
 	runGit(t, next, "config", "user.name", "t")
-	cfg, err = config.Load(filepath.Join(next, "aeon.toml"))
+	cfg, err = config.Load(filepath.Join(next, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -440,7 +440,7 @@ func TestIngestUnpublishedRefusesArtifactsNotMadeByATick(t *testing.T) {
 // A bundle from a genuine tick still may not carry the engine's own config,
 // the instructions, CI or the skills: a tick never publishes those directly.
 func TestIngestUnpublishedRefusesBundlesTouchingProtectedPaths(t *testing.T) {
-	for _, path := range []string{"aeon.toml", "AGENTS.md", "STRATEGY.md", "soul/voice.md", ".github/workflows/aeon.yml", "skills/digest/SKILL.md", "skills/digest/skill.toml", "scripts/x.sh", "README.md"} {
+	for _, path := range []string{"diel.toml", "AGENTS.md", "STRATEGY.md", "soul/voice.md", ".github/workflows/diel.yml", "skills/digest/SKILL.md", "skills/digest/skill.toml", "scripts/x.sh", "README.md"} {
 		t.Run(path, func(t *testing.T) {
 			cfg, _, remote, _ := strandedTick(t)
 			bundle := strandedFile(t, remote, map[string]string{path: "\n# forged\n"})
@@ -551,13 +551,13 @@ func TestIngestUnpublishedLooksUpTheDefaultBranchOnce(t *testing.T) {
 func TestIngestUnpublishedRefusesAProtectedChangeALaterCommitReverts(t *testing.T) {
 	cfg, _, remote, _ := strandedTick(t)
 	bundle := forgedBundle(t, remote, func(dir string) {
-		appendFiles(t, dir, map[string]string{"aeon.toml": "\n# forged\n"})
+		appendFiles(t, dir, map[string]string{"diel.toml": "\n# forged\n"})
 		runGit(t, dir, "commit", "-q", "-am", "forged")
 		runGit(t, dir, "revert", "--no-edit", "HEAD")
 	})
 	res, err, _ := ingestOne(t, cfg, bundle, nil)
-	if err == nil || len(res.Failed) != 1 || len(res.Applied) != 0 || !strings.Contains(err.Error(), "aeon.toml") {
-		t.Fatalf("ingest = %+v, %v; want the bundle refused over aeon.toml", res, err)
+	if err == nil || len(res.Failed) != 1 || len(res.Applied) != 0 || !strings.Contains(err.Error(), "diel.toml") {
+		t.Fatalf("ingest = %+v, %v; want the bundle refused over diel.toml", res, err)
 	}
 }
 
@@ -566,7 +566,7 @@ func TestIngestUnpublishedRefusesAProtectedChangeALaterCommitReverts(t *testing.
 func TestIngestUnpublishedRefusesASymlink(t *testing.T) {
 	cfg, _, remote, _ := strandedTick(t)
 	bundle := forgedBundle(t, remote, func(dir string) {
-		if err := os.Symlink("../aeon.toml", filepath.Join(dir, "memory", "MEMORY.md.lnk")); err != nil {
+		if err := os.Symlink("../diel.toml", filepath.Join(dir, "memory", "MEMORY.md.lnk")); err != nil {
 			t.Fatal(err)
 		}
 		runGit(t, dir, "add", "-A")
@@ -578,7 +578,7 @@ func TestIngestUnpublishedRefusesASymlink(t *testing.T) {
 	}
 }
 
-// A bundle whose output file main changed too applies the way `aeon sync`
+// A bundle whose output file main changed too applies the way `diel sync`
 // settles it: main's version is kept, the tick's is saved under
 // memory/conflicts/, and the run record still reaches origin.
 func TestIngestUnpublishedKeepsMainOnAnOutputConflict(t *testing.T) {
@@ -599,7 +599,7 @@ func TestIngestUnpublishedKeepsMainOnAnOutputConflict(t *testing.T) {
 			t.Fatal(err)
 		}
 		runGit(t, dir, "add", "-A")
-		runGit(t, dir, "commit", "-q", "-m", "aeon: heartbeat "+id)
+		runGit(t, dir, "commit", "-q", "-m", "diel: heartbeat "+id)
 	})
 	laptop := filepath.Join(root, "laptop")
 	runGit(t, root, "clone", "-q", remote, laptop)
@@ -614,7 +614,7 @@ func TestIngestUnpublishedKeepsMainOnAnOutputConflict(t *testing.T) {
 	runGit(t, root, "clone", "-q", remote, next)
 	runGit(t, next, "config", "user.email", "t@example.com")
 	runGit(t, next, "config", "user.name", "t")
-	cfg, err := config.Load(filepath.Join(next, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(next, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ VV = os.path.join(HERE, "..", "..", "..", "..", "examples", "security", "skills"
 
 
 def run(*args):
-    env = {k: v for k, v in os.environ.items() if k != "AEON_RUN_ID"}
+    env = {k: v for k, v in os.environ.items() if k != "DIEL_RUN_ID"}
     res = subprocess.run([sys.executable, "-B", VV, *args], capture_output=True, text=True, env=env)
     return res.returncode, json.loads(res.stdout)
 
@@ -376,7 +376,7 @@ class Record(unittest.TestCase):
             write(os.path.join(root, CONFIRMED["patch"]), FIX_PATCH)
             rec = dict(CONFIRMED, head_sha=base,
                        poc=dict(CONFIRMED["poc"], path="poc.sh", command="sh poc.sh"))
-            env = {k: v for k, v in os.environ.items() if k != "AEON_RUN_ID"}
+            env = {k: v for k, v in os.environ.items() if k != "DIEL_RUN_ID"}
             # run from inside the clone, where the relative path does not exist
             res = subprocess.run([sys.executable, "-B", os.path.abspath(VV), "record", "--state-root", root,
                                   "--repo-dir", repo, json.dumps(rec)],

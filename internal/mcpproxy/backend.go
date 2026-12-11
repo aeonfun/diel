@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // ShutdownGrace is how long a backend gets to exit by itself once the proxy

@@ -4,16 +4,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 func TestOAuthEnvKey(t *testing.T) {
 	cases := map[string]string{
-		"anthropic":    "AEON_OAUTH_ANTHROPIC",
-		"claude-pro":   "AEON_OAUTH_ANTHROPIC", // canonicalized first
-		"codex":        "AEON_OAUTH_OPENAI_CODEX",
-		"openai-codex": "AEON_OAUTH_OPENAI_CODEX",
-		"grok":         "AEON_OAUTH_XAI_OAUTH",
+		"anthropic":    "DIEL_OAUTH_ANTHROPIC",
+		"claude-pro":   "DIEL_OAUTH_ANTHROPIC", // canonicalized first
+		"codex":        "DIEL_OAUTH_OPENAI_CODEX",
+		"openai-codex": "DIEL_OAUTH_OPENAI_CODEX",
+		"grok":         "DIEL_OAUTH_XAI_OAUTH",
 	}
 	for in, want := range cases {
 		if got := OAuthEnvKey(in); got != want {

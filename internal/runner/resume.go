@@ -12,12 +12,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/checkpoint"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/checkpoint"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // Resume starts a new governed run from the last explicit replay-safe boundary
@@ -27,16 +27,16 @@ import (
 // budget, scoring, publication and notification machinery to the new attempt.
 //
 // It works only on the machine that ran the original. Checkpoints live under
-// .aeon/, which is gitignored, so an Actions runner starts without them.
+// .diel/, which is gitignored, so an Actions runner starts without them.
 //
 // Nothing the run itself could write decides what the resume may do. Its
 // ledger record (memory/events/<id>.json is in every run's write scope), its
-// checkpoint and its run dir under .aeon/ can all be rewritten by the
+// checkpoint and its run dir under .diel/ can all be rewritten by the
 // model, and for a run the engine died under nothing rewrites them afterwards.
 // So the skill comes from the run ID the operator names, the write scope a
-// checkpoint is checked against from the skill's manifest and aeon.toml (no
+// checkpoint is checked against from the skill's manifest and diel.toml (no
 // run's scope keeps a write there: scope.IsMutation), and a restored parent
-// link must still be a delegation aeon.toml allows. The run's own inputs - var,
+// link must still be a delegation diel.toml allows. The run's own inputs - var,
 // parent, handoff - cannot be authenticated at all, so they are shown and need
 // --confirm.
 //
@@ -91,7 +91,7 @@ func Resume(ctx context.Context, cfg *config.File, runID string, force bool, opt
 		return nil, fmt.Errorf("resume run %s: its handoff carried a credential the ledger does not keep; re-run it from its parent", runID)
 	}
 	// A restored parent link carries the parent's delegate right into the new
-	// run, so it must still be one aeon.toml grants, checked as Delegate does.
+	// run, so it must still be one diel.toml grants, checked as Delegate does.
 	if prior.ParentRunID != "" {
 		parentSkill, ok := ledger.SkillFromID(prior.ParentRunID)
 		if !ok {
@@ -153,7 +153,7 @@ func usableCheckpoint(cfg *config.File, rec *ledger.Record, sk *skill.Skill) (*c
 		return nil, fmt.Errorf("checkpoint skill %s does not match %s", state.Skill, sk.Name)
 	}
 	// The checkpoint is the run's own claim, and it can be written straight to
-	// .aeon/ without going through the tool's scope check. Check it again
+	// .diel/ without going through the tool's scope check. Check it again
 	// here before telling a new run that its stage is done. The scope comes from
 	// the skill's manifest, as the tool's does; the record's copy can only
 	// narrow it, since the run can rewrite its record.
@@ -211,14 +211,14 @@ func saveRunInput(workspace, runID string, in runInput) error {
 	if err != nil {
 		return err
 	}
-	return ledger.WriteFileAtomic(filepath.Join(workspace, ".aeon", runID, runInputFile), append(raw, '\n'), 0o600)
+	return ledger.WriteFileAtomic(filepath.Join(workspace, ".diel", runID, runInputFile), append(raw, '\n'), 0o600)
 }
 
 // loadRunInput reads a run's saved input without following a symlink. A run
 // with none saved resumes with its config default.
 func loadRunInput(workspace, runID string) (runInput, error) {
 	var in runInput
-	raw, _, err := scope.ReadFileNoFollow(workspace, ".aeon/"+runID+"/"+runInputFile)
+	raw, _, err := scope.ReadFileNoFollow(workspace, ".diel/"+runID+"/"+runInputFile)
 	if errors.Is(err, os.ErrNotExist) {
 		return in, nil
 	}

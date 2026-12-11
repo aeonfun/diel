@@ -346,15 +346,15 @@ func TestBuildEnvBlocksLangfuseKeys(t *testing.T) {
 	t.Parallel()
 	parent := []string{
 		"PATH=/bin",
-		"AEON_LANGFUSE_PUBLIC_KEY=pk-lf-x",
-		"AEON_LANGFUSE_SECRET_KEY=sk-lf-x",
-		"AEON_LANGFUSE_HOST=https://us.cloud.langfuse.com",
+		"DIEL_LANGFUSE_PUBLIC_KEY=pk-lf-x",
+		"DIEL_LANGFUSE_SECRET_KEY=sk-lf-x",
+		"DIEL_LANGFUSE_HOST=https://us.cloud.langfuse.com",
 	}
 	m := envMap(BuildEnv(parent, EnvSpec{
 		Providers: []string{"anthropic"},
-		Extra:     []string{"AEON_LANGFUSE_PUBLIC_KEY", "AEON_LANGFUSE_SECRET_KEY", "AEON_LANGFUSE_HOST"},
+		Extra:     []string{"DIEL_LANGFUSE_PUBLIC_KEY", "DIEL_LANGFUSE_SECRET_KEY", "DIEL_LANGFUSE_HOST"},
 	}))
-	for _, k := range []string{"AEON_LANGFUSE_PUBLIC_KEY", "AEON_LANGFUSE_SECRET_KEY", "AEON_LANGFUSE_HOST"} {
+	for _, k := range []string{"DIEL_LANGFUSE_PUBLIC_KEY", "DIEL_LANGFUSE_SECRET_KEY", "DIEL_LANGFUSE_HOST"} {
 		if m[k] != "" {
 			t.Fatalf("%s reached omp", k)
 		}
@@ -454,8 +454,8 @@ func TestBuildEnvModelCredentialsNeedGrant(t *testing.T) {
 		"OPENAI_API_KEY=oa-key-value",
 		"XAI_API_KEY=xai-key-value",
 		"GOOGLE_API_KEY=goog-key-value",
-		"AEON_OAUTH_ANTHROPIC=vault-blob",
-		"AEON_TOKEN_ZAI=zai-durable",
+		"DIEL_OAUTH_ANTHROPIC=vault-blob",
+		"DIEL_TOKEN_ZAI=zai-durable",
 		"GITLAB_TOKEN=gl-token-value",
 		"POSTHOG_API_KEY=ph",
 	}
@@ -468,7 +468,7 @@ func TestBuildEnvModelCredentialsNeedGrant(t *testing.T) {
 	if m["ANTHROPIC_OAUTH_TOKEN"] != "engine-anthropic" {
 		t.Fatalf("the engine's own provider credential was dropped: %v", m)
 	}
-	for _, k := range []string{"CLAUDE_CODE_OAUTH_TOKEN", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "GOOGLE_API_KEY", "AEON_OAUTH_ANTHROPIC", "AEON_TOKEN_ZAI"} {
+	for _, k := range []string{"CLAUDE_CODE_OAUTH_TOKEN", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "GOOGLE_API_KEY", "DIEL_OAUTH_ANTHROPIC", "DIEL_TOKEN_ZAI"} {
 		if _, ok := m[k]; ok {
 			t.Errorf("%s reached an ungranted run through secrets", k)
 		}
@@ -498,7 +498,7 @@ func TestBuildEnvModelCredentialsNeedGrant(t *testing.T) {
 	}
 	// OPENAI_API_KEY is omp's openai provider's key, not codex's: a codex run
 	// gets it only when the grant names it.
-	for _, k := range []string{"ANTHROPIC_OAUTH_TOKEN", "XAI_API_KEY", "AEON_OAUTH_ANTHROPIC", "OPENAI_API_KEY"} {
+	for _, k := range []string{"ANTHROPIC_OAUTH_TOKEN", "XAI_API_KEY", "DIEL_OAUTH_ANTHROPIC", "OPENAI_API_KEY"} {
 		if _, ok := granted[k]; ok {
 			t.Errorf("%s reached a run whose grant does not name it", k)
 		}
@@ -513,8 +513,8 @@ func TestModelCredentialProviders(t *testing.T) {
 		"OPENROUTER_API_KEY":      "openrouter",
 		"OPENAI_API_KEY":          "openai,openai-codex,openai-codex-device",
 		"XAI_API_KEY":             "xai,xai-oauth",
-		"AEON_OAUTH_OPENAI_CODEX": "openai-codex",
-		"AEON_TOKEN_ZAI":          "zai",
+		"DIEL_OAUTH_OPENAI_CODEX": "openai-codex",
+		"DIEL_TOKEN_ZAI":          "zai",
 		"GOOGLE_API_KEY":          "google-gemini-cli",
 		"GEMINI_API_KEY":          "google,google-gemini-cli",
 		"CURSOR_API_KEY":          "cursor",

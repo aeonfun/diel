@@ -89,7 +89,7 @@ func TestUnscopedCaps(t *testing.T) {
 // TestCanDelegateFromDisabledChild: a disabled child refuses a hand-off from a
 // run nobody started by hand (the heartbeat loop, a schedule, an event), so a
 // skill the operator left off for review does not run unattended. A run the
-// operator started by hand may still hand off to it, as `aeon run` may run
+// operator started by hand may still hand off to it, as `diel run` may run
 // it (issue #515).
 func TestCanDelegateFromDisabledChild(t *testing.T) {
 	f := &File{Skills: map[string]SkillConfig{

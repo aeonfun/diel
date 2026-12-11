@@ -53,9 +53,9 @@ func Init(dir string, force bool) error {
 			return err
 		}
 		// go:embed drops the executable bit, so files a user runs directly
-		// (the ./aeon launcher, scripts/*.sh) are re-marked executable.
+		// (the ./diel launcher, scripts/*.sh) are re-marked executable.
 		mode := os.FileMode(0o644)
-		if rel == "aeon" || strings.HasSuffix(rel, ".sh") {
+		if rel == "diel" || strings.HasSuffix(rel, ".sh") {
 			mode = 0o755
 		}
 		if err := os.WriteFile(dst, data, mode); err != nil {
@@ -131,7 +131,7 @@ func MustInit(dir string, force bool) error {
 
 func writeWorkflows(dir string, force bool) error {
 	// GitHub only runs workflows committed at the repository root, so when the
-	// workspace is a subdirectory (Aeon Next deployed alongside another framework
+	// workspace is a subdirectory (Diel deployed alongside another framework
 	// that already owns the root skills/), the workflows still go to the repo
 	// root and the run steps cd into the workspace. RepoRoot walks up for .git;
 	// with no repo it falls back to the workspace dir (self-contained repo).
@@ -145,9 +145,9 @@ func writeWorkflows(dir string, force bool) error {
 		rel = ""
 	}
 	pairs := [][2]string{
-		{"templates/workflows-aeon.yml", filepath.Join(root, ".github", "workflows", "aeon.yml")},
+		{"templates/workflows-diel.yml", filepath.Join(root, ".github", "workflows", "diel.yml")},
 		{"templates/workflows-test.yml", filepath.Join(root, ".github", "workflows", "test.yml")},
-		{"templates/workflows-aeon-secrets.yml", filepath.Join(root, ".github", "workflows", "aeon-secrets.yml")},
+		{"templates/workflows-diel-secrets.yml", filepath.Join(root, ".github", "workflows", "diel-secrets.yml")},
 	}
 	for _, p := range pairs {
 		if !force {
@@ -160,7 +160,7 @@ func writeWorkflows(dir string, force bool) error {
 			return err
 		}
 		// Point the workflow at a subdir workspace. Default template ships
-		// AEON_WORKSPACE: "." (repo root); rewrite it when deploying deeper.
+		// DIEL_WORKSPACE: "." (repo root); rewrite it when deploying deeper.
 		data = workflowFor(data, rel)
 		if err := os.MkdirAll(filepath.Dir(p[1]), 0o755); err != nil {
 			return err
@@ -191,10 +191,10 @@ func RepoRoot(dir string) string {
 	}
 }
 
-// SecretsWorkflowPath is the workflow `aeon secrets verify` dispatches,
+// SecretsWorkflowPath is the workflow `diel secrets verify` dispatches,
 // at the repository root.
 func SecretsWorkflowPath(workspace string) string {
-	return filepath.Join(RepoRoot(workspace), ".github", "workflows", "aeon-secrets.yml")
+	return filepath.Join(RepoRoot(workspace), ".github", "workflows", "diel-secrets.yml")
 }
 
 // EnsureSecretsWorkflow writes the secrets verify workflow when the repo has
@@ -204,7 +204,7 @@ func EnsureSecretsWorkflow(workspace string) (bool, error) {
 	if _, err := os.Stat(path); err == nil {
 		return false, nil
 	}
-	data, err := templates.ReadFile("templates/workflows-aeon-secrets.yml")
+	data, err := templates.ReadFile("templates/workflows-diel-secrets.yml")
 	if err != nil {
 		return false, err
 	}

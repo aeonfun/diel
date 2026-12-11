@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // Store keeps one JSON file per scope under memory/evidence/, beside the run
@@ -46,7 +46,7 @@ func (s *Store) Load(scope string) (*File, error) {
 		return nil, fmt.Errorf("evidence %s has schema version %d, want at least 1", scope, f.Version)
 	}
 	if f.Version > SchemaVersion {
-		return nil, fmt.Errorf("evidence %s was written by a newer aeon (schema %d, this one reads %d)", scope, f.Version, SchemaVersion)
+		return nil, fmt.Errorf("evidence %s was written by a newer diel (schema %d, this one reads %d)", scope, f.Version, SchemaVersion)
 	}
 	if f.Scope != scope {
 		return nil, fmt.Errorf("evidence file %s holds scope %q", scope, f.Scope)

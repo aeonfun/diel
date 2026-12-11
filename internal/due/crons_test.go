@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 func cronsCfg(t *testing.T, tz string) *config.File {
@@ -24,7 +24,7 @@ func scheduled(name, schedule string) *skill.Skill {
 
 // The workflow ticks 4 minutes after each enabled skill slot, whatever days
 // the slot is on, plus every hour; a slot that the catch-up grid already has
-// adds nothing. This is a real instance's aeon.toml.
+// adds nothing. This is a real instance's diel.toml.
 func TestActionsCronsFollowSkillSlots(t *testing.T) {
 	list := []*skill.Skill{
 		scheduled("bd-radar", "15 7 1-31/2 * *"),

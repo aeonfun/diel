@@ -16,16 +16,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/merge3"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/selfcheck"
-	"github.com/aeonfun/aeon-next/internal/setup"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/merge3"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/selfcheck"
+	"github.com/aeonfun/diel/internal/setup"
 )
 
 // Modes: an update lands as a pull request, or as a commit in this checkout.
@@ -58,7 +58,7 @@ type FileChange struct {
 }
 
 // Report is what an update did, or (dry run) would do. Config lists the
-// tables added to aeon.toml for built-in skills it had none for.
+// tables added to diel.toml for built-in skills it had none for.
 type Report struct {
 	From       string              `json:"from"`
 	To         string              `json:"to"`
@@ -104,13 +104,13 @@ func shippedSkills(ws string, files []scaffold.ManagedFile, written map[string]b
 
 // UpdateCommitPrefix starts every update commit and PR title, so rollback can
 // find the last one.
-const UpdateCommitPrefix = "aeon: update to "
+const UpdateCommitPrefix = "diel: update to "
 
 // ownedRoots are the workspace paths an update may write besides the managed
 // files: the config, both locks, and the pack and skill trees.
-var ownedRoots = []string{"aeon.toml", LockFile, "packs", "skills"}
+var ownedRoots = []string{"diel.toml", LockFile, "packs", "skills"}
 
-// Apply brings the workspace's engine-owned files, aeon.toml and packs to
+// Apply brings the workspace's engine-owned files, diel.toml and packs to
 // opts.To. Every write is checked (the config still loads, selfcheck has no
 // new failure) and undone when a check fails. In PR mode the result goes up
 // as a branch and pull request and this checkout is put back as it was; in
@@ -121,7 +121,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 	if SelfSource(ws) {
 		return rep, fmt.Errorf("this workspace is the engine's own source; update it with git pull")
 	}
-	if cfg, err := config.Load(filepath.Join(ws, "aeon.toml")); err == nil {
+	if cfg, err := config.Load(filepath.Join(ws, "diel.toml")); err == nil {
 		if msg := PinMismatch(ws, cfg); msg != "" {
 			return rep, errors.New(msg)
 		}
@@ -144,7 +144,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 	for p := range lock.Files {
 		managed = append(managed, p)
 	}
-	// A MiniAeon workflow migrate kept because it was edited: carried over
+	// A MiniDiel workflow migrate kept because it was edited: carried over
 	// to the new workflow below, then removed.
 	var kept []string
 	for _, f := range newFiles {
@@ -163,7 +163,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		baseRef = o.From
 	}
 	// The base is looked up where the engine comes from now, then where the
-	// lock says it came from (`aeon source set` moves the first).
+	// lock says it came from (`diel source set` moves the first).
 	base := &baseTree{ws: ws, repos: uniq(o.Repo, lock.Repo, lock.BaseRepo), ref: baseRef}
 	defer base.close()
 	hashes := lock.Files
@@ -219,7 +219,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		if kept && shipped && (ours != nil || hashes[p] != "") {
 			// The new workflow is already there: the kept copy is not
 			// merged onto it, so it must not sit there unsaid.
-			rep.Notes = append(rep.Notes, fmt.Sprintf("%s: your edited MiniAeon workflow is still kept as %s, but %s was already there, so its edits were not carried over: copy the ones you still want into %s by hand, then delete %s", p, kw.edited, p, p, kw.edited))
+			rep.Notes = append(rep.Notes, fmt.Sprintf("%s: your edited MiniDiel workflow is still kept as %s, but %s was already there, so its edits were not carried over: copy the ones you still want into %s by hand, then delete %s", p, kw.edited, p, p, kw.edited))
 		}
 		if kept && shipped && ours == nil && hashes[p] == "" {
 			r, note, carried, err := carryKept(ctx, base, kw, theirs, Display(baseRef), o.To, p)
@@ -253,7 +253,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 				b, ok := files[p]
 				return b, ok
 			},
-			OursLabel: "yours", BaseLabel: "aeon " + Display(baseRef), TheirsLabel: "aeon " + Display(o.To),
+			OursLabel: "yours", BaseLabel: "diel " + Display(baseRef), TheirsLabel: "diel " + Display(o.To),
 		}
 		oursRegions := managedSides(ctx, &in, base, p)
 		r, err := merge3.Decide(ctx, in)
@@ -262,7 +262,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		}
 		if oursRegions != nil && r.Action.Changes() && r.Content != nil {
 			// The managed regions go back as they were; the sync steps below
-			// rewrite them from aeon.toml.
+			// rewrite them from diel.toml.
 			r.Content = scaffold.WithRegions(r.Content, oursRegions)
 			if bytes.Equal(r.Content, ours) {
 				r = merge3.Result{Action: merge3.Same}
@@ -296,7 +296,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		}
 	}
 
-	cfgPath := filepath.Join(ws, "aeon.toml")
+	cfgPath := filepath.Join(ws, "diel.toml")
 	rawCfg, err := os.ReadFile(cfgPath)
 	if err != nil {
 		return rep, err
@@ -307,10 +307,10 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 	}
 	rep.Migrations = ran
 	// A built-in skill this version ships gets the [skills.<name>] table (and
-	// any grant it needs) a fresh init writes, disabled, when aeon.toml has
+	// any grant it needs) a fresh init writes, disabled, when diel.toml has
 	// none: the migrations only run on a config version bump, so without this
 	// an updated workspace carried the skill's files but no settings for it.
-	tmplCfg, err := fs.ReadFile(scaffold.Templates(), "aeon.toml")
+	tmplCfg, err := fs.ReadFile(scaffold.Templates(), "diel.toml")
 	if err != nil {
 		return rep, err
 	}
@@ -326,10 +326,10 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 	}
 	cfgNow, err := config.ParseBytes(migrated, ws)
 	if err != nil {
-		return rep, fmt.Errorf("aeon.toml after migration: %w", err)
+		return rep, fmt.Errorf("diel.toml after migration: %w", err)
 	}
 	// The repo pinned from here on is the one this update came from (o.Repo,
-	// from the workflow pin or the lock), never aeon.toml's, which a skill
+	// from the workflow pin or the lock), never diel.toml's, which a skill
 	// run can push.
 	pinRepo := ""
 	if strings.TrimSpace(cfgNow.Actions.SourceRepo) != "" {
@@ -434,7 +434,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 			if catalog == "-" {
 				catalog = ""
 			}
-			res, err := pack.Update(ctx, ws, e.Name, pack.UpdateOptions{CatalogRoot: catalog, CatalogCommit: srcCommit, EngineRepo: o.Repo, EngineRef: o.To, TheirsLabel: "pack " + e.Name + " (aeon " + Display(o.To) + ")", InstallOptions: pack.InstallOptions{NonInteractive: true}})
+			res, err := pack.Update(ctx, ws, e.Name, pack.UpdateOptions{CatalogRoot: catalog, CatalogCommit: srcCommit, EngineRepo: o.Repo, EngineRef: o.To, TheirsLabel: "pack " + e.Name + " (diel " + Display(o.To) + ")", InstallOptions: pack.InstallOptions{NonInteractive: true}})
 			if err != nil {
 				rep.Notes = append(rep.Notes, "pack "+e.Name+" not updated: "+err.Error())
 				continue
@@ -446,7 +446,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		}
 	}
 	// The workflow's managed parts follow the new template and config, as
-	// `aeon secrets workflow` writes them: the Run skill step's
+	// `diel secrets workflow` writes them: the Run skill step's
 	// skill-secrets block (the merged template brings an empty one) and the
 	// dispatch job's engine pin (the new source_ref).
 	if cfgAfter, err := config.Load(cfgPath); err == nil {
@@ -463,7 +463,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 	// Checks: the workspace still loads with this engine, and selfcheck has
 	// no failure it did not have before.
 	if _, err := config.Load(cfgPath); err != nil {
-		return fail(fmt.Errorf("check failed: aeon.toml does not load after the update: %w", err))
+		return fail(fmt.Errorf("check failed: diel.toml does not load after the update: %w", err))
 	}
 	if nf := newFailures(before, failing(ws, time.Now())); len(nf) > 0 {
 		return fail(fmt.Errorf("check failed: selfcheck %s after the update", strings.Join(nf, ", ")))
@@ -511,7 +511,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 
 // managedSides sets aside the managed regions of a workflow (engine pin,
 // outbound mode, schedule, skill secrets) before the merge: they are written
-// from aeon.toml, so they differ from the template in every workspace, and
+// from diel.toml, so they differ from the template in every workspace, and
 // left in they made the merge conflict on the lines around them (or, with no
 // base recorded, on the whole file). Ours and the base take the new
 // template's region bodies; the operator's are returned to be put back after
@@ -557,7 +557,7 @@ var checkHook func(ws string) error
 // failing lists selfcheck's hard failures in the workspace as it is now.
 func failing(ws string, now time.Time) map[string]bool {
 	out := map[string]bool{}
-	cfg, err := config.Load(filepath.Join(ws, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(ws, "diel.toml"))
 	if err != nil {
 		return out
 	}
@@ -584,7 +584,7 @@ func newFailures(before, after map[string]bool) []string {
 // the merge needs to know which copy is the operator's, and a failed update
 // puts back what was committed. Outside git there is nothing to check.
 // RefuseDirty is refuseDirty over every path an update may write: the owned
-// roots, the files aeon.lock records and the ones this build ships.
+// roots, the files diel.lock records and the ones this build ships.
 func RefuseDirty(ws string) error {
 	paths := append([]string{}, ownedRoots...)
 	if l, _, err := ReadLock(ws); err == nil {
@@ -730,7 +730,7 @@ func rootRelative(ws string, paths []string) (string, []string, error) {
 
 // propose opens the update as a pull request from the paths written in ws.
 func propose(ws string, rep Report, paths []string) (string, error) {
-	branch := "aeon/update-" + branchSafe(Display(rep.To))
+	branch := "diel/update-" + branchSafe(Display(rep.To))
 	// A second run for the same version would collide with the first one's
 	// branch on origin: point at it instead.
 	if out, err := git(ws, "ls-remote", "--heads", "origin", branch); err == nil && strings.TrimSpace(out) != "" {
@@ -771,7 +771,7 @@ func commitMessage(rep Report) string {
 // conflicts to settle before merging.
 func prBody(rep Report) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Aeon Next %s -> %s.\n\n", Display(rep.From), Display(rep.To))
+	fmt.Fprintf(&b, "Diel %s -> %s.\n\n", Display(rep.From), Display(rep.To))
 	if len(rep.Conflicts) > 0 {
 		b.WriteString("**Conflicts to settle before merging** (both you and the new version changed the same lines; the files carry `<<<<<<<` markers):\n\n")
 		for _, c := range rep.Conflicts {
@@ -780,7 +780,7 @@ func prBody(rep Report) string {
 		b.WriteString("\nThis PR is a draft until they are fixed. Edit the files on this branch, then mark it ready.\n\n")
 	}
 	b.WriteString(Summary(rep))
-	b.WriteString("\nMerging moves the engine for Actions runs and the local launcher. `aeon update rollback` undoes it.\n")
+	b.WriteString("\nMerging moves the engine for Actions runs and the local launcher. `diel update rollback` undoes it.\n")
 	return b.String()
 }
 
@@ -818,10 +818,10 @@ func Summary(rep Report) string {
 		fmt.Fprintf(&b, "- engine pin: %s\n", rep.Pin)
 	}
 	for _, m := range rep.Migrations {
-		fmt.Fprintf(&b, "- aeon.toml migration: %s\n", m)
+		fmt.Fprintf(&b, "- diel.toml migration: %s\n", m)
 	}
 	for _, c := range rep.Config {
-		fmt.Fprintf(&b, "- aeon.toml added: %s\n", c)
+		fmt.Fprintf(&b, "- diel.toml added: %s\n", c)
 	}
 	for _, p := range rep.Packs {
 		if !p.Changed {
@@ -940,7 +940,7 @@ func (b *baseTree) close() {
 }
 
 // Pending is an in-place update stopped on conflicts, finished by
-// `aeon update continue`.
+// `diel update continue`.
 type Pending struct {
 	From      string    `json:"from"`
 	To        string    `json:"to"`
@@ -953,10 +953,10 @@ type Pending struct {
 	Self   string `json:"self,omitempty"`
 }
 
-func pendingFile(ws string) string { return filepath.Join(ws, ".aeon", "update-pending.json") }
+func pendingFile(ws string) string { return filepath.Join(ws, ".diel", "update-pending.json") }
 
 func savePending(ws string, p Pending) error {
-	if err := os.MkdirAll(filepath.Join(ws, ".aeon"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(ws, ".diel"), 0o755); err != nil {
 		return err
 	}
 	raw, err := json.MarshalIndent(p, "", "  ")

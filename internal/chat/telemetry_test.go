@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/langfuse"
+	"github.com/aeonfun/diel/internal/langfuse"
 )
 
-// A settings-chat turn is sent to Langfuse as a aeon:chat trace when the
+// A settings-chat turn is sent to Langfuse as a diel:chat trace when the
 // export is configured.
 func TestSendExportsTurnToLangfuse(t *testing.T) {
 	got := make(chan string, 1)
@@ -25,7 +25,7 @@ func TestSendExportsTurnToLangfuse(t *testing.T) {
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	defer srv.Close()
-	t.Setenv("AEON_LANGFUSE_IN_TESTS", "1")
+	t.Setenv("DIEL_LANGFUSE_IN_TESTS", "1")
 	t.Setenv(langfuse.EnvPublicKey, "pk-lf-test")
 	t.Setenv(langfuse.EnvSecretKey, "sk-lf-test")
 	t.Setenv(langfuse.EnvHost, srv.URL)
@@ -37,7 +37,7 @@ func TestSendExportsTurnToLangfuse(t *testing.T) {
 	}
 	select {
 	case body := <-got:
-		if !json.Valid([]byte(body)) || !strings.Contains(body, "aeon:chat") || !strings.Contains(body, "nothing to change") || !strings.Contains(body, "what is my timezone?") {
+		if !json.Valid([]byte(body)) || !strings.Contains(body, "diel:chat") || !strings.Contains(body, "nothing to change") || !strings.Contains(body, "what is my timezone?") {
 			t.Fatalf("export body = %s", body)
 		}
 	case <-time.After(10 * time.Second):

@@ -13,18 +13,18 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/setup"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/update"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/setup"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/update"
 	"github.com/charmbracelet/x/term"
 )
 
-const secretsUsage = "usage: aeon secrets status|init|set|sync|verify|push|workflow|pass-hook (see aeon help)"
+const secretsUsage = "usage: diel secrets status|init|set|sync|verify|push|workflow|pass-hook (see diel help)"
 
 // ghTimeout bounds each gh call the secrets commands make.
 const ghTimeout = 20 * time.Second
@@ -95,7 +95,7 @@ func secretsStatus(cfg *config.File, args []string, out io.Writer) int {
 		case strings.HasPrefix(a, "--repo="):
 			repoFlag = strings.TrimPrefix(a, "--repo=")
 		default:
-			fmt.Fprintln(os.Stderr, "usage: aeon secrets status [--repo owner/name] [--json]")
+			fmt.Fprintln(os.Stderr, "usage: diel secrets status [--repo owner/name] [--json]")
 			return 2
 		}
 	}
@@ -151,16 +151,16 @@ func secretsStatus(cfg *config.File, args []string, out io.Writer) int {
 	return 0
 }
 
-// printLeftovers lists the MiniAeon repo secrets Aeon Next never reads, with
+// printLeftovers lists the MiniDiel repo secrets Diel never reads, with
 // the rename or removal each needs. They do not fail status: nothing reads
 // them.
 func printLeftovers(out io.Writer, ls []secrets.Leftover, repo string) {
 	for _, l := range ls {
 		if l.Renamed {
-			fmt.Fprintf(out, "leftover: %s is a MiniAeon secret Aeon Next never reads, and %s is set: remove it with `gh secret delete %s --repo %s`\n", l.Name, l.RenameTo, l.Name, repo)
+			fmt.Fprintf(out, "leftover: %s is a MiniDiel secret Diel never reads, and %s is set: remove it with `gh secret delete %s --repo %s`\n", l.Name, l.RenameTo, l.Name, repo)
 			continue
 		}
-		fmt.Fprintf(out, "leftover: %s is a MiniAeon secret Aeon Next never reads: store the value as %s (`aeon secrets set %s`), then `gh secret delete %s --repo %s`\n", l.Name, l.RenameTo, l.RenameTo, l.Name, repo)
+		fmt.Fprintf(out, "leftover: %s is a MiniDiel secret Diel never reads: store the value as %s (`diel secrets set %s`), then `gh secret delete %s --repo %s`\n", l.Name, l.RenameTo, l.RenameTo, l.Name, repo)
 	}
 }
 
@@ -205,7 +205,7 @@ func printSecretsTable(out io.Writer, rows []secrets.Row, repo, repoErr string, 
 	if local {
 		fmt.Fprintln(out, "NAME? is optional. Values are never shown.")
 		if hidden > 0 {
-			fmt.Fprintf(out, "%d more only matter on GitHub Actions; once this folder has a GitHub repo, aeon secrets (or --repo owner/name) shows them.\n", hidden)
+			fmt.Fprintf(out, "%d more only matter on GitHub Actions; once this folder has a GitHub repo, diel secrets (or --repo owner/name) shows them.\n", hidden)
 		}
 	} else {
 		fmt.Fprintln(out, "NAME? is optional. Values are never shown; GitHub does not return them, so sync goes from here to the repo.")
@@ -214,7 +214,7 @@ func printSecretsTable(out io.Writer, rows []secrets.Row, repo, repoErr string, 
 		fmt.Fprintf(out, "repo not checked: %s\n", repoErr)
 	}
 	if !haveWorkflow && !local {
-		fmt.Fprintln(out, "no .github/workflows/aeon.yml: the workflow column is unknown")
+		fmt.Fprintln(out, "no .github/workflows/diel.yml: the workflow column is unknown")
 	}
 	if local {
 		var fix []string
@@ -224,9 +224,9 @@ func printSecretsTable(out io.Writer, rows []secrets.Row, repo, repoErr string, 
 			}
 			fmt.Fprintf(out, "missing: %s\n", r.Name)
 			if r.Kind == secrets.KindLogin {
-				fix = appendUnique(fix, "aeon auth login "+r.Note)
+				fix = appendUnique(fix, "diel auth login "+r.Note)
 			} else {
-				fix = appendUnique(fix, "aeon secrets set "+r.Name+" (the value on stdin)")
+				fix = appendUnique(fix, "diel secrets set "+r.Name+" (the value on stdin)")
 			}
 		}
 		for _, f := range fix {
@@ -244,18 +244,18 @@ func printSecretsTable(out io.Writer, rows []secrets.Row, repo, repoErr string, 
 			for _, p := range r.Problems {
 				switch {
 				case strings.HasPrefix(p, "unset") && r.Kind == secrets.KindLogin:
-					fix = appendUnique(fix, "aeon auth login "+r.Note+" (or store a durable token with aeon secrets set "+r.Name+")")
+					fix = appendUnique(fix, "diel auth login "+r.Note+" (or store a durable token with diel secrets set "+r.Name+")")
 				case strings.HasPrefix(p, "unset"):
-					fix = appendUnique(fix, "aeon secrets set "+r.Name+" (value on stdin; it goes to pass, daemon.env and the repo)")
+					fix = appendUnique(fix, "diel secrets set "+r.Name+" (value on stdin; it goes to pass, daemon.env and the repo)")
 				case strings.HasPrefix(p, "missing on"):
-					fix = appendUnique(fix, "aeon secrets push --missing")
+					fix = appendUnique(fix, "diel secrets push --missing")
 					for _, a := range r.Alt {
-						if strings.HasPrefix(a, "AEON_OAUTH_") {
-							fix = appendUnique(fix, "or keep the "+r.Note+" login itself as "+a+": aeon auth push-secret "+r.Note)
+						if strings.HasPrefix(a, "DIEL_OAUTH_") {
+							fix = appendUnique(fix, "or keep the "+r.Note+" login itself as "+a+": diel auth push-secret "+r.Note)
 						}
 					}
 				case strings.HasPrefix(p, "the workflow"):
-					fix = appendUnique(fix, "aeon secrets workflow, then commit .github/workflows/aeon.yml")
+					fix = appendUnique(fix, "diel secrets workflow, then commit .github/workflows/diel.yml")
 				}
 			}
 		}
@@ -269,13 +269,13 @@ func printSecretsTable(out io.Writer, rows []secrets.Row, repo, repoErr string, 
 		if !r.Optional || r.Kind != secrets.KindLogin || r.RepoState != "missing" {
 			continue
 		}
-		line := fmt.Sprintf("cascade fallback %s has no secret on %s: `aeon secrets set %s`", r.Note, repo, r.Secret)
+		line := fmt.Sprintf("cascade fallback %s has no secret on %s: `diel secrets set %s`", r.Note, repo, r.Secret)
 		if auth.DurableTokenEnv(r.Note) != "" {
-			line = fmt.Sprintf("cascade fallback %s has no secret on %s: `aeon auth token %s --repo %s` (%s)", r.Note, repo, r.Note, repo, r.Secret)
+			line = fmt.Sprintf("cascade fallback %s has no secret on %s: `diel auth token %s --repo %s` (%s)", r.Note, repo, r.Note, repo, r.Secret)
 		}
 		for _, a := range r.Alt {
-			if strings.HasPrefix(a, "AEON_OAUTH_") {
-				line += fmt.Sprintf(", or `aeon auth push-secret %s --repo %s` (%s)", r.Note, repo, a)
+			if strings.HasPrefix(a, "DIEL_OAUTH_") {
+				line += fmt.Sprintf(", or `diel auth push-secret %s --repo %s` (%s)", r.Note, repo, a)
 			}
 		}
 		fmt.Fprintln(out, line)
@@ -352,7 +352,7 @@ func secretsPush(cfg *config.File, args []string, in io.Reader, out io.Writer) i
 			}
 			passPrefix = v
 		case strings.HasPrefix(a, "-"):
-			fmt.Fprintln(os.Stderr, "usage: aeon secrets push [NAMES...|--missing|--all] [--repo owner/name] [--from env,daemon,pass] [--pass-prefix P] [--stdin] [--channels] [--force] [--yes]")
+			fmt.Fprintln(os.Stderr, "usage: diel secrets push [NAMES...|--missing|--all] [--repo owner/name] [--from env,daemon,pass] [--pass-prefix P] [--stdin] [--channels] [--force] [--yes]")
 			return 2
 		default:
 			if !skill.ValidSecretName(a) {
@@ -533,7 +533,7 @@ func secretsPush(cfg *config.File, args []string, in io.Reader, out io.Writer) i
 }
 
 // sourceCheck makes sure a token the workflow checks the engine source repo
-// out with can read it before push stores it: AEON_SOURCE_TOKEN always,
+// out with can read it before push stores it: DIEL_SOURCE_TOKEN always,
 // and GH_OPERATOR_TOKEN when the repo has no secret ahead of it
 // in the workflow's fallback order.
 type sourceCheck struct {
@@ -653,7 +653,7 @@ func workflowChanges(ch secrets.SyncChanges, names []string, mode string) string
 		parts = append(parts, fmt.Sprintf("the outbound mode is now %q", mode))
 	}
 	if ch.Schedule {
-		parts = append(parts, "the schedule now follows aeon.toml")
+		parts = append(parts, "the schedule now follows diel.toml")
 	}
 	switch len(parts) {
 	case 0:
@@ -668,7 +668,7 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 	check := false
 	for _, a := range args {
 		if a != "--check" {
-			fmt.Fprintln(os.Stderr, "usage: aeon secrets workflow [--check]")
+			fmt.Fprintln(os.Stderr, "usage: diel secrets workflow [--check]")
 			return 2
 		}
 		check = true
@@ -690,7 +690,7 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	// A MiniAeon workflow (renamed by hand) has "# miniaeon:" markers this
+	// A MiniDiel workflow (renamed by hand) has "# miniaeon:" markers this
 	// command does not know: it used to add a second, empty secrets block
 	// and leave the old engine pin in place without a word.
 	if bytes.Contains(raw, []byte("# miniaeon:")) {
@@ -698,7 +698,7 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 		return 1
 	}
 	if _, pinned := scaffold.WorkflowPin(raw); !pinned {
-		fmt.Fprintf(os.Stderr, "note: %s predates the engine pin (no %q markers), so its engine is not kept in step with [actions]; `aeon update` brings the current workflow (your schedule and secrets are written back into it)\n", path, scaffold.PinBegin)
+		fmt.Fprintf(os.Stderr, "note: %s predates the engine pin (no %q markers), so its engine is not kept in step with [actions]; `diel update` brings the current workflow (your schedule and secrets are written back into it)\n", path, scaffold.PinBegin)
 	}
 	if !check {
 		ownerHint(cfg, out)
@@ -710,14 +710,14 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 	}
 	changed := ch.Any()
 	// The engine pin: Actions builds what the workflow names, never what
-	// aeon.toml says at run time. This command only fills an empty pin; it
-	// never moves one, since aeon.toml is what a skill run can push. Moving it
-	// takes `aeon source set` (or an update), where the operator names
+	// diel.toml says at run time. This command only fills an empty pin; it
+	// never moves one, since diel.toml is what a skill run can push. Moving it
+	// takes `diel source set` (or an update), where the operator names
 	// the engine.
 	want := setup.EnginePin(cfg.Actions.SourceRepo, cfg.Actions.SourceRef)
 	pin, pinned := scaffold.WorkflowPin(next)
 	if pinned && want == "" {
-		fmt.Fprintf(os.Stderr, "[actions] source_repo %q / source_ref %q in aeon.toml is not a valid engine source; fix it, then run aeon secrets workflow\n", cfg.Actions.SourceRepo, cfg.Actions.SourceRef)
+		fmt.Fprintf(os.Stderr, "[actions] source_repo %q / source_ref %q in diel.toml is not a valid engine source; fix it, then run diel secrets workflow\n", cfg.Actions.SourceRepo, cfg.Actions.SourceRef)
 		return 1
 	}
 	fill := pinned && pin == ""
@@ -735,10 +735,10 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 			if ch.Schedule {
 				stale = append(stale, "the schedule should tick for the enabled skills")
 			}
-			fmt.Fprintf(out, "workflow is stale: %s; run aeon secrets workflow\n", strings.Join(stale, ", "))
+			fmt.Fprintf(out, "workflow is stale: %s; run diel secrets workflow\n", strings.Join(stale, ", "))
 		}
 		if fill {
-			fmt.Fprintf(out, "workflow is stale: it has no engine pin; run aeon secrets workflow\n")
+			fmt.Fprintf(out, "workflow is stale: it has no engine pin; run diel secrets workflow\n")
 		}
 		if differs {
 			fmt.Fprintln(out, setup.PinAdvice(pin, want))
@@ -756,7 +756,7 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 			fmt.Fprintf(out, "workflow engine pin not written: %v\n", err)
 			return 1
 		}
-		fmt.Fprintf(out, "updated %s: the workflow now builds engine %s, from [actions] in aeon.toml; check that is the engine you want, then commit and push it\n", secrets.WorkflowPath(cfg.WorkspaceDir), want)
+		fmt.Fprintf(out, "updated %s: the workflow now builds engine %s, from [actions] in diel.toml; check that is the engine you want, then commit and push it\n", secrets.WorkflowPath(cfg.WorkspaceDir), want)
 	}
 	if differs {
 		fmt.Fprintln(out, "engine pin left as it is: "+setup.PinAdvice(pin, want))
@@ -776,6 +776,6 @@ func ownerHint(cfg *config.File, out io.Writer) {
 	}
 	origin := gitpub.OriginURL(cfg.WorkspaceDir)
 	if host := gitpub.RemoteHost(origin); host != "" && !gitpub.IsGitHubRemote(origin) {
-		fmt.Fprintf(out, "note: origin host %s is not recognized as GitHub, so this machine also runs the schedule; if Actions ticks this repo, set [scheduler] owner = \"actions\" in aeon.toml (or \"local\")\n", host)
+		fmt.Fprintf(out, "note: origin host %s is not recognized as GitHub, so this machine also runs the schedule; if Actions ticks this repo, set [scheduler] owner = \"actions\" in diel.toml (or \"local\")\n", host)
 	}
 }

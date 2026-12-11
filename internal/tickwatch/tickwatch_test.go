@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 var t0 = time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
@@ -43,8 +43,8 @@ func TestSilenceThreshold(t *testing.T) {
 // The local record lives in the gitignored state dir, never under memory/,
 // which is what a publish commits.
 func TestLocalRecordIsNeverUnderMemory(t *testing.T) {
-	if !strings.HasPrefix(LocalFile, ".aeon/") {
-		t.Fatalf("LocalFile = %q, want it under .aeon/", LocalFile)
+	if !strings.HasPrefix(LocalFile, ".diel/") {
+		t.Fatalf("LocalFile = %q, want it under .diel/", LocalFile)
 	}
 	ws := t.TempDir()
 	if _, err := RecordLocal(ws, t0, "local"); err != nil {
@@ -109,7 +109,7 @@ func TestUnreadableRecordIsReplacedAndReported(t *testing.T) {
 func TestRecordLocalGivesNoHistoryWhenItCannotWrite(t *testing.T) {
 	ws := t.TempDir()
 	RecordLocal(ws, t0, "local")
-	dir := filepath.Join(ws, ".aeon")
+	dir := filepath.Join(ws, ".diel")
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -379,11 +379,11 @@ func TestFetchRunsMapsTheRunListToTicks(t *testing.T) {
 		{ID: 995, Event: "schedule", Conclusion: "cancelled", CreatedAt: now.Add(-45 * time.Minute)},
 	}
 	f := &fakeRuns{runs: runs}
-	prior, self, ok, err := FetchRuns(context.Background(), f, Actions{Repo: "o/r", Workflow: "aeon.yml", RunID: 1000}, OutageHold, 4)
+	prior, self, ok, err := FetchRuns(context.Background(), f, Actions{Repo: "o/r", Workflow: "diel.yml", RunID: 1000}, OutageHold, 4)
 	if err != nil || !ok {
 		t.Fatalf("ok=%v err=%v", ok, err)
 	}
-	if f.repo != "o/r" || f.file != "aeon.yml" {
+	if f.repo != "o/r" || f.file != "diel.yml" {
 		t.Fatalf("asked for %s %s", f.repo, f.file)
 	}
 	if !self.At.Equal(now) || self.Source != "schedule" {
@@ -404,7 +404,7 @@ func TestFetchRunsMapsTheRunListToTicks(t *testing.T) {
 // before the last earlier tick, never past maxPages.
 func TestFetchRunsStopsOnceItHasEnoughHistory(t *testing.T) {
 	f := &fakeRuns{runs: runsNewestFirst(t0, 1000, 5*time.Minute, "repository_dispatch", 5000)}
-	prior, _, _, err := FetchRuns(context.Background(), f, Actions{Repo: "o/r", Workflow: "aeon.yml", RunID: 5000}, OutageHold, 4)
+	prior, _, _, err := FetchRuns(context.Background(), f, Actions{Repo: "o/r", Workflow: "diel.yml", RunID: 5000}, OutageHold, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,33 +413,33 @@ func TestFetchRunsStopsOnceItHasEnoughHistory(t *testing.T) {
 		t.Fatalf("pages %v, %d prior ticks", f.pages, len(prior))
 	}
 	f = &fakeRuns{runs: runsNewestFirst(t0, 1000, time.Minute, "schedule", 5000)}
-	if _, _, _, err := FetchRuns(context.Background(), f, Actions{Repo: "o/r", Workflow: "aeon.yml"}, 3*24*time.Hour, 3); err != nil || len(f.pages) != 3 {
+	if _, _, _, err := FetchRuns(context.Background(), f, Actions{Repo: "o/r", Workflow: "diel.yml"}, 3*24*time.Hour, 3); err != nil || len(f.pages) != 3 {
 		t.Fatalf("maxPages not honoured: pages %v err %v", f.pages, err)
 	}
 	// A short list ends at its last page.
 	f = &fakeRuns{runs: runsNewestFirst(t0, 30, time.Hour, "schedule", 5000)}
-	if _, _, _, err := FetchRuns(context.Background(), f, Actions{Repo: "o/r", Workflow: "aeon.yml"}, OutageHold, 4); err != nil || len(f.pages) != 1 {
+	if _, _, _, err := FetchRuns(context.Background(), f, Actions{Repo: "o/r", Workflow: "diel.yml"}, OutageHold, 4); err != nil || len(f.pages) != 1 {
 		t.Fatalf("short list: pages %v err %v", f.pages, err)
 	}
 }
 
 func TestFetchRunsReturnsTheAPIError(t *testing.T) {
 	f := &fakeRuns{err: errors.New("http 403: Resource not accessible by integration")}
-	if prior, _, _, err := FetchRuns(context.Background(), f, Actions{Repo: "o/r", Workflow: "aeon.yml"}, OutageHold, 4); err == nil || prior != nil {
+	if prior, _, _, err := FetchRuns(context.Background(), f, Actions{Repo: "o/r", Workflow: "diel.yml"}, OutageHold, 4); err == nil || prior != nil {
 		t.Fatalf("an API failure must give no history: %v %v", prior, err)
 	}
 }
 
 func TestActionsFromEnv(t *testing.T) {
 	t.Setenv("GITHUB_REPOSITORY", "example-org/agent-lab")
-	t.Setenv("GITHUB_WORKFLOW_REF", "example-org/agent-lab/.github/workflows/aeon.yml@refs/heads/main")
+	t.Setenv("GITHUB_WORKFLOW_REF", "example-org/agent-lab/.github/workflows/diel.yml@refs/heads/main")
 	t.Setenv("GITHUB_RUN_ID", "123456789")
 	a, ok := ActionsFromEnv()
-	if !ok || a.Repo != "example-org/agent-lab" || a.Workflow != "aeon.yml" || a.RunID != 123456789 {
+	if !ok || a.Repo != "example-org/agent-lab" || a.Workflow != "diel.yml" || a.RunID != 123456789 {
 		t.Fatalf("from env: %+v %v", a, ok)
 	}
 	t.Setenv("GITHUB_WORKFLOW_REF", "")
-	if a, _ := ActionsFromEnv(); a.Workflow != "aeon.yml" {
+	if a, _ := ActionsFromEnv(); a.Workflow != "diel.yml" {
 		t.Fatalf("fallback workflow = %q", a.Workflow)
 	}
 	t.Setenv("GITHUB_REPOSITORY", "")

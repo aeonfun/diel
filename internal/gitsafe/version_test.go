@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/procgroup"
+	"github.com/aeonfun/diel/internal/procgroup"
 )
 
 // fakeGit puts a git on PATH that runs body for `git version`, and returns the

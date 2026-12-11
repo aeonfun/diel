@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// selfEnv makes the test binary act as `aeon tool deepsec-bounded`, so
+// selfEnv makes the test binary act as `diel tool deepsec-bounded`, so
 // --background can re-run "itself" as it does in the real binary.
 const selfEnv = "DEEPSECBOUND_TEST_SELF"
 

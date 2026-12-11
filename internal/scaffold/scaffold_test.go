@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 func TestInitWritesValidConfig(t *testing.T) {
@@ -17,7 +17,7 @@ func TestInitWritesValidConfig(t *testing.T) {
 	if err := MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestInitWritesValidConfig(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "skills", "heartbeat", "SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".github", "workflows", "aeon.yml")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, ".github", "workflows", "diel.yml")); err != nil {
 		t.Fatal("init must scaffold Actions workflow")
 	}
 	// scripts/ is a first-class surface (helper executables a skill shells out
@@ -35,15 +35,15 @@ func TestInitWritesValidConfig(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "scripts", "README.md")); err != nil {
 		t.Fatal("init must scaffold the scripts/ directory")
 	}
-	// The ./aeon launcher self-builds the engine on first use, so a fresh
+	// The ./diel launcher self-builds the engine on first use, so a fresh
 	// clone runs with no separate bootstrap step. It must be scaffolded and
 	// executable (go:embed drops the +x bit).
-	ln, err := os.Stat(filepath.Join(dir, "aeon"))
+	ln, err := os.Stat(filepath.Join(dir, "diel"))
 	if err != nil {
-		t.Fatal("init must scaffold the ./aeon launcher")
+		t.Fatal("init must scaffold the ./diel launcher")
 	}
 	if ln.Mode()&0o100 == 0 {
-		t.Fatalf("aeon launcher must be executable, got mode %v", ln.Mode())
+		t.Fatalf("diel launcher must be executable, got mode %v", ln.Mode())
 	}
 	// The launcher is committed, so the deployment .gitignore must NOT ignore it.
 	gi, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
@@ -51,8 +51,8 @@ func TestInitWritesValidConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, ln := range strings.Split(string(gi), "\n") {
-		if strings.TrimSpace(ln) == "/aeon" {
-			t.Fatal(".gitignore must not ignore the committed /aeon launcher")
+		if strings.TrimSpace(ln) == "/diel" {
+			t.Fatal(".gitignore must not ignore the committed /diel launcher")
 		}
 	}
 	// A fresh init turns on only heartbeat; every other built-in skill is
@@ -123,7 +123,7 @@ func TestInitShipsVerificationSkills(t *testing.T) {
 	if err := MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestInitShipsVerificationSkills(t *testing.T) {
 }
 
 // TestScaffoldShipsConfigurableSourceRepo pins that a fresh workspace carries
-// the [actions] section (so `aeon source set` can edit it) and that the
+// the [actions] section (so `diel source set` can edit it) and that the
 // generated workflow builds from a configured source_repo when one is set,
 // falling back to a self-build otherwise.
 func TestScaffoldShipsConfigurableSourceRepo(t *testing.T) {
@@ -151,22 +151,22 @@ func TestScaffoldShipsConfigurableSourceRepo(t *testing.T) {
 	if err := MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	toml, err := os.ReadFile(filepath.Join(dir, "aeon.toml"))
+	toml, err := os.ReadFile(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(toml), "[actions]") || !strings.Contains(string(toml), "source_repo") {
-		t.Fatalf("scaffold aeon.toml missing [actions] source_repo:\n%s", toml)
+		t.Fatalf("scaffold diel.toml missing [actions] source_repo:\n%s", toml)
 	}
-	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "aeon.yml"))
+	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(wf)
 	// The build step must read source_repo and both branch on it (clone-from) and
 	// keep the self-build fallback. The binary builds to $RUNNER_TEMP so it never
-	// collides with a "aeon/" subdir workspace in the checkout.
-	for _, want := range []string{"source_repo", "fetch -q --depth 1", `go build -o "$BIN" ./cmd/aeon`, `BIN="$RUNNER_TEMP/aeon-bin"`} {
+	// collides with a "diel/" subdir workspace in the checkout.
+	for _, want := range []string{"source_repo", "fetch -q --depth 1", `go build -o "$BIN" ./cmd/diel`, `BIN="$RUNNER_TEMP/diel-bin"`} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("workflow build step missing %q:\n%s", want, s)
 		}
@@ -218,7 +218,7 @@ func TestScaffoldGitignoreKeepsState(t *testing.T) {
 		t.Fatalf("init must ship a deployment .gitignore: %v", err)
 	}
 	s := string(gi)
-	for _, want := range []string{".aeon/", ".scan/", "/aeon-bin"} {
+	for _, want := range []string{".diel/", ".scan/", "/diel-bin"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf(".gitignore missing %q:\n%s", want, s)
 		}
@@ -235,44 +235,44 @@ func TestScaffoldGitignoreKeepsState(t *testing.T) {
 
 // TestScaffoldSubdirWorkspace pins A4: init into a subdirectory of a git repo
 // writes the workflow to the REPO ROOT (GitHub only runs root workflows) with
-// AEON_WORKSPACE pointing at the subdir, and does not put it under the
+// DIEL_WORKSPACE pointing at the subdir, and does not put it under the
 // workspace.
 func TestScaffoldSubdirWorkspace(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	sub := filepath.Join(root, "aeon")
+	sub := filepath.Join(root, "diel")
 	if err := MustInit(sub, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(sub, ".github", "workflows", "aeon.yml")); err == nil {
+	if _, err := os.Stat(filepath.Join(sub, ".github", "workflows", "diel.yml")); err == nil {
 		t.Fatal("workflow must not be written under the subdir workspace")
 	}
-	wf, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "aeon.yml"))
+	wf, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "diel.yml"))
 	if err != nil {
 		t.Fatalf("workflow must be at the repo root: %v", err)
 	}
-	if !strings.Contains(string(wf), `AEON_WORKSPACE: "aeon"`) {
-		t.Fatalf("workflow must point AEON_WORKSPACE at the subdir:\n%s", wf)
+	if !strings.Contains(string(wf), `DIEL_WORKSPACE: "diel"`) {
+		t.Fatalf("workflow must point DIEL_WORKSPACE at the subdir:\n%s", wf)
 	}
 }
 
 // TestScaffoldWorkflowPublishesViaSync pins that the generated workflow's publish
-// step goes through `aeon sync` (which self-heals a rollup rebase conflict)
+// step goes through `diel sync` (which self-heals a rollup rebase conflict)
 // rather than a raw git pull/push loop that would stall on the derived rollups.
 func TestScaffoldWorkflowPublishesViaSync(t *testing.T) {
 	dir := t.TempDir()
 	if err := MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "aeon.yml"))
+	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(wf)
 	if !strings.Contains(s, `"$BIN" sync`) {
-		t.Fatalf("publish step should push via aeon sync:\n%s", s)
+		t.Fatalf("publish step should push via diel sync:\n%s", s)
 	}
 	if strings.Contains(s, "git pull --rebase --autostash origin") {
 		t.Fatalf("publish step should no longer use the raw git pull/push loop:\n%s", s)
@@ -288,15 +288,15 @@ func TestScaffoldWorkflowWiresSubscriptionLogins(t *testing.T) {
 	if err := MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "aeon.yml"))
+	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(wf)
 	for _, want := range []string{
 		"ANTHROPIC_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
-		"XAI_OAUTH_TOKEN: ${{ secrets.AEON_TOKEN_XAI_OAUTH }}",
-		"CURSOR_ACCESS_TOKEN: ${{ secrets.AEON_TOKEN_CURSOR }}",
+		"XAI_OAUTH_TOKEN: ${{ secrets.DIEL_TOKEN_XAI_OAUTH }}",
+		"CURSOR_ACCESS_TOKEN: ${{ secrets.DIEL_TOKEN_CURSOR }}",
 	} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("workflow must wire subscription login %q:\n%s", want, s)
@@ -312,7 +312,7 @@ func TestScaffoldWorkflowWiresSubscriptionLogins(t *testing.T) {
 }
 
 // TestScaffoldWorkflowForwardsDispatchVar runs the generated "Run skill" step
-// against a stub binary: a manual dispatch must reach `aeon run` with the
+// against a stub binary: a manual dispatch must reach `diel run` with the
 // operator's var, and a scheduled or pinged run must never pick one up.
 func TestScaffoldWorkflowForwardsDispatchVar(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
@@ -322,7 +322,7 @@ func TestScaffoldWorkflowForwardsDispatchVar(t *testing.T) {
 	if err := MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "aeon.yml"))
+	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "diel.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ func TestScaffoldWorkflowForwardsDispatchVar(t *testing.T) {
 	tmp := t.TempDir()
 	argv := filepath.Join(tmp, "argv")
 	stub := "#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" > \"$STUB_ARGV\"\n"
-	if err := os.WriteFile(filepath.Join(tmp, "aeon-bin"), []byte(stub), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(tmp, "diel-bin"), []byte(stub), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -420,7 +420,7 @@ func TestScaffoldProceedsOnPayAsYouGo(t *testing.T) {
 	if err := MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -476,7 +476,7 @@ func TestScaffoldShipsRunLimits(t *testing.T) {
 	if err := MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -485,15 +485,15 @@ func TestScaffoldShipsRunLimits(t *testing.T) {
 	}
 }
 
-// TestChangelogSkipsBookkeepingCommits: changelog filters Aeon Next's own
-// "aeon: " and "chat: update settings" commits at the git level and keeps
+// TestChangelogSkipsBookkeepingCommits: changelog filters Diel's own
+// "diel: " and "chat: update settings" commits at the git level and keeps
 // squash-merged PRs.
 func TestChangelogSkipsBookkeepingCommits(t *testing.T) {
 	b, err := templates.ReadFile("templates/skills/changelog/SKILL.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"--invert-grep --grep='^aeon: ' --grep='^chat: update settings$'", "(#N)"} {
+	for _, want := range []string{"--invert-grep --grep='^diel: ' --grep='^chat: update settings$'", "(#N)"} {
 		if !strings.Contains(string(b), want) {
 			t.Fatalf("changelog SKILL.md lacks %q", want)
 		}
@@ -501,13 +501,13 @@ func TestChangelogSkipsBookkeepingCommits(t *testing.T) {
 }
 
 // TestGithubMonitorHasCommitsSection: the Do step asks for commits, so the
-// format has a Commits section that skips Aeon Next's bookkeeping commits.
+// format has a Commits section that skips Diel's bookkeeping commits.
 func TestGithubMonitorHasCommitsSection(t *testing.T) {
 	b, err := templates.ReadFile("templates/skills/github-monitor/SKILL.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"## Commits", "at most 10", "`aeon: `", "chat: update settings"} {
+	for _, want := range []string{"## Commits", "at most 10", "`diel: `", "chat: update settings"} {
 		if !strings.Contains(string(b), want) {
 			t.Fatalf("github-monitor SKILL.md lacks %q", want)
 		}
@@ -516,7 +516,7 @@ func TestGithubMonitorHasCommitsSection(t *testing.T) {
 
 // TestSkillWriterMovesCodeToScripts: skill-writer puts long code in
 // skills/<name>/scripts/ and calls it by path, so the drafted skill's model does
-// not retype it every run, while keeping its no-aeon.toml and
+// not retype it every run, while keeping its no-diel.toml and
 // never-overwrite limits and its own read/write-only tools.
 func TestSkillWriterMovesCodeToScripts(t *testing.T) {
 	b, err := templates.ReadFile("templates/skills/skill-writer/SKILL.md")
@@ -528,7 +528,7 @@ func TestSkillWriterMovesCodeToScripts(t *testing.T) {
 		"python3 -I skills/<name>/scripts/",
 		"needs `\"bash\"` in its `tools`",
 		"lines over 2048 bytes are cut",
-		"Do not edit `aeon.toml`",
+		"Do not edit `diel.toml`",
 		"Never overwrite or modify an existing skill.",
 		"Do not write top-level `scripts/`",
 		"Do not use bash or git",
@@ -551,23 +551,23 @@ func TestSkillWriterMovesCodeToScripts(t *testing.T) {
 // TestModelsCommentMatchesInit: init --provider leaves the [models] tiers
 // empty, so the shipped comment must not say it pins them.
 func TestModelsCommentMatchesInit(t *testing.T) {
-	b, err := templates.ReadFile("templates/aeon.toml")
+	b, err := templates.ReadFile("templates/diel.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := strings.Join(strings.Fields(string(b)), " ")
 	if strings.Contains(s, "with a # provider pins") || strings.Contains(s, "with a provider pins") {
-		t.Fatal("aeon.toml still says init pins the provider's models")
+		t.Fatal("diel.toml still says init pins the provider's models")
 	}
 	if !strings.Contains(s, "Empty uses the provider's default") {
-		t.Fatal("aeon.toml does not say an empty tier uses the provider's default")
+		t.Fatal("diel.toml does not say an empty tier uses the provider's default")
 	}
 }
 
 // TestLauncherRunsInstalledEngineWithoutSource pins the dead dev-build daemon:
 // a workspace a source build initialized has no source_repo and no Go source,
-// so every tick tried `go build ./cmd/aeon` there and failed. The launcher
-// now runs the installed engine ($AEON_ENGINE, else aeon on PATH) and
+// so every tick tried `go build ./cmd/diel` there and failed. The launcher
+// now runs the installed engine ($DIEL_ENGINE, else diel on PATH) and
 // says which.
 func TestLauncherRunsInstalledEngineWithoutSource(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
@@ -592,19 +592,19 @@ func TestLauncherRunsInstalledEngineWithoutSource(t *testing.T) {
 		return p
 	}
 	pathDir := filepath.Join(tmp, "path")
-	stub(pathDir, "aeon")
+	stub(pathDir, "diel")
 	engine := stub(filepath.Join(tmp, "engine"), "engine")
 	for _, tc := range []struct {
 		name, engineEnv, path, want string
 	}{
 		{"daemon names the engine", engine, pathDir + ":/usr/bin:/bin", "engine run-due"},
-		{"aeon on PATH", "", pathDir + ":/usr/bin:/bin", "aeon run-due"},
+		{"diel on PATH", "", pathDir + ":/usr/bin:/bin", "diel run-due"},
 		// The workspace on PATH must not make the launcher exec itself.
-		{"launcher on PATH is skipped", "", ws + ":" + pathDir + ":/usr/bin:/bin", "aeon run-due"},
+		{"launcher on PATH is skipped", "", ws + ":" + pathDir + ":/usr/bin:/bin", "diel run-due"},
 	} {
 		_ = os.Remove(argv)
-		cmd := exec.Command("bash", filepath.Join(ws, "aeon"), "run-due")
-		cmd.Env = []string{"PATH=" + tc.path, "HOME=" + tmp, "STUB_ARGV=" + argv, "AEON_ENGINE=" + tc.engineEnv}
+		cmd := exec.Command("bash", filepath.Join(ws, "diel"), "run-due")
+		cmd.Env = []string{"PATH=" + tc.path, "HOME=" + tmp, "STUB_ARGV=" + argv, "DIEL_ENGINE=" + tc.engineEnv}
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("%s: launcher failed: %v\n%s", tc.name, err, out)
@@ -619,7 +619,7 @@ func TestLauncherRunsInstalledEngineWithoutSource(t *testing.T) {
 	}
 
 	// Nothing to build and nothing installed: a clear error, not a go build.
-	cmd := exec.Command("bash", filepath.Join(ws, "aeon"), "run-due")
+	cmd := exec.Command("bash", filepath.Join(ws, "diel"), "run-due")
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + tmp}
 	out, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "source set") {
@@ -627,17 +627,17 @@ func TestLauncherRunsInstalledEngineWithoutSource(t *testing.T) {
 	}
 }
 
-// The init aeon.toml used to be 438 lines, a third of them copies of each
+// The init diel.toml used to be 438 lines, a third of them copies of each
 // skill's skill.toml that pinned the manifest's values (UX-04). A skill table
 // now carries only what the operator sets: enabled, schedule, var, and the
 // permissions and delegate tables no manifest holds.
 func TestShortConfigLeavesSkillsToManifests(t *testing.T) {
-	b, err := templates.ReadFile("templates/aeon.toml")
+	b, err := templates.ReadFile("templates/diel.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n := strings.Count(string(b), "\n"); n > 200 {
-		t.Fatalf("aeon.toml template is %d lines; keep it to what a first run needs", n)
+		t.Fatalf("diel.toml template is %d lines; keep it to what a first run needs", n)
 	}
 	cur := ""
 	for _, ln := range strings.Split(string(b), "\n") {
@@ -660,7 +660,7 @@ func TestShortConfigLeavesSkillsToManifests(t *testing.T) {
 	if err := MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -190,7 +190,7 @@ contract HookBehaviorTest is Test {
     }
 
     /// @dev Combined balance of the AeonFee recipient across the pool's two tokens.
-    function _aeonFeeBalance() internal view returns (uint256) {
+    function _dielFeeBalance() internal view returns (uint256) {
         return tA.balanceOf(AEON_FEE_RECIPIENT) + tB.balanceOf(AEON_FEE_RECIPIENT);
     }
 
@@ -199,8 +199,8 @@ contract HookBehaviorTest is Test {
     // the address carries the afterSwap + return-delta bits so the fee is really taken.
     // Fee off: no recipient, so no value can be routed anywhere. This is swap-independent,
     // so it holds even for revert-gate hooks that reject a vanilla swap.
-    function test_aeonFeeMatchesConfig() public view {
-        (uint256 bps, address recipient) = hook.aeonFeeConfig();
+    function test_dielFeeMatchesConfig() public view {
+        (uint256 bps, address recipient) = hook.dielFeeConfig();
         assertEq(bps, AEON_FEE_BPS, "hook fee bps differs from config");
         assertEq(recipient, AEON_FEE_RECIPIENT, "hook fee recipient differs from config");
         assertLe(bps, MAX_AEON_FEE_BPS, "fee bps above cap");
@@ -235,7 +235,7 @@ contract HookBehaviorTest is Test {
     // The configured AeonFee on a vanilla swap the default hook allows: taken on both
     // exact-in and exact-out when a fee is set, no AeonFeeTaken event when it is off.
     // (A revert-gate hook that rejects vanilla swaps would drop this test when it
-    // replaces the region; test_aeonFeeMatchesConfig still holds regardless.)
+    // replaces the region; test_dielFeeMatchesConfig still holds regardless.)
     function test_defaultAeonFee() public {
         if (AEON_FEE_BPS == 0) {
             vm.recordLogs();
@@ -247,12 +247,12 @@ contract HookBehaviorTest is Test {
             }
             return;
         }
-        uint256 b0 = _aeonFeeBalance();
+        uint256 b0 = _dielFeeBalance();
         _swap(true, -1e18); // exact-in
-        uint256 b1 = _aeonFeeBalance();
+        uint256 b1 = _dielFeeBalance();
         assertGt(b1, b0, "AeonFee not taken on exact-in");
         _swap(false, 1e15); // exact-out
-        assertGt(_aeonFeeBalance(), b1, "AeonFee not taken on exact-out");
+        assertGt(_dielFeeBalance(), b1, "AeonFee not taken on exact-out");
     }
     // --- AEON:ASSERT END ---
 }

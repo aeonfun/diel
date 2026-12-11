@@ -1,5 +1,5 @@
 // Package chat drives the TUI settings assistant: one omp turn per user message,
-// bounded to the "config" write scope so the agent can only edit aeon.toml. The
+// bounded to the "config" write scope so the agent can only edit diel.toml. The
 // scope is enforced the same way the runner enforces a skill's scope - snapshot
 // the workspace before the turn, diff after, and revert every write outside the
 // allowlist - so a chat turn structurally cannot touch skills, memory, or code
@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/langfuse"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/langfuse"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // Event is a streamed signal forwarded to the UI during a turn.
@@ -33,14 +33,14 @@ type TurnResult struct {
 	Assistant string   // final assistant text
 	Changed   []string // in-scope settings paths that were modified and kept
 	Reverted  []string // out-of-scope paths that were reverted
-	Committed string   // short git SHA when aeon.toml was committed, else ""
-	// Pending is a valid aeon.toml edit held back for the operator to confirm
-	// (Session.HoldAeon): the file is back to its pre-turn bytes until Apply.
+	Committed string   // short git SHA when diel.toml was committed, else ""
+	// Pending is a valid diel.toml edit held back for the operator to confirm
+	// (Session.HoldDiel): the file is back to its pre-turn bytes until Apply.
 	Pending *Pending
 	Err     error
 }
 
-// Pending is an aeon.toml edit a turn made, held for confirmation. Before is
+// Pending is an diel.toml edit a turn made, held for confirmation. Before is
 // the file as it was when the turn started, After the file the turn wrote.
 type Pending struct {
 	Before, After []byte
@@ -56,15 +56,15 @@ type Session struct {
 	git     gitpub.PathCommitter
 	started bool
 	turn    int
-	// HoldAeon holds a turn's valid aeon.toml edit back as TurnResult.Pending
+	// HoldDiel holds a turn's valid diel.toml edit back as TurnResult.Pending
 	// (the file restored to its pre-turn bytes) instead of keeping and
 	// committing it at once, so the caller can show the diff and confirm first,
-	// as every other TUI aeon.toml write does. Apply then writes it.
-	HoldAeon bool
+	// as every other TUI diel.toml write does. Apply then writes it.
+	HoldDiel bool
 }
 
 // New builds a settings-chat session over an omp streamer and a path-scoped git
-// committer (a turn commits aeon.toml alone, never the operator's staged files).
+// committer (a turn commits diel.toml alone, never the operator's staged files).
 // When the workspace already holds a saved omp chat session, the first turn
 // continues it (-c) instead of opening a fresh one.
 func New(cfg *config.File, s omp.Streamer, git gitpub.PathCommitter) *Session {
@@ -76,9 +76,9 @@ func New(cfg *config.File, s omp.Streamer, git gitpub.PathCommitter) *Session {
 }
 
 // SessionDir is where a workspace's settings-chat omp sessions live (passed to
-// omp as --session-dir), under the gitignored .aeon dir.
+// omp as --session-dir), under the gitignored .diel dir.
 func SessionDir(workspace string) string {
-	return filepath.Join(workspace, ".aeon", "chat")
+	return filepath.Join(workspace, ".diel", "chat")
 }
 
 // hasSavedSession reports whether dir holds an omp session file. omp stores
@@ -97,7 +97,7 @@ func (s *Session) Reset() {
 }
 
 // Send runs one turn: it streams omp (forwarding each event through emit), then
-// enforces the config write scope and commits aeon.toml when the agent changed
+// enforces the config write scope and commits diel.toml when the agent changed
 // it. It returns only after the turn has fully settled.
 func (s *Session) Send(ctx context.Context, userMsg string, emit func(Event)) TurnResult {
 	start := time.Now().UTC()
@@ -218,61 +218,61 @@ func (s *Session) send(ctx context.Context, userMsg string, emit func(Event), ca
 	}
 
 	var changed []string
-	commitAeon := false
+	commitDiel := false
 	for _, c := range changes {
 		if !c.Allowed {
 			continue
 		}
 		p := filepath.ToSlash(c.Path)
-		if p == "aeon.toml" || strings.HasPrefix(p, "memory/proposals") {
+		if p == "diel.toml" || strings.HasPrefix(p, "memory/proposals") {
 			changed = append(changed, p)
 		}
-		if p == "aeon.toml" {
-			commitAeon = true
+		if p == "diel.toml" {
+			commitDiel = true
 		}
 	}
 
 	tr := TurnResult{Assistant: res.Text, Changed: changed, Reverted: reverted, Err: runErr}
-	if commitAeon {
-		// Scope enforcement confirms the turn touched only aeon.toml; it does not
+	if commitDiel {
+		// Scope enforcement confirms the turn touched only diel.toml; it does not
 		// confirm the edit is a valid config. A turn can write a syntactically
-		// valid aeon.toml that invents an unmodeled table (e.g. [skills.x.vars]
+		// valid diel.toml that invents an unmodeled table (e.g. [skills.x.vars]
 		// instead of the real `var` key), which parses, silently does nothing, and
 		// is narrated as success. Validate strictly before committing: on failure,
 		// restore the pre-turn file and surface the rejection so the model's claim
 		// does not stand over a config change that never took effect.
-		if verr := validateAeon(ws); verr != nil {
-			if pre, berr := backup.Read("aeon.toml"); berr == nil {
-				_ = os.WriteFile(filepath.Join(ws, "aeon.toml"), pre, 0o644)
+		if verr := validateDiel(ws); verr != nil {
+			if pre, berr := backup.Read("diel.toml"); berr == nil {
+				_ = os.WriteFile(filepath.Join(ws, "diel.toml"), pre, 0o644)
 			}
-			tr.Changed = withoutAeon(changed)
-			tr.Err = fmt.Errorf("settings chat: rejected the edit - it produced an invalid aeon.toml, not committed: %w", verr)
+			tr.Changed = withoutDiel(changed)
+			tr.Err = fmt.Errorf("settings chat: rejected the edit - it produced an invalid diel.toml, not committed: %w", verr)
 			return tr
 		}
-		if s.HoldAeon {
-			pre, berr := backup.Read("aeon.toml")
-			post, rerr := os.ReadFile(filepath.Join(ws, "aeon.toml"))
+		if s.HoldDiel {
+			pre, berr := backup.Read("diel.toml")
+			post, rerr := os.ReadFile(filepath.Join(ws, "diel.toml"))
 			if berr == nil && rerr == nil {
-				if werr := os.WriteFile(filepath.Join(ws, "aeon.toml"), pre, 0o644); werr != nil {
+				if werr := os.WriteFile(filepath.Join(ws, "diel.toml"), pre, 0o644); werr != nil {
 					tr.Err = fmt.Errorf("settings chat: hold the edit for confirmation: %w", werr)
 					return tr
 				}
-				tr.Changed = withoutAeon(changed)
+				tr.Changed = withoutDiel(changed)
 				tr.Pending = &Pending{Before: pre, After: post}
 				return tr
 			}
-			// No pre-turn file to restore (the turn created aeon.toml): fall
+			// No pre-turn file to restore (the turn created diel.toml): fall
 			// through and keep it as before.
 		}
-		tr.Committed = s.commitAeon(ws)
+		tr.Committed = s.commitDiel(ws)
 	}
 	return tr
 }
 
-// commitAeon commits aeon.toml alone, never anything the operator staged by
+// commitDiel commits diel.toml alone, never anything the operator staged by
 // hand, and returns the short SHA ("" when nothing was committed).
-func (s *Session) commitAeon(ws string) string {
-	committed, err := s.git.CommitPaths(ws, []string{"aeon.toml"}, "chat: update settings")
+func (s *Session) commitDiel(ws string) string {
+	committed, err := s.git.CommitPaths(ws, []string{"diel.toml"}, "chat: update settings")
 	if err != nil || !committed {
 		return ""
 	}
@@ -284,9 +284,9 @@ func (s *Session) commitAeon(ws string) string {
 	return ""
 }
 
-// Apply writes a held aeon.toml edit the operator confirmed, validates it the
+// Apply writes a held diel.toml edit the operator confirmed, validates it the
 // way a turn does, and commits it, returning the short SHA ("" when the commit
-// did not happen). It refuses when aeon.toml changed since the turn (another
+// did not happen). It refuses when diel.toml changed since the turn (another
 // write landed in between), so a stale edit never overwrites it. The caller
 // holds the workspace run lock, as for Send.
 func (s *Session) Apply(p *Pending) (string, error) {
@@ -294,40 +294,40 @@ func (s *Session) Apply(p *Pending) (string, error) {
 		return "", fmt.Errorf("settings chat: no pending edit")
 	}
 	ws := s.cfg.WorkspaceDir
-	path := filepath.Join(ws, "aeon.toml")
+	path := filepath.Join(ws, "diel.toml")
 	cur, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("settings chat: read aeon.toml: %w", err)
+		return "", fmt.Errorf("settings chat: read diel.toml: %w", err)
 	}
 	if string(cur) != string(p.Before) {
-		return "", fmt.Errorf("settings chat: aeon.toml changed since the turn; not applied, ask again")
+		return "", fmt.Errorf("settings chat: diel.toml changed since the turn; not applied, ask again")
 	}
 	if err := os.WriteFile(path, p.After, 0o644); err != nil {
-		return "", fmt.Errorf("settings chat: write aeon.toml: %w", err)
+		return "", fmt.Errorf("settings chat: write diel.toml: %w", err)
 	}
-	if verr := validateAeon(ws); verr != nil {
+	if verr := validateDiel(ws); verr != nil {
 		_ = os.WriteFile(path, p.Before, 0o644)
-		return "", fmt.Errorf("settings chat: rejected the edit - it produced an invalid aeon.toml, not applied: %w", verr)
+		return "", fmt.Errorf("settings chat: rejected the edit - it produced an invalid diel.toml, not applied: %w", verr)
 	}
-	return s.commitAeon(ws), nil
+	return s.commitDiel(ws), nil
 }
 
-// validateAeon strictly re-reads the post-turn aeon.toml (unknown-field
+// validateDiel strictly re-reads the post-turn diel.toml (unknown-field
 // rejection + Validate), so an edit that parses but is not a valid config is
 // caught before it is committed. A read error is treated as valid: an
-// aeon.toml the turn deleted is already handled by scope enforcement.
-func validateAeon(ws string) error {
-	raw, err := os.ReadFile(filepath.Join(ws, "aeon.toml"))
+// diel.toml the turn deleted is already handled by scope enforcement.
+func validateDiel(ws string) error {
+	raw, err := os.ReadFile(filepath.Join(ws, "diel.toml"))
 	if err != nil {
 		return nil
 	}
 	return config.CheckStrict(raw, ws)
 }
 
-func withoutAeon(paths []string) []string {
+func withoutDiel(paths []string) []string {
 	var out []string
 	for _, p := range paths {
-		if p != "aeon.toml" {
+		if p != "diel.toml" {
 			out = append(out, p)
 		}
 	}
@@ -368,7 +368,7 @@ var resolveRunModel = auth.ResolveRunModel
 
 // chatModel is the model a settings turn runs on: the standard tier resolved the
 // way a skill run resolves it, so an unset tier runs the provider's default
-// (config.DefaultModels) that doctor and aeon resources show, not whatever omp
+// (config.DefaultModels) that doctor and diel resources show, not whatever omp
 // picks for the bare word "standard". "standard" stays the sentinel when nothing
 // resolves (auto with no login), which the omp adapter leaves to omp.
 func chatModel(cfg *config.File) string {
@@ -397,16 +397,16 @@ func providersFor(cfg *config.File) []string {
 	return out
 }
 
-// guardrailPrompt bounds the agent to editing aeon.toml. It is defense-in-depth:
+// guardrailPrompt bounds the agent to editing diel.toml. It is defense-in-depth:
 // the prompt asks for settings-only edits, and scope.Revert enforces it after.
 func guardrailPrompt() string {
 	return `
 
-You are the Aeon Next settings assistant. Your ONLY job is to edit aeon.toml in the
+You are the Diel settings assistant. Your ONLY job is to edit diel.toml in the
 current workspace to satisfy the operator's request.
 
 Hard rules:
-- Edit ONLY aeon.toml. You may also leave a short note under memory/proposals/ if
+- Edit ONLY diel.toml. You may also leave a short note under memory/proposals/ if
   you need to record a follow-up. Any write anywhere else (skills/, memory/, code,
   AGENTS.md, STRATEGY.md, soul/) is automatically reverted, so do not attempt it.
 - Make the smallest edit that satisfies the request. Preserve existing comments,
@@ -415,7 +415,7 @@ Hard rules:
 - If the request is ambiguous or would touch anything outside settings, do not
   guess: explain what you would need instead.
 
-aeon.toml shape (TOML): top-level version; sections [omp] (provider, profile,
+diel.toml shape (TOML): top-level version; sections [omp] (provider, profile,
 binary), [scheduler] (timezone, tick_seconds, catch_up_hours, circuit_fails,
 stuck_after_minutes, tick_silence_minutes), [models] (top/standard/small/scorer), [cascade] (order, on),
 [subscriptions.<name>] (provider, usage_target_percent, reserve_percent),

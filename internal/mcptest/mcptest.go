@@ -1,6 +1,6 @@
 // Package mcptest is a minimal stdio MCP backend for tests. A test binary
-// re-executes itself with AEON_FAKE_MCP set and calls Serve, which stands in
-// for a real server: it waits AEON_FAKE_MCP_DELAY before reading its first
+// re-executes itself with DIEL_FAKE_MCP set and calls Serve, which stands in
+// for a real server: it waits DIEL_FAKE_MCP_DELAY before reading its first
 // message (a slow-starting backend), lists its tools, and answers a tools/call
 // with "backend:<tool>". Mode "hang" never answers; mode "tabs" also tracks the
 // page a call left open, for the post-call page check, and answers
@@ -9,8 +9,8 @@
 // "linger" ignores the end of its stdin, the way a browser backend can, and
 // starts two "sleep" children that hold its stdout, one in its own group and
 // one in a session of its own (a browser it launched), writing its own pid and
-// theirs to the file AEON_FAKE_MCP_PIDS names. When
-// AEON_FAKE_MCP_CALLS names a file, every tools/call name is appended to it
+// theirs to the file DIEL_FAKE_MCP_PIDS names. When
+// DIEL_FAKE_MCP_CALLS names a file, every tools/call name is appended to it
 // as it arrives, so a test can see what reached the backend and when. An
 // "mcp-cfg-seen=<file>" argument writes the $GH_CONFIG_DIR it started with and
 // whether that dir existed then.
@@ -55,14 +55,14 @@ func argValue(key string) string {
 // Env is the environment that turns that re-execution into mode, starting after
 // delay (a Go duration, or empty for none).
 func Env(mode, delay string) []string {
-	return append(os.Environ(), "AEON_FAKE_MCP="+mode, "AEON_FAKE_MCP_DELAY="+delay)
+	return append(os.Environ(), "DIEL_FAKE_MCP="+mode, "DIEL_FAKE_MCP_DELAY="+delay)
 }
 
 // Strict reports whether this backend rejects a request that arrives before the
 // initialized notification, the way a spec-following server does. Set it with a
 // "mcp-strict=1" argument.
 func strictMode() bool {
-	return argValue("mcp-strict") == "1" || os.Getenv("AEON_FAKE_MCP_STRICT") == "1"
+	return argValue("mcp-strict") == "1" || os.Getenv("DIEL_FAKE_MCP_STRICT") == "1"
 }
 
 // StrictArgs is ArgsFor plus that rejection.
@@ -70,10 +70,10 @@ func StrictArgs(mode, delay string) []string {
 	return append(ArgsFor(mode, delay), "mcp-strict=1")
 }
 
-// Serve runs the fake backend when AEON_FAKE_MCP is set, and returns at once
+// Serve runs the fake backend when DIEL_FAKE_MCP is set, and returns at once
 // when it is not (the ordinary test run).
 func Serve() {
-	mode := os.Getenv("AEON_FAKE_MCP")
+	mode := os.Getenv("DIEL_FAKE_MCP")
 	if mode == "" {
 		mode = argValue("mcp-mode")
 	}
@@ -87,7 +87,7 @@ func Serve() {
 		}
 		_ = os.WriteFile(f, []byte(dir+"\n"+state+"\n"), 0o644)
 	}
-	delay := os.Getenv("AEON_FAKE_MCP_DELAY")
+	delay := os.Getenv("DIEL_FAKE_MCP_DELAY")
 	if delay == "" {
 		delay = argValue("mcp-delay")
 	}
@@ -113,7 +113,7 @@ func Serve() {
 				pids = append(pids, strconv.Itoa(c.Process.Pid))
 			}
 		}
-		if f := os.Getenv("AEON_FAKE_MCP_PIDS"); f != "" {
+		if f := os.Getenv("DIEL_FAKE_MCP_PIDS"); f != "" {
 			_ = os.WriteFile(f, []byte(strings.Join(pids, "\n")+"\n"), 0o644)
 		}
 	}
@@ -157,7 +157,7 @@ func Serve() {
 			os.Stdout.Write(append(b, '\n'))
 			continue
 		}
-		if f := os.Getenv("AEON_FAKE_MCP_CALLS"); f != "" && m.Method == "tools/call" {
+		if f := os.Getenv("DIEL_FAKE_MCP_CALLS"); f != "" && m.Method == "tools/call" {
 			if fh, err := os.OpenFile(f, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
 				_, _ = fh.WriteString(m.Params.Name + "\n")
 				_ = fh.Close()

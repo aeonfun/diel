@@ -1,6 +1,6 @@
 //go:build e2e
 
-// Package e2e drives the compiled aeon binary end-to-end against a fake omp
+// Package e2e drives the compiled diel binary end-to-end against a fake omp
 // so the full §2 execution contract (init -> run -> scope -> score -> publish
 // ledger -> trace) is exercised through the real CLI wiring, not injected fakes.
 //
@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // fakeOMP is a stand-in for the real omp binary. It writes the heartbeat skill's
@@ -39,7 +39,7 @@ for a in "$@"; do
   esac
 done
 case "$blob" in
-  *"Score this Aeon Next skill run"*)
+  *"Score this Diel skill run"*)
     cat <<'JSON'
 {"type":"turn_end","message":{"role":"assistant","content":[{"type":"text","text":"{\"score\":5,\"correctness\":5,\"usefulness\":5,\"strategy_alignment\":5,\"evidence\":5,\"scope_compliance\":5,\"memory_hygiene\":5,\"channel_formatting\":5,\"flags\":[]}"}],"usage":{"input_tokens":20,"output_tokens":20,"cost_usd":0.001}}}
 JSON
@@ -93,7 +93,7 @@ fi
 if [ -f .delegate ]; then
   case "$out" in
     */heartbeat)
-      aeon delegate digest --parent "$AEON_RUN_ID" --var 'legacy summary' \
+      diel delegate digest --parent "$DIEL_RUN_ID" --var 'legacy summary' \
         --handoff '{"type":"epoch.spec","version":1,"payload":{"spec_path":"output/spec/latest.json","requirements":["tests"]}}' \
         > "$out/delegate.out" 2>&1
       ;;
@@ -122,11 +122,11 @@ func repoRoot(t *testing.T) string {
 
 func buildBinary(t *testing.T, root, dst string) string {
 	t.Helper()
-	bin := filepath.Join(dst, "aeon")
-	cmd := exec.Command("go", "build", "-o", bin, "./cmd/aeon")
+	bin := filepath.Join(dst, "diel")
+	cmd := exec.Command("go", "build", "-o", bin, "./cmd/diel")
 	cmd.Dir = root
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build aeon: %v\n%s", err, out)
+		t.Fatalf("build diel: %v\n%s", err, out)
 	}
 	return bin
 }
@@ -173,7 +173,7 @@ func hermeticEnv(fakebin, home string) []string {
 		"TZ=UTC",
 		"GITHUB_ACTIONS=false",
 		// run-due looks for an engine update on GitHub; a sandbox never does.
-		"AEON_UPDATE_CHECK=off",
+		"DIEL_UPDATE_CHECK=off",
 		"GIT_AUTHOR_NAME=e2e", "GIT_AUTHOR_EMAIL=e2e@example.com",
 		"GIT_COMMITTER_NAME=e2e", "GIT_COMMITTER_EMAIL=e2e@example.com",
 		// The sandbox HOME has no ~/.gitconfig; ignore any global/system config
@@ -223,7 +223,7 @@ func leaksCred(name string) bool {
 		"OPENROUTER", "ANTHROPIC", "OPENAI", "GEMINI", "GROQ", "XAI",
 		"MISTRAL", "DEEPSEEK", "COHERE", "PERPLEXITY", "GOOGLE_",
 		"TELEGRAM", "SLACK", "DISCORD",
-		"OMP_", "AEON_", "AWS_", "AZURE_", "GCP_", "GH_", "GITHUB_",
+		"OMP_", "DIEL_", "AWS_", "AZURE_", "GCP_", "GH_", "GITHUB_",
 	} {
 		if strings.HasPrefix(u, p) {
 			return true
@@ -232,12 +232,12 @@ func leaksCred(name string) bool {
 	return false
 }
 
-// cli runs the aeon binary in workdir and fails the test on non-zero exit.
+// cli runs the diel binary in workdir and fails the test on non-zero exit.
 func cli(t *testing.T, bin, fakebin, workdir string, args ...string) string {
 	t.Helper()
 	out, code := cliRaw(t, bin, fakebin, workdir, args...)
 	if code != 0 {
-		t.Fatalf("aeon %s exited %d\n%s", strings.Join(args, " "), code, out)
+		t.Fatalf("diel %s exited %d\n%s", strings.Join(args, " "), code, out)
 	}
 	return out
 }
@@ -252,7 +252,7 @@ func cliRaw(t *testing.T, bin, fakebin, workdir string, args ...string) (string,
 	if ee, ok := err.(*exec.ExitError); ok {
 		code = ee.ExitCode()
 	} else if err != nil {
-		t.Fatalf("exec aeon %s: %v", strings.Join(args, " "), err)
+		t.Fatalf("exec diel %s: %v", strings.Join(args, " "), err)
 	}
 	return string(out), code
 }
@@ -346,8 +346,8 @@ func TestEndToEndHeartbeat(t *testing.T) {
 }
 
 // TestTraceRedactsInjectedSecret replays issue #344 through the compiled binary:
-// a tool prints the injected provider key, and the raw omp trace Aeon Next keeps
-// at .aeon/<run>/omp.jsonl (and everything else the run wrote) must hold it
+// a tool prints the injected provider key, and the raw omp trace Diel keeps
+// at .diel/<run>/omp.jsonl (and everything else the run wrote) must hold it
 // only as [REDACTED].
 func TestTraceRedactsInjectedSecret(t *testing.T) {
 	const key = "sk-ant-e2e-fake" // hermeticEnv's dummy provider key
@@ -363,7 +363,7 @@ func TestTraceRedactsInjectedSecret(t *testing.T) {
 	}
 	cli(t, bin, fakebin, ws, "run", "heartbeat", "--no-git")
 
-	traces, _ := filepath.Glob(filepath.Join(ws, ".aeon", "run_*_heartbeat_*", "omp.jsonl"))
+	traces, _ := filepath.Glob(filepath.Join(ws, ".diel", "run_*_heartbeat_*", "omp.jsonl"))
 	if len(traces) == 0 {
 		t.Fatal("no omp.jsonl trace written for the run")
 	}
@@ -442,12 +442,12 @@ func TestDelegationTraceEdge(t *testing.T) {
 
 	cli(t, bin, fakebin, tmp, "init", ws, "--no-interactive")
 	// Let heartbeat delegate a run to digest, and enable digest as a child.
-	appendFile(t, filepath.Join(ws, "aeon.toml"), `
+	appendFile(t, filepath.Join(ws, "diel.toml"), `
 [skills.heartbeat.delegate]
 skills = ["digest"]
 actions = ["run"]
 `)
-	enableSkill(t, filepath.Join(ws, "aeon.toml"), "digest")
+	enableSkill(t, filepath.Join(ws, "diel.toml"), "digest")
 
 	// Parent run. Its skill delegates a child digest run with a versioned JSON
 	// handoff from inside the run (see the fake's .delegate marker).
@@ -503,7 +503,7 @@ actions = ["run"]
 	if !strings.Contains(string(cb), `"type": "epoch.spec"`) || !strings.Contains(string(cb), `"version": 1`) {
 		t.Errorf("child event missing typed handoff:\n%s", cb)
 	}
-	handoffFiles, _ := filepath.Glob(filepath.Join(ws, ".aeon", "*_digest_*", "handoff.json"))
+	handoffFiles, _ := filepath.Glob(filepath.Join(ws, ".diel", "*_digest_*", "handoff.json"))
 	if len(handoffFiles) != 1 {
 		t.Fatalf("typed handoff file count = %d, want 1", len(handoffFiles))
 	}
@@ -521,7 +521,7 @@ actions = ["run"]
 
 // TestChooseBestFlow proves the §10 choose-best feedback path end-to-end: a run
 // produces two distinct variants and pauses (no canonical output yet), then
-// `aeon choose a` records the pick and publishes the chosen variant.
+// `diel choose a` records the pick and publishes the chosen variant.
 func TestChooseBestFlow(t *testing.T) {
 	root := repoRoot(t)
 	tmp := t.TempDir()
@@ -566,7 +566,7 @@ func TestChooseBestFlow(t *testing.T) {
 }
 
 // writeChooseBestSkill scaffolds a minimal choose-best skill into the workspace
-// and enables it in aeon.toml.
+// and enables it in diel.toml.
 func writeChooseBestSkill(t *testing.T, ws string) {
 	t.Helper()
 	dir := filepath.Join(ws, "skills", "choosy")
@@ -585,7 +585,7 @@ func writeChooseBestSkill(t *testing.T, ws string) {
 	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# choosy\n\nWrite one short greeting.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	appendFile(t, filepath.Join(ws, "aeon.toml"), `
+	appendFile(t, filepath.Join(ws, "diel.toml"), `
 [skills.choosy]
 enabled = true
 schedule = "0 9 * * *"
@@ -619,7 +619,7 @@ func enableSkill(t *testing.T, path, name string) {
 	marker := "[skills." + name + "]"
 	i := strings.Index(string(b), marker)
 	if i < 0 {
-		t.Fatalf("skill %s not found in aeon.toml", name)
+		t.Fatalf("skill %s not found in diel.toml", name)
 	}
 	rest := string(b)[i:]
 	j := strings.Index(rest, "enabled = false")

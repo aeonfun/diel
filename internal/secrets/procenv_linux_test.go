@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-const hideHelperEnv = "AEON_TEST_HIDE_HELPER"
+const hideHelperEnv = "DIEL_TEST_HIDE_HELPER"
 
 // TestHideEngineProcessHelper is the engine stand-in the test below starts: it
 // hides itself (unless told not to) and starts a shell, as omp's tree would,

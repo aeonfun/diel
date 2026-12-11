@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
-// Marker is .aeon/<run-id>/langfuse.json: when the run's trace was sent,
+// Marker is .diel/<run-id>/langfuse.json: when the run's trace was sent,
 // or why sending it failed.
 type Marker struct {
 	SentAt time.Time `json:"sent_at,omitzero"`
@@ -24,7 +24,7 @@ type Marker struct {
 }
 
 func markerRel(runID string) string {
-	return filepath.Join(".aeon", runID, "langfuse.json")
+	return filepath.Join(".diel", runID, "langfuse.json")
 }
 
 // ReadMarker returns a run's export marker, and false when there is none.
@@ -50,9 +50,9 @@ func writeMarker(workspace, runID string, m Marker) {
 	_, _ = scope.WriteFileNoFollow(workspace, markerRel(runID), append(raw, '\n'))
 }
 
-// MarkFetched gives a run dir fetched from another machine (`aeon fetch`)
+// MarkFetched gives a run dir fetched from another machine (`diel fetch`)
 // a marker when it brought none, so ExportPending does not send this machine
-// a second copy of a run exported, or deliberately not, where it ran. `aeon
+// a second copy of a run exported, or deliberately not, where it ran. `diel
 // langfuse send` still sends it.
 func MarkFetched(workspace, runID string, now time.Time) {
 	if _, ok := ReadMarker(workspace, runID); ok {
@@ -93,7 +93,7 @@ func LoadRun(cfg *config.File, rec *ledger.Record) Run {
 	}
 	// The stream of a long run is hundreds of MB: it is parsed as it is read,
 	// once, rather than held whole and parsed again to build the spans.
-	if f, err := os.Open(filepath.Join(ws, ".aeon", rec.ID, "omp.jsonl")); err == nil {
+	if f, err := os.Open(filepath.Join(ws, ".diel", rec.ID, "omp.jsonl")); err == nil {
 		st, serr := f.Stat()
 		gens, calls := parseStreamFrom(f)
 		f.Close()
@@ -125,7 +125,7 @@ func LoadRun(cfg *config.File, rec *ledger.Record) Run {
 		Var         string `json:"var"`
 		SkillDigest string `json:"skill_digest"`
 	}
-	if raw, _, err := scope.ReadFileNoFollow(ws, filepath.Join(".aeon", rec.ID, "input.json")); err == nil && json.Unmarshal(raw, &in) == nil {
+	if raw, _, err := scope.ReadFileNoFollow(ws, filepath.Join(".diel", rec.ID, "input.json")); err == nil && json.Unmarshal(raw, &in) == nil {
 		r.Var, r.SkillDigest = in.Var, in.SkillDigest
 	}
 	r.Outcome = ReadOutcome(ws, rec, r.Var)
@@ -179,7 +179,7 @@ const pendingWindow = 72 * time.Hour
 // hours that have a run dir here and no export marker: delegated children (a
 // child runs as a process of the parent's omp, without the export key) and
 // runs whose own send never happened. A run with a failed send keeps its
-// marker and is not retried here; `aeon langfuse send` resends one. skip
+// marker and is not retried here; `diel langfuse send` resends one. skip
 // is a run id left alone (the caller's own run).
 func (c *Client) ExportPending(ctx context.Context, cfg *config.File, now time.Time, limit int, skip string) (int, error) {
 	recs, err := ledger.New(cfg.WorkspaceDir).List()
@@ -195,7 +195,7 @@ func (c *Client) ExportPending(ctx context.Context, cfg *config.File, now time.T
 		if rec == nil || rec.ID == skip || !finished(rec) || now.Sub(rec.CreatedAt) > pendingWindow {
 			continue
 		}
-		if fi, err := os.Stat(filepath.Join(cfg.WorkspaceDir, ".aeon", rec.ID)); err != nil || !fi.IsDir() {
+		if fi, err := os.Stat(filepath.Join(cfg.WorkspaceDir, ".diel", rec.ID)); err != nil || !fi.IsDir() {
 			continue
 		}
 		if _, ok := ReadMarker(cfg.WorkspaceDir, rec.ID); ok {

@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/mcpproxy"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/mcpproxy"
 )
 
 // The argument checks cannot see where a click, a redirect or a script-free form
@@ -67,7 +67,7 @@ func (l *backendLink) route(line []byte) bool {
 
 // call runs one tools/call of the proxy's own and returns its text content.
 func (l *backendLink) call(tool string, args map[string]any, timeout time.Duration) (string, error) {
-	id := json.RawMessage(fmt.Sprintf(`"aeon-check-%d"`, l.seq.Add(1)))
+	id := json.RawMessage(fmt.Sprintf(`"diel-check-%d"`, l.seq.Add(1)))
 	ch := l.expect(id)
 	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "method": "tools/call",
 		"params": map[string]any{"name": tool, "arguments": args}})
@@ -240,7 +240,7 @@ func postCheck(cu config.ComputerUse, link *backendLink, loc *pageLocator, verb 
 			if loc.navTool != "" {
 				_, _ = link.call(loc.navTool, map[string]any{"url": "about:blank"}, step)
 			}
-			return errorReply(reply, fmt.Sprintf("Aeon Next withheld the result of this action (%s): the browser's open pages could not be checked (%v), so its content was withheld and the page reset to about:blank. Navigate again to an allowed page: %s.",
+			return errorReply(reply, fmt.Sprintf("Diel withheld the result of this action (%s): the browser's open pages could not be checked (%v), so its content was withheld and the page reset to about:blank. Navigate again to an allowed page: %s.",
 				verb, err, strings.Join(cu.AllowDomains, ", ")))
 		}
 		tabs = parseTabs(text)
@@ -260,7 +260,7 @@ func postCheck(cu config.ComputerUse, link *backendLink, loc *pageLocator, verb 
 		if loc == nil || len(urls) == 0 || tabListVerb(verb) {
 			return reply
 		}
-		note := "Aeon Next: open pages now: " + strings.Join(urls, ", ") + "."
+		note := "Diel: open pages now: " + strings.Join(urls, ", ") + "."
 		if verb != "navigate" && strings.Contains(strings.Join(urls, " "), "about:blank") {
 			note += " A page showing about:blank after this action was most likely blocked by the browser as off the allowlist; other page-state tools may still show its old URL."
 		}
@@ -275,13 +275,13 @@ func postCheck(cu config.ComputerUse, link *backendLink, loc *pageLocator, verb 
 	}
 	open := clearOffList(cu, link, loc)
 	if tabListVerb(verb) {
-		msg := fmt.Sprintf("Aeon Next closed or reset %d tab(s) that were off the allowlist (on %s) and withheld their urls and titles.", len(bad), offListHosts(bad))
+		msg := fmt.Sprintf("Diel closed or reset %d tab(s) that were off the allowlist (on %s) and withheld their urls and titles.", len(bad), offListHosts(bad))
 		if len(open) > 0 {
 			msg += " Open pages now: " + strings.Join(open, ", ") + "."
 		}
 		return textReply(reply, msg)
 	}
-	return errorReply(reply, fmt.Sprintf("Aeon Next blocked this action (%s): it took the browser off the allowlist to %s. The page was reset to about:blank and its content withheld. Stay on: %s.",
+	return errorReply(reply, fmt.Sprintf("Diel blocked this action (%s): it took the browser off the allowlist to %s. The page was reset to about:blank and its content withheld. Stay on: %s.",
 		verb, offListHosts(bad), strings.Join(cu.AllowDomains, ", ")))
 }
 

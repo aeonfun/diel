@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // TestToolGrantNamesResolvesEachWriteGrant: every grant behind an approved
@@ -63,7 +63,7 @@ func TestRunChargesToolGrant(t *testing.T) {
 	if err := os.WriteFile(manifest, []byte(strings.Replace(string(b), `tools = ["read", "write"]`, `tools = ["read", "write", "deploy.vercel"]`, 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

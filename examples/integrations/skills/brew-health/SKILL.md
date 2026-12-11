@@ -4,7 +4,7 @@ Use the Homebrew MCP server only. Allowed tools: search, info, list, config, doc
 
 Do not call install, upgrade, uninstall, or update. This skill is read-only.
 
-Reply with a short Homebrew health brief as your final message (Aeon Next saves it to `output/brew-health/latest.md`):
+Reply with a short Homebrew health brief as your final message (Diel saves it to `output/brew-health/latest.md`):
 
 - `brew config` summary (one paragraph)
 - a few installed formulae from `list`

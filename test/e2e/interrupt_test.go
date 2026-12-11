@@ -17,7 +17,7 @@ import (
 // and the run reaches omp.
 const fakeModels = `{"models":[{"provider":"anthropic","id":"claude-haiku-4-5","selector":"anthropic/claude-haiku-4-5","name":"Claude Haiku 4.5"},{"provider":"anthropic","id":"claude-sonnet-5-5","selector":"anthropic/claude-sonnet-5-5","name":"Claude Sonnet 5.5"},{"provider":"anthropic","id":"claude-opus-5-5","selector":"anthropic/claude-opus-5-5","name":"Claude Opus 5.5"}]}`
 
-// A Ctrl-C at the terminal reaches aeon's process group, not omp's: omp is
+// A Ctrl-C at the terminal reaches diel's process group, not omp's: omp is
 // started in its own group. The interrupted run must still stop omp, revert what
 // it wrote outside its scope, and record itself, instead of leaving an orphan
 // that keeps working after the operator stopped it.
@@ -89,11 +89,11 @@ done
 	case err := <-done:
 		ee, ok := err.(*exec.ExitError)
 		if !ok || ee.ExitCode() != 130 {
-			t.Fatalf("aeon exit = %v, want 130 after Ctrl-C", err)
+			t.Fatalf("diel exit = %v, want 130 after Ctrl-C", err)
 		}
 	case <-time.After(20 * time.Second):
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		t.Fatal("aeon did not exit after Ctrl-C")
+		t.Fatal("diel did not exit after Ctrl-C")
 	}
 
 	before := lines()

@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/pack"
+	"github.com/aeonfun/diel/internal/pack"
 	// update wires pack.FetchEngine to its FetchSource, the fetch an engine
 	// update uses.
-	_ "github.com/aeonfun/aeon-next/internal/update"
+	_ "github.com/aeonfun/diel/internal/update"
 )
 
-// engineFixture is an engine source repo o/aeon served from a local
-// AEON_GIT_BASE (no network) with examples/research at two tags, v1.0.0
+// engineFixture is an engine source repo o/diel served from a local
+// DIEL_GIT_BASE (no network) with examples/research at two tags, v1.0.0
 // and v2.0.0. It returns the work tree, the commit behind each tag, and a git
 // runner for the work tree.
 func engineFixture(t *testing.T) (work string, tags map[string]string, git func(args ...string) string) {
@@ -46,7 +46,7 @@ func engineFixture(t *testing.T) (work string, tags map[string]string, git func(
 			t.Fatal(err)
 		}
 	}
-	write("go.mod", "module example.com/aeon\n")
+	write("go.mod", "module example.com/diel\n")
 	write("examples/research/pack.toml", "name = \"research\"\nversion = \"1.0.0\"\nskills = [\"research-brief\"]\n")
 	write("examples/research/skills/research-brief/skill.toml", "name = \"research-brief\"\nentrypoint = \"SKILL.md\"\n")
 	write("examples/research/skills/research-brief/SKILL.md", "# research-brief v1\n")
@@ -67,15 +67,15 @@ func engineFixture(t *testing.T) (work string, tags map[string]string, git func(
 	if err := os.MkdirAll(filepath.Join(base, "o"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command("git", "clone", "-q", "--bare", work, filepath.Join(base, "o", "aeon.git")).CombinedOutput(); err != nil {
+	if out, err := exec.Command("git", "clone", "-q", "--bare", work, filepath.Join(base, "o", "diel.git")).CombinedOutput(); err != nil {
 		t.Fatalf("bare clone: %v\n%s", err, out)
 	}
-	t.Setenv("AEON_GIT_BASE", "file://"+filepath.ToSlash(base))
-	t.Setenv("AEON_SOURCE_TOKEN", "x")
+	t.Setenv("DIEL_GIT_BASE", "file://"+filepath.ToSlash(base))
+	t.Setenv("DIEL_SOURCE_TOKEN", "x")
 	return work, tags, git
 }
 
-// engineWorkspace is a state-only workspace (no examples/) pinning o/aeon
+// engineWorkspace is a state-only workspace (no examples/) pinning o/diel
 // at ref.
 func engineWorkspace(t *testing.T, ref string) string {
 	t.Helper()
@@ -86,15 +86,15 @@ func engineWorkspace(t *testing.T, ref string) string {
 
 func setPin(t *testing.T, ws, ref string) {
 	t.Helper()
-	body := "version = 1\n\n[actions]\nsource_repo = \"o/aeon\"\nsource_ref = \"" + ref + "\"\n"
-	raw, err := os.ReadFile(filepath.Join(ws, "aeon.toml"))
+	body := "version = 1\n\n[actions]\nsource_repo = \"o/diel\"\nsource_ref = \"" + ref + "\"\n"
+	raw, err := os.ReadFile(filepath.Join(ws, "diel.toml"))
 	if err == nil {
 		// Keep the [skills.*] blocks an install wrote.
 		if i := strings.Index(string(raw), "\n[skills."); i >= 0 {
 			body += string(raw[i:])
 		}
 	}
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -117,7 +117,7 @@ func TestInstallByNameFromEngineSource(t *testing.T) {
 	ws := engineWorkspace(t, "v1.0.0")
 
 	src := pack.ResolveSource("research", ws)
-	if src != "o/aeon@v1.0.0#examples/research" {
+	if src != "o/diel@v1.0.0#examples/research" {
 		t.Fatalf("resolved %q", src)
 	}
 	ent, err := pack.InstallWith(ws, src, "", pack.InstallOptions{NonInteractive: true})
@@ -130,9 +130,9 @@ func TestInstallByNameFromEngineSource(t *testing.T) {
 	if got := readSkill(t, ws); got != "# research-brief v1\n" {
 		t.Fatalf("installed SKILL.md %q", got)
 	}
-	cfg, _ := os.ReadFile(filepath.Join(ws, "aeon.toml"))
+	cfg, _ := os.ReadFile(filepath.Join(ws, "diel.toml"))
 	if !strings.Contains(string(cfg), "[skills.research-brief]\nenabled = false") {
-		t.Fatalf("aeon.toml:\n%s", cfg)
+		t.Fatalf("diel.toml:\n%s", cfg)
 	}
 	lock, err := pack.LoadLock(ws)
 	if err != nil || len(lock.Packs) != 1 || lock.Packs[0].Source != src || lock.Packs[0].Commit != tags["v1.0.0"] {
@@ -171,7 +171,7 @@ func TestInstallByNameFromEngineSource(t *testing.T) {
 		t.Fatalf("updated SKILL.md %q", got)
 	}
 	lock, _ = pack.LoadLock(ws)
-	if p := lock.Packs[0]; p.Source != "o/aeon@v2.0.0#examples/research" || p.Commit != tags["v2.0.0"] || p.Version != "2.0.0" {
+	if p := lock.Packs[0]; p.Source != "o/diel@v2.0.0#examples/research" || p.Commit != tags["v2.0.0"] || p.Version != "2.0.0" {
 		t.Fatalf("lock after update %+v", p)
 	}
 	if res := update(false); res.Changed {
@@ -188,7 +188,7 @@ func TestInstallByNameRefPin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ent.Source != "o/aeon@v1.0.0#examples/research" || ent.Ref != "" || ent.Commit != tags["v1.0.0"] {
+	if ent.Source != "o/diel@v1.0.0#examples/research" || ent.Ref != "" || ent.Commit != tags["v1.0.0"] {
 		t.Fatalf("entry %+v", ent)
 	}
 	if got := readSkill(t, ws); got != "# research-brief v1\n" {
@@ -206,7 +206,7 @@ func TestInstallFromGitSubdir(t *testing.T) {
 	git("checkout", "-q", "-b", "dev")
 	url := "file://" + filepath.ToSlash(work) + "#examples/research"
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	ent, err := pack.InstallWith(ws, url, "dev", pack.InstallOptions{NonInteractive: true})
@@ -262,12 +262,12 @@ func TestEngineSourcePackMovesWithEngineUpdate(t *testing.T) {
 	if _, err := pack.InstallWith(ws, pack.ResolveSource("research", ws), "", pack.InstallOptions{NonInteractive: true}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := pack.Update(context.Background(), ws, "research", pack.UpdateOptions{CatalogRoot: work, EngineRepo: "o/aeon", EngineRef: "v2.0.0", InstallOptions: pack.InstallOptions{NonInteractive: true}})
+	res, err := pack.Update(context.Background(), ws, "research", pack.UpdateOptions{CatalogRoot: work, EngineRepo: "o/diel", EngineRef: "v2.0.0", InstallOptions: pack.InstallOptions{NonInteractive: true}})
 	if err != nil || !res.Changed || res.To != "v2.0.0" || readSkill(t, ws) != "# research-brief v2\n" {
 		t.Fatalf("update %+v %v", res, err)
 	}
 	lock, _ := pack.LoadLock(ws)
-	if p := lock.Packs[0]; p.Source != "o/aeon@v2.0.0#examples/research" || p.Version != "2.0.0" {
+	if p := lock.Packs[0]; p.Source != "o/diel@v2.0.0#examples/research" || p.Version != "2.0.0" {
 		t.Fatalf("lock %+v", p)
 	}
 }

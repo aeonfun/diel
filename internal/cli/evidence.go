@@ -12,16 +12,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/checkpoint"
-	"github.com/aeonfun/aeon-next/internal/evidence"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/checkpoint"
+	"github.com/aeonfun/diel/internal/evidence"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
-const evidenceUsage = `usage: aeon evidence claim <scope> <claim.json> [--no-git]
-       aeon evidence add <scope> <claim-id> <entry.json> [--no-git]
-       aeon evidence list [scope]
-       aeon evidence show <scope> <claim-id>`
+const evidenceUsage = `usage: diel evidence claim <scope> <claim.json> [--no-git]
+       diel evidence add <scope> <claim-id> <entry.json> [--no-git]
+       diel evidence list [scope]
+       diel evidence show <scope> <claim-id>`
 
 // cmdEvidence records claims and the evidence for and against them. A claim's
 // status is derived from its entries; no command sets one. Each entry names a
@@ -91,7 +91,7 @@ func cmdEvidence(args []string) int {
 			return 1
 		}
 		if committed {
-			fmt.Println("committed; run `aeon sync` so an Actions runner sees it")
+			fmt.Println("committed; run `diel sync` so an Actions runner sees it")
 		}
 		return 0
 	})
@@ -128,7 +128,7 @@ func addClaim(f *evidence.File, specPath string) (msg, out string, err error) {
 	if err := f.Validate(); err != nil {
 		return "", "", err
 	}
-	return fmt.Sprintf("aeon: evidence %s claim %s", f.Scope, c.ID), fmt.Sprintf("claim %s recorded as hypothesis", c.ID), nil
+	return fmt.Sprintf("diel: evidence %s claim %s", f.Scope, c.ID), fmt.Sprintf("claim %s recorded as hypothesis", c.ID), nil
 }
 
 // entrySpec is what a person or a skill supplies. Run, skill, model and provider
@@ -195,7 +195,7 @@ func addEntry(workspace string, f *evidence.File, claimID, specPath string, now 
 	if after != before {
 		out += fmt.Sprintf(" (was %s)", before)
 	}
-	return fmt.Sprintf("aeon: evidence %s %s %s", f.Scope, claimID, e.Kind), out, nil
+	return fmt.Sprintf("diel: evidence %s %s %s", f.Scope, claimID, e.Kind), out, nil
 }
 
 // raisesStatus reports whether the entry supports a claim: a reproduction, an

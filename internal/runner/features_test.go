@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // runSeeingOverlay runs heartbeat with servers mounted and returns the overlay
@@ -19,7 +19,7 @@ func runSeeingOverlay(t *testing.T, toml string, servers []config.ToolServer) (s
 	root := t.TempDir()
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), toml)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,8 +65,8 @@ func TestRunPassesThinking(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	aeon := filepath.Join(root, "aeon.toml")
-	b, err := os.ReadFile(aeon)
+	diel := filepath.Join(root, "diel.toml")
+	b, err := os.ReadFile(diel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,8 +74,8 @@ func TestRunPassesThinking(t *testing.T) {
 		{"", ""},
 		{"[models.thinking]\nsmall = \"low\"\n", "low"},
 	} {
-		mustWrite(t, aeon, string(b)+c.extra)
-		cfg, err := config.Load(aeon)
+		mustWrite(t, diel, string(b)+c.extra)
+		cfg, err := config.Load(diel)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +90,7 @@ func TestRunPassesThinking(t *testing.T) {
 			t.Fatalf("with %q: thinking = %q, want %q", c.extra, fake.last.Thinking, c.want)
 		}
 	}
-	cfg, err := config.Load(aeon)
+	cfg, err := config.Load(diel)
 	if err != nil {
 		t.Fatal(err)
 	}

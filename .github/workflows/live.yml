@@ -2,7 +2,7 @@ name: live-tests
 
 # Manual-only. Runs the real-omp live suite (internal/runner/live_test.go,
 # build tag `live`) on a GitHub Actions runner to prove the same scenarios pass
-# under the `actions` executor. Auth is the aeon omp profile's OAuth vault,
+# under the `actions` executor. Auth is the diel omp profile's OAuth vault,
 # seeded from a subscription (Claude Pro/Max) credential secret - not an API
 # key - so a run spends no provider credits. Never runs on push or schedule.
 on:
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   live:
-    if: github.repository == 'aeonfun/aeon-next'  # dev CI is product-repo only; instance repos are deployment copies
+    if: github.repository == 'aeonfun/diel'  # dev CI is product-repo only; instance repos are deployment copies
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 30
     steps:
@@ -54,8 +54,8 @@ jobs:
 
       - name: Configure git
         run: |
-          git config --global user.name "aeon"
-          git config --global user.email "aeon@users.noreply.github.com"
+          git config --global user.name "diel"
+          git config --global user.email "diel@users.noreply.github.com"
           git config --global init.defaultBranch main
 
       - name: Seed openai-codex OAuth vault (optional, for A14)
@@ -67,14 +67,14 @@ jobs:
           # with "No API key found for anthropic" (invalid_grant). openai-codex still
           # seeds its vault grant as A14's second cascade provider; if unset, A14
           # skips instead of failing. Provision the anthropic token with:
-          #   claude setup-token | aeon auth token anthropic --repo aeonfun/aeon-next
-          AEON_OAUTH_OPENAI_CODEX: ${{ secrets.AEON_OAUTH_OPENAI_CODEX }}
+          #   claude setup-token | diel auth token anthropic --repo aeonfun/diel
+          DIEL_OAUTH_OPENAI_CODEX: ${{ secrets.DIEL_OAUTH_OPENAI_CODEX }}
         run: |
           set -euo pipefail
-          if [ -n "${AEON_OAUTH_OPENAI_CODEX:-}" ]; then
-            go run ./cmd/aeon auth seed openai-codex
+          if [ -n "${DIEL_OAUTH_OPENAI_CODEX:-}" ]; then
+            go run ./cmd/diel auth seed openai-codex
           else
-            echo "AEON_OAUTH_OPENAI_CODEX unset; A14 (two-provider cascade) will skip"
+            echo "DIEL_OAUTH_OPENAI_CODEX unset; A14 (two-provider cascade) will skip"
           fi
 
       - name: Run live suite
@@ -86,7 +86,7 @@ jobs:
           # model on a subscription just as on a bare API key, and reasoning models
           # flake the same way. A14 neutralizes this pin itself and routes per-provider.
           ANTHROPIC_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          AEON_LIVE_MODEL: anthropic/claude-haiku-5-5
+          DIEL_LIVE_MODEL: anthropic/claude-haiku-5-5
           # Optional. A13 (OpenRouter cascade, on openrouter/anthropic/claude-haiku-4.5)
           # and A22-A24 (auth_invalid, model_not_found, auth_missing) run only when
           # this secret exists; unset -> they skip. A22-A24 are refused before any

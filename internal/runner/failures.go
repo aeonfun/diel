@@ -7,15 +7,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/remedy"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/remedy"
 )
 
 // providerRecovered lifts a provider's pause and forgets its alerts once an
@@ -85,7 +85,7 @@ func failureRemedy(workspace string, rec *ledger.Record, failed bool, now time.T
 // a dead key that every tick retries or skips is not reported every tick. The
 // alert goes through the durable outbox like a run's own message.
 //
-// With queue (a child a skill started with aeon delegate, which holds no
+// With queue (a child a skill started with diel delegate, which holds no
 // channel credentials) the alert is only queued; the parent run sends it
 // (deliverChildNotifications).
 func alertProviderFailures(ctx context.Context, cfg *config.File, deps Deps, rec *ledger.Record, exec string, now time.Time, queue bool) {
@@ -165,7 +165,7 @@ const (
 
 // criticalUnattendedSkip is the error of a critical skill started by a
 // schedule, a delegate or an event: it runs only by hand with --confirm.
-const criticalUnattendedSkip = "critical skill never runs unattended (schedule, delegate or event): run it by hand with aeon run <skill> --confirm"
+const criticalUnattendedSkip = "critical skill never runs unattended (schedule, delegate or event): run it by hand with diel run <skill> --confirm"
 
 // criticalConfirmSkip is the error of a critical skill run by hand without
 // --confirm. ledger.IsPolicySkip lists it, so it is a skip, not a failure.
@@ -269,7 +269,7 @@ func alertRunFailure(ctx context.Context, cfg *config.File, deps Deps, rec *ledg
 	}
 	if opened {
 		title = fmt.Sprintf("%s: paused for %s", rec.Skill, hoursText(pause))
-		body = fmt.Sprintf("%s is paused for %s after %d failed runs in a row; scheduled runs resume after that, after a manual run succeeds, or now with aeon circuit reset %s.\n\nLast error (%s): %s\n\nWhat to do: %s",
+		body = fmt.Sprintf("%s is paused for %s after %d failed runs in a row; scheduled runs resume after that, after a manual run succeeds, or now with diel circuit reset %s.\n\nLast error (%s): %s\n\nWhat to do: %s",
 			rec.Skill, hoursText(pause), e.ConsecutiveFails, rec.Skill, rec.ID, cause, fix)
 	}
 	fmt.Fprintln(os.Stderr, "run failure: "+title)
@@ -309,26 +309,26 @@ func alertRunFailure(ctx context.Context, cfg *config.File, deps Deps, rec *ledg
 // where to look. A pre-flight skip that names its own fix keeps it in the
 // error, so the fallback only points at it.
 func runFailureFix(rec *ledger.Record, exec string) string {
-	rerun := "then: aeon run " + rec.Skill
+	rerun := "then: diel run " + rec.Skill
 	switch {
 	case strings.HasPrefix(rec.Error, missingGrantsPrefix):
 		caps := splitList(strings.TrimPrefix(rec.Error, missingGrantsPrefix))
-		return fmt.Sprintf("add a grant for %s to aeon.toml, e.g. [grants.%s] capabilities = [\"%s\"], %s",
+		return fmt.Sprintf("add a grant for %s to diel.toml, e.g. [grants.%s] capabilities = [\"%s\"], %s",
 			strings.Join(caps, ", "), rec.Skill, strings.Join(caps, "\", \""), rerun)
 	case strings.HasPrefix(rec.Error, unscopedGrantsPrefix):
 		caps := splitList(strings.TrimPrefix(rec.Error, unscopedGrantsPrefix))
-		return fmt.Sprintf("a high-risk skill runs unattended only with grants for %s that list exact targets: set targets = [\"owner/repo\"] on those [grants.<name>] in aeon.toml, %s",
+		return fmt.Sprintf("a high-risk skill runs unattended only with grants for %s that list exact targets: set targets = [\"owner/repo\"] on those [grants.<name>] in diel.toml, %s",
 			strings.Join(caps, ", "), rerun)
 	case strings.HasPrefix(rec.Error, "missing required secrets: "):
 		names := strings.Join(splitList(strings.TrimPrefix(rec.Error, "missing required secrets: ")), ", ")
 		if exec == "actions" {
 			return fmt.Sprintf("add %s to the repository's Actions secrets, %s", names, rerun)
 		}
-		return fmt.Sprintf("add %s to .aeon/daemon.env (or export it where the daemon runs), %s", names, rerun)
+		return fmt.Sprintf("add %s to .diel/daemon.env (or export it where the daemon runs), %s", names, rerun)
 	case rec.Remedy != "":
 		return rec.Remedy
 	case rec.Attempts > 0:
-		return "see aeon trace " + rec.ID + ", " + rerun
+		return "see diel trace " + rec.ID + ", " + rerun
 	}
 	return "fix the cause above, " + rerun
 }

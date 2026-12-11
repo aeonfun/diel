@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/merge3"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/merge3"
+	"github.com/aeonfun/diel/internal/skill"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -120,7 +120,7 @@ type UpdateResult struct {
 // Update brings one installed pack up to its source. The pack's pristine copy
 // under packs/<name> is the merge base: a skill file the operator never edited
 // is replaced, one both sides changed is merged, and a clash is written with
-// conflict markers and listed. aeon.toml blocks are never rewritten, so a pack
+// conflict markers and listed. diel.toml blocks are never rewritten, so a pack
 // that now wants more write paths is reported, not granted.
 func Update(ctx context.Context, workspace, name string, opts UpdateOptions) (UpdateResult, error) {
 	res := UpdateResult{Name: name}
@@ -337,7 +337,7 @@ func Update(ctx context.Context, workspace, name string, opts UpdateOptions) (Up
 	if rep, err := VerifyWith(root, "", opts.InstallOptions); err == nil && rep.Passed {
 		_ = markVerified(workspace, ent2.Name, time.Now())
 	} else if prev.Verified {
-		res.Notes = append(res.Notes, "the new version did not pass `aeon pack verify "+name+"`; it is unverified until it does")
+		res.Notes = append(res.Notes, "the new version did not pass `diel pack verify "+name+"`; it is unverified until it does")
 	}
 	return res, nil
 }
@@ -364,7 +364,7 @@ func updateSource(e Entry, opts UpdateOptions) (root, commit, src string, cleanu
 		if st, err := os.Stat(e.Source); err == nil && st.IsDir() {
 			return e.Source, "", src, cleanup, nil
 		}
-		return "", "", src, cleanup, fmt.Errorf("pack %s comes with the engine; update it with `aeon update`", e.Name)
+		return "", "", src, cleanup, fmt.Errorf("pack %s comes with the engine; update it with `diel update`", e.Name)
 	}
 	if !RemoteSource(e.Source) {
 		if st, err := os.Stat(e.Source); err == nil && st.IsDir() {
@@ -382,7 +382,7 @@ func updateSource(e Entry, opts UpdateOptions) (root, commit, src string, cleanu
 // grantNotes reports write paths a pack's manifest now asks for that its
 // installed [skills.<name>.permissions] block does not grant.
 func grantNotes(workspace string, man Manifest, skills []string) []string {
-	raw, err := os.ReadFile(filepath.Join(workspace, "aeon.toml"))
+	raw, err := os.ReadFile(filepath.Join(workspace, "diel.toml"))
 	if err != nil {
 		return nil
 	}
@@ -413,12 +413,12 @@ func grantNotes(workspace string, man Manifest, skills []string) []string {
 
 // riskNotes reports skills whose skill.toml, as it will be on disk after the
 // update, asks for a stricter risk than their [skills.<name>] block in
-// aeon.toml. The stricter one applies (see skill.StricterRisk); the note says
-// so, so the operator can bring aeon.toml in line. final holds the skill.toml
+// diel.toml. The stricter one applies (see skill.StricterRisk); the note says
+// so, so the operator can bring diel.toml in line. final holds the skill.toml
 // the update writes; a skill without an entry keeps the workspace file, and a
 // skill not installed yet gets the pack's.
 func riskNotes(workspace, root string, skills []string, final map[string][]byte) []string {
-	raw, err := os.ReadFile(filepath.Join(workspace, "aeon.toml"))
+	raw, err := os.ReadFile(filepath.Join(workspace, "diel.toml"))
 	if err != nil {
 		return nil
 	}
@@ -445,7 +445,7 @@ func riskNotes(workspace, root string, skills []string, final map[string][]byte)
 		}
 		have := firstNonEmpty(cfg.Skills[s].Risk, "low")
 		if _, ok := cfg.Skills[s]; ok && skill.StricterRisk(have, d.Risk) != have {
-			out = append(out, fmt.Sprintf("skills/%s is now risk %q (aeon.toml says %q); the stricter %q applies, set [skills.%s] risk = %q to match", s, d.Risk, have, d.Risk, s, d.Risk))
+			out = append(out, fmt.Sprintf("skills/%s is now risk %q (diel.toml says %q); the stricter %q applies, set [skills.%s] risk = %q to match", s, d.Risk, have, d.Risk, s, d.Risk))
 		}
 	}
 	return out

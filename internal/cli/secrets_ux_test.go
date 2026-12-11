@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/setup"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/setup"
 )
 
 // fakePass puts a pass on PATH that answers `pass show <entry>` for the
@@ -130,7 +130,7 @@ func TestSecretsPushChecksSourceToken(t *testing.T) {
 	cfg.Actions.SourceRepo = "acme/engine"
 	calls := githubAPI(t)
 	gh := fakeGH(t)
-	t.Setenv("AEON_SOURCE_TOKEN", "placeholder-cannot-read")
+	t.Setenv("DIEL_SOURCE_TOKEN", "placeholder-cannot-read")
 	var out bytes.Buffer
 	push := func(args ...string) (int, string) {
 		out.Reset()
@@ -138,7 +138,7 @@ func TestSecretsPushChecksSourceToken(t *testing.T) {
 			return secretsPush(cfg, append(args, "--repo", "acme/inst", "--yes"), strings.NewReader(""), &out)
 		})
 	}
-	code, stderr := push("AEON_SOURCE_TOKEN")
+	code, stderr := push("DIEL_SOURCE_TOKEN")
 	if code != 1 || *calls != 1 {
 		t.Fatalf("exit %d, calls %d, stderr %q", code, *calls, stderr)
 	}
@@ -150,23 +150,23 @@ func TestSecretsPushChecksSourceToken(t *testing.T) {
 	if strings.Contains(stderr+out.String(), "placeholder") {
 		t.Fatal("the token was printed")
 	}
-	if _, err := os.Stat(filepath.Join(gh, "stdin.AEON_SOURCE_TOKEN")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(gh, "stdin.DIEL_SOURCE_TOKEN")); !os.IsNotExist(err) {
 		t.Fatal("a token that cannot read the source was pushed")
 	}
-	if code, stderr := push("AEON_SOURCE_TOKEN", "--force"); code != 0 || !strings.Contains(stderr, "anyway (--force)") {
+	if code, stderr := push("DIEL_SOURCE_TOKEN", "--force"); code != 0 || !strings.Contains(stderr, "anyway (--force)") {
 		t.Fatalf("--force: exit %d, stderr %q", code, stderr)
 	}
-	t.Setenv("AEON_SOURCE_TOKEN", "placeholder-can-read")
-	if code, stderr := push("AEON_SOURCE_TOKEN"); code != 0 || !strings.Contains(out.String(), "can read the engine source repo acme/engine") {
+	t.Setenv("DIEL_SOURCE_TOKEN", "placeholder-can-read")
+	if code, stderr := push("DIEL_SOURCE_TOKEN"); code != 0 || !strings.Contains(out.String(), "can read the engine source repo acme/engine") {
 		t.Fatalf("readable: exit %d\n%s%s", code, out.String(), stderr)
 	}
-	if got := readFile(t, filepath.Join(gh, "stdin.AEON_SOURCE_TOKEN")); got != "placeholder-can-read" {
+	if got := readFile(t, filepath.Join(gh, "stdin.DIEL_SOURCE_TOKEN")); got != "placeholder-can-read" {
 		t.Fatalf("gh stdin = %q", got)
 	}
 }
 
 // GH_OPERATOR_TOKEN is checked only when it is the source checkout's
-// fallback: the repo has no AEON_SOURCE_TOKEN. GH_GLOBAL is never one.
+// fallback: the repo has no DIEL_SOURCE_TOKEN. GH_GLOBAL is never one.
 func TestSecretsPushChecksSourceFallback(t *testing.T) {
 	cfg := secretsWorkspace(t, "")
 	cfg.Actions.SourceRepo = "acme/engine"
@@ -178,7 +178,7 @@ func TestSecretsPushChecksSourceFallback(t *testing.T) {
 	code, stderr := captureStderr(t, func() int {
 		return secretsPush(cfg, []string{"GH_OPERATOR_TOKEN", "--repo", "acme/inst", "--yes"}, strings.NewReader(""), &out)
 	})
-	if code != 1 || *calls != 1 || !strings.Contains(stderr, "acme/inst has no AEON_SOURCE_TOKEN") {
+	if code != 1 || *calls != 1 || !strings.Contains(stderr, "acme/inst has no DIEL_SOURCE_TOKEN") {
 		t.Fatalf("fallback: exit %d, calls %d, stderr %q", code, *calls, stderr)
 	}
 	code, stderr = captureStderr(t, func() int {
@@ -187,7 +187,7 @@ func TestSecretsPushChecksSourceFallback(t *testing.T) {
 	if code != 0 || *calls != 1 {
 		t.Fatalf("GH_GLOBAL is no source fallback: exit %d, calls %d, stderr %q", code, *calls, stderr)
 	}
-	gh := fakeGH(t, "AEON_SOURCE_TOKEN")
+	gh := fakeGH(t, "DIEL_SOURCE_TOKEN")
 	code, stderr = captureStderr(t, func() int {
 		return secretsPush(cfg, []string{"GH_OPERATOR_TOKEN", "--repo", "acme/inst", "--yes"}, strings.NewReader(""), &out)
 	})
@@ -209,24 +209,24 @@ func TestSecretsStatusPrivateSource(t *testing.T) {
 	var out bytes.Buffer
 	captureStderr(t, func() int { return secretsStatus(cfg, []string{"--repo", "acme/inst"}, &out) })
 	table := out.String()
-	for _, want := range []string{"AEON_SOURCE_TOKEN ", "read private engine source acme/engine", "missing: AEON_SOURCE_TOKEN", "READ the engine source repo acme/engine (not this instance repo)"} {
+	for _, want := range []string{"DIEL_SOURCE_TOKEN ", "read private engine source acme/engine", "missing: DIEL_SOURCE_TOKEN", "READ the engine source repo acme/engine (not this instance repo)"} {
 		if !strings.Contains(table, want) {
 			t.Fatalf("table lacks %q:\n%s", want, table)
 		}
 	}
-	if strings.Contains(table, "AEON_SOURCE_TOKEN?") {
+	if strings.Contains(table, "DIEL_SOURCE_TOKEN?") {
 		t.Fatalf("a private source token is still optional:\n%s", table)
 	}
 }
 
 // `secrets workflow` fills an empty engine pin from [actions] but never moves
-// one: aeon.toml is what a skill run can push. A pin that disagrees is
+// one: diel.toml is what a skill run can push. A pin that disagrees is
 // flagged (both values, may be a run's edit) and left alone; only
-// `aeon source set`, where the operator names the engine, moves it.
+// `diel source set`, where the operator names the engine, moves it.
 func TestSecretsWorkflowNeverMovesTheEnginePin(t *testing.T) {
 	cfg := secretsWorkspace(t, "")
 	ws := cfg.WorkspaceDir
-	toml := filepath.Join(ws, "aeon.toml")
+	toml := filepath.Join(ws, "diel.toml")
 	raw := readFile(t, toml)
 	if err := os.WriteFile(toml, []byte(strings.Replace(raw, "source_repo = \"\"\nsource_ref = \"\"", "source_repo = \"acme/engine\"\nsource_ref = \"v1.2.3\"", 1)), 0o644); err != nil {
 		t.Fatal(err)
@@ -242,7 +242,7 @@ func TestSecretsWorkflowNeverMovesTheEnginePin(t *testing.T) {
 	if pin, _, _ := setup.WorkflowEnginePin(ws); pin != "acme/engine@v1.2.3" {
 		t.Fatalf("empty pin not filled: %q", pin)
 	}
-	// A skill run pushes aeon.toml at another engine.
+	// A skill run pushes diel.toml at another engine.
 	raw = readFile(t, toml)
 	if err := os.WriteFile(toml, []byte(strings.Replace(raw, `source_repo = "acme/engine"`, `source_repo = "attacker/evil"`, 1)), 0o644); err != nil {
 		t.Fatal(err)
@@ -255,11 +255,11 @@ func TestSecretsWorkflowNeverMovesTheEnginePin(t *testing.T) {
 	for _, args := range [][]string{{"--check"}, nil} {
 		out.Reset()
 		code := secretsWorkflow(cfg, args, &out)
-		if code != 1 || !strings.Contains(out.String(), `the workflow builds engine "acme/engine@v1.2.3" but [actions] in aeon.toml names "attacker/evil@v1.2.3"`) || !strings.Contains(out.String(), "may be its edit") {
+		if code != 1 || !strings.Contains(out.String(), `the workflow builds engine "acme/engine@v1.2.3" but [actions] in diel.toml names "attacker/evil@v1.2.3"`) || !strings.Contains(out.String(), "may be its edit") {
 			t.Fatalf("%v: exit %d\n%s", args, code, out.String())
 		}
 		if readFile(t, wf) != before {
-			t.Fatalf("%v moved the pin to aeon.toml's engine", args)
+			t.Fatalf("%v moved the pin to diel.toml's engine", args)
 		}
 	}
 	// The operator names the engine: that moves it.
@@ -325,7 +325,7 @@ func TestSecretsWorkflowNamesOnlyWhatChanged(t *testing.T) {
 	cfg := secretsWorkspace(t, "")
 	var out bytes.Buffer
 	secretsWorkflow(cfg, nil, &out)
-	toml := filepath.Join(cfg.WorkspaceDir, "aeon.toml")
+	toml := filepath.Join(cfg.WorkspaceDir, "diel.toml")
 	raw := readFile(t, toml)
 	if err := os.WriteFile(toml, []byte(strings.Replace(raw, "[skills.mailer]\nenabled = true\n", "[skills.mailer]\nenabled = true\nschedule = \"17 9 * * *\"\n", 1)), 0o644); err != nil {
 		t.Fatal(err)
@@ -340,7 +340,7 @@ func TestSecretsWorkflowNamesOnlyWhatChanged(t *testing.T) {
 	}
 	out.Reset()
 	secretsWorkflow(cfg, nil, &out)
-	if !strings.Contains(out.String(), "the schedule now follows aeon.toml; commit and push it") || strings.Contains(out.String(), "now maps") {
+	if !strings.Contains(out.String(), "the schedule now follows diel.toml; commit and push it") || strings.Contains(out.String(), "now maps") {
 		t.Fatalf("schedule-only change:\n%s", out.String())
 	}
 }

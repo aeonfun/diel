@@ -14,10 +14,10 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/version"
 )
 
 // pinClock freezes nowFunc at t for the test and returns a setter to move it.
@@ -74,7 +74,7 @@ func TestViewNeverExceedsHeight(t *testing.T) {
 		}
 	}
 	m := model{width: 80, height: 24, keys: defaultKeys(), helpModel: help.New()}
-	if !strings.Contains(ansi.Strip(m.View()), "Aeon Next") {
+	if !strings.Contains(ansi.Strip(m.View()), "Diel") {
 		t.Fatal("the header should be on screen at a normal size")
 	}
 }
@@ -125,7 +125,7 @@ func TestGrantsCapabilityRowsAligned(t *testing.T) {
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestWizardTitleRuleAndFooterKeys(t *testing.T) {
 	m.startWizard()
 	view := ansi.Strip(m.View())
 	for _, ln := range strings.Split(view, "\n") {
-		if strings.Contains(ln, "Aeon Next setup") {
+		if strings.Contains(ln, "Diel setup") {
 			if strings.Contains(ln, "─  ") || !strings.Contains(ln, "─ │") {
 				t.Fatalf("wizard title rule should run to the box padding: %q", ln)
 			}

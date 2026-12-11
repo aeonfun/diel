@@ -45,11 +45,11 @@ def run(bundle, out, solc, slither, timeout):
     result = {"status": "invalid-export", "bundle": str(bundle)}
     created = False
     try:
-        workspace = os.environ.get("AEON_WORKSPACE")
+        workspace = os.environ.get("DIEL_WORKSPACE")
         if workspace:
-            run_id = os.environ.get("AEON_RUN_ID", "")
+            run_id = os.environ.get("DIEL_RUN_ID", "")
             if re.fullmatch(r"run_[a-zA-Z0-9_-]+", run_id) is None:
-                raise ValueError("missing or invalid Aeon Next run ID")
+                raise ValueError("missing or invalid Diel run ID")
             allowed = Path(workspace) / "output" / "sc-audit" / "scratch" / run_id
             if not out.resolve().is_relative_to(allowed.resolve()):
                 raise ValueError("output must be inside this run's audit scratch directory")

@@ -1,10 +1,10 @@
 # Channels: Telegram and Slack
 
-Aeon Next can send each run's result to Telegram, Slack or both. The skill never
+Diel can send each run's result to Telegram, Slack or both. The skill never
 sends anything itself: the engine sends the result after the run, and the
 channel tokens never reach the agent.
 
-`aeon init` asks for these tokens on a terminal. To add them later, follow
+`diel init` asks for these tokens on a terminal. To add them later, follow
 the steps below.
 
 ## Telegram
@@ -37,28 +37,28 @@ the steps below.
 ## Store the keys
 
 Each command reads the value on stdin, hidden on a terminal. With the `pass`
-store set up (`aeon secrets init`):
+store set up (`diel secrets init`):
 
 ```bash
-aeon secrets set TELEGRAM_BOT_TOKEN
-aeon secrets set TELEGRAM_CHAT_ID
-aeon secrets set SLACK_WEBHOOK_URL
+diel secrets set TELEGRAM_BOT_TOKEN
+diel secrets set TELEGRAM_CHAT_ID
+diel secrets set SLACK_WEBHOOK_URL
 ```
 
 Without `pass`, keep them in this machine's `daemon.env` only:
 
 ```bash
-aeon secrets set TELEGRAM_BOT_TOKEN --store daemon
-aeon secrets set TELEGRAM_CHAT_ID --store daemon
+diel secrets set TELEGRAM_BOT_TOKEN --store daemon
+diel secrets set TELEGRAM_CHAT_ID --store daemon
 ```
 
 For GitHub Actions, copy them to the repo as well:
-`aeon secrets push --channels` (a plain `secrets push` leaves channel keys
+`diel secrets push --channels` (a plain `secrets push` leaves channel keys
 out).
 
 ## Turn the channel on and test it
 
-In `aeon.toml`:
+In `diel.toml`:
 
 ```toml
 [channels.telegram]
@@ -71,11 +71,11 @@ enabled = true
 Then:
 
 ```bash
-aeon doctor            # says if a key is missing
-aeon run heartbeat     # the result should arrive in a few seconds
+diel doctor            # says if a key is missing
+diel run heartbeat     # the result should arrive in a few seconds
 ```
 
-`aeon secrets status` lists which keys are set here, on the repo, and in
+`diel secrets status` lists which keys are set here, on the repo, and in
 the workflow (never the values).
 
 ## What a result looks like
@@ -103,5 +103,5 @@ run is sent as an alert with the error. On Telegram, a run that needs your
 decision comes with Approve and Reject buttons.
 
 Preview any result without sending it:
-`aeon format --channel telegram output/digest/latest.md`. How each piece of
+`diel format --channel telegram output/digest/latest.md`. How each piece of
 markdown renders: [Channel formatting](formatting.md).

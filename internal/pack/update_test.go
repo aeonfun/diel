@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/merge3"
+	"github.com/aeonfun/diel/internal/merge3"
 )
 
 // gitPack makes a pack repo the tests can commit new versions to.
@@ -94,9 +94,9 @@ func TestPackUpdateMergesAndKeepsOperatorChoices(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(ws, "skills", "gamma", "SKILL.md")); err != nil {
 		t.Fatal("new skill not installed")
 	}
-	cfg, _ := os.ReadFile(filepath.Join(ws, "aeon.toml"))
+	cfg, _ := os.ReadFile(filepath.Join(ws, "diel.toml"))
 	if !strings.Contains(string(cfg), "[skills.gamma]") || strings.Contains(string(cfg), "alpha-ledger") {
-		t.Fatalf("aeon.toml after update:\n%s", cfg)
+		t.Fatalf("diel.toml after update:\n%s", cfg)
 	}
 	notes := strings.Join(res.Notes, "\n")
 	if !strings.Contains(notes, "alpha-ledger") || !strings.Contains(notes, "skills/beta") {
@@ -256,7 +256,7 @@ func TestPackUpdateTomlConflictAndLeftoverMarkers(t *testing.T) {
 	}
 }
 
-// A pack whose new version raises a skill's risk says so when aeon.toml
+// A pack whose new version raises a skill's risk says so when diel.toml
 // still has the old value.
 func TestPackUpdateNotesAStricterRisk(t *testing.T) {
 	t.Parallel()
@@ -274,7 +274,7 @@ func TestPackUpdateNotesAStricterRisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(strings.Join(res.Notes, "\n"), `skills/alpha is now risk "critical" (aeon.toml says "high")`) {
+	if !strings.Contains(strings.Join(res.Notes, "\n"), `skills/alpha is now risk "critical" (diel.toml says "high")`) {
 		t.Fatalf("notes %v", res.Notes)
 	}
 }
@@ -318,7 +318,7 @@ func TestPackUpdateTomlConflictStillRaisesRisk(t *testing.T) {
 	}
 }
 
-// The note compares aeon.toml with the skill.toml left on disk: a kept
+// The note compares diel.toml with the skill.toml left on disk: a kept
 // operator copy that already says critical needs no note about the pack.
 func TestPackUpdateRiskNoteReadsDisk(t *testing.T) {
 	t.Parallel()

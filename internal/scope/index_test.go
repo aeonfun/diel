@@ -75,7 +75,7 @@ func TestTakeIndexedReusesOnlyUnchangedIdentity(t *testing.T) {
 func TestPersistVaultCopiesOnlyNewContent(t *testing.T) {
 	root := t.TempDir()
 	vault := Vault(filepath.Join(t.TempDir(), "vault"))
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n")
 	mustWrite(t, filepath.Join(root, "memory", "MEMORY.md"), "index\n")
 	mustWrite(t, filepath.Join(root, "memory", "copy.md"), "index\n")
 	before, err := Take(root)
@@ -93,21 +93,21 @@ func TestPersistVaultCopiesOnlyNewContent(t *testing.T) {
 		t.Fatalf("second backup copied again: %v", err)
 	}
 
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "hacked\n")
+	mustWrite(t, filepath.Join(root, "diel.toml"), "hacked\n")
 	after, _ := Take(root)
 	changes := Diff(before, after, Allowed("own-memory", "x", "run_1"))
 	if err := Revert(root, "", backup, before, changes); err != nil {
 		t.Fatal(err)
 	}
-	if raw, _ := os.ReadFile(filepath.Join(root, "aeon.toml")); string(raw) != "version = 1\n" {
-		t.Fatalf("aeon.toml not restored from the vault: %q", raw)
+	if raw, _ := os.ReadFile(filepath.Join(root, "diel.toml")); string(raw) != "version = 1\n" {
+		t.Fatalf("diel.toml not restored from the vault: %q", raw)
 	}
 
-	sum := ContentSum(before["aeon.toml"])
+	sum := ContentSum(before["diel.toml"])
 	if err := os.WriteFile(vault.blob(sum), []byte("planted\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := backup.Read("aeon.toml"); err == nil {
+	if _, err := backup.Read("diel.toml"); err == nil {
 		t.Fatal("a blob that does not match its sum was read back")
 	}
 

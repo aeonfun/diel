@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 // TestEventFileCleanAfterPublish pins issue #230: off-Actions, the mid-run
@@ -25,14 +25,14 @@ func TestEventFileCleanAfterPublish(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	root := t.TempDir()
 	writeInstance(t, root)
-	mustWrite(t, filepath.Join(root, ".gitignore"), ".aeon/\n")
+	mustWrite(t, filepath.Join(root, ".gitignore"), ".diel/\n")
 	runGit(t, root, "init", "-q")
 	runGit(t, root, "config", "user.email", "test@example.com")
 	runGit(t, root, "config", "user.name", "test")
 	runGit(t, root, "add", "-A")
 	runGit(t, root, "commit", "-q", "-m", "init")
 
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestEventFileCleanAcrossMutationRuns(t *testing.T) {
 	// A mutation-scoped skill (write_scope "skills"), unlike the own-memory
 	// heartbeat in the proxy test: its write under skills/ is a self-evolution
 	// proposal the runner collects rather than plain own-memory output.
-	mustWrite(t, filepath.Join(root, "aeon.toml"), `version = 1
+	mustWrite(t, filepath.Join(root, "diel.toml"), `version = 1
 [omp]
 binary = "omp"
 [skills.evolve]
@@ -93,17 +93,17 @@ model = "small"
 tools = ["read", "write"]
 `)
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "SKILL.md"), "# evolve\nPropose a skills/ change.\n")
-	mustWrite(t, filepath.Join(root, "AGENTS.md"), "Aeon Next\n")
+	mustWrite(t, filepath.Join(root, "AGENTS.md"), "Diel\n")
 	mustWrite(t, filepath.Join(root, "STRATEGY.md"), "defaults\n")
 	mustWrite(t, filepath.Join(root, "memory", "MEMORY.md"), "index\n")
-	mustWrite(t, filepath.Join(root, ".gitignore"), ".aeon/\n")
+	mustWrite(t, filepath.Join(root, ".gitignore"), ".diel/\n")
 	runGit(t, root, "init", "-q")
 	runGit(t, root, "config", "user.email", "test@example.com")
 	runGit(t, root, "config", "user.name", "test")
 	runGit(t, root, "add", "-A")
 	runGit(t, root, "commit", "-q", "-m", "init")
 
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestFormatPreview: `aeon format` prints the Telegram HTML parts or the
+// TestFormatPreview: `diel format` prints the Telegram HTML parts or the
 // Slack webhook payload for a markdown file, and rejects a missing channel.
 func TestFormatPreview(t *testing.T) {
 	md := "## Top\n\n**Merge** [#1](https://e.com/1)\n"

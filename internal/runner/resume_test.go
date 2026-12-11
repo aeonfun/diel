@@ -9,17 +9,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/checkpoint"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/checkpoint"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 func TestResumeCarriesVerifiedCheckpointIntoNewRun(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +68,8 @@ func TestResumeCarriesVerifiedCheckpointIntoNewRun(t *testing.T) {
 	}
 	var sawWorkspace, sawRun bool
 	for _, entry := range fake.last.ExtraEnv {
-		sawWorkspace = sawWorkspace || entry == "AEON_WORKSPACE="+cfg.WorkspaceDir
-		sawRun = sawRun || strings.HasPrefix(entry, "AEON_RUN_ID=run_")
+		sawWorkspace = sawWorkspace || entry == "DIEL_WORKSPACE="+cfg.WorkspaceDir
+		sawRun = sawRun || strings.HasPrefix(entry, "DIEL_RUN_ID=run_")
 	}
 	if !sawWorkspace || !sawRun {
 		t.Fatalf("run identity env = %v", fake.last.ExtraEnv)
@@ -96,7 +96,7 @@ func resumeFixture(t *testing.T, prior ledger.Record, artifacts ...string) (*con
 	t.Helper()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func resumeDeps(fake *fakeOMP) Deps {
 
 var quiet = Options{NoGit: true, NoNotify: true, NoScore: true}
 
-// Blocker 1. .aeon/ is skipped by scope snapshots, so the model can write a
+// Blocker 1. .diel/ is skipped by scope snapshots, so the model can write a
 // checkpoint directly - not through the tool's scope check - naming a file it
 // was never allowed to write. The hash is genuine, so VerifyArtifacts alone
 // passes it. Resume must re-check scope, or it tells the new run the stage is
@@ -183,7 +183,7 @@ func TestReconcileDoesNotAdvertiseForgedCheckpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(after.Error, "aeon resume") {
+	if strings.Contains(after.Error, "diel resume") {
 		t.Fatalf("reconciler advertised a forged checkpoint: %q", after.Error)
 	}
 }
@@ -237,7 +237,7 @@ func TestResumeRefusesForgedRecordScope(t *testing.T) {
 	if _, partial, _, err := ReconcileStuck(cfg, store, time.Now().Add(2*time.Hour), 45*time.Minute); err != nil || partial != 1 {
 		t.Fatalf("reconcile partial=%d err=%v", partial, err)
 	}
-	if after, _ := store.Load(priorID); strings.Contains(after.Error, "aeon resume") {
+	if after, _ := store.Load(priorID); strings.Contains(after.Error, "diel resume") {
 		t.Fatalf("reconciler advertised a checkpoint on a forged record scope: %q", after.Error)
 	}
 }
@@ -282,13 +282,13 @@ func TestResumeRestoredInputNeedsConfirm(t *testing.T) {
 }
 
 // A restored parent link carries the parent's delegate right, so it must still
-// be a delegation aeon.toml allows.
+// be a delegation diel.toml allows.
 func TestResumeRechecksRestoredDelegation(t *testing.T) {
 	t.Parallel()
 	cfg, priorID := resumeFixture(t, ledger.Record{ParentRunID: "run_20260928T110000Z_monolith_ffffff", DelegatePerm: "run"}, "output/heartbeat/progress.json")
 	fake := &fakeOMP{text: "must not run"}
 	if _, err := Resume(context.Background(), cfg, priorID, false, confirmed, resumeDeps(fake)); err == nil || !strings.Contains(err.Error(), "delegate denied") {
-		t.Fatalf("resume with a parent aeon.toml does not allow = %v, want delegate denied", err)
+		t.Fatalf("resume with a parent diel.toml does not allow = %v, want delegate denied", err)
 	}
 	if fake.calls != 0 {
 		t.Fatal("an unauthorized parent link reached omp")

@@ -14,7 +14,7 @@ func TestTakeRecordsSymlinkToDir(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
 	mustWrite(t, filepath.Join(outside, "pkg", "index.js"), "x\n")
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n")
 	if err := os.MkdirAll(filepath.Join(root, "output", "sk", "scratch"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -44,8 +44,8 @@ func TestRevertSymlinks(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
 	mustWrite(t, filepath.Join(outside, "keep.txt"), "keep\n")
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
-	if err := os.Symlink("aeon.toml", filepath.Join(root, "cfg-link")); err != nil {
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n")
+	if err := os.Symlink("diel.toml", filepath.Join(root, "cfg-link")); err != nil {
 		t.Fatal(err)
 	}
 	before, err := Take(root)
@@ -83,7 +83,7 @@ func TestRevertSymlinks(t *testing.T) {
 		t.Fatalf("revert touched the link target: %v", err)
 	}
 	got, err := os.Readlink(filepath.Join(root, "cfg-link"))
-	if err != nil || got != "aeon.toml" {
+	if err != nil || got != "diel.toml" {
 		t.Fatalf("deleted link not restored: %q, %v", got, err)
 	}
 }
@@ -153,7 +153,7 @@ func TestRevertDirSwappedForSymlink(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			outside := t.TempDir()
-			mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
+			mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n")
 			mustWrite(t, filepath.Join(root, filepath.FromSlash(tc.file)), "original\n")
 			before, err := Take(root)
 			if err != nil {
@@ -191,7 +191,7 @@ func TestRevertDirSwappedForSymlink(t *testing.T) {
 func TestRevertFileSwappedForSymlink(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n")
 	before, err := Take(root)
 	if err != nil {
 		t.Fatal(err)
@@ -202,7 +202,7 @@ func TestRevertFileSwappedForSymlink(t *testing.T) {
 	}
 	t.Cleanup(func() { CleanupSnap(backup) })
 
-	swapForLink(t, root, "aeon.toml", filepath.Join(outside, "aeon.toml"))
+	swapForLink(t, root, "diel.toml", filepath.Join(outside, "diel.toml"))
 
 	after, err := Take(root)
 	if err != nil {
@@ -212,15 +212,15 @@ func TestRevertFileSwappedForSymlink(t *testing.T) {
 	if err := Revert(root, "", backup, before, changes); err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Lstat(filepath.Join(root, "aeon.toml"))
+	info, err := os.Lstat(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !info.Mode().IsRegular() {
-		t.Fatalf("aeon.toml is %s after restore, want a regular file", info.Mode().Type())
+		t.Fatalf("diel.toml is %s after restore, want a regular file", info.Mode().Type())
 	}
-	if got, _ := os.ReadFile(filepath.Join(root, "aeon.toml")); string(got) != "version = 1\n" {
-		t.Fatalf("aeon.toml = %q", got)
+	if got, _ := os.ReadFile(filepath.Join(root, "diel.toml")); string(got) != "version = 1\n" {
+		t.Fatalf("diel.toml = %q", got)
 	}
 	assertNothingWritten(t, outside)
 }

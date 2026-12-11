@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# release.sh - cut an Aeon Next release in two steps, without hand-editing versions.
+# release.sh - cut an Diel release in two steps, without hand-editing versions.
 #
 #   scripts/release.sh bump vX.Y.Z   set the version in every file that carries
 #                                    it, commit on release/vX.Y.Z, push, open a PR
@@ -21,7 +21,7 @@ targets=(
 	'README.md|sh -s -- v|   # pin|new'
 	'install.sh|sh install.sh v||new'
 	'docs/install.md|sh -s -- v|   # pin|new'
-	'internal/pack/pack.go|aeonfun/aeon-next@v|#examples/|new'
+	'internal/pack/pack.go|aeonfun/diel@v|#examples/|new'
 	'internal/tui/auth_extra.go|("| (a1b2c3d)")|new'
 	'internal/version/version.go|var Semver = "|"|new'
 	'internal/version/version.go|carries ("v|")|new'
@@ -228,7 +228,7 @@ tag_release() {
 Next:
   1. wait for release.yml on $tag:  gh run list --workflow release.yml --branch $tag
   2. set the notes:                 gh release edit $tag --notes-file <notes.md>
-  3. smoke the installer:           d=\$(mktemp -d) && AEON_INSTALL_DIR=\$d AEON_NO_MODIFY_PATH=1 AEON_NO_OMP=1 AEON_NO_PASS=1 sh install.sh $tag && "\$d/aeon" version
+  3. smoke the installer:           d=\$(mktemp -d) && DIEL_INSTALL_DIR=\$d DIEL_NO_MODIFY_PATH=1 DIEL_NO_OMP=1 DIEL_NO_PASS=1 sh install.sh $tag && "\$d/diel" version
 EOF
 }
 

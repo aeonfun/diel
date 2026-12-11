@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 // gateGit records proposals and the body of the last one, for asserting the
@@ -33,7 +33,7 @@ func runEvolveWithGate(t *testing.T, gateCmd string) (*gateGit, string, string) 
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "skill.toml"), "name = \"evolve\"\nwrite_scope = \"skills\"\nrole = \"thinker\"\n")
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "SKILL.md"), "# evolve\n")
 	hb := filepath.Join(root, "skills", "heartbeat", "SKILL.md")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestProposeGateRecordWritten(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "skill.toml"), "name = \"evolve\"\nwrite_scope = \"skills\"\nrole = \"thinker\"\n")
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "SKILL.md"), "# evolve\n")
 	hb := filepath.Join(root, "skills", "heartbeat", "SKILL.md")
-	cfg, _ := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, _ := config.Load(filepath.Join(root, "diel.toml"))
 	cfg.Maintenance.AllowPRs = true
 	cfg.Maintenance.Gate = "true"
 	cfg.Skills["evolve"] = config.SkillConfig{Enabled: true, WriteScope: "skills", Role: "thinker"}

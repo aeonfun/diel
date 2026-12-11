@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // fakeStreamer stands in for omp: it emits a couple of events and optionally
@@ -43,7 +43,7 @@ func (fakePub) CommitPaths(ws string, paths []string, msg string) (bool, error) 
 func newWorkspace(t *testing.T) *config.File {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cfg := &config.File{}
@@ -56,7 +56,7 @@ func TestSendKeepsInScopeEditAndStreams(t *testing.T) {
 	cfg := newWorkspace(t)
 	// A valid config edit: sets the real `var` key under [skills.digest].
 	edit := "version = 1\n[skills.digest]\nvar = \"http caching\"\n"
-	fs := fakeStreamer{writeRel: "aeon.toml", writeContent: edit, text: "set digest var"}
+	fs := fakeStreamer{writeRel: "diel.toml", writeContent: edit, text: "set digest var"}
 	s := New(cfg, fs, fakePub{})
 
 	var got []Event
@@ -65,13 +65,13 @@ func TestSendKeepsInScopeEditAndStreams(t *testing.T) {
 	if tr.Err != nil {
 		t.Fatalf("unexpected err: %v", tr.Err)
 	}
-	if !contains(tr.Changed, "aeon.toml") {
-		t.Fatalf("expected aeon.toml in Changed, got %v", tr.Changed)
+	if !contains(tr.Changed, "diel.toml") {
+		t.Fatalf("expected diel.toml in Changed, got %v", tr.Changed)
 	}
 	if len(tr.Reverted) != 0 {
 		t.Fatalf("expected no reverts, got %v", tr.Reverted)
 	}
-	b, _ := os.ReadFile(filepath.Join(cfg.WorkspaceDir, "aeon.toml"))
+	b, _ := os.ReadFile(filepath.Join(cfg.WorkspaceDir, "diel.toml"))
 	if string(b) != edit {
 		t.Fatalf("in-scope edit not kept: %q", string(b))
 	}
@@ -80,14 +80,14 @@ func TestSendKeepsInScopeEditAndStreams(t *testing.T) {
 	}
 }
 
-// A turn that writes a syntactically valid aeon.toml which is not a valid config
+// A turn that writes a syntactically valid diel.toml which is not a valid config
 // (an invented [skills.digest.vars] table, the real bug in #197) is rejected: the
 // pre-turn file is restored, no change is reported, and an error surfaces instead
 // of the edit being committed while the model narrates success.
 func TestSendRejectsInvalidConfig(t *testing.T) {
 	cfg := newWorkspace(t)
 	bad := "version = 1\n[skills.digest.vars]\nstanding = \"http caching\"\n"
-	fs := fakeStreamer{writeRel: "aeon.toml", writeContent: bad, text: "Done - set the digest standing var."}
+	fs := fakeStreamer{writeRel: "diel.toml", writeContent: bad, text: "Done - set the digest standing var."}
 	s := New(cfg, fs, fakePub{})
 
 	tr := s.Send(context.Background(), "set digest standing var", func(Event) {})
@@ -95,15 +95,15 @@ func TestSendRejectsInvalidConfig(t *testing.T) {
 	if tr.Err == nil {
 		t.Fatal("expected an error rejecting the invalid config")
 	}
-	if contains(tr.Changed, "aeon.toml") {
-		t.Fatalf("aeon.toml must not be reported changed on rejection, got %v", tr.Changed)
+	if contains(tr.Changed, "diel.toml") {
+		t.Fatalf("diel.toml must not be reported changed on rejection, got %v", tr.Changed)
 	}
 	if tr.Committed != "" {
 		t.Fatalf("invalid config must not be committed, got %q", tr.Committed)
 	}
-	b, _ := os.ReadFile(filepath.Join(cfg.WorkspaceDir, "aeon.toml"))
+	b, _ := os.ReadFile(filepath.Join(cfg.WorkspaceDir, "diel.toml"))
 	if string(b) != "version = 1\n" {
-		t.Fatalf("pre-turn aeon.toml not restored: %q", string(b))
+		t.Fatalf("pre-turn diel.toml not restored: %q", string(b))
 	}
 }
 
@@ -123,12 +123,12 @@ func TestSendRevertsOutOfScopeEdit(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(cfg.WorkspaceDir, "skills", "x", "SKILL.md")); !os.IsNotExist(err) {
 		t.Fatalf("out-of-scope file should have been reverted/removed")
 	}
-	b, _ := os.ReadFile(filepath.Join(cfg.WorkspaceDir, "aeon.toml"))
+	b, _ := os.ReadFile(filepath.Join(cfg.WorkspaceDir, "diel.toml"))
 	if string(b) != "version = 1\n" {
-		t.Fatalf("aeon.toml should be untouched: %q", string(b))
+		t.Fatalf("diel.toml should be untouched: %q", string(b))
 	}
-	if contains(tr.Changed, "aeon.toml") {
-		t.Fatalf("aeon.toml should not be reported changed")
+	if contains(tr.Changed, "diel.toml") {
+		t.Fatalf("diel.toml should not be reported changed")
 	}
 }
 
@@ -245,31 +245,31 @@ func contains(ss []string, want string) bool {
 	return false
 }
 
-// TestSendHoldsAeonEditForConfirm: with HoldAeon set, a valid aeon.toml edit
+// TestSendHoldsDielEditForConfirm: with HoldDiel set, a valid diel.toml edit
 // is not kept at once. The file goes back to its pre-turn bytes, the edit comes
 // back as Pending, and Apply writes it; a stale Apply is refused.
-func TestSendHoldsAeonEditForConfirm(t *testing.T) {
+func TestSendHoldsDielEditForConfirm(t *testing.T) {
 	cfg := newWorkspace(t)
-	path := filepath.Join(cfg.WorkspaceDir, "aeon.toml")
+	path := filepath.Join(cfg.WorkspaceDir, "diel.toml")
 	pre, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	edit := "version = 1\n[skills.digest]\nvar = \"http caching\"\n"
-	sess := New(cfg, fakeStreamer{writeRel: "aeon.toml", writeContent: edit, text: "set digest var"}, fakePub{})
-	sess.HoldAeon = true
+	sess := New(cfg, fakeStreamer{writeRel: "diel.toml", writeContent: edit, text: "set digest var"}, fakePub{})
+	sess.HoldDiel = true
 	tr := sess.Send(context.Background(), "set digest var", nil)
-	if tr.Err != nil || tr.Pending == nil || tr.Committed != "" || contains(tr.Changed, "aeon.toml") {
+	if tr.Err != nil || tr.Pending == nil || tr.Committed != "" || contains(tr.Changed, "diel.toml") {
 		t.Fatalf("held turn = %+v", tr)
 	}
 	if got, _ := os.ReadFile(path); string(got) != string(pre) {
-		t.Fatalf("aeon.toml before confirm = %q, want the pre-turn file", got)
+		t.Fatalf("diel.toml before confirm = %q, want the pre-turn file", got)
 	}
 	if _, err := sess.Apply(tr.Pending); err != nil {
 		t.Fatalf("apply: %v", err)
 	}
 	if got, _ := os.ReadFile(path); string(got) != edit {
-		t.Fatalf("aeon.toml after apply = %q", got)
+		t.Fatalf("diel.toml after apply = %q", got)
 	}
 	// The file no longer matches the pending edit's Before: a second apply is stale.
 	if _, err := sess.Apply(tr.Pending); err == nil || !strings.Contains(err.Error(), "changed since the turn") {

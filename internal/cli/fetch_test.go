@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // Past the Actions job deadline a tick starts no skill: each due one is
@@ -42,10 +42,10 @@ func TestRunSkillsDefersPastTheJobDeadline(t *testing.T) {
 func TestRunDirHint(t *testing.T) {
 	ws := t.TempDir()
 	rec := &ledger.Record{ID: "run_x", ActionsRunID: 7}
-	if h := runDirHint(ws, rec); !strings.Contains(h, "aeon fetch run_x") {
+	if h := runDirHint(ws, rec); !strings.Contains(h, "diel fetch run_x") {
 		t.Fatalf("an Actions run with no run dir here gets the fetch hint, got %q", h)
 	}
-	if err := os.MkdirAll(filepath.Join(ws, ".aeon", "run_x"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(ws, ".diel", "run_x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if h := runDirHint(ws, rec); h != "" {

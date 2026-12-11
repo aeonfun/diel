@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/repotarget"
+	"github.com/aeonfun/diel/internal/repotarget"
 )
 
 type scanHistoryRow struct {

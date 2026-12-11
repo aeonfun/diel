@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // TestEnforceToolCapsStripsUngranted: a write-capable tool is dropped from the

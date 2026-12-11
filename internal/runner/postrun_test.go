@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/skill"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -41,7 +41,7 @@ func runContradictoryScanner(t *testing.T) (string, *ledger.Record, error) {
 	t.Helper()
 	root := t.TempDir()
 	files := map[string]string{
-		"aeon.toml": `version = 1
+		"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.vuln-scanner]
@@ -58,7 +58,7 @@ model = "small"
 post_run_checks = ["vulnerability-state-v1"]
 `,
 		"skills/vuln-scanner/SKILL.md": "# scanner\n",
-		"AGENTS.md":                    "Aeon Next\n",
+		"AGENTS.md":                    "Diel\n",
 		"STRATEGY.md":                  "defaults\n",
 		"memory/MEMORY.md":             "index\n",
 		"memory/pending-disclosures/example-cli.md": `---
@@ -73,7 +73,7 @@ held finding
 	for rel, body := range files {
 		mustWrite(t, filepath.Join(root, rel), body)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,11 +127,11 @@ func TestPostRunCheckFailureKeepsReceiptsAndQuarantinesRollback(t *testing.T) {
 	if err != nil || !strings.Contains(string(b), "GHSA-test") {
 		t.Fatalf("filed-report receipt did not survive the failed check: %q err=%v", b, err)
 	}
-	quarantined := filepath.Join(root, ".aeon", rec.ID, "reverted", "memory/vuln-scanned.json")
+	quarantined := filepath.Join(root, ".diel", rec.ID, "reverted", "memory/vuln-scanned.json")
 	if b, err := os.ReadFile(quarantined); err != nil || !strings.Contains(string(b), rec.ID) {
 		t.Fatalf("rolled back history was not quarantined: %q err=%v", b, err)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".aeon", rec.ID, "reverted", "memory/pvr-log.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".diel", rec.ID, "reverted", "memory/pvr-log.json")); !os.IsNotExist(err) {
 		t.Fatalf("kept receipt was quarantined as reverted: %v", err)
 	}
 }
@@ -185,7 +185,7 @@ func runScriptedSkill(t *testing.T, git gitpub.Publisher, name string, checks []
 		quoted[i] = strconv.Quote(c)
 	}
 	files := map[string]string{
-		"aeon.toml": `version = 1
+		"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.` + name + `]
@@ -202,7 +202,7 @@ model = "small"
 post_run_checks = [` + strings.Join(quoted, ", ") + `]
 `,
 		"skills/" + name + "/SKILL.md": "# scanner\n",
-		"AGENTS.md":                    "Aeon Next\n",
+		"AGENTS.md":                    "Diel\n",
 		"STRATEGY.md":                  "defaults\n",
 		"memory/MEMORY.md":             "index\n",
 	}
@@ -212,7 +212,7 @@ post_run_checks = [` + strings.Join(quoted, ", ") + `]
 	for rel, body := range files {
 		mustWrite(t, filepath.Join(root, rel), body)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +290,7 @@ func TestPostRunCheckQuarantinesOnlyUnbackedDraftOfFailedRun(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "memory/pending-disclosures/example-cli.md")); !os.IsNotExist(err) {
 		t.Fatalf("unbacked draft stayed in place: %v", err)
 	}
-	if b, err := os.ReadFile(filepath.Join(root, ".aeon", rec.ID, "reverted", "memory/pending-disclosures/example-cli.md")); err != nil || !strings.Contains(string(b), "pending-operator-send") {
+	if b, err := os.ReadFile(filepath.Join(root, ".diel", rec.ID, "reverted", "memory/pending-disclosures/example-cli.md")); err != nil || !strings.Contains(string(b), "pending-operator-send") {
 		t.Fatalf("unbacked draft was not quarantined: %q err=%v", b, err)
 	}
 	if b, err := os.ReadFile(filepath.Join(root, "memory/coverage/example-cli-2026-09-30.json")); err != nil || !strings.Contains(string(b), `"status": "interrupted"`) {
@@ -319,7 +319,7 @@ func TestPostRunCheckQuarantinesUnbackedScanHistoryOfFailedRun(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(root, "memory/vuln-scanned.json")); err != nil || string(b) != prior {
 		t.Fatalf("scan history = %q err=%v, want the pre-run rows only", b, err)
 	}
-	if b, err := os.ReadFile(filepath.Join(root, ".aeon", rec.ID, "reverted", "memory/vuln-scanned.json")); err != nil || !strings.Contains(string(b), rec.ID) {
+	if b, err := os.ReadFile(filepath.Join(root, ".diel", rec.ID, "reverted", "memory/vuln-scanned.json")); err != nil || !strings.Contains(string(b), rec.ID) {
 		t.Fatalf("unbacked scan history was not quarantined: %q err=%v", b, err)
 	}
 	if b, err := os.ReadFile(filepath.Join(root, "memory/coverage/example-cli-2026-09-30.json")); err != nil || !strings.Contains(string(b), `"status": "interrupted"`) {
@@ -380,7 +380,7 @@ func TestPostRunCheckLeavesBackedDraftOfFailedRun(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "memory/pending-disclosures/example-cli.md")); err != nil {
 		t.Fatalf("backed draft was removed: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".aeon", rec.ID, "reverted")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".diel", rec.ID, "reverted")); !os.IsNotExist(err) {
 		t.Fatalf("something was quarantined: %v", err)
 	}
 }
@@ -397,7 +397,7 @@ func TestPostRunCheckFailedRunWithoutDraftsChangesNothing(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "memory/coverage/example-cli-2026-09-30.json")); err != nil {
 		t.Fatalf("in-progress manifest was removed: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".aeon", rec.ID, "reverted")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".diel", rec.ID, "reverted")); !os.IsNotExist(err) {
 		t.Fatalf("something was quarantined: %v", err)
 	}
 }
@@ -477,7 +477,7 @@ func TestFailedSCAuditRunQuarantinesUnbackedDraftAndInterruptsManifest(t *testin
 	if _, err := os.Stat(filepath.Join(root, scAuditUnbacked)); !os.IsNotExist(err) {
 		t.Fatalf("unbacked draft stayed in place: %v", err)
 	}
-	if b, err := os.ReadFile(filepath.Join(root, ".aeon", rec.ID, "reverted", scAuditUnbacked)); err != nil || !strings.Contains(string(b), "stale-price") {
+	if b, err := os.ReadFile(filepath.Join(root, ".diel", rec.ID, "reverted", scAuditUnbacked)); err != nil || !strings.Contains(string(b), "stale-price") {
 		t.Fatalf("unbacked draft was not quarantined: %q err=%v", b, err)
 	}
 	if _, err := os.Stat(filepath.Join(root, scAuditBacked)); err != nil {
@@ -517,7 +517,7 @@ func TestCompletedSCAuditRunStateIsLeftAlone(t *testing.T) {
 			t.Fatalf("%s was removed: %v", rel, err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(root, ".aeon", rec.ID, "reverted")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".diel", rec.ID, "reverted")); !os.IsNotExist(err) {
 		t.Fatalf("something was quarantined: %v", err)
 	}
 }

@@ -42,9 +42,9 @@ func TestProgressRendererFormatsAndMasks(t *testing.T) {
 	got := feedProgress(t, []string{secret},
 		`{"type":"turn_start"}`+"\n",
 		`{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Scanning the workspace.\nmore detail here"}],"stopReason":"toolUse"}}`+"\n",
-		`{"type":"tool_execution_start","toolCallId":"t1","toolName":"read","args":{"path":"aeon.toml"}}`+"\n",
+		`{"type":"tool_execution_start","toolCallId":"t1","toolName":"read","args":{"path":"diel.toml"}}`+"\n",
 		`{"type":"tool_execution_update","toolCallId":"t1","toolName":"read","partialResult":{"content":[]}}`+"\n",
-		`{"type":"tool_execution_start","toolCallId":"t1","toolName":"read","args":{"path":"aeon.toml"}}`+"\n",
+		`{"type":"tool_execution_start","toolCallId":"t1","toolName":"read","args":{"path":"diel.toml"}}`+"\n",
 		`{"type":"tool_execution_start","toolCallId":"t2","toolName":"bash","args":{"command":"curl -H token:`+secret+` https://api"}}`+"\n",
 		`{"type":"turn_end","message":{"role":"assistant","content":[{"type":"text","text":"Scanning the workspace.\nmore detail here"}],"stopReason":"toolUse"}}`+"\n",
 		`{"type":"turn_start"}`+"\n",
@@ -52,7 +52,7 @@ func TestProgressRendererFormatsAndMasks(t *testing.T) {
 	)
 	want := []string{
 		"Scanning the workspace.",
-		"\u00b7 read aeon.toml",
+		"\u00b7 read diel.toml",
 		"\u00b7 bash curl -H token:" + Redacted + " https://api",
 		"Done, all set.",
 	}
@@ -120,7 +120,7 @@ func TestRunProgressIsAdditive(t *testing.T) {
 	if strings.Contains(view, `{"type":`) {
 		t.Fatalf("progress sink carried raw JSONL, not a rendered view:\n%s", view)
 	}
-	for _, want := range []string{"\u00b7 read aeon.toml", "Looking at the config.", "$"} {
+	for _, want := range []string{"\u00b7 read diel.toml", "Looking at the config.", "$"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("progress view missing %q:\n%s", want, view)
 		}
@@ -139,7 +139,7 @@ if [ "$1" = "--version" ]; then
 fi
 printf '%s\n' '{"type":"turn_start"}'
 printf '%s\n' '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Looking at the config."}],"stopReason":"toolUse"}}'
-printf '%s\n' '{"type":"tool_execution_start","toolCallId":"t1","toolName":"read","args":{"path":"aeon.toml"}}'
+printf '%s\n' '{"type":"tool_execution_start","toolCallId":"t1","toolName":"read","args":{"path":"diel.toml"}}'
 printf '%s\n' '{"type":"tool_execution_end","toolCallId":"t1","toolName":"read","result":{"content":[{"type":"text","text":"[skills]"}]},"isError":false}'
 printf '%s\n' '{"type":"turn_end","message":{"role":"assistant","content":[{"type":"text","text":"Looking at the config."}],"stopReason":"toolUse"}}'
 printf '%s\n' '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"all done"}],"stopReason":"stop"}}'

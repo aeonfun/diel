@@ -10,8 +10,8 @@ import (
 )
 
 func TestPlistContainsRunDue(t *testing.T) {
-	body := Plist("/usr/local/bin/aeon", "/tmp/ws", "", 90)
-	for _, want := range []string{"fun.aeon.aeon", "run-due", "/usr/local/bin/aeon", "/tmp/ws", "<integer>90</integer>", "/bin/bash", "/opt/homebrew/bin"} {
+	body := Plist("/usr/local/bin/diel", "/tmp/ws", "", 90)
+	for _, want := range []string{"fun.diel.diel", "run-due", "/usr/local/bin/diel", "/tmp/ws", "<integer>90</integer>", "/bin/bash", "/opt/homebrew/bin"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)
 		}
@@ -20,41 +20,41 @@ func TestPlistContainsRunDue(t *testing.T) {
 
 func TestPlistPrefersLauncher(t *testing.T) {
 	isolateConfig(t)
-	body := Plist("/usr/local/bin/aeon", "/tmp/ws", "/tmp/ws/.aeon/checkout", 90)
+	body := Plist("/usr/local/bin/diel", "/tmp/ws", "/tmp/ws/.diel/checkout", 90)
 	// The tick runs the engine's own launcher copy outside the workspace
 	// (which rebuilds the pinned engine when its source moved), never the
-	// checkout's ./aeon, which a pull can change; it falls back to the
+	// checkout's ./diel, which a pull can change; it falls back to the
 	// built binary.
-	if !strings.Contains(body, "exec /bin/bash "+xmlEscape(shQuote(LauncherPath("/tmp/ws")))+" run-due") || strings.Contains(body, "./aeon") {
+	if !strings.Contains(body, "exec /bin/bash "+xmlEscape(shQuote(LauncherPath("/tmp/ws")))+" run-due") || strings.Contains(body, "./diel") {
 		t.Fatalf("plist should run the engine's launcher copy: %s", body)
 	}
-	for _, want := range []string{"AEON_LAUNCH_WS=", "AEON_ENGINE_PIN_FILE=" + xmlEscape(shQuote(EnginePinPath("/tmp/ws"))), "AEON_ENGINE_DIR=" + xmlEscape(shQuote(EngineDir("/tmp/ws")))} {
+	for _, want := range []string{"DIEL_LAUNCH_WS=", "DIEL_ENGINE_PIN_FILE=" + xmlEscape(shQuote(EnginePinPath("/tmp/ws"))), "DIEL_ENGINE_DIR=" + xmlEscape(shQuote(EngineDir("/tmp/ws")))} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("plist lacks %s: %s", want, body)
 		}
 	}
-	if !strings.Contains(body, "exec '/usr/local/bin/aeon' run-due") {
+	if !strings.Contains(body, "exec '/usr/local/bin/diel' run-due") {
 		t.Fatalf("plist should keep the binary fallback: %s", body)
 	}
 	// A workspace from a source build has nothing for the launcher to build, so
 	// it is told which installed engine to run instead.
-	if !strings.Contains(body, "export AEON_ENGINE='/usr/local/bin/aeon'") {
+	if !strings.Contains(body, "export DIEL_ENGINE='/usr/local/bin/diel'") {
 		t.Fatalf("plist should name the engine to the launcher: %s", body)
 	}
 }
 
 func TestPlistUsesIsolatedCheckout(t *testing.T) {
 	isolateConfig(t)
-	body := Plist("/bin/aeon", "/tmp/ws", "/tmp/ws/.aeon/checkout", 90)
-	if !strings.Contains(body, "/tmp/ws/.aeon/checkout") {
+	body := Plist("/bin/diel", "/tmp/ws", "/tmp/ws/.diel/checkout", 90)
+	if !strings.Contains(body, "/tmp/ws/.diel/checkout") {
 		t.Fatalf("working dir %s", body)
 	}
 	// The env file is outside the workspace, so the skill cwd (the checkout)
 	// cannot reach it as ../daemon.env.
-	if strings.Contains(body, "/tmp/ws/.aeon/daemon.env") || !strings.Contains(body, xmlEscape(EnvPath("/tmp/ws"))) {
+	if strings.Contains(body, "/tmp/ws/.diel/daemon.env") || !strings.Contains(body, xmlEscape(EnvPath("/tmp/ws"))) {
 		t.Fatalf("env should be read from outside the workspace: %s", body)
 	}
-	if !strings.Contains(body, "/tmp/ws/.aeon/daemon.log") {
+	if !strings.Contains(body, "/tmp/ws/.diel/daemon.log") {
 		t.Fatal("logs should stay in the operator tree")
 	}
 }
@@ -70,7 +70,7 @@ func TestPlistEscapesXML(t *testing.T) {
 }
 
 func TestPlistMinInterval(t *testing.T) {
-	body := Plist("/bin/aeon", "/tmp", "", 1)
+	body := Plist("/bin/diel", "/tmp", "", 1)
 	if !strings.Contains(body, "<integer>60</integer>") {
 		t.Fatalf("%s", body)
 	}
@@ -119,7 +119,7 @@ func TestLabelIsPerWorkspace(t *testing.T) {
 	if PlistPath(a) == PlistPath(b) || filepath.Base(PlistPath(a)) != la+".plist" {
 		t.Fatalf("plist paths %s, %s", PlistPath(a), PlistPath(b))
 	}
-	if body := Plist("/bin/aeon", a, "", 60); !strings.Contains(body, "<string>"+la+"</string>") {
+	if body := Plist("/bin/diel", a, "", 60); !strings.Contains(body, "<string>"+la+"</string>") {
 		t.Fatalf("plist should carry the workspace label %s:\n%s", la, body)
 	}
 }
@@ -133,11 +133,11 @@ func TestInstallKeepsEachWorkspace(t *testing.T) {
 	}
 	fakeHome(t)
 	a, b := t.TempDir(), t.TempDir()
-	pa, err := Install("/bin/aeon", a, "acme/engine@v1.2.3", 60, false, false)
+	pa, err := Install("/bin/diel", a, "acme/engine@v1.2.3", 60, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pb, err := Install("/bin/aeon", b, "acme/engine@v1.2.3", 60, false, false)
+	pb, err := Install("/bin/diel", b, "acme/engine@v1.2.3", 60, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestInstallKeepsEachWorkspace(t *testing.T) {
 		if err != nil {
 			t.Fatalf("plist for %s gone: %v", ws, err)
 		}
-		if !strings.Contains(string(body), filepath.Join(ws, ".aeon", "daemon.log")) {
+		if !strings.Contains(string(body), filepath.Join(ws, ".diel", "daemon.log")) {
 			t.Fatalf("plist %s does not drive %s:\n%s", p, ws, body)
 		}
 	}
@@ -171,7 +171,7 @@ func TestInstallKeepsEachWorkspace(t *testing.T) {
 		t.Fatalf("second uninstall: removed=%v err=%v, want nothing removed", removed, err)
 	}
 	// b's workspace goes away: its agent is an orphan, listed and removable.
-	if err := os.Remove(filepath.Join(b, "aeon.toml")); err != nil && !os.IsNotExist(err) {
+	if err := os.Remove(filepath.Join(b, "diel.toml")); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
 	if note := OrphanNote(); !strings.Contains(note, pb) {
@@ -208,7 +208,7 @@ func TestRemoveOrphansKeepsUnmountedVolume(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(PlistPath(ws)), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(PlistPath(ws), []byte(Plist("/bin/aeon", ws, "", 60)), 0o644); err != nil {
+		if err := os.WriteFile(PlistPath(ws), []byte(Plist("/bin/diel", ws, "", 60)), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -230,7 +230,7 @@ func TestRemoveOrphansKeepsUnmountedVolume(t *testing.T) {
 // writeLegacy writes the fixed-label plist an install before v0.2.3 left.
 func writeLegacy(t *testing.T, ws string) {
 	t.Helper()
-	body := strings.Replace(Plist("/bin/aeon", ws, "", 60), "<string>"+Label(ws)+"</string>", "<string>"+LegacyLabel+"</string>", 1)
+	body := strings.Replace(Plist("/bin/diel", ws, "", 60), "<string>"+Label(ws)+"</string>", "<string>"+LegacyLabel+"</string>", 1)
 	if err := os.MkdirAll(filepath.Dir(LegacyPlistPath()), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -282,13 +282,13 @@ func TestCleanLegacy(t *testing.T) {
 // (where launchd's shell hangs in getcwd) is named; anything else is not.
 func TestProtectedFolder(t *testing.T) {
 	home, _ := fakeHome(t)
-	for _, rel := range []string{"Downloads/aeon/ws", "Documents/ws", "Desktop", "Library/Mobile Documents/com~apple~CloudDocs/ws"} {
+	for _, rel := range []string{"Downloads/diel/ws", "Documents/ws", "Desktop", "Library/Mobile Documents/com~apple~CloudDocs/ws"} {
 		dir := filepath.Join(home, rel)
 		if got := ProtectedFolder(dir); got == "" || !strings.HasPrefix(dir, got) {
 			t.Errorf("ProtectedFolder(%s) = %q, want its protected parent", dir, got)
 		}
 	}
-	for _, rel := range []string{"aeon/ws", "DownloadsArchive/ws", "Library/Caches/ws"} {
+	for _, rel := range []string{"diel/ws", "DownloadsArchive/ws", "Library/Caches/ws"} {
 		if got := ProtectedFolder(filepath.Join(home, rel)); got != "" {
 			t.Errorf("ProtectedFolder(%s) = %q, want none", rel, got)
 		}
@@ -307,21 +307,21 @@ func TestInstallRefusesProtectedFolder(t *testing.T) {
 	if err := os.MkdirAll(ws, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Install("/bin/aeon", ws, "self", 60, false, false)
-	if err == nil || !strings.Contains(err.Error(), "~/aeon/ws") || !strings.Contains(err.Error(), "--force") {
+	_, err := Install("/bin/diel", ws, "self", 60, false, false)
+	if err == nil || !strings.Contains(err.Error(), "~/diel/ws") || !strings.Contains(err.Error(), "--force") {
 		t.Fatalf("install under ~/Downloads: err = %v, want a refusal naming the fix", err)
 	}
 	if _, err := os.Stat(PlistPath(ws)); !os.IsNotExist(err) {
 		t.Fatalf("refused install still wrote a plist: %v", err)
 	}
-	if _, err := Install("/bin/aeon", ws, "self", 60, false, true); err != nil {
+	if _, err := Install("/bin/diel", ws, "self", 60, false, true); err != nil {
 		t.Fatalf("--force: %v", err)
 	}
 }
 
 // The LaunchAgent runs this engine's own launcher copy and the engine pinned
 // at install, both kept outside the workspace; doctor flags an agent that
-// still runs the checkout's ./aeon, a missing pin and a copy that is not
+// still runs the checkout's ./diel, a missing pin and a copy that is not
 // this engine's, so a launcher or engine change takes effect on the laptop
 // only when the operator reinstalls.
 func TestLaunchAgentRunsTheEngineLauncher(t *testing.T) {
@@ -349,7 +349,7 @@ func TestLaunchAgentRunsTheEngineLauncher(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(plist), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(plist, []byte(Plist("/bin/aeon", ws, CheckoutDir(ws), 60)), 0o644); err != nil {
+	if err := os.WriteFile(plist, []byte(Plist("/bin/diel", ws, CheckoutDir(ws), 60)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if p := LauncherProblem(ws); !strings.Contains(p, "no engine pin") {
@@ -370,11 +370,11 @@ func TestLaunchAgentRunsTheEngineLauncher(t *testing.T) {
 	if p := LauncherProblem(ws); !strings.Contains(p, "not this engine's") {
 		t.Fatalf("a changed launcher copy is not flagged: %q", p)
 	}
-	old := "<string>set -a; . env; set +a; if [ -x ./aeon ]; then exec ./aeon run-due; fi</string>"
+	old := "<string>set -a; . env; set +a; if [ -x ./diel ]; then exec ./diel run-due; fi</string>"
 	if err := os.WriteFile(plist, []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if p := LauncherProblem(ws); !strings.Contains(p, "runs the checkout's ./aeon") {
+	if p := LauncherProblem(ws); !strings.Contains(p, "runs the checkout's ./diel") {
 		t.Fatalf("an agent running the checkout launcher is not flagged: %q", p)
 	}
 }
@@ -406,7 +406,7 @@ func TestRotateLogBoundsDaemonLog(t *testing.T) {
 	if _, err := os.Stat(p); !os.IsNotExist(err) {
 		t.Fatal("daemon.log still there after rotation")
 	}
-	if !strings.Contains(Plist("/bin/aeon", ws, "", 300), p) {
+	if !strings.Contains(Plist("/bin/diel", ws, "", 300), p) {
 		t.Fatal("plist does not log to LogPath")
 	}
 }

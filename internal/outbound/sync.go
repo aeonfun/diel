@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 // Sync is how the dispatcher agrees with origin around a send. Origin is the
@@ -80,4 +80,4 @@ func (g GitSync) ClaimsSince(t time.Time) ([]string, error) {
 }
 
 // claimSubject starts the commit message of every send claim.
-const claimSubject = "aeon: outbound claim "
+const claimSubject = "diel: outbound claim "

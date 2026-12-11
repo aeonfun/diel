@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // TestScorerModelNeverATierWord: the scorer used to fall back to the run's
@@ -19,7 +19,7 @@ import (
 // ended on, the model the run used, and finally "" (omp picks).
 func TestScorerModelNeverATierWord(t *testing.T) {
 	// The bare-pin branch asks the catalog; keep it off any host omp.
-	t.Setenv(omp.PathEnv, "/nonexistent/aeon-omp-scorer-test")
+	t.Setenv(omp.PathEnv, "/nonexistent/diel-omp-scorer-test")
 	cases := []struct {
 		name     string
 		scorer   string
@@ -42,7 +42,7 @@ func TestScorerModelNeverATierWord(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			cfg := &config.File{}
-			cfg.OMP.Binary = "/nonexistent/aeon-omp-scorer-test"
+			cfg.OMP.Binary = "/nonexistent/diel-omp-scorer-test"
 			cfg.Models.Scorer, cfg.Models.Small = c.scorer, c.small
 			rec := &ledger.Record{Provider: c.provider, ActualModel: c.actual, RequestedModel: "standard"}
 			got := scorerModel(cfg, rec)
@@ -93,7 +93,7 @@ func TestFallbackSelectorUsesItsOwnDefault(t *testing.T) {
 // the provider the pin names.
 func TestPinnedModelRecordsItsProvider(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-pinned-provider-test")
-	t.Setenv(omp.PathEnv, "/nonexistent/aeon-omp-downgrade-test")
+	t.Setenv(omp.PathEnv, "/nonexistent/diel-omp-downgrade-test")
 	root := t.TempDir()
 	writeDowngradeInstanceFor(t, root, "auto", "anthropic/claude-sonnet-5-5", false)
 	rec, got, err := runDowngrade(t, root)
@@ -122,10 +122,10 @@ func (s *swapOMP) Run(ctx context.Context, req omp.Request) (omp.Result, error) 
 // the run record (ModelSwap) and ActualModel names the model that really ran.
 func TestSilentModelSwapIsRecorded(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-model-swap-test")
-	t.Setenv(omp.PathEnv, "/nonexistent/aeon-omp-downgrade-test")
+	t.Setenv(omp.PathEnv, "/nonexistent/diel-omp-downgrade-test")
 	root := t.TempDir()
 	writeDowngradeInstanceFor(t, root, "anthropic", "anthropic/claude-haiku-5-5", false)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,10 +161,10 @@ func (s *catalogNoteOMP) Run(ctx context.Context, req omp.Request) (omp.Result, 
 // follows is explained in the record.
 func TestCatalogRefreshFailureIsRecorded(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-catalog-note-test")
-	t.Setenv(omp.PathEnv, "/nonexistent/aeon-omp-catalog-test")
+	t.Setenv(omp.PathEnv, "/nonexistent/diel-omp-catalog-test")
 	root := t.TempDir()
 	writeDowngradeInstanceFor(t, root, "anthropic", "anthropic/claude-haiku-5-5", false)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

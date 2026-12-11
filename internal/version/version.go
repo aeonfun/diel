@@ -1,23 +1,23 @@
 // Package version reports the build's semantic version plus the VCS stamp Go
 // embeds at build time (git revision + dirty flag + commit time). The TUI shows
-// it in the header and `aeon version` prints it, so an operator can tell at a
+// it in the header and `diel version` prints it, so an operator can tell at a
 // glance whether they are running a fresh build or a stale binary.
 package version
 
 import "runtime/debug"
 
 // Semver is the release number. A tagged release build sets it from the tag
-// (-ldflags "-X github.com/aeonfun/aeon-next/internal/version.Semver=..."); a
+// (-ldflags "-X github.com/aeonfun/diel/internal/version.Semver=..."); a
 // source build keeps this default. The VCS stamp below is what distinguishes two
 // builds of the same release.
 var Semver = "0.7.3"
 
 // Kind is "release" for a binary goreleaser built from a tag (set by ldflags),
 // and "" for a source build. Only a release binary replaces itself on
-// `aeon update`: a source build is rebuilt from source instead.
+// `diel update`: a source build is rebuilt from source instead.
 var Kind = ""
 
-// Tagged is "true" for a source build of a release tag (`aeon update`
+// Tagged is "true" for a source build of a release tag (`diel update`
 // stamps it with Semver), so it reports the release rather than a dev build.
 var Tagged = ""
 

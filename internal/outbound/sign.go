@@ -9,17 +9,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/computeruse"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/computeruse"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/sandbox"
 )
 
 // KeyEnv is the key every decision and send claim is signed with. A record's
 // state never authorizes a send: a skill run can push any record to origin,
 // but it never holds this key. On Actions only the workflow's dispatch job
 // maps it; locally it lives in daemon.env, which the macOS sandbox keeps
-// every skill run from reading (Ready refuses a local owner without it). `aeon outbound approve` signs with it on the operator's machine.
-const KeyEnv = "AEON_OUTBOUND_KEY"
+// every skill run from reading (Ready refuses a local owner without it). `diel outbound approve` signs with it on the operator's machine.
+const KeyEnv = "DIEL_OUTBOUND_KEY"
 
 // minKeyLen is the shortest key accepted: 32 characters, the length of
 // `openssl rand -hex 16`; `openssl rand -hex 32` is the suggested one.
@@ -35,7 +35,7 @@ func NewSigner(getenv func(string) string) (*Signer, error) {
 	k := strings.TrimSpace(getenv(KeyEnv))
 	switch {
 	case k == "":
-		return nil, fmt.Errorf("%s is not set here, so no decision can be signed or checked; generate one (`openssl rand -hex 32`), keep it in pass, then `aeon secrets set %s --from pass` and `aeon secrets push %s`", KeyEnv, KeyEnv, KeyEnv)
+		return nil, fmt.Errorf("%s is not set here, so no decision can be signed or checked; generate one (`openssl rand -hex 32`), keep it in pass, then `diel secrets set %s --from pass` and `diel secrets push %s`", KeyEnv, KeyEnv, KeyEnv)
 	case len(k) < minKeyLen:
 		return nil, fmt.Errorf("%s is shorter than %d characters; use `openssl rand -hex 32`", KeyEnv, minKeyLen)
 	}
@@ -47,7 +47,7 @@ func NewSigner(getenv func(string) string) (*Signer, error) {
 func (s *Signer) mac(kind string, parts ...string) string {
 	m := hmac.New(sha256.New, s.key)
 	var n [8]byte
-	for _, p := range append([]string{"aeon-outbound/" + kind}, parts...) {
+	for _, p := range append([]string{"diel-outbound/" + kind}, parts...) {
 		binary.BigEndian.PutUint64(n[:], uint64(len(p)))
 		m.Write(n[:])
 		m.Write([]byte(p))

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // refusingOMP writes the skill's state files, then fails the way omp does on

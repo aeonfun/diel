@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/setup"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/setup"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // repoSecretNames lists the repo's secret names for secretFindings; tests
@@ -79,10 +79,10 @@ func secretFindings(cfg *config.File, list []*skill.Skill) []Finding {
 				if loggedIn[auth.CanonicalProvider(it.Note)] {
 					continue
 				}
-				out = append(out, Finding{"warn", fmt.Sprintf("model login %s is not signed in on this machine (no omp login, no %s), so a local run cannot start; run `aeon auth login %s`", it.Note, it.Name, it.Note)})
+				out = append(out, Finding{"warn", fmt.Sprintf("model login %s is not signed in on this machine (no omp login, no %s), so a local run cannot start; run `diel auth login %s`", it.Note, it.Name, it.Note)})
 				continue
 			}
-			out = append(out, Finding{"warn", fmt.Sprintf("secret %s (needed by %s) is unset on this machine, so a local run of it skips; store it with `aeon secrets set %s` (value on stdin; it goes to pass, daemon.env and the repo)", it.Name, it.By(), it.Name)})
+			out = append(out, Finding{"warn", fmt.Sprintf("secret %s (needed by %s) is unset on this machine, so a local run of it skips; store it with `diel secrets set %s` (value on stdin; it goes to pass, daemon.env and the repo)", it.Name, it.By(), it.Name)})
 		}
 	}
 	var wf *secrets.Workflow
@@ -107,7 +107,7 @@ func secretFindings(cfg *config.File, list []*skill.Skill) []Finding {
 			delivered := wf == nil || wf.Delivers(it)
 			onRepo := names == nil || names["GH_GLOBAL"]
 			if !delivered || !onRepo {
-				out = append(out, Finding{"warn", fmt.Sprintf("skill %s holds a repository grant and asks for a GitHub token, but on Actions it gets only github.token (this repo): GH_GLOBAL is %s. Work on other repos (advisories, PRs, reads of private repos) fails there. Store a scoped PAT in pass, map it in [secrets.pass], then `aeon secrets push GH_GLOBAL --from pass`", it.By(), ghGlobalGap(delivered, onRepo))})
+				out = append(out, Finding{"warn", fmt.Sprintf("skill %s holds a repository grant and asks for a GitHub token, but on Actions it gets only github.token (this repo): GH_GLOBAL is %s. Work on other repos (advisories, PRs, reads of private repos) fails there. Store a scoped PAT in pass, map it in [secrets.pass], then `diel secrets push GH_GLOBAL --from pass`", it.By(), ghGlobalGap(delivered, onRepo))})
 			}
 			continue
 		}
@@ -116,17 +116,17 @@ func secretFindings(cfg *config.File, list []*skill.Skill) []Finding {
 		}
 		if names != nil && !it.Optional && !anyOf(names, wf.RepoSecrets(it)) {
 			if it.Name == secrets.SourceToken {
-				out = append(out, Finding{"warn", fmt.Sprintf("the engine source repo %s is private and repo %s has no %s (or %s), so the Actions build cannot check it out; %s. Store it in pass, then `aeon secrets push %s --from pass`", src, repo, secrets.SourceToken, strings.Join(secrets.SourceFallbacks, " or "), secrets.SourceHint(src), secrets.SourceToken)})
+				out = append(out, Finding{"warn", fmt.Sprintf("the engine source repo %s is private and repo %s has no %s (or %s), so the Actions build cannot check it out; %s. Store it in pass, then `diel secrets push %s --from pass`", src, repo, secrets.SourceToken, strings.Join(secrets.SourceFallbacks, " or "), secrets.SourceHint(src), secrets.SourceToken)})
 				continue
 			}
 			missing = append(missing, it.Secret)
 		}
 	}
 	if len(undelivered) > 0 {
-		out = append(out, Finding{"warn", fmt.Sprintf("the workflow's Run skill step does not map %s, which enabled skills list in secrets, so Actions runs never get them; run `aeon secrets workflow` and commit .github/workflows/aeon.yml", strings.Join(undelivered, ", "))})
+		out = append(out, Finding{"warn", fmt.Sprintf("the workflow's Run skill step does not map %s, which enabled skills list in secrets, so Actions runs never get them; run `diel secrets workflow` and commit .github/workflows/diel.yml", strings.Join(undelivered, ", "))})
 	}
 	if len(missing) > 0 {
-		out = append(out, Finding{"warn", fmt.Sprintf("repo %s has no secret %s, which an Actions run needs; push them from this machine with `aeon secrets push --missing` (see `aeon secrets status`)", repo, strings.Join(missing, ", "))})
+		out = append(out, Finding{"warn", fmt.Sprintf("repo %s has no secret %s, which an Actions run needs; push them from this machine with `diel secrets push --missing` (see `diel secrets status`)", repo, strings.Join(missing, ", "))})
 	}
 	return out
 }
@@ -136,7 +136,7 @@ func ghGlobalGap(delivered, onRepo bool) string {
 	case !delivered && !onRepo:
 		return "not a repo secret and not mapped by the workflow"
 	case !delivered:
-		return "not mapped by the workflow (run `aeon secrets workflow`)"
+		return "not mapped by the workflow (run `diel secrets workflow`)"
 	default:
 		return "not a repo secret"
 	}
@@ -154,14 +154,14 @@ func anyOf(set map[string]bool, names []string) bool {
 // passFinding warns when pass is not this instance's secret store, or when
 // a pass change would not reach the repo on its own.
 func passFinding(cfg *config.File) (Finding, bool) {
-	fix := "run `aeon secrets init`"
+	fix := "run `diel secrets init`"
 	switch {
 	case secrets.Prefix(cfg) == "":
 		return Finding{"warn", "secrets are not kept in pass, so nothing keeps this machine and the repo in step; " + fix + " (pass becomes the store and every change reaches the repo)"}, true
 	case secrets.PassProblem() != "":
 		return Finding{"warn", secrets.PassProblem() + ", so [secrets] pass_prefix has no store; " + fix}, true
 	case !secrets.HookInstalled(secrets.PassStoreDir()) || !secrets.Registered(cfg.WorkspaceDir):
-		return Finding{"warn", "pass changes under " + secrets.Prefix(cfg) + " do not reach the repo on their own (no pass hook for this workspace); " + fix + ", or send them with `aeon secrets sync`"}, true
+		return Finding{"warn", "pass changes under " + secrets.Prefix(cfg) + " do not reach the repo on their own (no pass hook for this workspace); " + fix + ", or send them with `diel secrets sync`"}, true
 	}
 	return Finding{}, false
 }

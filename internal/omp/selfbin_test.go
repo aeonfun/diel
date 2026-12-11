@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// A skill's shell must reach the engine running it as plain `aeon`: Actions
-// builds it to $RUNNER_TEMP/aeon-bin and the launcher to
-// .aeon/bin/aeon, neither of which is on PATH.
+// A skill's shell must reach the engine running it as plain `diel`: Actions
+// builds it to $RUNNER_TEMP/diel-bin and the launcher to
+// .diel/bin/diel, neither of which is on PATH.
 func TestChildEnvPutsRunningEngineFirstOnPath(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("PATH", "/usr/bin:/bin")
@@ -25,27 +25,27 @@ func TestChildEnvPutsRunningEngineFirstOnPath(t *testing.T) {
 	if len(dirs) < 3 || dirs[1] != "/toolchain/bin" {
 		t.Fatalf("PATH = %q, want the engine dir, then the toolchain, then the parent PATH", path)
 	}
-	link := filepath.Join(dirs[0], "aeon")
+	link := filepath.Join(dirs[0], "diel")
 	target, err := os.Readlink(link)
 	if err != nil {
-		t.Fatalf("no aeon link first on PATH: %v", err)
+		t.Fatalf("no diel link first on PATH: %v", err)
 	}
 	exe, _ := os.Executable()
 	if real, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = real
 	}
 	if target != exe {
-		t.Fatalf("aeon -> %q, want the running binary %q", target, exe)
+		t.Fatalf("diel -> %q, want the running binary %q", target, exe)
 	}
-	if !strings.HasPrefix(link, filepath.Join(ws, ".aeon")+string(filepath.Separator)) {
-		t.Fatalf("link %q is outside the workspace's gitignored .aeon/", link)
+	if !strings.HasPrefix(link, filepath.Join(ws, ".diel")+string(filepath.Separator)) {
+		t.Fatalf("link %q is outside the workspace's gitignored .diel/", link)
 	}
 	// What the model's bash tool does: resolve the bare name from that PATH.
-	cmd := exec.Command("sh", "-c", "command -v aeon")
+	cmd := exec.Command("sh", "-c", "command -v diel")
 	cmd.Env = env
 	out, err := cmd.Output()
 	if err != nil || strings.TrimSpace(string(out)) != link {
-		t.Fatalf("sh resolved aeon to %q (%v), want %q", out, err, link)
+		t.Fatalf("sh resolved diel to %q (%v), want %q", out, err, link)
 	}
 
 	// Stable across runs: the second call reuses the link.
@@ -55,7 +55,7 @@ func TestChildEnvPutsRunningEngineFirstOnPath(t *testing.T) {
 }
 
 // The self dir is first on PATH for omp and its MCP servers, inside the
-// .aeon/ a skill can write. Whatever a run left there - an extra binary
+// .diel/ a skill can write. Whatever a run left there - an extra binary
 // that would shadow git or npx, a retargeted link, the dir itself swapped for
 // a link - is cleared before the next run uses it.
 func TestSelfBinDirClearsPlantedEntries(t *testing.T) {
@@ -73,7 +73,7 @@ func TestSelfBinDirClearsPlantedEntries(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "git"), []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(dir, "aeon")
+	link := filepath.Join(dir, "diel")
 	if err := os.Remove(link); err != nil {
 		t.Fatal(err)
 	}
@@ -110,18 +110,18 @@ func assertOnlyEngineLink(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Name() != "aeon" {
+	if len(entries) != 1 || entries[0].Name() != "diel" {
 		var names []string
 		for _, e := range entries {
 			names = append(names, e.Name())
 		}
-		t.Fatalf("self dir holds %v, want only the aeon link", names)
+		t.Fatalf("self dir holds %v, want only the diel link", names)
 	}
 	exe, _ := os.Executable()
-	got, err1 := os.Stat(filepath.Join(dir, "aeon"))
+	got, err1 := os.Stat(filepath.Join(dir, "diel"))
 	want, err2 := os.Stat(exe)
 	if err1 != nil || err2 != nil || !os.SameFile(got, want) {
-		t.Fatalf("aeon link does not resolve to the running binary: %v %v", err1, err2)
+		t.Fatalf("diel link does not resolve to the running binary: %v %v", err1, err2)
 	}
 }
 

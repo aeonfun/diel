@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 const disabledHeartbeatRefusal = "skill heartbeat is disabled; set [skills.heartbeat] enabled = true to let monolith delegate to it"
@@ -29,7 +29,7 @@ func childRecords(t *testing.T, store *ledger.Store, parentRunID string) []*ledg
 // TestDelegateDisabledChildByParentOrigin: a disabled child refuses a hand-off
 // whose chain no operator started by hand (a schedule, an event, the heartbeat
 // loop, or a delegated run under one), and creates no child record. A chain
-// the operator started (`aeon run`, a resume) may still hand off to it,
+// the operator started (`diel run`, a resume) may still hand off to it,
 // and an enabled child takes a hand-off from any parent (issue #515).
 func TestDelegateDisabledChildByParentOrigin(t *testing.T) {
 	t.Parallel()

@@ -11,14 +11,14 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/chat"
-	"github.com/aeonfun/aeon-next/internal/computeruse"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/heartbeat"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/chat"
+	"github.com/aeonfun/diel/internal/computeruse"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/heartbeat"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // holdRunLock takes the workspace run lock the way a live run (TUI, daemon, or
@@ -35,7 +35,7 @@ func holdRunLock(t *testing.T, ws string) func() {
 
 // lockHeld reports whether the workspace run lock directory exists.
 func lockHeld(ws string) bool {
-	_, err := os.Stat(filepath.Join(ws, ".aeon", "run.lock"))
+	_, err := os.Stat(filepath.Join(ws, ".diel", "run.lock"))
 	return err == nil
 }
 
@@ -48,8 +48,8 @@ func TestWorkspaceWritesRefuseWhileRunHoldsLock(t *testing.T) {
 	m := feedbackModel(t)
 	cfg := m.cfg
 	ws := cfg.WorkspaceDir
-	aeon := filepath.Join(ws, "aeon.toml")
-	aeonBefore, _ := os.ReadFile(aeon)
+	diel := filepath.Join(ws, "diel.toml")
+	dielBefore, _ := os.ReadFile(diel)
 	holdRunLock(t, ws)
 
 	pub, mg := &fakePub{}, &fakeMerger{}
@@ -62,7 +62,7 @@ func TestWorkspaceWritesRefuseWhileRunHoldsLock(t *testing.T) {
 		"intend":           addIntentionCmd(cfg, "an idea"),
 		"intention-status": intentionStatusCmd(cfg, heartbeat.NewID("x", now), heartbeat.Done),
 		"wake":             wakeSetCmd(cfg, now.Add(time.Hour), now, "test"),
-		"source":           sourceSetCmd(cfg, "acme/aeon", "main"),
+		"source":           sourceSetCmd(cfg, "acme/diel", "main"),
 		"retry-outbox":     retryOutboxCmd(cfg),
 		"retry-one":        retryOneOutboxCmd(cfg, "abc"),
 		"pack-install":     installPackCmd(cfg, packInstallReq{name: "research", src: filepath.Join(ws, "no-such-pack")}),
@@ -85,8 +85,8 @@ func TestWorkspaceWritesRefuseWhileRunHoldsLock(t *testing.T) {
 	if rec, _ := ledger.New(ws).Load(choiceRunID); rec.Choice != "pending" {
 		t.Fatalf("choice = %s, want still pending", rec.Choice)
 	}
-	if after, _ := os.ReadFile(aeon); string(after) != string(aeonBefore) {
-		t.Fatal("aeon.toml changed while a run held the lock")
+	if after, _ := os.ReadFile(diel); string(after) != string(dielBefore) {
+		t.Fatal("diel.toml changed while a run held the lock")
 	}
 	if list, _ := heartbeat.List(ws); len(list) != 0 {
 		t.Fatalf("intention stored while busy: %+v", list)
@@ -360,8 +360,8 @@ func TestSourceSetForms(t *testing.T) {
 	}
 
 	m := newReactModel(t)
-	aeon := filepath.Join(m.cfg.WorkspaceDir, "aeon.toml")
-	before, _ := os.ReadFile(aeon)
+	diel := filepath.Join(m.cfg.WorkspaceDir, "diel.toml")
+	before, _ := os.ReadFile(diel)
 	m, cmd := opsSlash(m, "/source set acme/x --ref bad..ref")
 	if cmd != nil || m.confirmActive || !strings.Contains(opsLastLog(m), "invalid ref") {
 		t.Fatalf("bad ref should print an error; last %q", opsLastLog(m))
@@ -370,8 +370,8 @@ func TestSourceSetForms(t *testing.T) {
 	if cmd != nil || !m.confirmActive || m.confirmKind != "source-set" || m.confirmArg != "acme/x v2" {
 		t.Fatalf("set should confirm; active %v kind %q arg %q", m.confirmActive, m.confirmKind, m.confirmArg)
 	}
-	if after, _ := os.ReadFile(aeon); string(after) != string(before) {
-		t.Fatal("aeon.toml written before the confirm")
+	if after, _ := os.ReadFile(diel); string(after) != string(before) {
+		t.Fatal("diel.toml written before the confirm")
 	}
 }
 

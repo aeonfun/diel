@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 func rec(id, skill string, r *ledger.Reaction, a *ledger.Approval) *ledger.Record {

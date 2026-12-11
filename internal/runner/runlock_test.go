@@ -30,7 +30,7 @@ func deadPID(t *testing.T) int {
 
 func writeLockInfo(t *testing.T, ws, body string) {
 	t.Helper()
-	p := filepath.Join(ws, ".aeon", "run.lock", "info")
+	p := filepath.Join(ws, ".diel", "run.lock", "info")
 	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestRunLockReclaimsStale(t *testing.T) {
 	}
 
 	// Backdate the lock past the stale window; it is now reclaimable.
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	old := now.Add(-(runLockStale + time.Minute))
 	if err := os.Chtimes(lockPath, old, old); err != nil {
 		t.Fatal(err)
@@ -198,7 +198,7 @@ func TestRunLockStaleReclaimGuardIsBroken(t *testing.T) {
 	writeLockInfo(t, ws, fmt.Sprintf("pid=%d\nhost=%s\nacquired=%s\n", deadPID(t), self, now.Format(time.RFC3339)))
 
 	// A leftover reclaim guard blocks the take-over while it is fresh.
-	rpath := filepath.Join(ws, ".aeon", "reclaim.lock")
+	rpath := filepath.Join(ws, ".diel", "reclaim.lock")
 	if err := os.Mkdir(rpath, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestRunLockDeadHolderOtherHostNotReclaimed(t *testing.T) {
 	}
 
 	// The age backstop still frees it.
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	old := now.Add(-(runLockStale + time.Minute))
 	if err := os.Chtimes(lockPath, old, old); err != nil {
 		t.Fatal(err)
@@ -290,7 +290,7 @@ func TestRunLockNoInfoNotReclaimed(t *testing.T) {
 		t.Fatalf("seed acquire: ok=%v err=%v", ok, err)
 	}
 	_ = release
-	if err := os.Remove(filepath.Join(ws, ".aeon", "run.lock", "info")); err != nil {
+	if err := os.Remove(filepath.Join(ws, ".diel", "run.lock", "info")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -315,7 +315,7 @@ func TestRunLockRenewalExtendsLease(t *testing.T) {
 	_ = release
 
 	// Age the lock well past the backstop, as if the holder had run a long time.
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	old := now.Add(-(runLockStale + time.Minute))
 	if err := os.Chtimes(lockPath, old, old); err != nil {
 		t.Fatal(err)
@@ -350,12 +350,12 @@ func TestRenewRunLockNoLock(t *testing.T) {
 	if err := RenewRunLock(ws, "", time.Now()); err != nil {
 		t.Fatalf("renew with no lock should be nil, got %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(ws, ".aeon", "run.lock")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(ws, ".diel", "run.lock")); !os.IsNotExist(err) {
 		t.Fatal("renew must not create a lock that was not held")
 	}
 }
 
-// A workspace that commits .aeon/ carries its run.lock into every fresh
+// A workspace that commits .diel/ carries its run.lock into every fresh
 // clone, and a checkout stamps the lock directory's mtime with the checkout
 // time. Observed on a real instance: a runner died on 2026-09-27 leaving a lock
 // behind, it was committed, and from then on every Actions run failed with
@@ -367,7 +367,7 @@ func TestRunLockReclaimsLeaseStaleLockWithFreshMtime(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	now := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	if err := os.MkdirAll(lockPath, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -402,7 +402,7 @@ func TestRunLockReclaimsMtimeStaleLockWithFreshLease(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	now := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	if err := os.MkdirAll(lockPath, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -425,7 +425,7 @@ func TestRunLockKeepsHolderWithBothClocksFresh(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	now := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	if err := os.MkdirAll(lockPath, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -458,7 +458,7 @@ func TestRunLockReleaseAfterStaleReclaimKeepsTheNewLock(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	now := time.Now()
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 
 	release1, ok, err := AcquireRunLock(ws, now.Add(-2*time.Hour))
 	if err != nil || !ok {
@@ -513,7 +513,7 @@ func TestRunLockReleaseRemovesItsOwnLockWithADamagedOwner(t *testing.T) {
 			if err != nil || !ok {
 				t.Fatalf("acquire: ok=%v err=%v", ok, err)
 			}
-			lockPath := filepath.Join(ws, ".aeon", "run.lock")
+			lockPath := filepath.Join(ws, ".diel", "run.lock")
 			damage(t, lockPath)
 
 			release()
@@ -537,7 +537,7 @@ func TestRunLockReleaseRemovesASymlinkAtTheLock(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("acquire: ok=%v err=%v", ok, err)
 	}
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	target := t.TempDir()
 	keep := filepath.Join(target, "keep")
 	if err := os.WriteFile(keep, []byte("do not touch\n"), 0o644); err != nil {
@@ -576,7 +576,7 @@ func TestRunLockReleaseLeavesAnotherRunsLockWithADamagedOwner(t *testing.T) {
 		t.Fatalf("run2 should reclaim a lease two hours old: ok=%v err=%v", ok, err)
 	}
 	defer release2()
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	writeLockOwnerFile(t, lockPath, "x")
 
 	release1()
@@ -601,11 +601,11 @@ func TestRunLockReleaseWithoutTheGuardRetriesThenLeavesTheLock(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("acquire: ok=%v err=%v", ok, err)
 	}
-	guard := filepath.Join(ws, ".aeon", "reclaim.lock")
+	guard := filepath.Join(ws, ".diel", "reclaim.lock")
 	if err := os.Mkdir(guard, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 
 	release()
 	if _, err := os.Lstat(lockPath); err != nil {
@@ -635,7 +635,7 @@ func TestRunLockRenewWithAForeignOwnerDoesNotWrite(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	now := time.Now()
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	infoPath := filepath.Join(lockPath, "info")
 
 	token1, _, ok, err := AcquireRunLockToken(ws, now.Add(-2*time.Hour))

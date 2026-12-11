@@ -49,7 +49,7 @@ func TestInstallPinsGitCommit(t *testing.T) {
 	t.Parallel()
 	url, sha := gitFixture(t)
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	ent, err := InstallWith(ws, url, "", InstallOptions{})
@@ -74,7 +74,7 @@ func TestVerifyInstalledGitPack(t *testing.T) {
 	t.Parallel()
 	url, _ := gitFixture(t)
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := InstallWith(ws, url, "", InstallOptions{}); err != nil {
@@ -125,7 +125,7 @@ func TestFetchNeverPrompts(t *testing.T) {
 	marker := isolateGit(t)
 	url := authServer(t)
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := InstallWith(ws, url, "", InstallOptions{NonInteractive: true}); err == nil {
@@ -143,7 +143,7 @@ func TestFetchCLIMayPrompt(t *testing.T) {
 	marker := isolateGit(t)
 	url := authServer(t)
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := InstallWith(ws, url, "", InstallOptions{}); err == nil {
@@ -209,7 +209,7 @@ func TestFetchRefusesGitOptionSource(t *testing.T) {
 }
 
 // TestRemoteHeadRefusesGitOptionSource: RemoteHead runs git ls-remote on the
-// lock source on every update check (UpdateTick, `aeon update`), before any
+// lock source on every update check (UpdateTick, `diel update`), before any
 // fetch. A dash-leading source still passes RemoteSource when it holds "://", so
 // RemoteHead must refuse it too rather than hand git an --upload-pack option.
 func TestRemoteHeadRefusesGitOptionSource(t *testing.T) {
@@ -339,7 +339,7 @@ func TestInstallFromGitCopiesNoDotGit(t *testing.T) {
 	t.Parallel()
 	url, _ := gitFixture(t)
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := InstallWith(ws, url, "", InstallOptions{NonInteractive: true}); err != nil {
@@ -357,7 +357,7 @@ func TestInstallFromGitCopiesNoDotGit(t *testing.T) {
 	local := strings.TrimPrefix(url, "file://")
 	mustWriteFile(t, filepath.Join(local, "skills", "hello-pack", ".git"), "gitdir: /elsewhere\n")
 	ws2 := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws2, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws2, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := InstallWith(ws2, local, "", InstallOptions{}); err != nil {
@@ -387,7 +387,7 @@ func TestFetchTimesOut(t *testing.T) {
 	fetchTimeout = 500 * time.Millisecond
 	t.Cleanup(func() { fetchTimeout = old })
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	start := time.Now()
@@ -405,7 +405,7 @@ func TestFetchTimesOut(t *testing.T) {
 func TestInstallRejectsUnknownSourceBeforeGit(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	missing := filepath.Join(ws, "nope")
@@ -413,8 +413,8 @@ func TestInstallRejectsUnknownSourceBeforeGit(t *testing.T) {
 		name, src string
 		want      []string
 	}{
-		{"case miss of a catalog name", "Research", []string{`"Research" is not a catalog pack`, "research, integrations", "did you mean research?", "aeon pack catalog"}},
-		{"unknown word", "nosuch", []string{`"nosuch" is not a catalog pack`, "aeon pack catalog"}},
+		{"case miss of a catalog name", "Research", []string{`"Research" is not a catalog pack`, "research, integrations", "did you mean research?", "diel pack catalog"}},
+		{"unknown word", "nosuch", []string{`"nosuch" is not a catalog pack`, "diel pack catalog"}},
 		{"relative path that does not exist", "./nonexistent", []string{`path "./nonexistent" does not exist`}},
 		{"absolute path that does not exist", missing, []string{"does not exist"}},
 		{"home path that does not exist", "~/nonexistent-pack", []string{"does not exist"}},
@@ -447,7 +447,7 @@ func TestCheckSourceShapeLeavesRemotesToGit(t *testing.T) {
 		"ssh://git@example.invalid/o/r.git", "git@example.invalid:o/r.git",
 		"file:///nonexistent/repo#sub",
 		// scp form without a user: a host name or an ssh host alias.
-		"github.com:aeonfun/aeon-next.git", "gh-work:org/repo", "myhost:/srv/git/pack.git",
+		"github.com:aeonfun/diel.git", "gh-work:org/repo", "myhost:/srv/git/pack.git",
 	} {
 		if err := CheckSourceShape(src); err != nil {
 			t.Errorf("%s: %v", src, err)
@@ -489,7 +489,7 @@ func TestInstallFailedCloneKeepsGitError(t *testing.T) {
 	t.Parallel()
 	url, _ := gitFixture(t)
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, err := InstallWith(ws, url+"-missing", "", InstallOptions{})

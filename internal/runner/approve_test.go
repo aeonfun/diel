@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // fakeMerger records calls and returns canned results so Approve is tested without
@@ -158,7 +158,7 @@ func TestApproveMergeFailureStaysPending(t *testing.T) {
 }
 
 // TestFailedApproveIsCommitted: a merge that fails keeps the approval pending
-// with the error, and that record is committed ("aeon: approve failed
+// with the error, and that record is committed ("diel: approve failed
 // <id>"). It used to be saved only on disk, so an Actions checkout lost it.
 func TestFailedApproveIsCommitted(t *testing.T) {
 	t.Parallel()
@@ -175,7 +175,7 @@ func TestFailedApproveIsCommitted(t *testing.T) {
 	if rec.Approval.State != ledger.ApprovalPending {
 		t.Fatalf("a failed merge must stay pending, got %s", rec.Approval.State)
 	}
-	if subject := strings.TrimSpace(runGit(t, ws, "log", "-1", "--format=%s")); subject != "aeon: approve failed run_f" {
+	if subject := strings.TrimSpace(runGit(t, ws, "log", "-1", "--format=%s")); subject != "diel: approve failed run_f" {
 		t.Fatalf("last commit %q, want the failed approve committed", subject)
 	}
 	got := committedEvent(t, ws, "run_f")
@@ -248,7 +248,7 @@ func TestPendingApprovals(t *testing.T) {
 }
 
 // TestApproveDeletesTheProposalBranch: once the PR is merged or closed, the
-// run's aeon/evolve-<id> branch is deleted at the reviewed head. A failed
+// run's diel/evolve-<id> branch is deleted at the reviewed head. A failed
 // delete is noted on the approval and never fails the decision; a record
 // with no reviewed head deletes nothing.
 func TestApproveDeletesTheProposalBranch(t *testing.T) {
@@ -266,10 +266,10 @@ func TestApproveDeletesTheProposalBranch(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(m.deleted) != 1 || m.deleted[0] != "aeon/evolve-run_d" || m.heads[0] != "reviewed" {
-				t.Fatalf("deleted %v at %v, want aeon/evolve-run_d at the reviewed head", m.deleted, m.heads)
+			if len(m.deleted) != 1 || m.deleted[0] != "diel/evolve-run_d" || m.heads[0] != "reviewed" {
+				t.Fatalf("deleted %v at %v, want diel/evolve-run_d at the reviewed head", m.deleted, m.heads)
 			}
-			if !strings.Contains(rec.Approval.Detail, "deleted branch aeon/evolve-run_d") {
+			if !strings.Contains(rec.Approval.Detail, "deleted branch diel/evolve-run_d") {
 				t.Fatalf("detail %q", rec.Approval.Detail)
 			}
 		})

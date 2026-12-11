@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 func TestPlainFallbackFindings(t *testing.T) {
 	ws := t.TempDir()
 	now := time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
 	notify := func(id, receipt string) {
-		dir := filepath.Join(ws, ".aeon", id)
+		dir := filepath.Join(ws, ".diel", id)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -35,7 +35,7 @@ func TestPlainFallbackFindings(t *testing.T) {
 	}
 	f := plainFallbackFindings(ws, recs, now)
 	if len(f) != 1 || !has(f, "warn", "telegram sent digest as plain text in 2 run(s)") || !has(f, "warn", "latest run_a, 1 of 2 parts") ||
-		!has(f, "warn", "Telegram rejected the HTML formatting; check `aeon format --channel telegram` on that output and report the construct") {
+		!has(f, "warn", "Telegram rejected the HTML formatting; check `diel format --channel telegram` on that output and report the construct") {
 		t.Fatalf("want one fallback finding over the two recent runs:\n%s", msgs(f))
 	}
 	if f := plainFallbackFindings(ws, recs[2:], now); len(f) != 0 {

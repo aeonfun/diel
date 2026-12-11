@@ -128,7 +128,7 @@ func sameEntry(a, b string) bool {
 }
 
 // Backup holds a private copy of a workspace snapshot's file contents,
-// created by Persist outside the workspace root - not under .aeon/, which
+// created by Persist outside the workspace root - not under .diel/, which
 // a skill's own writes are neither reverted nor flagged for (a separate,
 // known gap). A skill under scope enforcement, hostile or merely careless,
 // therefore has no path to reach it: Revert can only undo what it can still
@@ -717,7 +717,7 @@ func removeIn(r *os.Root, root, name string) error {
 // skipTop are the top-level trees and files Take never records: the engine
 // writes them itself, and runGuard pins and restores them around each omp
 // invocation instead.
-var skipTop = []string{".git", ".aeon", ".omp", "aeon", "aeon.exe"}
+var skipTop = []string{".git", ".diel", ".omp", "diel", "diel.exe"}
 
 // skipFiles are the engine's own counters under memory/ (see skipTop).
 var skipFiles = []string{"memory/cron-state.json", "memory/grant-usage.json", "memory/provider-pause.json", "memory/provider-alerts.json"}
@@ -831,7 +831,7 @@ func Allowed(writeScope, skill, runID string) []string {
 		// mutations - see IsMutation).
 		return append(own, "skills", "scripts", "memory/proposals")
 	case "config":
-		return append(own, "aeon.toml", "memory/proposals")
+		return append(own, "diel.toml", "memory/proposals")
 	case "global-instructions":
 		return append(own, "AGENTS.md", "STRATEGY.md", "soul", "memory/proposals")
 	default:
@@ -851,14 +851,14 @@ func Broad(writeScope string) bool {
 }
 
 // IsMutation reports whether path is part of the agent's own instruction and
-// config surface: aeon.toml, AGENTS.md, STRATEGY.md, soul/, skills/ and
+// config surface: diel.toml, AGENTS.md, STRATEGY.md, soul/, skills/ and
 // scripts/. A write there is a self-modification under every scope, even one
 // permissions.write grants, so it is always restored and routed through the
 // proposal flow. MutationFilter builds the full per-run rule on top of it.
 func IsMutation(path string) bool {
 	path = strings.TrimPrefix(filepath.ToSlash(path), "./")
 	switch {
-	case path == "aeon.toml" || strings.HasPrefix(path, "aeon.toml/"):
+	case path == "diel.toml" || strings.HasPrefix(path, "diel.toml/"):
 		return true
 	case path == "AGENTS.md" || path == "STRATEGY.md":
 		return true
@@ -1075,7 +1075,7 @@ type RevertOptions struct {
 	// that was not a real directory or file) was removed from the quarantine
 	// before a recovery copy was written there. The path is slash-relative to
 	// root when the quarantine lies inside it. The quarantine sits under
-	// .aeon/, which scope does not check, so a skill can plant a link
+	// .diel/, which scope does not check, so a skill can plant a link
 	// there ahead of the copy; the caller records it as a scope violation.
 	OnLink func(path string)
 }
@@ -1332,7 +1332,7 @@ func quarantinePath(q *quarantineDir, abs, rel string, redact func([]byte) []byt
 
 // quarantineDir is Revert's recovery directory, opened on first use as an
 // os.Root so no copy into it follows a symlink. When it lies inside the
-// workspace (the runner's .aeon/<run>/reverted, which scope does not
+// workspace (the runner's .diel/<run>/reverted, which scope does not
 // check) every directory from the workspace root down to it is made real
 // first, so a skill cannot point the copy somewhere else by planting a link
 // on the way.
@@ -1442,7 +1442,7 @@ func restore(backup *Backup, root, rel string, before Snapshot) error {
 // - and cannot delete or tamper with - the data Revert needs to undo an
 // out-of-scope write. The caller must CleanupSnap it when the run settles.
 func Persist(root string, snap Snapshot) (*Backup, error) {
-	base, err := os.MkdirTemp("", "aeon-snap-")
+	base, err := os.MkdirTemp("", "diel-snap-")
 	if err != nil {
 		return nil, err
 	}

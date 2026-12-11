@@ -11,21 +11,21 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/merge3"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/setup"
-	"github.com/aeonfun/aeon-next/internal/update"
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/merge3"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/setup"
+	"github.com/aeonfun/diel/internal/update"
+	"github.com/aeonfun/diel/internal/version"
 )
 
-const updateUsage = `usage: aeon update [--to <version>] [--pr | --here] [--dry-run] [--yes] [--no-packs]
-       aeon update check [--json] [--quiet] [--auto]
-       aeon update continue | abort | rollback
-       aeon update migrate [--dry-run]   (a workspace from MiniAeon: move it to today's names first)`
+const updateUsage = `usage: diel update [--to <version>] [--pr | --here] [--dry-run] [--yes] [--no-packs]
+       diel update check [--json] [--quiet] [--auto]
+       diel update continue | abort | rollback
+       diel update migrate [--dry-run]   (a workspace from MiniDiel: move it to today's names first)`
 
-// cmdUpdate is `aeon update`: look at what the workspace's channel offers
-// and bring the engine, the engine-owned files, aeon.toml and the packs up to
+// cmdUpdate is `diel update`: look at what the workspace's channel offers
+// and bring the engine, the engine-owned files, diel.toml and the packs up to
 // it, as a pull request when origin is on GitHub, else as a commit here.
 func cmdUpdate(args []string) int {
 	if len(args) > 0 {
@@ -103,7 +103,7 @@ func cmdUpdate(args []string) int {
 		return 1
 	}
 	if p, ok := update.LoadPending(ws); ok {
-		fmt.Fprintf(os.Stderr, "the update to %s is waiting on conflicts in %s: fix them, then run `aeon update continue` (or `aeon update abort`)\n", update.Display(p.To), strings.Join(p.Conflicts, ", "))
+		fmt.Fprintf(os.Stderr, "the update to %s is waiting on conflicts in %s: fix them, then run `diel update continue` (or `diel update abort`)\n", update.Display(p.To), strings.Join(p.Conflicts, ", "))
 		return 1
 	}
 	ctx, stop := interruptible()
@@ -147,7 +147,7 @@ func cmdUpdate(args []string) int {
 	if mode == "" {
 		mode = update.AutoMode(ws)
 	}
-	fmt.Printf("Aeon Next update (%s channel, %s)\n", st.Channel, st.Repo)
+	fmt.Printf("Diel update (%s channel, %s)\n", st.Channel, st.Repo)
 	fmt.Printf("  now:  %s\n", update.NowLabel(st.Current, lock))
 	downgrade := engineDue && update.IsTag(target) && update.IsTag(st.Current) && update.Compare(target, st.Current) < 0
 	if downgrade {
@@ -179,7 +179,7 @@ func cmdUpdate(args []string) int {
 		fmt.Println("  " + selfLine)
 	}
 	if downgrade && !dry {
-		fmt.Printf("  note: %s is older than %s, so this is a downgrade (`aeon update rollback` undoes it)\n", update.Display(target), update.Display(st.Current))
+		fmt.Printf("  note: %s is older than %s, so this is a downgrade (`diel update rollback` undoes it)\n", update.Display(target), update.Display(st.Current))
 	}
 	if !dry && !yes {
 		if !stdinIsTTY() {
@@ -196,7 +196,7 @@ func cmdUpdate(args []string) int {
 	return underRunLock(ws, "update", 1, func() int {
 		if !engineDue && !packsDue {
 			// The workspace is current; only this machine's binary is behind.
-			bin, src, err := update.Obtain(ctx, gh, st.Repo, target, filepath.Join(ws, ".aeon", "update"), os.Stdout)
+			bin, src, err := update.Obtain(ctx, gh, st.Repo, target, filepath.Join(ws, ".diel", "update"), os.Stdout)
 			if src != "" {
 				defer os.RemoveAll(src)
 			}
@@ -226,9 +226,9 @@ func cmdUpdate(args []string) int {
 	})
 }
 
-// cmdUpdateMigrate is `aeon update migrate`: a MiniAeon-era workspace gets
-// today's names (lock, launcher, workflows, aeon.toml source and channel,
-// pass names), committed in one commit, so `aeon update` can then bring it to
+// cmdUpdateMigrate is `diel update migrate`: a MiniDiel-era workspace gets
+// today's names (lock, launcher, workflows, diel.toml source and channel,
+// pass names), committed in one commit, so `diel update` can then bring it to
 // the current templates.
 func cmdUpdateMigrate(args []string) int {
 	dry := false
@@ -293,10 +293,10 @@ func printReport(rep update.Report, dry bool, ws string) {
 		if len(rep.Conflicts) > 0 {
 			fmt.Println("it is a draft: settle the conflicts on the branch, then mark it ready and merge")
 		} else {
-			fmt.Println("merge it to move the engine; after merging, `aeon update` again updates this machine's binary if it is a release install")
+			fmt.Println("merge it to move the engine; after merging, `diel update` again updates this machine's binary if it is a release install")
 		}
 	case rep.Pending:
-		fmt.Printf("conflicts in %s: fix the <<<<<<< sections, then run `aeon update continue` (or `aeon update abort`)\n", strings.Join(rep.Conflicts, ", "))
+		fmt.Printf("conflicts in %s: fix the <<<<<<< sections, then run `diel update continue` (or `diel update abort`)\n", strings.Join(rep.Conflicts, ", "))
 	case rep.Committed:
 		fmt.Println(committedHint(rep, ws))
 	}
@@ -329,7 +329,7 @@ func updateFinish(cfg *config.File, sub string) int {
 		return 1
 	}
 	if reverted != "" {
-		fmt.Println("rolled back; the revert goes out with the next sync (`aeon sync`)")
+		fmt.Println("rolled back; the revert goes out with the next sync (`diel sync`)")
 	}
 	return 0
 }
@@ -398,16 +398,16 @@ func writeCheck(w io.Writer, st update.Status, quiet bool) {
 		if selfLine != "" {
 			fmt.Fprintln(w, selfLine)
 		}
-		fmt.Fprintln(w, "run `aeon update` to apply")
+		fmt.Fprintln(w, "run `diel update` to apply")
 	case selfLine != "":
 		fmt.Fprintf(w, "workspace up to date: %s (%s channel)\n", update.Display(st.Current), st.Channel)
 		fmt.Fprintln(w, selfLine)
-		fmt.Fprintln(w, "run `aeon update` to update it")
+		fmt.Fprintln(w, "run `diel update` to update it")
 	case !quiet:
 		fmt.Fprintf(w, "up to date: %s (%s channel)\n", update.Display(st.Current), st.Channel)
 	}
 	if st.CurrentFrom == "unpinned" && !quiet {
-		fmt.Fprintln(w, "note: [actions] source_ref pins no version, so every Actions run builds the newest commit; `aeon update` pins it")
+		fmt.Fprintln(w, "note: [actions] source_ref pins no version, so every Actions run builds the newest commit; `diel update` pins it")
 	}
 }
 
@@ -430,7 +430,7 @@ func selfBinaryBehind(target string) (self, line string) {
 }
 
 // cmdUpdateApply is the second half of an update, run by the engine being
-// updated to. It reads aeon.toml raw (an older version would not load) and
+// updated to. It reads diel.toml raw (an older version would not load) and
 // hands its report back through --report.
 func cmdUpdateApply(args []string) int {
 	o := update.ApplyOptions{Out: os.Stdout}
@@ -499,7 +499,7 @@ func cmdUpdateApply(args []string) int {
 	return 0
 }
 
-// packUpdate is `aeon pack update [name] [--dry-run]`: packs alone, in
+// packUpdate is `diel pack update [name] [--dry-run]`: packs alone, in
 // place, for the operator to review and commit like an install.
 func packUpdate(cfg *config.File, args []string) int {
 	dry := false
@@ -579,7 +579,7 @@ var _ = merge3.Hash
 
 // hasEngineSource reports whether ws is a checkout of the engine itself.
 func hasEngineSource(ws string) bool {
-	st, err := os.Stat(filepath.Join(ws, "cmd", "aeon"))
+	st, err := os.Stat(filepath.Join(ws, "cmd", "diel"))
 	return err == nil && st.IsDir()
 }
 
@@ -587,7 +587,7 @@ func hasEngineSource(ws string) bool {
 // so the first update has its merge base. It also pins the engine Actions
 // builds to this build's release, so a pushed workspace builds a real engine.
 // A source build pins the same way unless the workspace holds the engine
-// source itself (cmd/aeon), the one case the "self" pin builds. An
+// source itself (cmd/diel), the one case the "self" pin builds. An
 // existing lock is kept unless --force rewrote the files.
 func initUpdateLock(dir string, force bool) error {
 	ws, err := filepath.Abs(dir)
@@ -597,7 +597,7 @@ func initUpdateLock(dir string, force bool) error {
 	if _, ok, _ := update.ReadLock(ws); ok && !force {
 		return nil
 	}
-	cfg, err := config.Load(filepath.Join(ws, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(ws, "diel.toml"))
 	if err != nil {
 		return err
 	}
@@ -605,7 +605,7 @@ func initUpdateLock(dir string, force bool) error {
 		if err := setup.SetActionsSource(ws, update.DefaultRepo, version.Tag()); err != nil {
 			return err
 		}
-		if cfg, err = config.Load(filepath.Join(ws, "aeon.toml")); err != nil {
+		if cfg, err = config.Load(filepath.Join(ws, "diel.toml")); err != nil {
 			return err
 		}
 	}
@@ -620,12 +620,12 @@ func initUpdateLock(dir string, force bool) error {
 
 // committedHint is the next step after an update committed in this checkout:
 // with origin on GitHub, Actions runs what the default branch pins, so the
-// commit has to reach it (a branch and pull request, as `aeon update` without
+// commit has to reach it (a branch and pull request, as `diel update` without
 // --here makes, or a push); elsewhere the next sync carries it.
 func committedHint(rep update.Report, ws string) string {
 	done := "committed " + update.UpdateCommitPrefix + update.Display(rep.To)
 	if update.AutoMode(ws) == update.ModePR {
 		return done + "; origin is on GitHub, so push it for Actions to run it: on a branch with a pull request (`git push -u origin HEAD`, then `gh pr create`), or straight to the default branch"
 	}
-	return done + "; it goes out with the next sync (`aeon sync`)"
+	return done + "; it goes out with the next sync (`diel sync`)"
 }

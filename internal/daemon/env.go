@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/gitsafe"
 )
 
 // EnvKeys are the operator credentials daemon.env carries for a local daemon:
@@ -25,7 +25,7 @@ var EnvKeys = []string{
 }
 
 // EnvRoot is the per-user directory that holds every workspace's daemon.env:
-// <os.UserConfigDir()>/aeon. It sits outside any workspace on purpose. A
+// <os.UserConfigDir()>/diel. It sits outside any workspace on purpose. A
 // skill runs as the operator, so a file under the workspace (even 0600) is one
 // `cat` away from any skill with read or bash; out here the macOS sandbox can
 // deny it as a whole (see SecretPaths).
@@ -34,12 +34,12 @@ func EnvRoot() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "aeon"), nil
+	return filepath.Join(base, "diel"), nil
 }
 
 // EnvDir is one workspace's directory under EnvRoot, named by the first 12 hex
 // characters of the sha256 of the workspace's absolute, symlink-free path. A
-// daemon checkout (<ws>/.aeon/checkout) maps to its operator workspace, so
+// daemon checkout (<ws>/.diel/checkout) maps to its operator workspace, so
 // the daemon and the operator's own commands share one file.
 func EnvDir(workspace string) (string, error) {
 	root, err := EnvRoot()
@@ -62,7 +62,7 @@ func EnvPath(workspace string) string {
 }
 
 // RunHolderPath is where the engine records which process holds the
-// workspace's run lock (.aeon/run.lock). The lock itself sits in the
+// workspace's run lock (.diel/run.lock). The lock itself sits in the
 // workspace, where a run can write, so the watchdog takes the pid it may kill
 // only from this file: it is under EnvRoot, which a sandboxed run can neither
 // read nor write (SecretPaths). The name comes from the workspace's own path,
@@ -94,21 +94,21 @@ func SnapshotDir(workspace string) (string, error) {
 }
 
 // LegacyEnvPath is where daemon.env lived before it moved out of the
-// workspace: <ws>/.aeon/daemon.env, readable by any skill run there. It
+// workspace: <ws>/.diel/daemon.env, readable by any skill run there. It
 // is never read any more: anything in the checkout can come from the repo (a
-// skill run can commit .aeon/, or a symlink for it), so doctor only says
+// skill run can commit .diel/, or a symlink for it), so doctor only says
 // to move a file still there.
 func LegacyEnvPath(workspace string) string {
-	return filepath.Join(OwnerWorkspace(workspace), ".aeon", "daemon.env")
+	return filepath.Join(OwnerWorkspace(workspace), ".diel", "daemon.env")
 }
 
-// OwnerWorkspace maps a daemon checkout (<ws>/.aeon/checkout, where the
+// OwnerWorkspace maps a daemon checkout (<ws>/.diel/checkout, where the
 // LaunchAgent runs) to the operator workspace it was cloned for, and returns
 // any other directory as is.
 func OwnerWorkspace(dir string) string {
 	clean := filepath.Clean(dir)
 	parent := filepath.Dir(clean)
-	if filepath.Base(clean) == "checkout" && filepath.Base(parent) == ".aeon" {
+	if filepath.Base(clean) == "checkout" && filepath.Base(parent) == ".diel" {
 		return filepath.Dir(parent)
 	}
 	return clean
@@ -128,7 +128,7 @@ func SecretPaths(workspace string) []string {
 
 // WriteEnv stores the EnvKeys set in the environment in the workspace's
 // daemon.env (dir 0700, file 0600) and returns how many it wrote. It merges:
-// every other key already in the file (added by hand or by `aeon secrets
+// every other key already in the file (added by hand or by `diel secrets
 // set`) is kept.
 func WriteEnv(workspace string) (int, error) {
 	set := map[string]string{}
@@ -287,7 +287,7 @@ func WriteEnvFile(workspace string, body []byte) error {
 // the runner's home, for a later step's engine command to load next to that
 // step's tokens (GIT_CONFIG_* naming a core.fsmonitor command runs it on the
 // first git call). The in-workspace legacy file is never read, for the same
-// reason on any machine: a run can commit it, or commit .aeon as a
+// reason on any machine: a run can commit it, or commit .diel as a
 // symlink to a directory it controls.
 func LoadEnv(workspace string) error {
 	if os.Getenv("GITHUB_ACTIONS") == "true" {
@@ -328,14 +328,14 @@ func FromDaemonEnv(k string) bool {
 	return ok && os.Getenv(k) == v
 }
 
-// CommittedEngineState lists what git tracks under the workspace's .aeon/
-// (or .aeon itself, as a file or symlink). .gitignore covers .aeon/,
+// CommittedEngineState lists what git tracks under the workspace's .diel/
+// (or .diel itself, as a file or symlink). .gitignore covers .diel/,
 // but `git add -f` does not care, so only a skill run (or a mistake) puts
 // anything there, and every checkout of the repo (the next Actions job, the
 // operator's pull, the daemon checkout) would carry it.
 func CommittedEngineState(workspace string) []string {
 	ws := OwnerWorkspace(workspace)
-	cmd := exec.Command("git", gitsafe.With("-C", ws, "ls-files", "-z", "--", ".aeon")...)
+	cmd := exec.Command("git", gitsafe.With("-C", ws, "ls-files", "-z", "--", ".diel")...)
 	cmd.Env = append(os.Environ(), "GIT_CONFIG_COUNT=0")
 	out, err := cmd.Output()
 	if err != nil {
@@ -364,7 +364,7 @@ var refusedEnvKeys = map[string]bool{
 	"GONOSUMCHECK": true, "GOPRIVATE": true, "GONOPROXY": true, "GOINSECURE": true, "GOPATH": true,
 	"GOROOT": true, "GOENV": true, "GOBIN": true, "GOCACHE": true, "GOMODCACHE": true, "GOWORK": true,
 	"GH_HOST": true, "GH_CONFIG_DIR": true, "GH_REPO": true, "CLAUDE_CONFIG_DIR": true, "CODEX_HOME": true,
-	"AEON_API_BASE": true, "AEON_GIT_BASE": true, "AEON_WORKSPACE": true, "AEON_ENGINE": true,
+	"DIEL_API_BASE": true, "DIEL_GIT_BASE": true, "DIEL_WORKSPACE": true, "DIEL_ENGINE": true,
 	"SSH_AUTH_SOCK": true, "SSH_ASKPASS": true, "SSH_ASKPASS_REQUIRE": true,
 	"NODE_OPTIONS": true, "NODE_PATH": true, "NODE_EXTRA_CA_CERTS": true,
 	"PYTHONPATH": true, "PYTHONSTARTUP": true, "PYTHONHOME": true, "PYTHONUSERBASE": true,

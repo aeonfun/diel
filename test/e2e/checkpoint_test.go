@@ -28,12 +28,12 @@ for a in "$@"; do
   if [ "$a" = "models" ]; then echo '{"models":[{"provider":"anthropic","id":"claude-haiku-4-5","selector":"anthropic/claude-haiku-4-5","name":"Claude Haiku 4.5"}]}' ; exit 0; fi
   if [ "$a" = "usage" ]; then echo '{"providers":[]}'; exit 0; fi
 done
-if [ -z "$AEON_RUN_ID" ]; then echo '[]'; exit 0; fi
+if [ -z "$DIEL_RUN_ID" ]; then echo '[]'; exit 0; fi
 state="$(dirname "$0")/checkpoint-state"
 if [ ! -f "$state" ]; then
-  mkdir -p "$AEON_WORKSPACE/output/heartbeat"
-  printf '{"collected":true}\n' > "$AEON_WORKSPACE/output/heartbeat/progress.json"
-  aeon tool checkpoint --stage collect.complete --artifact output/heartbeat/progress.json >"$(dirname "$0")/checkpoint-log" 2>&1 || exit 42
+  mkdir -p "$DIEL_WORKSPACE/output/heartbeat"
+  printf '{"collected":true}\n' > "$DIEL_WORKSPACE/output/heartbeat/progress.json"
+  diel tool checkpoint --stage collect.complete --artifact output/heartbeat/progress.json >"$(dirname "$0")/checkpoint-log" 2>&1 || exit 42
   : > "$state"
   exit 1
 fi
@@ -53,7 +53,7 @@ printf '%s\n' '{"type":"turn_end","message":{"role":"assistant","content":[{"typ
 		t.Fatalf("events after failed run = %v err=%v", events, err)
 	}
 	priorID := strings.TrimSuffix(filepath.Base(events[0]), ".json")
-	cp, err := os.ReadFile(filepath.Join(ws, ".aeon", priorID, "checkpoint.json"))
+	cp, err := os.ReadFile(filepath.Join(ws, ".diel", priorID, "checkpoint.json"))
 	if err != nil || !strings.Contains(string(cp), `"stage": "collect.complete"`) || !strings.Contains(string(cp), `"sha256":`) {
 		log, _ := os.ReadFile(filepath.Join(fakebin, "checkpoint-log"))
 		t.Fatalf("checkpoint = %s err=%v helper=%s run=%s", cp, err, log, firstOut)

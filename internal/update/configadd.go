@@ -61,7 +61,7 @@ func addMissingSkillBlocks(cfg, tmpl []byte, skills map[string][]byte) ([]byte, 
 		} `toml:"grants"`
 	}
 	if err := toml.Unmarshal(cfg, &have); err != nil {
-		return cfg, nil, fmt.Errorf("aeon.toml: %w", err)
+		return cfg, nil, fmt.Errorf("diel.toml: %w", err)
 	}
 	granted := map[string]bool{}
 	for _, g := range have.Grants {
@@ -75,7 +75,7 @@ func addMissingSkillBlocks(cfg, tmpl []byte, skills map[string][]byte) ([]byte, 
 		} `toml:"grants"`
 	}
 	if err := toml.Unmarshal(tmpl, &shipped); err != nil {
-		return cfg, nil, fmt.Errorf("template aeon.toml: %w", err)
+		return cfg, nil, fmt.Errorf("template diel.toml: %w", err)
 	}
 	blocks := tomlBlocks(string(tmpl))
 	names := make([]string, 0, len(skills))
@@ -147,7 +147,7 @@ func addMissingSkillBlocks(cfg, tmpl []byte, skills map[string][]byte) ([]byte, 
 		return cfg, nil, nil
 	}
 	out := bytes.TrimRight(cfg, "\n")
-	out = append(out, []byte("\n\n# Added by aeon update: built-in skills this version ships, disabled\n# until you enable them, and the grants they need.\n"+strings.Join(add, "\n\n")+"\n")...)
+	out = append(out, []byte("\n\n# Added by diel update: built-in skills this version ships, disabled\n# until you enable them, and the grants they need.\n"+strings.Join(add, "\n\n")+"\n")...)
 	return out, report, nil
 }
 

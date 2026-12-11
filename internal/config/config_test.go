@@ -12,7 +12,7 @@ import (
 
 func TestLoadAndValidate(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	raw := `
 version = 1
 
@@ -62,7 +62,7 @@ risk = "low"
 
 func TestRejectsBadScope(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	raw := `
 version = 1
 [skills.bad]
@@ -81,7 +81,7 @@ write_scope = "everywhere"
 // a negative value is rejected rather than silently read as "off".
 func TestRunLimits(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	write := func(raw string) {
 		t.Helper()
 		if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
@@ -136,7 +136,7 @@ max_output_tokens = 8000
 // than reject the skill at load.
 func TestAcceptsComputerUseScope(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	raw := `
 version = 1
 [skills.browse]
@@ -171,7 +171,7 @@ func TestMutationScopeCoversEveryWideScope(t *testing.T) {
 
 func TestRejectsUnknownCapability(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	// A misspelled capability in a grant must fail at load, not silently grant
 	// nothing.
 	bad := `
@@ -220,7 +220,7 @@ capability = "deploy"
 
 func TestApprovalMode(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	good := `
 version = 1
 [skills.browse]
@@ -255,7 +255,7 @@ approval = "whenever"
 
 func TestReviewMode(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	good := `
 version = 1
 [skills.brief]
@@ -291,7 +291,7 @@ mode = "peeking"
 
 func TestVerifierCannotMutate(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	raw := `
 version = 1
 [skills.bad]
@@ -319,7 +319,7 @@ func TestHasGrant(t *testing.T) {
 
 func TestGrantTargets(t *testing.T) {
 	f := &File{Grants: map[string]Grant{
-		"github": {Capabilities: []string{"repository_read"}, Targets: []string{"aeonfun/aeon-next"}},
+		"github": {Capabilities: []string{"repository_read"}, Targets: []string{"aeonfun/diel"}},
 	}}
 	now := time.Now()
 	if f.FindGrant(GrantWant{Cap: "repository_read"}, now) != "" {
@@ -328,27 +328,27 @@ func TestGrantTargets(t *testing.T) {
 	if f.FindGrant(GrantWant{Cap: "repository_read", Target: "other/repo"}, now) != "" {
 		t.Fatal("wrong target")
 	}
-	if f.FindGrant(GrantWant{Cap: "repository_read", Target: "aeonfun/aeon-next"}, now) == "" {
+	if f.FindGrant(GrantWant{Cap: "repository_read", Target: "aeonfun/diel"}, now) == "" {
 		t.Fatal("expected match")
 	}
 
 	bare := &File{Grants: map[string]Grant{
-		"github": {Capabilities: []string{"repository_write"}, Targets: []string{"aeon"}},
+		"github": {Capabilities: []string{"repository_write"}, Targets: []string{"diel"}},
 	}}
-	if got := bare.FindGrant(GrantWant{Cap: "repository_write", Target: "attacker/aeon"}, now); got != "" {
+	if got := bare.FindGrant(GrantWant{Cap: "repository_write", Target: "attacker/diel"}, now); got != "" {
 		t.Fatalf("bare repository target widened to another owner: %q", got)
 	}
 }
 
 func TestRejectsBareRepositoryGrantTarget(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	raw := `
 version = 1
 
 [grants.github]
 capabilities = ["repository_write"]
-targets = ["aeon"]
+targets = ["diel"]
 `
 	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
 		t.Fatal(err)
@@ -382,7 +382,7 @@ func TestModelCredentialGrantTargets(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	for raw, want := range map[string]string{
 		"version = 1\n[grants.models]\ncapabilities = [\"model_credentials\"]\ntargets = [\"anthropic\", \"openrouter\"]\n": "",
 		"version = 1\n[grants.models]\ncapabilities = [\"model_credentials\"]\ntargets = [\"claude\"]\n":                    "not a provider id",
@@ -406,12 +406,12 @@ func TestModelCredentialGrantTargets(t *testing.T) {
 func TestGrantStatus(t *testing.T) {
 	now := time.Now()
 	f := &File{Grants: map[string]Grant{
-		"github": {Capabilities: []string{"repository_read"}, Targets: []string{"aeonfun/aeon-next"}},
+		"github": {Capabilities: []string{"repository_read"}, Targets: []string{"aeonfun/diel"}},
 	}}
 	caps := []string{"repository_read"}
 
 	// Origin matches the grant target -> granted, not missing.
-	if g, m := f.GrantStatus(caps, "local", "openrouter", "aeonfun/aeon-next", now); len(m) != 0 || len(g) != 1 {
+	if g, m := f.GrantStatus(caps, "local", "openrouter", "aeonfun/diel", now); len(m) != 0 || len(g) != 1 {
 		t.Fatalf("matching origin: granted=%v missing=%v, want granted=[repository_read]", g, m)
 	}
 	// Different origin -> missing (fixes the twin of #217 at the schedule gate).
@@ -473,14 +473,14 @@ func TestFindWalksUp(t *testing.T) {
 	if err := os.MkdirAll(nested, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Find(nested)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != filepath.Join(root, "aeon.toml") {
+	if got != filepath.Join(root, "diel.toml") {
 		t.Fatalf("got %s", got)
 	}
 }
@@ -521,7 +521,7 @@ func TestSkillVarParses(t *testing.T) {
 
 func TestMergeMethodValidation(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	good := `
 version = 1
 [skills.evolve]
@@ -677,7 +677,7 @@ func TestTelegramLinkPreviews(t *testing.T) {
 // overrides it; unset leaves omp's default. A value omp does not accept, or
 // one that would silently override a model's ":level" suffix, is rejected.
 func TestThinkingLevels(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "aeon.toml")
+	path := filepath.Join(t.TempDir(), "diel.toml")
 	write := func(raw string) {
 		t.Helper()
 		if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
@@ -745,7 +745,7 @@ func TestDefaultModelsCarryNoThinkingSuffix(t *testing.T) {
 // text a trace carries; anything but full, output or metadata is refused.
 func TestTelemetryContent(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	write := func(raw string) {
 		t.Helper()
 		if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
@@ -791,7 +791,7 @@ func TestServersForMatchesNormalizedMountName(t *testing.T) {
 // default); linux is reserved and anything else is refused.
 func TestSandboxConfig(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	write := func(raw string) {
 		t.Helper()
 		if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {

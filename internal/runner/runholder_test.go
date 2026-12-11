@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/sandbox"
 )
 
 // recordHolder writes the engine's holder record for the run.lock in ws,
@@ -18,7 +18,7 @@ import (
 // without an owner token gets one.
 func recordHolder(t *testing.T, ws string, pid int, started string) {
 	t.Helper()
-	dir, err := openLockDir(filepath.Join(ws, ".aeon", "run.lock"))
+	dir, err := openLockDir(filepath.Join(ws, ".diel", "run.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func recordHolder(t *testing.T, ws string, pid int, started string) {
 }
 
 // startLockHolderHelper starts a live process from this test binary, the
-// stand-in for another aeon process (another workspace's run, the TUI):
+// stand-in for another diel process (another workspace's run, the TUI):
 // it passes verifyRunHolder when named with its real start time.
 func startLockHolderHelper(t *testing.T) (pid int, started string) {
 	t.Helper()
@@ -45,7 +45,7 @@ func startLockHolderHelper(t *testing.T) (pid int, started string) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(exe, "-test.run=^TestLockHolderHelperProcess$")
-	cmd.Env = append(os.Environ(), "AEON_LOCK_HOLDER_HELPER=1", "AEON_OMP_PATH="+filepath.Join(t.TempDir(), "no-omp"))
+	cmd.Env = append(os.Environ(), "DIEL_LOCK_HOLDER_HELPER=1", "DIEL_OMP_PATH="+filepath.Join(t.TempDir(), "no-omp"))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +69,7 @@ func startLockHolderHelper(t *testing.T) (pid int, started string) {
 func overdueInfo(t *testing.T, ws string, pid int, started string, now time.Time) {
 	t.Helper()
 	host, _ := os.Hostname()
-	if err := storeLockInfo(filepath.Join(ws, ".aeon", "run.lock", "info"), lockInfo{
+	if err := storeLockInfo(filepath.Join(ws, ".diel", "run.lock", "info"), lockInfo{
 		pid: pid, host: host, acquired: now.Add(-3 * time.Hour), renewed: now.Add(-3 * time.Hour),
 		deadline: now.Add(-2 * time.Hour), started: started,
 	}); err != nil {
@@ -79,7 +79,7 @@ func overdueInfo(t *testing.T, ws string, pid int, started string, now time.Time
 
 func readOwner(t *testing.T, ws string) string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(ws, ".aeon", "run.lock", "owner"))
+	raw, err := os.ReadFile(filepath.Join(ws, ".diel", "run.lock", "owner"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func readOwner(t *testing.T, ws string) string {
 }
 
 // #537: a run can write run.lock/info (and owner, and run.lock itself) to name
-// another live aeon process, which passes the kernel check. The watchdog
+// another live diel process, which passes the kernel check. The watchdog
 // takes the pid to kill only from the engine's holder record for this very
 // lock, so that process is never signalled.
 func TestWatchdogNeverKillsAnotherEngineProcessARunNames(t *testing.T) {
@@ -105,7 +105,7 @@ func TestWatchdogNeverKillsAnotherEngineProcessARunNames(t *testing.T) {
 		if len(killed) != 0 || res.Action != "none" {
 			t.Fatalf("killed %v, res %+v; want pid %d left alone", killed, res, victim)
 		}
-		if _, err := os.Lstat(filepath.Join(ws, ".aeon", "run.lock")); err != nil {
+		if _, err := os.Lstat(filepath.Join(ws, ".diel", "run.lock")); err != nil {
 			t.Fatalf("the lock was cleared: %v", err)
 		}
 		return res
@@ -127,10 +127,10 @@ func TestWatchdogNeverKillsAnotherEngineProcessARunNames(t *testing.T) {
 
 	t.Run("a lock a run made, with no record", func(t *testing.T) {
 		ws := t.TempDir()
-		if err := os.MkdirAll(filepath.Join(ws, ".aeon", "run.lock"), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Join(ws, ".diel", "run.lock"), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		writeLockOwnerFile(t, filepath.Join(ws, ".aeon", "run.lock"), "0123456789abcdef0123456789abcdef")
+		writeLockOwnerFile(t, filepath.Join(ws, ".diel", "run.lock"), "0123456789abcdef0123456789abcdef")
 		overdueInfo(t, ws, victim, started, now)
 		if res := check(t, ws); !res.Unverified || !strings.Contains(res.Detail, "no record") {
 			t.Fatalf("res %+v; want unverified, no record", res)
@@ -141,15 +141,15 @@ func TestWatchdogNeverKillsAnotherEngineProcessARunNames(t *testing.T) {
 		// The victim really holds workspace other's lock; a run in ws copies
 		// that lock's owner token and names the victim.
 		other := t.TempDir()
-		if err := os.MkdirAll(filepath.Join(other, ".aeon", "run.lock"), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Join(other, ".diel", "run.lock"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		recordHolder(t, other, victim, started)
 		ws := t.TempDir()
-		if err := os.MkdirAll(filepath.Join(ws, ".aeon", "run.lock"), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Join(ws, ".diel", "run.lock"), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		writeLockOwnerFile(t, filepath.Join(ws, ".aeon", "run.lock"), readOwner(t, other))
+		writeLockOwnerFile(t, filepath.Join(ws, ".diel", "run.lock"), readOwner(t, other))
 		overdueInfo(t, ws, victim, started, now)
 		check(t, ws)
 	})
@@ -158,7 +158,7 @@ func TestWatchdogNeverKillsAnotherEngineProcessARunNames(t *testing.T) {
 		// The record is this workspace's and its token matches, but it is for
 		// the directory the engine made, not the one a run put in its place.
 		ws := t.TempDir()
-		lockPath := filepath.Join(ws, ".aeon", "run.lock")
+		lockPath := filepath.Join(ws, ".diel", "run.lock")
 		if err := os.MkdirAll(lockPath, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -189,7 +189,7 @@ func TestWatchdogKillsAWedgedHolderItsRecordNames(t *testing.T) {
 	holder, started := startLockHolderHelper(t)
 	ws := t.TempDir()
 	now := time.Now()
-	if err := os.MkdirAll(filepath.Join(ws, ".aeon", "run.lock"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(ws, ".diel", "run.lock"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	recordHolder(t, ws, holder, started)
@@ -203,7 +203,7 @@ func TestWatchdogKillsAWedgedHolderItsRecordNames(t *testing.T) {
 	if res.Action != "killed-wedged" || !reflect.DeepEqual(killed, []int{holder}) {
 		t.Fatalf("killed %v, res %+v; want killed-wedged pid %d", killed, res, holder)
 	}
-	if _, err := os.Lstat(filepath.Join(ws, ".aeon", "run.lock")); !os.IsNotExist(err) {
+	if _, err := os.Lstat(filepath.Join(ws, ".diel", "run.lock")); !os.IsNotExist(err) {
 		t.Error("the wedged holder's lock was not cleared")
 	}
 	if _, ok := readHolderRecord(ws); ok {
@@ -218,7 +218,7 @@ func TestWatchdogIgnoresAStaleHolderRecord(t *testing.T) {
 	victim, started := startLockHolderHelper(t)
 	ws := t.TempDir()
 	now := time.Now()
-	lockPath := filepath.Join(ws, ".aeon", "run.lock")
+	lockPath := filepath.Join(ws, ".diel", "run.lock")
 	if err := os.MkdirAll(lockPath, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestRunLockHolderRecordFollowsTheLock(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("acquire: ok=%v err=%v", ok, err)
 	}
-	st, err := os.Lstat(filepath.Join(ws, ".aeon", "run.lock"))
+	st, err := os.Lstat(filepath.Join(ws, ".diel", "run.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +300,7 @@ func TestSandboxDeniesTheHolderRecord(t *testing.T) {
 	home := sandboxedHome(t)
 	t.Setenv("HOME", home)
 	ws := filepath.Join(home, "ws")
-	if err := os.MkdirAll(filepath.Join(ws, ".aeon", "run.lock"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(ws, ".diel", "run.lock"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	path, err := daemon.RunHolderPath(ws)

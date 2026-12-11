@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 func TestRunUsesFreshOperatorCard(t *testing.T) {

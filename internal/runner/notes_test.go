@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 func writeNotesFor(skillName, body string, fail error) func(req omp.Request) error {
@@ -124,8 +124,8 @@ func TestEngineNote(t *testing.T) {
 			t.Errorf("engineNote(%q) = %q, want %q", tc.err, got, tc.want)
 		}
 	}
-	n := engineNote(&ledger.Record{SkillSuccess: fail, ScopeOK: ledger.Bool(false), ScopeViolations: []string{"added:.aeon-src", "added:a", "added:b", "deleted:c"}})
-	if n == nil || n.Kind != NoteRunFailed || !strings.Contains(n.Note, "scope violation: added:.aeon-src") || !strings.Contains(n.Note, "+1 more") {
+	n := engineNote(&ledger.Record{SkillSuccess: fail, ScopeOK: ledger.Bool(false), ScopeViolations: []string{"added:.diel-src", "added:a", "added:b", "deleted:c"}})
+	if n == nil || n.Kind != NoteRunFailed || !strings.Contains(n.Note, "scope violation: added:.diel-src") || !strings.Contains(n.Note, "+1 more") {
 		t.Errorf("a scope violation with no error text got note %+v", n)
 	}
 	if n := engineNote(&ledger.Record{SkillSuccess: fail}); n == nil || n.Kind != NoteRunFailed {

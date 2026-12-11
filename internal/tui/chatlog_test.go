@@ -6,8 +6,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/aeonfun/aeon-next/internal/chat"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/chat"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 // TestResumedMarkerNotPersisted: the "(resumed previous session)" marker shows

@@ -19,8 +19,8 @@ func TestRunLockHeld(t *testing.T) {
 	if RunLockHeld(ws, now) {
 		t.Fatal("no lock: must not report held")
 	}
-	if _, err := os.Stat(filepath.Join(ws, ".aeon")); !os.IsNotExist(err) {
-		t.Fatalf("the check must not create .aeon: %v", err)
+	if _, err := os.Stat(filepath.Join(ws, ".diel")); !os.IsNotExist(err) {
+		t.Fatalf("the check must not create .diel: %v", err)
 	}
 	release, ok, err := AcquireRunLock(ws, now)
 	if err != nil || !ok {
@@ -38,7 +38,7 @@ func TestRunLockHeld(t *testing.T) {
 	if RunLockHeld(ws, now) {
 		t.Fatal("a dead holder on this host is reclaimable, so not held")
 	}
-	if _, err := os.Stat(filepath.Join(ws, ".aeon", "run.lock")); err != nil {
+	if _, err := os.Stat(filepath.Join(ws, ".diel", "run.lock")); err != nil {
 		t.Fatalf("the check must not remove the lock: %v", err)
 	}
 }

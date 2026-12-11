@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 func zipOf(t *testing.T, files map[string]string) []byte {
@@ -118,7 +118,7 @@ func TestExtractZipKeepsInsideDest(t *testing.T) {
 func TestArtifactRunReadsProvenance(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/repos/o/r/actions/runs/7", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"id":7,"event":"schedule","path":".github/workflows/aeon.yml","head_branch":"main","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"}}`))
+		w.Write([]byte(`{"id":7,"event":"schedule","path":".github/workflows/diel.yml","head_branch":"main","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"}}`))
 	})
 	mux.HandleFunc("/repos/o/r", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"default_branch":"main"}`))
@@ -128,7 +128,7 @@ func TestArtifactRunReadsProvenance(t *testing.T) {
 	t.Setenv("GITHUB_API_URL", srv.URL)
 	t.Setenv("GH_TOKEN", "tok")
 	got, err := gitpub.Git{}.ArtifactRun(context.Background(), "o/r", 7)
-	want := gitpub.RunProvenance{Event: "schedule", Path: ".github/workflows/aeon.yml", HeadBranch: "main", HeadRepo: "o/r", Repo: "o/r"}
+	want := gitpub.RunProvenance{Event: "schedule", Path: ".github/workflows/diel.yml", HeadBranch: "main", HeadRepo: "o/r", Repo: "o/r"}
 	if err != nil || got != want {
 		t.Fatalf("ArtifactRun = %+v, %v; want %+v", got, err, want)
 	}

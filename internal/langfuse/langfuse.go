@@ -1,4 +1,4 @@
-// Package langfuse exports Aeon Next runs to Langfuse. A trace is built after a
+// Package langfuse exports Diel runs to Langfuse. A trace is built after a
 // run from what the engine already recorded (the ledger record, the redacted
 // omp stream, the scorer's report) and sent as OpenTelemetry spans over
 // OTLP/HTTP JSON; scores go through Langfuse's scores API. Building it in the
@@ -24,23 +24,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/version"
 )
 
 // The engine reads its Langfuse credential from these, never from the plain
 // LANGFUSE_* names: an operator's shell often exports a key for another
 // project, and a trace sent with it lands in the wrong place.
 const (
-	EnvPublicKey = "AEON_LANGFUSE_PUBLIC_KEY"
-	EnvSecretKey = "AEON_LANGFUSE_SECRET_KEY"
-	EnvHost      = "AEON_LANGFUSE_HOST"
+	EnvPublicKey = "DIEL_LANGFUSE_PUBLIC_KEY"
+	EnvSecretKey = "DIEL_LANGFUSE_SECRET_KEY"
+	EnvHost      = "DIEL_LANGFUSE_HOST"
 	DefaultHost  = "https://us.cloud.langfuse.com"
 	// envInTests lets a test binary export (the live suite, or a test that
 	// points the host at a local server). Without it a test never sends, so a
 	// developer's own keys never receive a test run.
-	envInTests = "AEON_LANGFUSE_IN_TESTS"
+	envInTests = "DIEL_LANGFUSE_IN_TESTS"
 )
 
 // Client sends traces and scores to one Langfuse project.
@@ -56,7 +56,7 @@ type Client struct {
 
 // FromConfig returns the client for cfg's workspace, and false when export is
 // off: [telemetry.langfuse] enabled = false, a key missing, or a test binary
-// without AEON_LANGFUSE_IN_TESTS=1.
+// without DIEL_LANGFUSE_IN_TESTS=1.
 func FromConfig(cfg *config.File) (*Client, bool) {
 	c, reason := resolve(cfg)
 	return c, reason == ""

@@ -139,7 +139,7 @@ func TestQuotaPeak(t *testing.T) {
 func TestTraceReportShowsTurns(t *testing.T) {
 	ws := t.TempDir()
 	rec := usageFixture()[0]
-	dir := filepath.Join(ws, ".aeon", rec.ID)
+	dir := filepath.Join(ws, ".diel", rec.ID)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

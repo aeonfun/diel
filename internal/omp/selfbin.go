@@ -7,18 +7,18 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
-// selfBinDir returns a directory holding a single `aeon` symlink to the
+// selfBinDir returns a directory holding a single `diel` symlink to the
 // engine binary running this process, so a skill's shell can call
-// `aeon <cmd>` (the `aeon tool ...` helpers, `aeon delegate`) from
+// `diel <cmd>` (the `diel tool ...` helpers, `diel delegate`) from
 // omp's bash tool. The engine is not reliably on PATH otherwise: Actions builds
-// it to $RUNNER_TEMP/aeon-bin and the local launcher to
-// .aeon/bin/aeon, neither on PATH, and a brew-installed copy can be a
+// it to $RUNNER_TEMP/diel-bin and the local launcher to
+// .diel/bin/diel, neither on PATH, and a brew-installed copy can be a
 // different version than the one running the skill.
 //
-// The link lives in the workspace's gitignored .aeon/ (scope enforcement
+// The link lives in the workspace's gitignored .diel/ (scope enforcement
 // skips it), in a subdirectory keyed by the binary's path so two engines
 // running in one workspace never repoint each other's link. It is replaced by
 // an atomic rename, so a concurrent run never sees it missing. Best-effort: ""
@@ -26,7 +26,7 @@ import (
 // with the PATH it had.
 //
 // The directory goes first on PATH for omp and every MCP server it spawns,
-// and a skill can write under .aeon/, so nothing in it is trusted from an
+// and a skill can write under .diel/, so nothing in it is trusted from an
 // earlier run: on every call the directory and its parents are made real
 // directories (a symlinked one is replaced), every entry but a link to this
 // binary is removed, and the link is re-pointed unless it already names this
@@ -52,12 +52,12 @@ func selfBinDir(workspace string) string {
 		return ""
 	}
 	sum := sha256.Sum256([]byte(exe))
-	rel := filepath.Join(".aeon", "self", hex.EncodeToString(sum[:6]))
+	rel := filepath.Join(".diel", "self", hex.EncodeToString(sum[:6]))
 	if _, err := scope.EnsureDir(workspace, rel); err != nil {
 		return ""
 	}
 	dir := filepath.Join(workspace, rel)
-	link := filepath.Join(dir, "aeon")
+	link := filepath.Join(dir, "diel")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return ""
