@@ -45,7 +45,7 @@ func TestToggleCommitsOnlyDielToml(t *testing.T) {
 	if msg.isErr || !strings.Contains(msg.status, "committed") {
 		t.Fatalf("toggle status = %+v", msg)
 	}
-	if files := gitIn(t, ws, "show", "--name-only", "--format=", "HEAD"); files != "diel.toml" && files != ".github/workflows/diel.yml\naeon.toml" {
+	if files := gitIn(t, ws, "show", "--name-only", "--format=", "HEAD"); files != "diel.toml" && files != ".github/workflows/diel.yml\ndiel.toml" {
 		t.Fatalf("toggle commit holds %q, want diel.toml and at most the workflow", files)
 	}
 	if got := gitIn(t, ws, "diff", "--cached", "--name-only"); got != "notes.txt" {
@@ -56,7 +56,7 @@ func TestToggleCommitsOnlyDielToml(t *testing.T) {
 	if msg.isErr || !strings.Contains(msg.status, "committed") {
 		t.Fatalf("source status = %+v", msg)
 	}
-	if files := gitIn(t, ws, "show", "--name-only", "--format=", "HEAD"); files != ".github/workflows/diel.yml\naeon.toml" {
+	if files := gitIn(t, ws, "show", "--name-only", "--format=", "HEAD"); files != ".github/workflows/diel.yml\ndiel.toml" {
 		t.Fatalf("source commit holds %q, want diel.toml and the workflow", files)
 	}
 	if wf := gitIn(t, ws, "show", "HEAD:.github/workflows/diel.yml"); !strings.Contains(wf, `ENGINE_PIN: "owner/engine@main"`) {
@@ -170,7 +170,7 @@ func TestPackInstallSourceShapeMatchesPack(t *testing.T) {
 	}
 }
 
-// TestHandEditedConfigAdopted: an diel.toml edited outside the TUI is picked up
+// TestHandEditedConfigAdopted: a diel.toml edited outside the TUI is picked up
 // by the next snapshot (a pure read) and adopted by Update, so /tick sees the
 // heartbeat enabled without a restart. An unchanged file is not re-read, and a
 // broken edit keeps the loaded config and says why.

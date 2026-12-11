@@ -70,7 +70,7 @@ runtime = "local"
 
 # GitHub Actions builds the Diel engine named here (init sets the release
 # you installed). Change it with `diel source set`. A private source repo
-# needs an DIEL_SOURCE_TOKEN secret (read-only Contents on that repo), and
+# needs a DIEL_SOURCE_TOKEN secret (read-only Contents on that repo), and
 # aeonfun/diel is private for now: see docs/actions.md.
 [actions]
 source_repo = ""

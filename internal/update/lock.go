@@ -35,7 +35,7 @@ type Lock struct {
 	Version string `json:"version"`
 	Repo    string `json:"repo"`
 	// BaseRepo is where Version's templates live when that is not Repo: a
-	// lock migrated from MiniDiel keeps its last MiniDiel commit as the
+	// lock migrated from MiniAeon keeps its last MiniAeon commit as the
 	// merge base, and that commit is only in the old repo (now an archive).
 	// The next update reads the base there and drops the field.
 	BaseRepo  string            `json:"base_repo,omitempty"`

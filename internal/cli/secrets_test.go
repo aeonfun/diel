@@ -274,7 +274,7 @@ func TestSecretsSetMergesDaemonEnv(t *testing.T) {
 	}
 }
 
-// status lists MiniDiel repo secrets as leftovers with their rename, and a
+// status lists MiniAeon repo secrets as leftovers with their rename, and a
 // [cascade] openai-codex fallback as an optional login that its vault-login
 // secret (DIEL_OAUTH_OPENAI_CODEX) satisfies.
 func TestSecretsStatusLeftoversAndCascadeCodex(t *testing.T) {
@@ -285,8 +285,8 @@ func TestSecretsStatusLeftoversAndCascadeCodex(t *testing.T) {
 	captureStderr(t, func() int { return secretsStatus(cfg, []string{"--repo", "acme/inst"}, &table) })
 	got := table.String()
 	for _, want := range []string{
-		"leftover: MINIAEON_GH_GLOBAL is a MiniDiel secret Diel never reads, and DIEL_GH_GLOBAL is set: remove it with `gh secret delete MINIAEON_GH_GLOBAL --repo acme/inst`",
-		"leftover: MINIAEON_TELEGRAM_BOT_TOKEN is a MiniDiel secret Diel never reads: store the value as DIEL_TELEGRAM_BOT_TOKEN",
+		"leftover: MINIAEON_GH_GLOBAL is a MiniAeon secret Diel never reads, and DIEL_GH_GLOBAL is set: remove it with `gh secret delete MINIAEON_GH_GLOBAL --repo acme/inst`",
+		"leftover: MINIAEON_TELEGRAM_BOT_TOKEN is a MiniAeon secret Diel never reads: store the value as DIEL_TELEGRAM_BOT_TOKEN",
 		"OPENAI_CODEX_OAUTH_TOKEN (DIEL_TOKEN_OPENAI_CODEX)?",
 		"cascade fallback openai-codex has no secret on acme/inst",
 		"diel auth push-secret openai-codex --repo acme/inst` (DIEL_OAUTH_OPENAI_CODEX)",

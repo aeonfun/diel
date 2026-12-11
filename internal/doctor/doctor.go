@@ -103,7 +103,7 @@ func credentialFindings(cfg *config.File) []Finding {
 	}
 	// A login to another provider does not help: every run goes to the one
 	// [omp] provider names. The login is looked up under [omp] profile (a
-	// migrated MiniDiel workspace keeps "miniaeon"), so say which, and
+	// migrated MiniAeon workspace keeps "miniaeon"), so say which, and
 	// whether omp holds one there it disabled.
 	what := "no " + p + " key or login (omp profile " + strconv.Quote(auth.Profile(cfg))
 	if cause := disabledLogin(cfg, p); cause != "" {
@@ -312,7 +312,7 @@ func Run(cfg *config.File) []Finding {
 	out = append(out, updateFindings(cfg, time.Now())...)
 	out = append(out, workspaceSyncFindings(ws)...)
 	out = append(out, syncStateFindings(ws, time.Now())...)
-	// An diel.toml edit made during a run is reverted and held, never applied
+	// A diel.toml edit made during a run is reverted and held, never applied
 	// silently; it waits here until the operator applies or drops it.
 	for _, w := range configtrust.HeldBrief(ws) {
 		out = append(out, Finding{"warn", w})

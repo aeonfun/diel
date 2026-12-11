@@ -2,37 +2,98 @@
 
 ## Migrating existing instances
 
-Instances from MiniDiel (the pre-release name) still carry its names: a
-`miniaeon` launcher and `miniaeon.lock`, workflows named `miniaeon.yml` and
-`miniaeon-secrets.yml` with `# miniaeon:` markers, `MINIAEON_*` secrets, and an
-engine pin, lock and `[actions] source_repo` pointing at `aeonfun/miniaeon`,
-which is now an archive. `diel update`, `diel update check` and `diel secrets
+Diel had two earlier names, and an instance made under either still carries
+them: **Aeon Next** (the name just before Diel) and **MiniAeon** (the
+pre-release name). `diel update`, `diel update check` and `diel secrets
 workflow` recognise such an instance and refuse until it is migrated (`diel
-doctor` warns): left alone, the update followed the archive and offered its
-old release. Renaming the files by hand is not enough: the old launcher builds the
-old engine, and the old workflow keeps the old pin.
+doctor` warns). One command does it for both: `diel update migrate`.
+Renaming the files by hand is not enough: the old launcher builds the old
+engine, and the old workflow keeps the old pin.
 
-1. Stop the old scheduler. On Actions, disable the MiniDiel workflow in the
-   repo's Actions tab. On a Mac running it locally, `diel update migrate` names
-   the old LaunchAgent (`fun.diel.miniaeon.*`) and the command that removes it.
+### Migrating from Aeon Next
+
+An Aeon Next instance has `aeon.toml`, `aeon.lock`, an `./aeon` launcher,
+`.aeon/` for local state, the workflows `.github/workflows/aeon.yml` and
+`aeon-secrets.yml` with `# aeon:` markers, `AEON_*` repo secrets and env
+names, and an engine pin and `[actions] source_repo` pointing at
+`aeonfun/aeon-next`. That repo is now `aeonfun/diel` (GitHub sends the old
+name on to the new one), so every Aeon Next version is still there.
+
+1. Stop the old scheduler. On Actions, disable the Aeon Next workflow in the
+   repo's Actions tab. On a Mac running it locally, migrate names this
+   workspace's old LaunchAgent (`fun.aeon.aeon.*`, or `fun.aeon.aeon` from
+   before v0.2.3) and the command that removes it.
 2. Install the `diel` binary (see [Install](install.md)), commit or stash any
    local edits, and in the workspace run `diel update migrate --dry-run`, then
-   `diel update migrate`. In one commit (`diel: migrate from MiniDiel`) it:
+   `diel update migrate`. In one commit (`diel: migrate from Aeon Next`) it:
+   - renames `aeon.toml` to `diel.toml` and `aeon.lock` to `diel.lock`. The
+     lock keeps its version and channel (Aeon Next releases are Diel
+     releases) and its `repo` moves to `aeonfun/diel`;
+   - removes the `./aeon` launcher and both `aeon*.yml` workflows: the update
+     adds the new ones, and keeping both would run every skill twice. A
+     workflow you edited is kept as `.github/workflows/aeon.yml.edited`
+     (Actions never runs it) and listed as a to-do; the update then carries
+     your edits over to `diel.yml`, the same way as for MiniAeon below;
+   - in `diel.toml`, sets `[actions] source_repo = "aeonfun/diel"` (and
+     `source_ref` to this binary's release), renames `AEON_*` keys under
+     `[secrets.pass]` to `DIEL_*`, and gives whole-line comments the new names
+     (`AEON_SOURCE_TOKEN`, `aeon secrets push`...). The `[update]` channel
+     stays as it was;
+   - keeps your logins: omp keeps them per profile, and Aeon Next's default
+     profile was `aeon` (Diel's is `diel`). When this machine has logins under
+     `aeon` and none under `diel`, it sets `[omp] profile = "aeon"` and says
+     so. To move to `diel`, delete that line and run `diel auth login`;
+   - renames the old names in your own files (custom skills, scripts, other
+     workflows, anything the lock does not list): `AEON_*` env and secret
+     names become `DIEL_*` (`AEON_RUN_ID`...), `aeon.yml` becomes `diel.yml`,
+     `aeon-ping` becomes `diel-ping`, and `aeon.toml`, `aeon.lock`, `.aeon/`
+     and `./aeon` become `diel.toml`, `diel.lock`, `.diel/` and `./diel`. It
+     lists every file it changed. Names that are not the engine's stay:
+     `AEON_FEE_*`, `aeonfun/aeon`, `www.aeon.fun`. `memory/`, `output/`,
+     `packs/`, `.gitignore` files and anything git ignores are left alone (an
+     ignored file that still uses old names is listed for you to rename).
+   It then lists the `AEON_*` repo secrets to set again as `DIEL_*` (with
+   origin on GitHub, only those really set), that the workflow's
+   `repository_dispatch` type is now `diel-ping` when it had `aeon-ping`, and
+   what is left on this machine: `.aeon/` and `.aeon-src/` (delete them; the
+   new `.gitignore` no longer ignores them), the old daemon settings in
+   `~/Library/Application Support/aeon` (copy what you need to `.../diel`),
+   and shell variables such as `AEON_GH_READ_TOKEN`. A source token that read
+   `aeonfun/aeon-next` still reads `aeonfun/diel`: set it again as
+   `DIEL_SOURCE_TOKEN`.
+3. Run steps 3 and 4 below (`diel update --here`, then the secrets, doctor and
+   push), deleting the `AEON_*` secrets once the `DIEL_*` ones are set.
+
+### Migrating from MiniAeon
+
+A MiniAeon instance has a `miniaeon` launcher and `miniaeon.lock`, workflows
+named `miniaeon.yml` and `miniaeon-secrets.yml` with `# miniaeon:` markers,
+`MINIAEON_*` secrets, and an engine pin, lock and `[actions] source_repo`
+pointing at `aeonfun/miniaeon`, which is now an archive. Left alone, the
+update followed the archive and offered its old release. Its config may
+still be `aeon.toml`: migrate renames it to `diel.toml` too.
+
+1. Stop the old scheduler. On Actions, disable the MiniAeon workflow in the
+   repo's Actions tab. On a Mac running it locally, `diel update migrate` names
+   the old LaunchAgent (`fun.aeon.miniaeon.*`) and the command that removes it.
+2. Install the `diel` binary (see [Install](install.md)), commit or stash any
+   local edits, and in the workspace run `diel update migrate --dry-run`, then
+   `diel update migrate`. In one commit (`diel: migrate from MiniAeon`) it:
    - renames `miniaeon.lock` to `diel.lock`, renames its file keys, and points
      its `repo` at `aeonfun/diel` on the stable channel. The lock keeps
-     the last MiniDiel commit as its version, with `base_repo` naming the old
+     the last MiniAeon commit as its version, with `base_repo` naming the old
      repo: Diel's history starts afresh, so no Diel release stands
      for that commit, and the first update reads the old templates from the
      archive (it needs read access there) so that built-in files you edited
      merge rather than all conflict. Until that update, its plan shows the
-     current version as `commit 9dac9dc (MiniDiel, aeonfun/miniaeon)`;
-   - removes the `miniaeon` launcher and the `miniaeon*.yml` workflows (also an
-     `diel.yml` that is still the MiniDiel one): the update adds the current
+     current version as `commit 9dac9dc (MiniAeon, aeonfun/miniaeon)`;
+   - removes the `miniaeon` launcher and the `miniaeon*.yml` workflows (also a
+     `diel.yml` that is still the MiniAeon one): the update adds the current
      ones, and keeping both would run every skill twice. A workflow you edited
      (or one it cannot tell, with no lock) is kept as
      `.github/workflows/miniaeon.yml.edited` (Actions never runs a file that
      does not end in `.yml`), and listed as a to-do. The update then carries
-     your edits over to `diel.yml`: it merges your copy against the MiniDiel
+     your edits over to `diel.yml`: it merges your copy against the MiniAeon
      template it came from, read from the archive, both under today's names
      (`MINIAEON_` becomes `DIEL_`, `miniaeon` becomes `diel`), onto the new
      template, with the engine pin, schedule, outbound mode and skill secrets
@@ -40,7 +101,7 @@ old engine, and the old workflow keeps the old pin.
      copy; a clash is a conflict to settle like any other. If the archive
      cannot be read, the update adds the new workflow and says the kept copy
      is left for you to carry over by hand;
-   - renames the MiniDiel names in your own files (custom skills, scripts,
+   - renames the MiniAeon names in your own files (custom skills, scripts,
      specs, other workflows, anything the lock does not list), since the
      engine exports and reads only the new ones: `MINIAEON_*` environment and
      secret names become `DIEL_*` (`MINIAEON_RUN_ID`, `MINIAEON_SCAN_DIR`...),
@@ -61,7 +122,7 @@ old engine, and the old workflow keeps the old pin.
    (or a file in the lock) has uncommitted changes, and it builds and checks
    the new `diel.toml` and lock before writing; if a write still fails, it puts
    back every file it had changed. Outside a git checkout there is no history,
-   so it keeps each file it removes or rewrites as `<name>.miniaeon.bak`.
+   so it keeps each file it removes or rewrites as `<name>.migrate.bak`.
    It then lists the repo secrets to set again under their new names (for
    example `MINIAEON_SOURCE_TOKEN`, `MINIAEON_UPDATE_TOKEN`,
    `MINIAEON_LANGFUSE_PUBLIC_KEY`, `MINIAEON_LANGFUSE_SECRET_KEY`,
@@ -75,7 +136,7 @@ old engine, and the old workflow keeps the old pin.
    use `environment:`, it keeps every name the workflow reads and says so. It says that `DIEL_SOURCE_TOKEN` must now read `aeonfun/diel`
    (private for now: a fine-grained token with Contents: Read on it), and the
    first update also reads `aeonfun/miniaeon` for the old templates: a
-   MiniDiel token scoped to the old repo only will not do. Point
+   MiniAeon token scoped to the old repo only will not do. Point
    `[secrets.pass] DIEL_SOURCE_TOKEN` at such a token and run `diel secrets
    push DIEL_SOURCE_TOKEN`. The workflow's `repository_dispatch` type is now
    `diel-ping` (it was `miniaeon-ping`): an outside pinger (a cron service,
@@ -90,8 +151,9 @@ old engine, and the old workflow keeps the old pin.
    reads them there and names the profile).
 3. `diel update --to vX.Y.Z --here` (or `diel update --here` for the newest
    release). This is what brings the new launcher, workflows, `.gitignore`
-   (`.diel/` instead of `.miniaeon/`), `AGENTS.md` and built-in skills; the
-   workflow gets its engine pin, schedule and secrets block from `diel.toml`.
+   (`.diel/` instead of `.miniaeon/` or `.aeon/`), `AGENTS.md` and built-in
+   skills; the workflow gets its engine pin, schedule and secrets block from
+   `diel.toml`.
    A built-in skill you edited may stop on conflicts: fix them, then `diel
    update continue`. With origin on GitHub, push the result on a branch and
    open a pull request (or push it to the default branch): Actions runs what
@@ -106,11 +168,17 @@ old engine, and the old workflow keeps the old pin.
    only a run by hand here needs it. Doctor also says when GitHub Actions is
    disabled for the repo, where nothing runs at all.
 
+The same safety rules hold for both: migrate refuses while a file it touches
+has uncommitted changes, puts everything back if a write fails, and outside a
+git checkout keeps each old file as `<name>.migrate.bak`. An instance that
+still has both kinds of names (a MiniAeon instance with an Aeon Next
+`aeon.toml`) is moved in one go.
+
 `./diel --version` then prints the release, and `diel update check` follows
 `aeonfun/diel`. Old release tags keep their original assets and
 installer.
 
-## Updating an Diel instance
+## Updating a Diel instance
 
 A workspace pins the engine it runs: `[actions] source_ref` names a release tag
 (or, on the edge channel, a commit), the workflow's `ENGINE_PIN` carries it,
@@ -183,8 +251,8 @@ Commands:
 - `diel update rollback` reverts the last update (its commit, or the merge
   of an update pull request) and puts back the engines it replaced (kept as
   `.prev`). Run again, it says there is nothing left to roll back.
-- `diel update migrate [--dry-run]` moves a MiniDiel instance to today's
-  names (see above).
+- `diel update migrate [--dry-run]` moves an Aeon Next or MiniAeon instance
+  to today's names (see above).
 - `--to` an older version works and is shown as a downgrade.
 - `diel pack update [name] [--dry-run]` updates packs alone.
 

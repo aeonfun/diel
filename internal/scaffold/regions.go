@@ -7,7 +7,7 @@ import (
 
 // Managed regions are the parts of a workflow between a "# diel:<name> begin"
 // and a "# diel:<name> end" line: the engine pin, the outbound mode, the
-// schedule and the skill-secrets block. Aeon writes them from diel.toml
+// schedule and the skill-secrets block. Diel writes them from diel.toml
 // (`diel secrets workflow`, `diel source set`, an update), so they differ from
 // the shipped template in every workspace and are not the operator's edits.
 

@@ -15,7 +15,7 @@ import (
 	"github.com/aeonfun/diel/internal/config"
 )
 
-// An diel.toml changed while a local run was in flight is never applied as
+// A diel.toml changed while a local run was in flight is never applied as
 // is: the runner restores the file as the run started and saves the changed
 // version here, beside daemon.env and outside the workspace, where no run
 // writes. The operator applies it with `diel daemon trust-config --held` (or

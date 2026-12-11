@@ -22,7 +22,7 @@ type Migration struct {
 // its step here, and the update that brings the new engine runs it.
 var Migrations []Migration
 
-// VersionError explains an diel.toml whose version this engine does not read.
+// VersionError explains a diel.toml whose version this engine does not read.
 func VersionError(got int) error {
 	switch {
 	case got > 0 && got < Version:

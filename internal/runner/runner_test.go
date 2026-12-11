@@ -389,7 +389,7 @@ func TestVulnScannerShadowModeForcesLocalNoCredentialRun(t *testing.T) {
 	if !slices.Contains(fake.last.ExtraEnv, "DIEL_SHADOW=1") {
 		t.Fatalf("shadow sentinel missing from extra env: %v", fake.last.ExtraEnv)
 	}
-	if !strings.Contains(fake.last.AppendSys, "SHADOW INVESTIGATION MODE IS ENFORCED BY AEON") {
+	if !strings.Contains(fake.last.AppendSys, "SHADOW INVESTIGATION MODE IS ENFORCED BY DIEL") {
 		t.Fatal("shadow system safety rule was not injected")
 	}
 	if !strings.Contains(fake.last.AppendSys, "Write only to the declared write scope") {

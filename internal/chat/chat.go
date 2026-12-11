@@ -40,7 +40,7 @@ type TurnResult struct {
 	Err     error
 }
 
-// Pending is an diel.toml edit a turn made, held for confirmation. Before is
+// Pending is a diel.toml edit a turn made, held for confirmation. Before is
 // the file as it was when the turn started, After the file the turn wrote.
 type Pending struct {
 	Before, After []byte

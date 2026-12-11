@@ -89,7 +89,7 @@ const BusyStatus = "workspace busy - a run holds the lock; try again when it set
 // LockedAction runs body under the workspace run lock and returns its message.
 // runner.Run snapshots the whole workspace and reverts every out-of-scope change
 // when it finishes, so a TUI write that lands mid-run (a reaction, an approval,
-// an diel.toml toggle) would be silently undone. The lock is a file lock, so it
+// a diel.toml toggle) would be silently undone. The lock is a file lock, so it
 // also excludes the daemon and a scheduled tick. It never waits: a held lock
 // returns an actionMsg with BusyStatus and body does not run. The lease is
 // renewed while body runs, so a slow action (a push, a PR merge, a reconcile

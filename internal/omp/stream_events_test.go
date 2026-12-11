@@ -185,7 +185,7 @@ func TestRedactSessionFilesRecursesIntoSessionFolders(t *testing.T) {
 		filepath.Join(dir, "2026-10-07T10-00-00-000Z_01a0b1c2-d3e4-7f00-8a9b-0c1d2e3f4a5b.jsonl"): `{"type":"message","message":{"role":"assistant","content":[{"type":"text","text":"key ` + secret + `"}]}}` + "\n",
 		filepath.Join(stem, "Review1.jsonl"):                                                      `{"type":"message","message":{"role":"toolResult","content":[{"type":"text","text":"` + secret + `"}]}}` + "\n",
 		filepath.Join(stem, "Review1.md"):                                                         "# Review\nfound " + secret + "\n",
-		filepath.Join(stem, "AeonHalf1.json"):                                                     "{\n  \"token\": \"" + secret + "\"\n}\n",
+		filepath.Join(stem, "DielHalf1.json"):                                                     "{\n  \"token\": \"" + secret + "\"\n}\n",
 		filepath.Join(stem, "3.bash.log"):                                                         "ANTHROPIC_API_KEY=" + secret + "\n",
 		filepath.Join(stem, "local", "a.txt"):                                                     secret,
 		filepath.Join(stem, "local", "ok.txt"):                                                    "nothing to mask",

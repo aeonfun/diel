@@ -11,7 +11,7 @@ pragma solidity 0.8.26;
 // Default logic = volatility fee: the LP fee for a swap grows with the price move
 // of the previous swap (on top of the optional AeonFee, if one is set). Edit
 // `_computeFee` to change the policy (time decay, directional fee, volume tiers,
-// etc.). Keep the AEON:LOGIC markers so the deploy-uni-hook skill can find the
+// etc.). Keep the DIEL:LOGIC markers so the deploy-uni-hook skill can find the
 // region it may rewrite.
 
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
@@ -81,12 +81,12 @@ contract DynamicFeeHook is AeonFee {
         return int128(0);
     }
 
-    // --- AEON:LOGIC START (the deploy-uni-hook skill may rewrite this body) ---
+    // --- DIEL:LOGIC START (the deploy-uni-hook skill may rewrite this body) ---
     function _computeFee(PoolId id) internal view returns (uint24) {
         uint256 fee = uint256(BASE_FEE) + lastMove[id] * uint256(FEE_PER_TICK);
         if (fee < MIN_FEE) return MIN_FEE;
         if (fee > MAX_FEE) return MAX_FEE;
         return uint24(fee);
     }
-    // --- AEON:LOGIC END ---
+    // --- DIEL:LOGIC END ---
 }

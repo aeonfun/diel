@@ -1,4 +1,4 @@
-// Package retrieval is a small, dependency-free search index over an Diel
+// Package retrieval is a small, dependency-free search index over a Diel
 // workspace's markdown knowledge (memory/, skills/, and the root contract files).
 // It is the "retrieval slot" of the run contract: a skill or an operator asks a
 // natural-language question and gets back the handful of memory notes most likely

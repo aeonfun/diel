@@ -20,7 +20,7 @@ import (
 // applied: the file is restored and the edit held for the operator; the tool
 // log only decides whether the run is blamed.
 // opTrace is a run's omp stream whose tool calls never touch diel.toml (it
-// reads it, which is not a write): an diel.toml edit beside it is the
+// reads it, which is not a write): a diel.toml edit beside it is the
 // operator's.
 var opTrace = [][]byte{[]byte(`{"type":"tool_execution_start","toolCallId":"a","toolName":"read","args":{"path":"diel.toml"}}
 {"type":"tool_execution_start","toolCallId":"b","toolName":"write","args":{"path":"output/alpha/status.txt","content":"ok"}}
@@ -116,7 +116,7 @@ func TestHoldConfigEditDuringRun(t *testing.T) {
 		t.Setenv("GITHUB_ACTIONS", "true")
 		changes := edit(t, ws, strings.Replace(base, "@daily", "@hourly", 1))
 		if _, ok := holdConfigEdit(ws, "run-4", start, changes, opTrace, now); ok || changes[0].Allowed {
-			t.Fatal("an diel.toml write on Actions was not a plain violation")
+			t.Fatal("a diel.toml write on Actions was not a plain violation")
 		}
 	})
 
@@ -126,7 +126,7 @@ func TestHoldConfigEditDuringRun(t *testing.T) {
 			"edit tool":  `{"type":"tool_execution_start","toolCallId":"a","toolName":"edit","args":{"path":"diel.toml","old":"@daily","new":"@hourly"}}`,
 			"bash":       `{"type":"tool_execution_start","toolCallId":"a","toolName":"bash","args":{"command":"sed -i '' s/daily/hourly/ ../ws/diel.toml"}}`,
 			"bash glob":  `{"type":"tool_execution_start","toolCallId":"a","toolName":"bash","args":{"command":"sed -i s/daily/hourly/ *.toml"}}`,
-			"write tool": `{"type":"tool_execution_start","toolCallId":"a","toolName":"write","args":{"path":"/abs/ws/AEON.TOML","content":"x"}}`,
+			"write tool": `{"type":"tool_execution_start","toolCallId":"a","toolName":"write","args":{"path":"/abs/ws/DIEL.TOML","content":"x"}}`,
 		} {
 			ws := t.TempDir()
 			writeWSFile(t, ws, "diel.toml", base)
@@ -181,7 +181,7 @@ func TestRunHoldsConfigEditWithoutToolLog(t *testing.T) {
 	}
 }
 
-// An diel.toml left unloadable is still blamed on the run (as before round
+// A diel.toml left unloadable is still blamed on the run (as before round
 // 2), and held so an operator's half-typed edit is not lost.
 func TestHoldConfigEditUnloadableIsBlamed(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")

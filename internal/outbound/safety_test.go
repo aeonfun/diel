@@ -189,7 +189,7 @@ func TestEmailRecipient(t *testing.T) {
 		}
 	}
 	cfg, n, s, d := setup(t, "recipients = [\"@acme.dev\"]\n")
-	env := map[string]string{"RESEND_API_KEY": "re-key-value", "RESEND_FROM": "Aeon <s@diel.dev>", KeyEnv: testKey}
+	env := map[string]string{"RESEND_API_KEY": "re-key-value", "RESEND_FROM": "Diel <s@diel.dev>", KeyEnv: testKey}
 	d.Getenv = func(k string) string { return env[k] }
 	writeDraft(t, cfg.WorkspaceDir, id, email)
 	if _, err := cliApprove(t, cfg, d, id, false); err != nil {

@@ -231,7 +231,7 @@ type model struct {
 	chatStreaming bool
 	chatStart     time.Time // when the current stream began, for the elapsed timer
 	chatCancel    context.CancelFunc
-	// chatPending is an diel.toml edit the settings assistant made, held until
+	// chatPending is a diel.toml edit the settings assistant made, held until
 	// the operator confirms it (chat-apply); diel.toml keeps its old bytes
 	// until then.
 	chatPending *chat.Pending
@@ -293,7 +293,7 @@ type model struct {
 	statusAt    time.Time
 	showSidebar bool
 
-	// splashActive draws the full-screen AEON wordmark splash over everything on
+	// splashActive draws the full-screen DIEL wordmark splash over everything on
 	// launch; the first key press (bar ctrl+c, which quits) dismisses it and reveals
 	// the dashboard (or the first-run wizard underneath it).
 	splashActive bool
@@ -478,7 +478,7 @@ func Run(cfg *config.File, firstRun bool) error {
 		spinner:      sp,
 		showSidebar:  true,
 		focus:        focusChat, // chat is the main panel; start ready to type
-		splashActive: true,      // AEON splash on launch; any key drops into the board
+		splashActive: true,      // DIEL splash on launch; any key drops into the board
 	}
 	m.initChat()
 	if firstRun {
@@ -1445,11 +1445,11 @@ func (m model) viewHeader(w int) string {
 	return lipgloss.JoinVertical(lipgloss.Left, line, rule)
 }
 
-// viewSplash is the full-screen launch splash: the big block-letter AEON wordmark
+// viewSplash is the full-screen launch splash: the big block-letter DIEL wordmark
 // over a dim version strip and a "press any key" hint, centered on the terminal -
 // the SUBCORTEX-style opener, warm-branded. Any key (see Update) dismisses it.
 func (m model) viewSplash(w, h int) string {
-	art := banner("AEON")
+	art := banner("DIEL")
 
 	// Version strip mirroring the header meta: release, then provider and engine so
 	// the operator sees which binary/backend the splash belongs to at a glance.
@@ -1506,7 +1506,7 @@ func compactSplash(w, h int, segs []string, hint string) string {
 // left, then the spinner / status line / keybar filling the rest on the raised bar
 // surface - the Crush status-bar shape (mode block + content), warm-branded.
 func (m model) viewFooter(w int) string {
-	mode := "AEON"
+	mode := "DIEL"
 	if m.cfg != nil && strings.TrimSpace(m.cfg.OMP.Provider) != "" {
 		mode = strings.ToUpper(m.cfg.OMP.Provider)
 	}

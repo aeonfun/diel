@@ -81,7 +81,7 @@ diel secrets push --missing --from pass --pass-prefix api/myinstance
   optional login with the command that stores it; for `openai-codex` either
   `DIEL_TOKEN_OPENAI_CODEX` (`diel auth token`) or the vault login
   `DIEL_OAUTH_OPENAI_CODEX` (`diel auth push-secret`) counts. Repo secrets
-  left from MiniDiel (`MINIAEON_*`, which Diel never reads) are listed as
+  left from MiniAeon (`MINIAEON_*`, which Diel never reads) are listed as
   `leftover:` lines with the `DIEL_*` name to store the value under and the
   `gh secret delete` that removes them; they do not change the exit code.
 - `DIEL_SOURCE_TOKEN` must be able to READ the engine source repo

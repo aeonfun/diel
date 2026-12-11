@@ -88,7 +88,7 @@ func TestInstallWritesSkillWhenDirExists(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := cfg.Skills["hello-pack"]; !ok {
-		t.Fatal("existing skill dir must still get an diel.toml section")
+		t.Fatal("existing skill dir must still get a diel.toml section")
 	}
 	if cfg.Skill("hello-pack").Enabled {
 		t.Fatal("pack skills must install disabled")

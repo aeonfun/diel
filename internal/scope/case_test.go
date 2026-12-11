@@ -56,7 +56,7 @@ func TestAnchorsPutBackAMovedTree(t *testing.T) {
 		{".git", "backup"},
 		{".git", "memory/heartbeat/git"},
 		{".git", ".diel/stash"},
-		{".diel", ".AEON"},
+		{".diel", ".DIEL"},
 		{".omp", ".OMP"},
 	} {
 		t.Run(strings.ReplaceAll(tc.from+" to "+tc.to, "/", "_"), func(t *testing.T) {

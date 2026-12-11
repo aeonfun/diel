@@ -1,5 +1,5 @@
 ---
-description: Run an Diel CLI command in the current workspace
+description: Run a Diel CLI command in the current workspace
 argument-hint: "<status|run|logs|trace|skills|due|health|doctor|approvals|outbound|usage|pack ...>"
 ---
 

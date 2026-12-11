@@ -146,7 +146,7 @@ for other providers pipe a token in (`diel auth providers` lists them).
 Paste this into Claude Code, Codex or another coding agent:
 
 ```
-Read docs/install.md in the GitHub repo aeonfun/diel and set up an Diel instance for me. The repo is private for now, so fetch it with gh: gh api repos/aeonfun/diel/contents/docs/install.md -H 'Accept: application/vnd.github.raw'
+Read docs/install.md in the GitHub repo aeonfun/diel and set up a Diel instance for me. The repo is private for now, so fetch it with gh: gh api repos/aeonfun/diel/contents/docs/install.md -H 'Accept: application/vnd.github.raw'
 ```
 
 To drive an instance from the chat afterwards, install the

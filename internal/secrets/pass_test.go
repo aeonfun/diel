@@ -102,7 +102,7 @@ func TestCompare(t *testing.T) {
 }
 
 func TestParseChanges(t *testing.T) {
-	got := parseChanges("A\taeon/x/NEW_KEY.gpg\nM\tapi/foo.gpg\nD\taeon/x/OLD_KEY.gpg\nR100\taeon/x/A_KEY.gpg\taeon/x/B_KEY.gpg\nM\t.gpg-id\nA\t.gitattributes\n")
+	got := parseChanges("A\tdiel/x/NEW_KEY.gpg\nM\tapi/foo.gpg\nD\tdiel/x/OLD_KEY.gpg\nR100\tdiel/x/A_KEY.gpg\tdiel/x/B_KEY.gpg\nM\t.gpg-id\nA\t.gitattributes\n")
 	want := []Change{
 		{Path: "diel/x/NEW_KEY"},
 		{Path: "api/foo"},

@@ -13,11 +13,11 @@ import (
 	"github.com/aeonfun/diel/internal/scaffold"
 )
 
-// A MiniDiel-era workspace is detected (update refuses it) and migrate moves
+// A MiniAeon-era workspace is detected (update refuses it) and migrate moves
 // it to today's names: lock renamed and repointed, old launcher and
 // workflows gone, [actions], [update] and pass names moved, the old update
 // notice dropped, and the repo secrets to set again listed.
-func TestMigrateMiniDielWorkspace(t *testing.T) {
+func TestMigrateMiniAeonWorkspace(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
 		t.Setenv(k, "t")
@@ -91,7 +91,7 @@ func TestMigrateMiniDielWorkspace(t *testing.T) {
 	}
 }
 
-// legacyWS is a MiniDiel-era workspace: old launcher, lock, workflow, pass
+// legacyWS is a MiniAeon-era workspace: old launcher, lock, workflow, pass
 // names and update notice. extraPass is added under [secrets.pass]. In git
 // when inRepo, with everything committed.
 func legacyWS(t *testing.T, inRepo bool, extraPass string) string {
@@ -172,7 +172,7 @@ func TestMigrateRefusesDirtyLegacyFiles(t *testing.T) {
 }
 
 // Outside git there is no history to fall back on: every file migrate
-// removes or rewrites is kept as <name>.miniaeon.bak, and it says so.
+// removes or rewrites is kept as <name>.migrate.bak, and it says so.
 func TestMigrateOutsideGitKeepsBackups(t *testing.T) {
 	ws := legacyWS(t, false, "")
 	write(t, filepath.Join(ws, "miniaeon"), "#!/bin/sh\necho mine\n")
@@ -185,12 +185,12 @@ func TestMigrateOutsideGitKeepsBackups(t *testing.T) {
 	if strings.Contains(steps, "git history") {
 		t.Fatalf("claims git history outside git:\n%s", steps)
 	}
-	if !strings.Contains(steps, "miniaeon.miniaeon.bak") {
+	if !strings.Contains(steps, "miniaeon.migrate.bak") {
 		t.Fatalf("no backup named:\n%s", steps)
 	}
 	for _, p := range []string{"miniaeon", "miniaeon.lock", ".github/workflows/miniaeon.yml", "diel.toml", NoticeFile} {
-		if got := read(t, filepath.Join(ws, filepath.FromSlash(p))+".miniaeon.bak"); got != before[p] {
-			t.Errorf("%s.miniaeon.bak = %q, want the old copy", p, got)
+		if got := read(t, filepath.Join(ws, filepath.FromSlash(p))+backupSuffix); got != before[p] {
+			t.Errorf("%s.migrate.bak = %q, want the old copy", p, got)
 		}
 	}
 }
@@ -242,9 +242,9 @@ func TestMigrateRollsBackOnWriteFailure(t *testing.T) {
 	}
 }
 
-// The migrated lock keeps the MiniDiel commit as the merge base and names
+// The migrated lock keeps the MiniAeon commit as the merge base and names
 // the archive it lives in, so the first update can read its templates.
-func TestMigrateKeepsMiniDielBase(t *testing.T) {
+func TestMigrateKeepsMiniAeonBase(t *testing.T) {
 	ws := legacyWS(t, true, "")
 	if _, err := Migrate(ws, false); err != nil {
 		t.Fatal(err)
@@ -283,7 +283,7 @@ func TestMigrateSecretsFromRepo(t *testing.T) {
 	rep, _ = Migrate(ws, true)
 	b.Reset()
 	PrintMigrate(&b, rep, true)
-	if len(rep.Secrets) != 0 || !strings.Contains(b.String(), "no MINIAEON_* secrets are set on o/inst") {
+	if len(rep.Secrets) != 0 || !strings.Contains(b.String(), "no MINIAEON_* or AEON_* secrets are set on o/inst") {
 		t.Fatalf("none set: %v\n%s", rep.Secrets, b.String())
 	}
 	// A workflow whose jobs use an environment: its secrets are not in the
@@ -338,19 +338,19 @@ func TestMigrateNotesTokenCommentsAndActionsOnly(t *testing.T) {
 	}
 }
 
-// Comment lines from a real MiniDiel instance's diel.toml (miniaeon-bd): the
+// Comment lines from a real MiniAeon instance's diel.toml (miniaeon-bd): the
 // engine names move, an outside name in quotes (its Langfuse project) stays,
-// and "a MINIAEON_" reads "an DIEL_".
+// and "a MINIAEON_" still reads "a DIEL_".
 func TestRenameLegacyCommentsRealInstance(t *testing.T) {
 	cases := [][2]string{
 		{"# GitHub origin, else \"local\". `miniaeon run <skill>` works anywhere.", "# GitHub origin, else \"local\". `diel run <skill>` works anywhere."},
-		{"# A private source_repo needs a MINIAEON_SOURCE_TOKEN secret that can READ", "# A private source_repo needs an DIEL_SOURCE_TOKEN secret that can READ"},
+		{"# A private source_repo needs a MINIAEON_SOURCE_TOKEN secret that can READ", "# A private source_repo needs a DIEL_SOURCE_TOKEN secret that can READ"},
 		{"# read-only PAT: export MINIAEON_GH_READ_TOKEN to a fine-grained read-only PAT", "# read-only PAT: export DIEL_GH_READ_TOKEN to a fine-grained read-only PAT"},
 		{"# Keys are repo secrets for the Langfuse project \"miniaeon\" (Aaron, 2026-11-04).", "# Keys are repo secrets for the Langfuse project \"miniaeon\" (Aaron, 2026-11-04)."},
 		{"# Langfuse export is on once MINIAEON_LANGFUSE_PUBLIC_KEY and", "# Langfuse export is on once DIEL_LANGFUSE_PUBLIC_KEY and"},
 		{"# Where `miniaeon secrets push --from pass` reads each value.", "# Where `diel secrets push --from pass` reads each value."},
-		{"# MiniDiel never merges it.", "# Diel never merges it."},
-		{"# a miniaeon-bd note, a \"miniaeon\" name and a miniaeon.yml run", "# a miniaeon-bd note, a \"miniaeon\" name and an diel.yml run"},
+		{"# MiniAeon never merges it.", "# Diel never merges it."},
+		{"# a miniaeon-bd note, a \"miniaeon\" name and a miniaeon.yml run", "# a miniaeon-bd note, a \"miniaeon\" name and a diel.yml run"},
 	}
 	var in, want []string
 	for _, c := range cases {

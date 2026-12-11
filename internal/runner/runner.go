@@ -868,7 +868,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 	env := envelope.Build(cfg, sk, rec.ID, rec.Executor)
 	appendSys := envelope.AppendSystem(env, promptAllow)
 	if shadowMode {
-		appendSys = "SHADOW INVESTIGATION MODE IS ENFORCED BY AEON. Repository credentials are withheld; git publication and channel delivery are disabled. Use only unauthenticated read operations. Do not open or modify pull requests, file PVRs, send email, submit portal reports, arm disclosures, enqueue submissions, or stage disclosure drafts.\n\n" + appendSys
+		appendSys = "SHADOW INVESTIGATION MODE IS ENFORCED BY DIEL. Repository credentials are withheld; git publication and channel delivery are disabled. Use only unauthenticated read operations. Do not open or modify pull requests, file PVRs, send email, submit portal reports, arm disclosures, enqueue submissions, or stage disclosure drafts.\n\n" + appendSys
 	}
 
 	// A skill's "## Do not" section is repeated into the system prompt as a
@@ -2021,7 +2021,7 @@ func runOnce(ctx context.Context, cfg *config.File, opts Options, deps Deps) (*l
 			rec.VariantAPath = ledger.StorePath(cfg.WorkspaceDir, aPath)
 			rec.VariantBPath = ledger.StorePath(cfg.WorkspaceDir, bPath)
 			rec.Choice = "pending"
-			canonical = "choose-best " + rec.ID + "\n\n## Variant A\n\n" + strings.TrimSpace(texts[0]) + "\n\n## Variant B\n\n" + strings.TrimSpace(texts[1]) + "\n\naeon choose " + rec.ID + " a|b|neither\n"
+			canonical = "choose-best " + rec.ID + "\n\n## Variant A\n\n" + strings.TrimSpace(texts[0]) + "\n\n## Variant B\n\n" + strings.TrimSpace(texts[1]) + "\n\ndiel choose " + rec.ID + " a|b|neither\n"
 		case "autoresearch":
 			canonical = selectAutoresearch(ctx, cfg, sk, rec, texts, labels, outDir, opts.NoScore, deps, secretVals, opts.Var)
 		default:
@@ -4525,7 +4525,7 @@ const structuralScoreCap = 2
 
 // structuralFlags runs deterministic checks on the run's own writes and returns
 // one flag per concrete defect the model scorer cannot be trusted to catch: a
-// skill.toml that does not load, an diel.toml edit that is not a valid config,
+// skill.toml that does not load, a diel.toml edit that is not a valid config,
 // and a computer-use run that never called a tool (so it fabricated its work).
 // An empty slice means nothing structural is wrong. The run's writes are still on
 // disk at scoring time (proposal rollback happens afterward), so it loads them

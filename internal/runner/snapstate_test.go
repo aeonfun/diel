@@ -209,7 +209,7 @@ func TestSweepStaleScratchRemovesOnlyOldRunScratch(t *testing.T) {
 	}
 }
 
-// A run killed mid-flight, then an operator edit (or an `diel health` refresh)
+// A run killed mid-flight, then an operator edit (or a `diel health` refresh)
 // before the next run: recovery used to diff against the dead run's baseline
 // and revert the later edit too, blaming the dead run. A change made after the
 // run's last heartbeat plus aliveSlack is kept and named; the run's own

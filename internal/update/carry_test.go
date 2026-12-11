@@ -21,7 +21,7 @@ func TestRenameLegacyText(t *testing.T) {
 		"group: miniaeon-${{ github.ref }}":                   "group: diel-${{ github.ref }}",
 		"gh workflow run miniaeon.yml -R aeonfun/miniaeon-bd": "gh workflow run diel.yml -R aeonfun/miniaeon-bd",
 		"ENGINE_PIN: aeonfun/miniaeon@9dac9dc":                "ENGINE_PIN: aeonfun/diel@9dac9dc",
-		"name: MiniDiel":                                      "name: Diel",
+		"name: MiniAeon":                                      "name: Diel",
 		"path: ${{ runner.temp }}/miniaeon-bin":               "path: ${{ runner.temp }}/diel-bin",
 		"rm -rf .miniaeon && ./miniaeon run":                  "rm -rf .diel && ./diel run",
 		"see miniaeon-secrets.yml":                            "see diel-secrets.yml",
@@ -33,7 +33,7 @@ func TestRenameLegacyText(t *testing.T) {
 	}
 }
 
-// oldWorkflow is this build's workflow template as MiniDiel shipped it: the
+// oldWorkflow is this build's workflow template as MiniAeon shipped it: the
 // same text under the old names.
 func oldWorkflow(t *testing.T) string {
 	t.Helper()
@@ -41,16 +41,16 @@ func oldWorkflow(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.NewReplacer("diel-ping", "miniaeon-ping", "# diel:", "# miniaeon:", "DIEL_", "MINIAEON_", "Diel", "MiniDiel").Replace(string(b))
+	return strings.NewReplacer("diel-ping", "miniaeon-ping", "# diel:", "# miniaeon:", "DIEL_", "MINIAEON_", "Diel", "MiniAeon").Replace(string(b))
 }
 
-// The operator's edits to the MiniDiel workflow land on the new one, under
+// The operator's edits to the MiniAeon workflow land on the new one, under
 // today's names, and a clash with the new template is a conflict.
 func TestCarryWorkflow(t *testing.T) {
 	old := oldWorkflow(t)
 	theirs, _ := fs.ReadFile(scaffold.Templates(), "workflows-diel.yml")
 	edited := strings.Replace(old, "    types: [miniaeon-ping]\n", "    types: [miniaeon-ping]\n  # my trigger note: $MINIAEON_SCAN_DIR\n", 1)
-	out, clean, err := carryWorkflow(context.Background(), []byte(edited), []byte(old), theirs, "base", "new")
+	out, clean, err := carryWorkflow(context.Background(), []byte(edited), []byte(old), theirs, "ours", "base", "new")
 	if err != nil || !clean {
 		t.Fatalf("clean %v err %v", clean, err)
 	}
@@ -63,17 +63,17 @@ func TestCarryWorkflow(t *testing.T) {
 	// The new template changes the line the operator also changed.
 	theirs2 := strings.Replace(string(theirs), "types: [diel-ping]", "types: [diel-ping, diel-wake]", 1)
 	edited2 := strings.Replace(old, "types: [miniaeon-ping]", "types: [miniaeon-ping, my-ping]", 1)
-	out, clean, err = carryWorkflow(context.Background(), []byte(edited2), []byte(old), []byte(theirs2), "base", "new")
+	out, clean, err = carryWorkflow(context.Background(), []byte(edited2), []byte(old), []byte(theirs2), "ours", "base", "new")
 	if err != nil || clean || !merge3.HasMarkers(out) {
 		t.Fatalf("clash: clean %v err %v", clean, err)
 	}
 }
 
-// The first update after migrate carries the kept MiniDiel workflow's edits
+// The first update after migrate carries the kept MiniAeon workflow's edits
 // over to the new workflow (its template read from the base version) and
 // removes the kept copy; without that template it adds the new workflow and
 // says the copy is left to carry by hand.
-func TestApplyCarriesKeptMiniDielWorkflow(t *testing.T) {
+func TestApplyCarriesKeptMiniAeonWorkflow(t *testing.T) {
 	for _, haveTemplate := range []bool{true, false} {
 		f := newFixture(t, false)
 		old := oldWorkflow(t)
@@ -127,7 +127,7 @@ func TestApplyCarriesKeptMiniDielWorkflow(t *testing.T) {
 	}
 }
 
-// Migrate keeps an edited MiniDiel workflow next to where it was, under a
+// Migrate keeps an edited MiniAeon workflow next to where it was, under a
 // name Actions does not run, and says the update carries it over.
 func TestMigrateKeepsEditedWorkflow(t *testing.T) {
 	ws := legacyWS(t, true, "")
@@ -158,7 +158,7 @@ func TestMigrateKeepsEditedWorkflow(t *testing.T) {
 	}
 }
 
-// An edited MiniDiel workflow next to a current diel.yml (an earlier hand
+// An edited MiniAeon workflow next to a current diel.yml (an earlier hand
 // migration) is kept, but the update does not carry it onto a workflow that
 // is already there: migrate and every update after it say so.
 func TestKeptWorkflowNextToCurrentIsNoted(t *testing.T) {
@@ -197,7 +197,7 @@ func TestKeptWorkflowNextToCurrentIsNoted(t *testing.T) {
 	}
 }
 
-// Migrate renames the MiniDiel names in the instance's own files (custom
+// Migrate renames the MiniAeon names in the instance's own files (custom
 // skills, other workflows) to the ones the engine reads now, leaves
 // engine-owned files, memory and pack copies alone, and says the dispatch
 // type changed.

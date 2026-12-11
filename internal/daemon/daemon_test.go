@@ -113,8 +113,8 @@ func TestLabelIsPerWorkspace(t *testing.T) {
 	if la != Label(a) || la != Label(link) {
 		t.Fatalf("label not stable: %s, %s, %s", la, Label(a), Label(link))
 	}
-	if !strings.HasPrefix(la, LegacyLabel+".alphaws-") || strings.ContainsAny(la, " /") {
-		t.Fatalf("label %q should be %s.<safe name>-<hash>", la, LegacyLabel)
+	if !strings.HasPrefix(la, LabelPrefix+".alphaws-") || strings.ContainsAny(la, " /") {
+		t.Fatalf("label %q should be %s.<safe name>-<hash>", la, LabelPrefix)
 	}
 	if PlistPath(a) == PlistPath(b) || filepath.Base(PlistPath(a)) != la+".plist" {
 		t.Fatalf("plist paths %s, %s", PlistPath(a), PlistPath(b))
@@ -424,5 +424,40 @@ func TestProtectedFolderIgnoresHomeOverride(t *testing.T) {
 	}
 	if HomeOverrideNote(filepath.Join(os.Getenv("HOME"), "Library", "LaunchAgents", "x.plist")) == "" && real != os.Getenv("HOME") {
 		t.Fatal("a plist under an overridden HOME must be named")
+	}
+}
+
+// TestPreRenameAgent: a per-workspace agent an engine from before the rename
+// to Diel wrote (fun.aeon.aeon.<name>-<hash>, logging to .aeon/daemon.log) is
+// listed with its workspace, kept while that workspace still holds a legacy
+// aeon.toml, and removed by uninstall.
+func TestPreRenameAgent(t *testing.T) {
+	fakeHome(t)
+	ws := t.TempDir()
+	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(Label(ws), LabelPrefix+".") || PreRenameLabel(ws) != LegacyLabel+strings.TrimPrefix(Label(ws), LabelPrefix) {
+		t.Fatalf("labels %q / %q", Label(ws), PreRenameLabel(ws))
+	}
+	old := agentPath(PreRenameLabel(ws))
+	body := strings.ReplaceAll(Plist("/bin/aeon", ws, "", 60), Label(ws), PreRenameLabel(ws))
+	body = strings.ReplaceAll(body, filepath.Join(".diel", "daemon.log"), filepath.Join(".aeon", "daemon.log"))
+	if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agents := Agents()
+	if len(agents) != 1 || agents[0].Plist != old || !SameWorkspace(agents[0].Workspace, ws) || agents[0].Missing {
+		t.Fatalf("agents = %+v, want the pre-rename agent for %s, not missing", agents, ws)
+	}
+	removed, _, err := Uninstall(ws)
+	if err != nil || !removed {
+		t.Fatalf("uninstall = %v, %v", removed, err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("pre-rename plist still there: %v", err)
 	}
 }

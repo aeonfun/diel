@@ -110,7 +110,7 @@ const RunRef = "$DIEL_RUN_ID"
 func AppendSystem(e Envelope, allow []string) string {
 	e.RunID = RunRef
 	var b strings.Builder
-	b.WriteString("You are executing an Diel skill. Diel is the orchestrator; omp is the agent loop.\n")
+	b.WriteString("You are executing a Diel skill. Diel is the orchestrator; omp is the agent loop.\n")
 	b.WriteString("Write only to the declared write scope. Illegal writes are reverted after you exit.\n")
 	b.WriteString("Allowed paths:\n")
 	for _, a := range allow {

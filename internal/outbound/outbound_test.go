@@ -671,7 +671,7 @@ TL;DR: the staged path dials the union.
 		d.Body != "TL;DR: the staged path dials the union." || d.Note == "" || d.RepoKey != "acme/gadget" {
 		t.Fatalf("parsed: %+v (problem %q)", d, d.Problem)
 	}
-	req := BuildRequest(d, "Aeon <security@example.com>", "")
+	req := BuildRequest(d, "Diel <security@example.com>", "")
 	if req.Payload["subject"] != d.Title || req.Payload["text"] != d.Body {
 		t.Fatalf("email request: %+v", req)
 	}

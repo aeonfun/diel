@@ -172,7 +172,7 @@ func TestSlashSkillAsksForDisabledSkill(t *testing.T) {
 // TestSmallTUIFixes covers the audit nits that are one-line behaviors.
 func TestSmallTUIFixes(t *testing.T) {
 	// A choose-best result names /choose, not the CLI.
-	out := tuiHints("## Variant B\n\naeon choose run_20261015T120000Z_digest_abc123 a|b|neither\n")
+	out := tuiHints("## Variant B\n\ndiel choose run_20261015T120000Z_digest_abc123 a|b|neither\n")
 	if !strings.Contains(out, "/choose a|b|neither abc123") || strings.Contains(out, "diel choose") {
 		t.Fatalf("choose hint = %q", out)
 	}

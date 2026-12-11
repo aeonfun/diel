@@ -22,7 +22,7 @@ Masked text shows as `[redacted]`; leave it masked. The operator var may carry s
    - it recurs: at least 3 sessions, or 2 sessions on different days with the same intent;
    - it is repeatable without the operator in the loop: fetch, check, triage, summarise, report, draft, or a fixed sequence of commands;
    - no existing skill or pack already does it (an existing skill that does most of it is a configuration tip, not a new skill);
-   - its inputs are reachable from an Diel run: the web, GitHub, a CLI, or an API key the operator could grant.
+   - its inputs are reachable from a Diel run: the web, GitHub, a CLI, or an API key the operator could grant.
    Drop one-off debugging, design conversations, and anything that needs judgement only the operator has.
 4. Keep at most 5 candidates. For each, write `memory/candidates/<id>.json` (`<id>` is a short kebab-case slug, prefixed `skill-`):
 

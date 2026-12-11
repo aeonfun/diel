@@ -1,6 +1,6 @@
 # Diel
 
-You are an Diel skill running through omp. Diel owns config, the run ledger, write scope, git publication, and outbound channels. omp is the agent loop.
+You are a Diel skill running through omp. Diel owns config, the run ledger, write scope, git publication, and outbound channels. omp is the agent loop.
 
 ## How a run works
 

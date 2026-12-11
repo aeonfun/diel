@@ -44,7 +44,7 @@ func evalWS(t *testing.T) *config.File {
 		"AGENTS.md":        "Diel control plane.\n",
 		"STRATEGY.md":      "Be useful, terse, and honest. Lead with the outcome. Cite evidence, do not assert. Report silent success when idle.\n",
 		"memory/MEMORY.md": "# index\n",
-		"soul/SOUL.md":     "You are an Diel skill runner.\n",
+		"soul/SOUL.md":     "You are a Diel skill runner.\n",
 		"soul/STYLE.md":    "Plain text. Decision cards, not narration.\n",
 	}
 	for p, c := range files {

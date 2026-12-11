@@ -1,6 +1,6 @@
 ---
 name: diel-operator
-description: Operate an Diel workspace through the diel CLI. Use when the user mentions Diel, diel.toml, an Diel skill run, the run ledger, packs, grants, or Telegram delivery from Diel.
+description: Operate a Diel workspace through the diel CLI. Use when the user mentions Diel, diel.toml, a Diel skill run, the run ledger, packs, grants, or Telegram delivery from Diel.
 ---
 
 # Diel operator

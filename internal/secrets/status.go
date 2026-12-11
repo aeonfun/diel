@@ -100,8 +100,8 @@ func Rows(in StatusInput) []Row {
 	return out
 }
 
-// Leftover is a repo secret left from MiniDiel, whose MINIAEON_* names Aeon
-// Next never reads.
+// Leftover is a repo secret left from MiniAeon, whose MINIAEON_* names Diel
+// never reads.
 type Leftover struct {
 	Name string `json:"name"`
 	// RenameTo is the DIEL_* name Diel reads in its place.

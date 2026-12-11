@@ -765,7 +765,7 @@ func TestRollbackIgnoresLaterMergeOfMain(t *testing.T) {
 	}
 }
 
-// A lock migrated from MiniDiel names a version that only its old repo has
+// A lock migrated from MiniAeon names a version that only its old repo has
 // (BaseRepo): the base is read there, so an edited file still merges.
 func TestApplyReadsBaseFromBaseRepo(t *testing.T) {
 	f := newFixture(t, false)

@@ -29,21 +29,21 @@
 > **▶ Install:** `curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh`, then `diel init`.
 > While the repo is private (for now) that URL returns 404; with a `gh auth login` that can read `aeonfun/diel`, run `gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh` instead ([why](docs/install.md#while-the-repo-is-private)).
 >
-> **🤖 Using a coding agent?** Paste this into Claude Code or Codex: `read docs/install.md in the GitHub repo aeonfun/diel (it is private for now, so fetch it with gh: gh api repos/aeonfun/diel/contents/docs/install.md -H 'Accept: application/vnd.github.raw') and set up an Diel instance for me`. To drive an instance from the chat, add the [Claude plugin](plugins/claude/README.md) or the [Codex plugin](plugins/codex/README.md).
+> **🤖 Using a coding agent?** Paste this into Claude Code or Codex: `read docs/install.md in the GitHub repo aeonfun/diel (it is private for now, so fetch it with gh: gh api repos/aeonfun/diel/contents/docs/install.md -H 'Accept: application/vnd.github.raw') and set up a Diel instance for me`. To drive an instance from the chat, add the [Claude plugin](plugins/claude/README.md) or the [Codex plugin](plugins/codex/README.md).
 
 Diel drives [omp](https://github.com/can1357/oh-my-pi), an open-source coding-agent CLI the installer fetches for you, and adds what an unattended agent needs around it: a record of every run, limits on which files a run may change, git commits of the results and messages to your phone. New words are explained in the [glossary](docs/glossary.md).
 
 ### Diel or Aeon?
 
-Both come from the same team. Pick by where you want it to live:
+Both come from the same team. Diel is the small local tool; [Aeon](https://github.com/aeonfun/aeon) is the hosted one. Pick by where you want it to live:
 
-| | [Aeon](https://github.com/aeonfun/aeon) | Diel |
+| | Diel | [Aeon](https://github.com/aeonfun/aeon) |
 | --- | --- | --- |
-| Set up | in the browser ([www.aeon.fun/connect](https://www.aeon.fun/connect)) or `./diel init` | one binary, `diel init` in a terminal |
-| Runs on | GitHub Actions first, with a web dashboard | your laptop first, GitHub Actions when you push it |
-| Agent | Claude Code and nine other harnesses | omp only, any of its providers |
-| Built with | Node.js | Go, no runtime to install |
-| Pick it if | you want a hosted dashboard and no terminal | you want a small local tool you can read end to end |
+| Set up | one binary, `diel init` in a terminal | in the browser ([www.aeon.fun/connect](https://www.aeon.fun/connect)) or `./aeon init` |
+| Runs on | your laptop first, GitHub Actions when you push it | GitHub Actions first, with a web dashboard |
+| Agent | omp only, any of its providers | Claude Code and nine other harnesses |
+| Built with | Go, no runtime to install | Node.js |
+| Pick it if | you want a small local tool you can read end to end | you want a hosted dashboard and no terminal |
 
 ---
 

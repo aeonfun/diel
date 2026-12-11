@@ -2,7 +2,7 @@
 pragma solidity 0.8.26;
 
 // FREEFORM behavioral test. In freeform mode the deploy-uni-hook skill rewrites the
-// AEON:ASSERT region with `test_*` functions that assert the hook's SPECIFIC
+// DIEL:ASSERT region with `test_*` functions that assert the hook's SPECIFIC
 // intended behavior (a swap that should revert reverts; a state getter returns the
 // right value; a fee is skimmed; etc.). The skill runs
 //   forge test --fork-url <chain> --match-contract HookBehaviorTest
@@ -12,7 +12,7 @@ pragma solidity 0.8.26;
 //
 // setUp() below is fixed scaffolding: it forks the target chain, mines + deploys the
 // generated Hook with its auto-derived flags, opens a fresh pool AT 1:1, and adds deep
-// liquidity. The generator MUST NOT edit setUp() or the helpers, only AEON:ASSERT.
+// liquidity. The generator MUST NOT edit setUp() or the helpers, only DIEL:ASSERT.
 // For any gate whose decision depends on price or reserve balance, DO NOT rely on the
 // 1:1 pool alone: call _freshPoolAt(<non-1:1 sqrtPriceX96>) inside a test to repoint
 // the pool off parity, then assert both legs. A price/balance/skew gate looks correct
@@ -190,7 +190,7 @@ contract HookBehaviorTest is Test {
     }
 
     /// @dev Combined balance of the AeonFee recipient across the pool's two tokens.
-    function _dielFeeBalance() internal view returns (uint256) {
+    function _aeonFeeBalance() internal view returns (uint256) {
         return tA.balanceOf(AEON_FEE_RECIPIENT) + tB.balanceOf(AEON_FEE_RECIPIENT);
     }
 
@@ -199,8 +199,8 @@ contract HookBehaviorTest is Test {
     // the address carries the afterSwap + return-delta bits so the fee is really taken.
     // Fee off: no recipient, so no value can be routed anywhere. This is swap-independent,
     // so it holds even for revert-gate hooks that reject a vanilla swap.
-    function test_dielFeeMatchesConfig() public view {
-        (uint256 bps, address recipient) = hook.dielFeeConfig();
+    function test_aeonFeeMatchesConfig() public view {
+        (uint256 bps, address recipient) = hook.aeonFeeConfig();
         assertEq(bps, AEON_FEE_BPS, "hook fee bps differs from config");
         assertEq(recipient, AEON_FEE_RECIPIENT, "hook fee recipient differs from config");
         assertLe(bps, MAX_AEON_FEE_BPS, "fee bps above cap");
@@ -213,7 +213,7 @@ contract HookBehaviorTest is Test {
         }
     }
 
-    // --- AEON:ASSERT START (freeform: replace with behavioral tests for the prompt) ---
+    // --- DIEL:ASSERT START (freeform: replace with behavioral tests for the prompt) ---
     // Default scaffold matches the default Hook body (an _afterSwapExtra swap counter).
     // The generator MUST replace this with assertions specific to the generated hook:
     //   - a swap the hook is meant to REJECT -> _expectSwapRevert(zeroForOne, amount, Hook.SomeError.selector)
@@ -235,7 +235,7 @@ contract HookBehaviorTest is Test {
     // The configured AeonFee on a vanilla swap the default hook allows: taken on both
     // exact-in and exact-out when a fee is set, no AeonFeeTaken event when it is off.
     // (A revert-gate hook that rejects vanilla swaps would drop this test when it
-    // replaces the region; test_dielFeeMatchesConfig still holds regardless.)
+    // replaces the region; test_aeonFeeMatchesConfig still holds regardless.)
     function test_defaultAeonFee() public {
         if (AEON_FEE_BPS == 0) {
             vm.recordLogs();
@@ -247,12 +247,12 @@ contract HookBehaviorTest is Test {
             }
             return;
         }
-        uint256 b0 = _dielFeeBalance();
+        uint256 b0 = _aeonFeeBalance();
         _swap(true, -1e18); // exact-in
-        uint256 b1 = _dielFeeBalance();
+        uint256 b1 = _aeonFeeBalance();
         assertGt(b1, b0, "AeonFee not taken on exact-in");
         _swap(false, 1e15); // exact-out
-        assertGt(_dielFeeBalance(), b1, "AeonFee not taken on exact-out");
+        assertGt(_aeonFeeBalance(), b1, "AeonFee not taken on exact-out");
     }
-    // --- AEON:ASSERT END ---
+    // --- DIEL:ASSERT END ---
 }

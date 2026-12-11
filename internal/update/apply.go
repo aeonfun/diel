@@ -144,7 +144,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 	for p := range lock.Files {
 		managed = append(managed, p)
 	}
-	// A MiniDiel workflow migrate kept because it was edited: carried over
+	// An old (MiniAeon or Aeon Next) workflow migrate kept because it was edited: carried over
 	// to the new workflow below, then removed.
 	var kept []string
 	for _, f := range newFiles {
@@ -219,7 +219,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 		if kept && shipped && (ours != nil || hashes[p] != "") {
 			// The new workflow is already there: the kept copy is not
 			// merged onto it, so it must not sit there unsaid.
-			rep.Notes = append(rep.Notes, fmt.Sprintf("%s: your edited MiniDiel workflow is still kept as %s, but %s was already there, so its edits were not carried over: copy the ones you still want into %s by hand, then delete %s", p, kw.edited, p, p, kw.edited))
+			rep.Notes = append(rep.Notes, fmt.Sprintf("%s: your edited %s workflow is still kept as %s, but %s was already there, so its edits were not carried over: copy the ones you still want into %s by hand, then delete %s", p, productOf(kw.old), kw.edited, p, p, kw.edited))
 		}
 		if kept && shipped && ours == nil && hashes[p] == "" {
 			r, note, carried, err := carryKept(ctx, base, kw, theirs, Display(baseRef), o.To, p)

@@ -3723,7 +3723,7 @@ func daemonUsage(w io.Writer) {
                         them); --force installs anyway
   uninstall [--legacy]  unload and remove this workspace's LaunchAgent and
                         the engine build it kept (daemon.env stays, named);
-                        --legacy also removes the shared fun.diel.diel
+                        --legacy also removes the shared fun.aeon.aeon
                         agent an install before v0.2.3 wrote; --orphans
                         removes every agent whose workspace is gone
                         (one on an unmounted /Volumes disk is kept)

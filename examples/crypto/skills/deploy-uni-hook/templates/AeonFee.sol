@@ -55,7 +55,7 @@ abstract contract AeonFee {
     }
 
     /// @notice The fee this hook was built with: (0, address(0)) when it takes none.
-    function dielFeeConfig() external pure returns (uint256 bps, address recipient) {
+    function aeonFeeConfig() external pure returns (uint256 bps, address recipient) {
         return (AEON_FEE_BPS, AEON_FEE_RECIPIENT);
     }
 
@@ -102,7 +102,7 @@ abstract contract AeonFee {
         if (magnitude > 0) {
             uint256 feeAmount = (magnitude * AEON_FEE_BPS) / 10_000;
             if (feeAmount > 0) {
-                require(feeAmount <= uint256(uint128(type(int128).max)), "diel fee overflow");
+                require(feeAmount <= uint256(uint128(type(int128).max)), "aeon fee overflow");
                 poolManager.take(feeCurrency, AEON_FEE_RECIPIENT, feeAmount);
                 emit AeonFeeTaken(feeCurrency, feeAmount, AEON_FEE_RECIPIENT);
                 feeDelta = int128(uint128(feeAmount));

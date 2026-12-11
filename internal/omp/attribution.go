@@ -22,7 +22,7 @@ import (
 // through the global fetch, so the extension wraps it and swaps omp's stamp
 // for Aeon's. Only requests that carry omp's own referer are touched: a caller
 // that set its own attribution keeps it, and other hosts are untouched. The
-// values match diel's harness-adapter/lib/openrouter-attribution.sh.
+// values match Aeon's harness-adapter/lib/openrouter-attribution.sh.
 //
 // A swapped request with a JSON body also gets user "diel" (unless it has
 // a user already), which OpenRouter shows as external_user, so Diel's

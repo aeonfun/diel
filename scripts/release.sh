@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# release.sh - cut an Diel release in two steps, without hand-editing versions.
+# release.sh - cut a Diel release in two steps, without hand-editing versions.
 #
 #   scripts/release.sh bump vX.Y.Z   set the version in every file that carries
 #                                    it, commit on release/vX.Y.Z, push, open a PR

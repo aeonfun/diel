@@ -21,7 +21,7 @@ same `install` line.
 
 What it adds, used from inside an instance folder:
 
-- `/diel <command>` runs an Diel command (`status`, `doctor`, `skills`,
+- `/diel <command>` runs a Diel command (`status`, `doctor`, `skills`,
   `logs`, `pack ...` and so on); bare `/diel` shows `diel status`.
 - `/diel-run <skill>` runs one skill and reports the result.
 - The `diel-operator` skill, so Claude uses the CLI instead of editing

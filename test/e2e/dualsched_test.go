@@ -53,7 +53,7 @@ model = "small"
 	"AGENTS.md":              "Diel control plane.\n",
 	"STRATEGY.md":            "Be useful, terse, honest.\n",
 	"memory/MEMORY.md":       "# index\n",
-	"soul/SOUL.md":           "You are an Diel skill runner.\n",
+	"soul/SOUL.md":           "You are a Diel skill runner.\n",
 	"soul/STYLE.md":          "Plain text.\n",
 	"skills/tick/skill.toml": "name = \"tick\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\nschedule = \"0 0 * * *\"\n",
 	"skills/tick/SKILL.md":   "# tick\n\nReply with the single word OK.\n",

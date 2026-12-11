@@ -11,7 +11,7 @@ import (
 // instead of the second install overwriting the first's diel.service.
 func LinuxUnit(workspace string) string {
 	l := Label(workspace)
-	return "diel-" + strings.TrimPrefix(l, LegacyLabel+".")
+	return "diel-" + strings.TrimPrefix(l, LabelPrefix+".")
 }
 
 // LinuxSchedule is what `daemon install` prints off macOS, where there is no

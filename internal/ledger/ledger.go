@@ -263,7 +263,7 @@ type Record struct {
 	Unmasked          string     `json:"unmasked,omitempty"`          // why saved omp logins could not be masked from the run's output (no sqlite3)
 	FallbackReason    string     `json:"fallback_reason,omitempty"`
 	Remedy            string     `json:"remedy,omitempty"`         // what the operator should do about a provider failure the run hit
-	ConfigEdit        string     `json:"config_edit,omitempty"`    // an diel.toml edit made during the run: reverted and held for the operator, and who it was blamed on
+	ConfigEdit        string     `json:"config_edit,omitempty"`    // a diel.toml edit made during the run: reverted and held for the operator, and who it was blamed on
 	ScrubbedFiles     []string   `json:"scrubbed_files,omitempty"` // kept files the engine rewrote with a credential masked before the commit
 	Caveat            string     `json:"caveat,omitempty"`         // partial-coverage note a skill self-reported (DIEL_STATUS: partial): a declared tool was missing or a scan truncated, so the result is not full coverage
 	Attempts          int        `json:"attempts,omitempty"`

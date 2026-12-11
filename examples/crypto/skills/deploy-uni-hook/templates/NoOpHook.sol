@@ -6,7 +6,7 @@ pragma solidity 0.8.26;
 // BEFORE_SWAP + AFTER_SWAP + AFTER_SWAP_RETURNS_DELTA (0xC4) when the operator set a fee.
 // Labs routing: auto-route with the fee off; allowlist with a fee (afterSwapReturnsDelta).
 // Its own logic does nothing but emit an event so you can prove the hook fired. Use this
-// as a clean starting point: add callbacks + flags, then fill the AEON:LOGIC region.
+// as a clean starting point: add callbacks + flags, then fill the DIEL:LOGIC region.
 
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
@@ -25,9 +25,9 @@ contract NoOpHook is AeonFee {
         onlyPoolManager
         returns (bytes4, BeforeSwapDelta, uint24)
     {
-        // --- AEON:LOGIC START ---
+        // --- DIEL:LOGIC START ---
         emit BeforeSwapFired(sender, params.zeroForOne, params.amountSpecified);
-        // --- AEON:LOGIC END ---
+        // --- DIEL:LOGIC END ---
         return (IHooks.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, 0);
     }
 }

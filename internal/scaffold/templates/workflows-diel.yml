@@ -81,11 +81,11 @@ env:
   OUTBOUND_MODE: "off"
   # diel:outbound-mode end
   # ENGINE REPO VISIBILITY NOTE. aeonfun/diel is private for now, so
-  # cloning it needs an DIEL_SOURCE_TOKEN secret: a fine-grained, read-only
+  # cloning it needs a DIEL_SOURCE_TOKEN secret: a fine-grained, read-only
   # token with Contents: Read on aeonfun/diel only. When the engine repo
   # goes public, github.token is enough: change this one line (every
   # "Engine source not readable" error and alert below prints it).
-  DIEL_SOURCE_HINT: "aeonfun/diel is private for now, so building it needs an DIEL_SOURCE_TOKEN secret (a fine-grained token with only Contents: Read on aeonfun/diel): diel secrets push DIEL_SOURCE_TOKEN"
+  DIEL_SOURCE_HINT: "aeonfun/diel is private for now, so building it needs a DIEL_SOURCE_TOKEN secret (a fine-grained token with only Contents: Read on aeonfun/diel): diel secrets push DIEL_SOURCE_TOKEN"
 
 jobs:
   engine:

@@ -22,7 +22,7 @@ import (
 const updateUsage = `usage: diel update [--to <version>] [--pr | --here] [--dry-run] [--yes] [--no-packs]
        diel update check [--json] [--quiet] [--auto]
        diel update continue | abort | rollback
-       diel update migrate [--dry-run]   (a workspace from MiniDiel: move it to today's names first)`
+       diel update migrate [--dry-run]   (a workspace from MiniAeon: move it to today's names first)`
 
 // cmdUpdate is `diel update`: look at what the workspace's channel offers
 // and bring the engine, the engine-owned files, diel.toml and the packs up to
@@ -226,7 +226,7 @@ func cmdUpdate(args []string) int {
 	})
 }
 
-// cmdUpdateMigrate is `diel update migrate`: a MiniDiel-era workspace gets
+// cmdUpdateMigrate is `diel update migrate`: a MiniAeon-era workspace gets
 // today's names (lock, launcher, workflows, diel.toml source and channel,
 // pass names), committed in one commit, so `diel update` can then bring it to
 // the current templates.
@@ -241,12 +241,19 @@ func cmdUpdateMigrate(args []string) int {
 			return 2
 		}
 	}
-	cfg, err := loadCfg()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+	var ws string
+	if cfg, err := loadCfg(); err == nil {
+		ws = cfg.WorkspaceDir
+	} else {
+		// An Aeon Next instance has only aeon.toml, which loadCfg does not read.
+		wd, _ := os.Getwd()
+		legacy, ok := update.LegacyWorkspace(wd)
+		if !ok {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		ws = legacy
 	}
-	ws := cfg.WorkspaceDir
 	return underRunLock(ws, "update migrate", 1, func() int {
 		if !dry {
 			if err := update.RefuseDirty(ws); err != nil {

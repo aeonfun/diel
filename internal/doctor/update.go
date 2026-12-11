@@ -29,7 +29,7 @@ func updateFindings(cfg *config.File, now time.Time) []Finding {
 	}
 	for _, d := range []string{".miniaeon", ".miniaeon-src"} {
 		if st, err := os.Stat(filepath.Join(ws, d)); err == nil && st.IsDir() {
-			out = append(out, Finding{"warn", d + "/ is MiniDiel's local state, which Diel never reads (it uses .diel/): delete it once you have migrated"})
+			out = append(out, Finding{"warn", d + "/ is MiniAeon's local state, which Diel never reads (it uses .diel/): delete it once you have migrated"})
 		}
 	}
 	if l, ok, _ := update.ReadLock(ws); ok && l.Repo != "" && !update.LegacyRepo(l.Repo) {

@@ -60,7 +60,7 @@ func liveWS(t *testing.T, files map[string]string) *config.File {
 		"AGENTS.md":        "Diel control plane.\n",
 		"STRATEGY.md":      "Be useful, terse, and honest. Report silent success when idle.\n",
 		"memory/MEMORY.md": "# index\n",
-		"soul/SOUL.md":     "You are an Diel skill runner.\n",
+		"soul/SOUL.md":     "You are a Diel skill runner.\n",
 		"soul/STYLE.md":    "Plain text. No fluff.\n",
 	}
 	for p, c := range files {
@@ -1597,7 +1597,7 @@ func TestLive_A17_RealMCP(t *testing.T) {
 		t.Fatalf("MCP server fixture missing: %v", err)
 	}
 	sentinel := t.TempDir() // outside the workspace: server sentinels never touch scope
-	const token = "AEON-MCP-4C1D9E"
+	const token = "DIEL-MCP-4C1D9E"
 	useBuiltDiel(t)
 
 	// The MCP server is a declared workspace tool: command python3, args

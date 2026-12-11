@@ -18,13 +18,24 @@ import (
 	"github.com/aeonfun/diel/internal/scaffold"
 )
 
+// LabelPrefix starts every per-workspace LaunchAgent label.
+const LabelPrefix = "fun.diel.diel"
+
 // LegacyLabel is the one fixed label every workspace shared before v0.2.3, so
 // installing for a second workspace silently replaced the first one's agent.
-// It is now only the prefix of the per-workspace label, and is still recognized
-// so status and uninstall can find and clean an old install.
-const LegacyLabel = "fun.diel.diel"
+// From v0.2.3 until the rename to Diel it was also the prefix of the
+// per-workspace label (see PreRenameLabel). It is still recognized so status
+// and uninstall can find and clean an old install.
+const LegacyLabel = "fun.aeon.aeon"
 
-// Label is the LaunchAgent label for one workspace: the legacy prefix, the
+// PreRenameLabel is the per-workspace label an engine from before the rename
+// to Diel wrote for workspace: LegacyLabel in place of LabelPrefix. Install and
+// uninstall remove it so an old agent does not keep ticking beside the new one.
+func PreRenameLabel(workspace string) string {
+	return LegacyLabel + strings.TrimPrefix(Label(workspace), LabelPrefix)
+}
+
+// Label is the LaunchAgent label for one workspace: LabelPrefix, the
 // workspace's folder name for readability in `launchctl list`, and a short hash
 // of its absolute path, so each workspace gets its own agent and plist.
 func Label(workspace string) string {
@@ -34,7 +45,7 @@ func Label(workspace string) string {
 	if name == "" {
 		name = "ws"
 	}
-	return LegacyLabel + "." + name + "-" + hex.EncodeToString(sum[:])[:8]
+	return LabelPrefix + "." + name + "-" + hex.EncodeToString(sum[:])[:8]
 }
 
 // PlistPath is the LaunchAgent plist for one workspace.
@@ -274,6 +285,10 @@ func Install(bin, workspace, pin string, interval int, load, force bool) (string
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		return "", err
 	}
+	// A pre-rename agent for this workspace is replaced by the new one.
+	if old := agentPath(PreRenameLabel(workspace)); fileExists(old) {
+		_ = remove(PreRenameLabel(workspace), old)
+	}
 	if load {
 		_ = launchctl("bootout", "gui/"+uid()+"/"+label)
 		// Clear any leftover disabled override before bootstrapping. A prior
@@ -300,6 +315,12 @@ func Uninstall(workspace string) (removed bool, kept []string, err error) {
 	} else {
 		removed = true
 	}
+	if old := agentPath(PreRenameLabel(workspace)); fileExists(old) {
+		if err := remove(PreRenameLabel(workspace), old); err != nil && !os.IsNotExist(err) {
+			return removed, nil, err
+		}
+		removed = true
+	}
 	if removed {
 		for _, p := range []string{EngineDir(workspace), LauncherPath(workspace), EnginePinPath(workspace)} {
 			_ = os.RemoveAll(p)
@@ -314,7 +335,7 @@ func Uninstall(workspace string) (removed bool, kept []string, err error) {
 // Agent is an installed per-workspace LaunchAgent.
 type Agent struct {
 	Label, Plist, Workspace string
-	// Missing is set when the workspace or its diel.toml is gone: the agent
+	// Missing is set when the workspace or its config (diel.toml, or a legacy aeon.toml) is gone: the agent
 	// still ticks (launchd recreates the log folder) but has nothing to run.
 	Missing bool
 	// Unmounted is set with Missing when the workspace sits on a volume
@@ -343,8 +364,11 @@ func unmountedVolume(ws string) bool {
 // folder, the workspace each ticks (from its log path) and whether that
 // workspace still exists.
 func Agents() []Agent {
-	dir := filepath.Dir(agentPath(LegacyLabel))
-	matches, _ := filepath.Glob(filepath.Join(dir, LegacyLabel+".*.plist"))
+	dir := filepath.Dir(agentPath(LabelPrefix))
+	matches, _ := filepath.Glob(filepath.Join(dir, LabelPrefix+".*.plist"))
+	// Per-workspace agents an engine from before the rename to Diel wrote.
+	old, _ := filepath.Glob(filepath.Join(dir, LegacyLabel+".*.plist"))
+	matches = append(matches, old...)
 	var out []Agent
 	for _, p := range matches {
 		b, err := os.ReadFile(p)
@@ -353,9 +377,9 @@ func Agents() []Agent {
 		}
 		a := Agent{Label: strings.TrimSuffix(filepath.Base(p), ".plist"), Plist: p}
 		if m := stdoutPathRe.FindSubmatch(b); m != nil {
-			a.Workspace = strings.TrimSuffix(xmlUnescape(string(m[1])), string(filepath.Separator)+filepath.Join(".diel", "daemon.log"))
+			a.Workspace = trimLogSuffix(xmlUnescape(string(m[1])))
 		}
-		if _, err := os.Stat(filepath.Join(a.Workspace, "diel.toml")); a.Workspace == "" || err != nil {
+		if a.Workspace == "" || !hasConfig(a.Workspace) {
 			a.Missing = true
 			a.Unmounted = a.Workspace != "" && unmountedVolume(a.Workspace)
 		}
@@ -404,7 +428,7 @@ func OrphanNote() string {
 			if ws == "" {
 				ws = "an unknown workspace"
 			}
-			lines = append(lines, fmt.Sprintf("orphaned LaunchAgent %s ticks %s, which no longer holds an diel.toml; remove it with diel daemon uninstall --orphans", a.Plist, ws))
+			lines = append(lines, fmt.Sprintf("orphaned LaunchAgent %s ticks %s, which no longer holds a diel.toml; remove it with diel daemon uninstall --orphans", a.Plist, ws))
 		}
 	}
 	return strings.Join(lines, "\n")
@@ -437,12 +461,39 @@ func Legacy() (workspace string, ok bool) {
 	if m == nil {
 		return "", true
 	}
-	log := xmlUnescape(string(m[1]))
-	suffix := string(filepath.Separator) + filepath.Join(".diel", "daemon.log")
-	if !strings.HasSuffix(log, suffix) {
+	ws := trimLogSuffix(xmlUnescape(string(m[1])))
+	if ws == xmlUnescape(string(m[1])) {
 		return "", true
 	}
-	return strings.TrimSuffix(log, suffix), true
+	return ws, true
+}
+
+// trimLogSuffix strips the daemon log's place in a workspace from an agent's
+// log path: .diel/daemon.log, or .aeon/daemon.log for an agent an engine from
+// before the rename to Diel wrote. A path with neither comes back unchanged.
+func trimLogSuffix(log string) string {
+	for _, dir := range []string{".diel", ".aeon"} {
+		if suffix := string(filepath.Separator) + filepath.Join(dir, "daemon.log"); strings.HasSuffix(log, suffix) {
+			return strings.TrimSuffix(log, suffix)
+		}
+	}
+	return log
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// hasConfig reports whether ws still holds a workspace config: diel.toml, or
+// the aeon.toml of a workspace not yet moved to today's names.
+func hasConfig(ws string) bool {
+	for _, name := range []string{"diel.toml", "aeon.toml"} {
+		if _, err := os.Stat(filepath.Join(ws, name)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 var stdoutPathRe = regexp.MustCompile(`<key>StandardOutPath</key>\s*<string>([^<]*)</string>`)

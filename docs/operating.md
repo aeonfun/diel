@@ -155,9 +155,12 @@ limit skipped, `interrupted` for one that was stopped.
   and takes effect only when you run `diel daemon install` again. Each
   workspace gets its own agent (`fun.diel.diel.<name>-<hash>`), so two
   workspaces tick side by side. An agent from before v0.2.3 used one shared
-  `fun.diel.diel` label: `install` replaces it when it ticks the same
+  `fun.aeon.aeon` label: `install` replaces it when it ticks the same
   workspace, and `status` names it otherwise (`daemon uninstall --legacy`
-  removes it). `install` refuses a workspace inside ~/Desktop, ~/Documents,
+  removes it). A per-workspace agent from before the rename to Diel
+  (`fun.aeon.aeon.<name>-<hash>`) is replaced by `install` and removed by
+  `uninstall` for its workspace, and `--orphans` cleans one whose workspace
+  is gone. `install` refuses a workspace inside ~/Desktop, ~/Documents,
   ~/Downloads or iCloud Drive: macOS privacy protection keeps launchd out of
   them, so the first tick would hang. Move or clone it (for example to
   `~/diel/<name>`) and install there, or pass `--force`.

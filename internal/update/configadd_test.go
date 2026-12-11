@@ -12,7 +12,7 @@ import (
 )
 
 // dropTables removes the named tables (with the comments above them) from
-// TOML text, as an diel.toml from before those tables shipped would read.
+// TOML text, as a diel.toml from before those tables shipped would read.
 func dropTables(text string, names ...string) string {
 	drop := map[string]bool{}
 	for _, n := range names {

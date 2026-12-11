@@ -56,7 +56,7 @@ type buConfig struct {
 // fixedProfileID is a stable id for the single default profile we write. It is a
 // constant (not random) so provisioning is deterministic and idempotent across
 // runs; browser-use keys profiles by id, so reusing one overwrites in place.
-const fixedProfileID = "00000000-0000-4000-8000-aeoncu01"
+const fixedProfileID = "00000000-0000-4000-8000-dielcu01"
 
 // ProvisionBrowserUse writes a browser-use config into dir (the directory
 // BROWSER_USE_CONFIG_DIR names) so the local browser backend enforces

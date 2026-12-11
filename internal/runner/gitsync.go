@@ -208,7 +208,7 @@ func alertOutboundConflicts(ctx context.Context, cfg *config.File, deps Deps, no
 	sendSyncAlert(ctx, cfg, deps, outboundConflictPrefix+now.UTC().Format("20060102T150405Z")+"-"+hex.EncodeToString(suffix[:]), title, body, now)
 }
 
-// alertConfigHeld tells the operator that an diel.toml edit made during a run
+// alertConfigHeld tells the operator that a diel.toml edit made during a run
 // was reverted and held (holdConfigEdit), and the one command that applies
 // it. Status and doctor list it too until it is applied or dropped.
 func alertConfigHeld(ctx context.Context, cfg *config.File, deps Deps, runID, note string, now time.Time) {
