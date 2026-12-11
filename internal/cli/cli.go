@@ -3716,7 +3716,7 @@ func daemonUsage(w io.Writer) {
                         write this workspace's scheduler LaunchAgent and an
                         isolated checkout, then load it; --no-load writes
                         without starting it. Each workspace gets its own label
-                        (fun.diel.diel.<name>-<hash>), so installing for a
+                        (fun.aeon.diel.<name>-<hash>), so installing for a
                         second workspace leaves the first one ticking. A
                         workspace in ~/Desktop, ~/Documents, ~/Downloads or
                         iCloud Drive is refused (macOS keeps launchd out of

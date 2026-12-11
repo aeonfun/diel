@@ -147,7 +147,8 @@ func Legacy(ws string, cfg *config.File) []string {
 		out = append(out, legacyConfig)
 	}
 	for _, old := range sortedKeys(legacyRenames) {
-		if _, err := os.Stat(legacyPath(ws, root, old)); err == nil {
+		// Only a file counts: a folder named aeon/ is not the launcher.
+		if st, err := os.Stat(legacyPath(ws, root, old)); err == nil && st.Mode().IsRegular() {
 			out = append(out, old)
 		}
 	}
@@ -222,6 +223,23 @@ func lockHash(l Lock, ws, root, p string) string {
 		return h
 	}
 	return l.Files[p]
+}
+
+// sameAsTemplate reports whether raw, an old workflow, is under today's names
+// this build's template for now (a workflow path) once the managed regions
+// are set aside: an old workflow nobody edited, whose engine pin init filled.
+func sameAsTemplate(ws, root, now string, raw []byte) bool {
+	files, err := scaffold.Managed(ws)
+	if err != nil {
+		return false
+	}
+	key := lockKey(ws, root, now)
+	for _, f := range files {
+		if f.Path == key {
+			return scaffold.SameOutsideRegions([]byte(renameLegacyText(string(raw))), f.Content)
+		}
+	}
+	return false
 }
 
 // renameLockKey is a lock key under today's name (a workflow in either key form).
@@ -396,11 +414,16 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		removes = append(removes, old)
 		line := "removed " + old + " (the update adds " + legacyRenames[old] + ")"
 		// A workflow is kept when edited, or when there is no lock to tell.
+		// The lock hashes the template as shipped, but init fills the managed
+		// regions (the engine pin): a workflow that is this build's template
+		// outside them has nothing to carry over.
 		h := lockHash(lock, ws, root, old)
-		edited := h != "" && merge3.Hash(raw) != h
-		if strings.HasPrefix(old, ".github/") && (edited || h == "") {
+		wf := strings.HasPrefix(old, ".github/")
+		same := wf && sameAsTemplate(ws, root, legacyRenames[old], raw)
+		edited := h != "" && merge3.Hash(raw) != h && !same
+		if wf && !same && (edited || h == "") {
 			keepEdited(old, raw)
-			line += "; kept as " + old + editedSuffix + " for the update to carry your edits over"
+			line += "; kept as " + old + editedSuffix + " in case you edited it, for the update to carry any edits over"
 		} else if edited {
 			line += "; you had edited it, " + kept(old)
 		}
@@ -427,9 +450,9 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 			if h == "" {
 				h = lockHash(lock, ws, root, now)
 			}
-			if _, done := keptCopies[old+editedSuffix]; !done && (h == "" || merge3.Hash(raw) != h) {
+			if _, done := keptCopies[old+editedSuffix]; !done && (h == "" || merge3.Hash(raw) != h) && !sameAsTemplate(ws, root, now, raw) {
 				keepEdited(old, raw)
-				line += "; kept as " + old + editedSuffix + " for the update to carry your edits over"
+				line += "; kept as " + old + editedSuffix + " in case you edited it, for the update to carry any edits over"
 			}
 			rep.Steps = append(rep.Steps, line)
 			break
@@ -442,10 +465,10 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		old := strings.TrimSuffix(k, editedSuffix)
 		now := legacyRenames[old]
 		if _, err := os.Stat(legacyPath(ws, root, now)); err == nil && !slices.Contains(removes, now) {
-			rep.Manual = append(rep.Manual, fmt.Sprintf("you had edited %s: it is kept as %s, but a current %s is already there, so `diel update` does not carry those edits over: copy the ones you still want into %s by hand, then delete %s", old, k, now, now, k))
+			rep.Manual = append(rep.Manual, fmt.Sprintf("%s differs from its template, so it is kept as %s in case you edited it, but a current %s is already there, so `diel update` does not carry any edits over: copy the ones you still want into %s by hand, then delete %s", old, k, now, now, k))
 			continue
 		}
-		rep.Manual = append(rep.Manual, fmt.Sprintf("you had edited %s: it is kept as %s, and `diel update` carries those edits over to %s (merged against the %s template it came from; any clash is marked as a conflict). Check the new workflow before you push; a kept copy the update could not carry over stays, and says so", old, k, now, productOf(old)))
+		rep.Manual = append(rep.Manual, fmt.Sprintf("%s differs from its template, so it is kept as %s in case you edited it, and `diel update` carries any edits over to %s (merged against the %s template it came from; any clash is marked as a conflict; a copy with no edits just goes). Check the new workflow before you push; a kept copy the update could not carry over stays, and says so", old, k, now, productOf(old)))
 	}
 
 	// The new lock: renamed keys, and no entry for a removed file, so the

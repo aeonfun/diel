@@ -142,7 +142,7 @@ func TestMigrateKeepsEditedWorkflow(t *testing.T) {
 	if got := read(t, p+editedSuffix); got != edited {
 		t.Fatalf("kept copy %q", got)
 	}
-	if !strings.Contains(strings.Join(rep.Manual, "\n"), "carries those edits over") {
+	if !strings.Contains(strings.Join(rep.Manual, "\n"), "carries any edits over") {
 		t.Fatalf("no to-do: %v", rep.Manual)
 	}
 	if st := gitT(t, ws, "status", "--porcelain"); st != "" {
@@ -173,7 +173,7 @@ func TestKeptWorkflowNextToCurrentIsNoted(t *testing.T) {
 		t.Fatal(err)
 	}
 	manual := strings.Join(rep.Manual, "\n")
-	if !strings.Contains(manual, "already there, so `diel update` does not carry those edits over") || strings.Contains(manual, "carries those edits over") {
+	if !strings.Contains(manual, "already there, so `diel update` does not carry any edits over") || strings.Contains(manual, "carries any edits over") {
 		t.Fatalf("to-do: %s", manual)
 	}
 	if _, err := os.Stat(p + editedSuffix); err != nil {

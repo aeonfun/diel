@@ -29,7 +29,8 @@ concurrency:
 
 jobs:
   emulated:
-    if: github.repository == 'aeonfun/diel'  # dev CI is product-repo only; instance repos are deployment copies
+    # aeonfun/aeon-next goes once the GitHub repo is renamed to aeonfun/diel.
+    if: github.repository == 'aeonfun/diel' || github.repository == 'aeonfun/aeon-next'  # dev CI is product-repo only; instance repos are deployment copies
     runs-on: blacksmith-2vcpu-ubuntu-2404
     # About 2x the measured p95 (60s over 50 runs, Nov 2026).
     timeout-minutes: 3

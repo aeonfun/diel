@@ -19,7 +19,7 @@ import (
 )
 
 // LabelPrefix starts every per-workspace LaunchAgent label.
-const LabelPrefix = "fun.diel.diel"
+const LabelPrefix = "fun.aeon.diel"
 
 // LegacyLabel is the one fixed label every workspace shared before v0.2.3, so
 // installing for a second workspace silently replaced the first one's agent.

@@ -2,7 +2,7 @@
 # Install the diel binary from a GitHub Release.
 #
 #   curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
-#   sh install.sh v0.7.3            # a pinned version (recommended for CI)
+#   sh install.sh vX.Y.Z            # a pinned Diel release (recommended for CI)
 #
 # While aeonfun/diel is private (for now) the raw URL returns 404; with
 # a gh login that can read the repo:
@@ -92,7 +92,7 @@ if [ "$version" = latest ]; then
 	if [ -z "$tag" ] && have_gh; then
 		tag=$(gh release view --repo "$repo" --json tagName --jq .tagName 2>/dev/null) || true
 	fi
-	[ -n "$tag" ] || fail "could not find the latest release of $repo; pass a version: sh install.sh v0.7.3"
+	[ -n "$tag" ] || fail "could not find the latest release of $repo; pass the tag of a Diel release listed at https://github.com/$repo/releases: sh install.sh vX.Y.Z (tags from before the rename to Diel have no diel assets)"
 else
 	case "$version" in v*) tag=$version ;; *) tag=v$version ;; esac
 fi

@@ -226,7 +226,9 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 			if err != nil {
 				return rep, fmt.Errorf("%s: %w", p, err)
 			}
-			rep.Notes = append(rep.Notes, note)
+			if note != "" {
+				rep.Notes = append(rep.Notes, note)
+			}
 			rep.Files = append(rep.Files, FileChange{Path: p, Action: r.Action})
 			if r.Action == merge3.Conflict {
 				rep.Conflicts = append(rep.Conflicts, p)

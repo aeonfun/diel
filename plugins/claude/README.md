@@ -19,6 +19,16 @@ Or from a checkout of this repo (its root holds the marketplace,
 `.claude-plugin/marketplace.json`): `claude plugin marketplace add .`, then the
 same `install` line.
 
+Had the Aeon Next plugin (`aeon@aeon`)? Remove it and its marketplace first,
+then install this one as above:
+
+```bash
+claude plugin uninstall aeon@aeon
+claude plugin marketplace remove aeon
+claude plugin marketplace add aeonfun/diel
+claude plugin install diel@diel
+```
+
 What it adds, used from inside an instance folder:
 
 - `/diel <command>` runs a Diel command (`status`, `doctor`, `skills`,

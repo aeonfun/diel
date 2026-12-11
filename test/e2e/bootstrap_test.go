@@ -93,8 +93,8 @@ func TestColdBootstrap(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("daemon install exited %d\n%s", code, out)
 	}
-	// Each workspace gets its own label: fun.diel.diel.<name>-<hash>.
-	plists, _ := filepath.Glob(filepath.Join(home, "Library", "LaunchAgents", "fun.diel.diel.ws-*.plist"))
+	// Each workspace gets its own label: fun.aeon.diel.<name>-<hash>.
+	plists, _ := filepath.Glob(filepath.Join(home, "Library", "LaunchAgents", "fun.aeon.diel.ws-*.plist"))
 	if len(plists) != 1 {
 		t.Fatalf("want one per-workspace plist, got %v\n%s", plists, out)
 	}
@@ -109,7 +109,7 @@ func TestColdBootstrap(t *testing.T) {
 		t.Fatalf("plist not written: %v", err)
 	}
 	checkout := filepath.Join(ws, ".diel", "checkout")
-	for _, want := range []string{"run-due", "fun.diel.diel", checkout, "<integer>300</integer>"} {
+	for _, want := range []string{"run-due", "fun.aeon.diel", checkout, "<integer>300</integer>"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("plist missing %q:\n%s", want, body)
 		}

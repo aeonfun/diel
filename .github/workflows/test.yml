@@ -33,7 +33,8 @@ concurrency:
 
 jobs:
   go:
-    if: github.repository == 'aeonfun/diel'  # dev CI is product-repo only; instance repos are deployment copies
+    # aeonfun/aeon-next goes once the GitHub repo is renamed to aeonfun/diel.
+    if: github.repository == 'aeonfun/diel' || github.repository == 'aeonfun/aeon-next'  # dev CI is product-repo only; instance repos are deployment copies
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # About 2x the measured p95 (136s over 50 runs, Nov 2026): a hung test
     # fails in minutes instead of holding a runner for the old 10.
@@ -98,7 +99,8 @@ jobs:
           key: ${{ steps.gomod.outputs.cache-primary-key }}
 
   race:
-    if: github.repository == 'aeonfun/diel'
+    # aeonfun/aeon-next goes once the GitHub repo is renamed to aeonfun/diel.
+    if: github.repository == 'aeonfun/diel' || github.repository == 'aeonfun/aeon-next'
     # 2 vCPU: on 4 it used 38% CPU (p50 95s, p95 140s over 30 days). It does
     # not gate merge time as much as the go job does.
     runs-on: blacksmith-2vcpu-ubuntu-2404

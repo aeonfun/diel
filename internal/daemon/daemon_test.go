@@ -11,7 +11,7 @@ import (
 
 func TestPlistContainsRunDue(t *testing.T) {
 	body := Plist("/usr/local/bin/diel", "/tmp/ws", "", 90)
-	for _, want := range []string{"fun.diel.diel", "run-due", "/usr/local/bin/diel", "/tmp/ws", "<integer>90</integer>", "/bin/bash", "/opt/homebrew/bin"} {
+	for _, want := range []string{"fun.aeon.diel", "run-due", "/usr/local/bin/diel", "/tmp/ws", "<integer>90</integer>", "/bin/bash", "/opt/homebrew/bin"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)
 		}
@@ -459,5 +459,34 @@ func TestPreRenameAgent(t *testing.T) {
 	}
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
 		t.Fatalf("pre-rename plist still there: %v", err)
+	}
+}
+
+// TestLabelPrefixIsNotLegacy: the new prefix (fun.aeon.diel) shares fun.aeon
+// with the old labels but is none of them, so a new agent is listed once and
+// never taken for a pre-rename or pre-v0.2.3 one.
+func TestLabelPrefixIsNotLegacy(t *testing.T) {
+	fakeHome(t)
+	ws := t.TempDir()
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	la := Label(ws)
+	if LabelPrefix != "fun.aeon.diel" || strings.HasPrefix(la, LegacyLabel) || strings.HasPrefix(la, "fun.aeon.miniaeon") {
+		t.Fatalf("label %q reads as a legacy one", la)
+	}
+	p := agentPath(la)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(Plist("/bin/diel", ws, "", 60)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agents := Agents()
+	if len(agents) != 1 || agents[0].Label != la || agents[0].Missing {
+		t.Fatalf("agents = %+v, want only %s", agents, la)
+	}
+	if LegacyPlistPath() == p || PreRenameLabel(ws) == la {
+		t.Fatalf("legacy names collide with %s", la)
 	}
 }

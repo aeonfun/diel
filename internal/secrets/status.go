@@ -100,10 +100,12 @@ func Rows(in StatusInput) []Row {
 	return out
 }
 
-// Leftover is a repo secret left from MiniAeon, whose MINIAEON_* names Diel
-// never reads.
+// Leftover is a repo secret left from MiniAeon or Aeon Next, whose MINIAEON_*
+// and AEON_* names Diel never reads.
 type Leftover struct {
 	Name string `json:"name"`
+	// Product is the earlier Diel the name is from: MiniAeon or Aeon Next.
+	Product string `json:"product"`
 	// RenameTo is the DIEL_* name Diel reads in its place.
 	RenameTo string `json:"rename_to"`
 	// Renamed is true when the repo already has RenameTo, so the leftover
@@ -112,16 +114,19 @@ type Leftover struct {
 }
 
 // Leftovers lists the MINIAEON_* secrets in names (a repo's secret names),
-// sorted.
+// and the AEON_* ones whose DIEL_* name is set too (an AEON_* name alone may
+// be the Aeon product's; AEON_FEE_* is never Diel's), sorted.
 func Leftovers(names map[string]bool) []Leftover {
 	var out []Leftover
 	for n := range names {
-		rest, ok := strings.CutPrefix(n, "MINIAEON_")
-		if !ok || rest == "" {
+		if rest, ok := strings.CutPrefix(n, "MINIAEON_"); ok && rest != "" {
+			to := "DIEL_" + rest
+			out = append(out, Leftover{Name: n, Product: "MiniAeon", RenameTo: to, Renamed: names[to]})
 			continue
 		}
-		to := "DIEL_" + rest
-		out = append(out, Leftover{Name: n, RenameTo: to, Renamed: names[to]})
+		if rest, ok := strings.CutPrefix(n, "AEON_"); ok && rest != "" && !strings.HasPrefix(n, "AEON_FEE_") && names["DIEL_"+rest] {
+			out = append(out, Leftover{Name: n, Product: "Aeon Next", RenameTo: "DIEL_" + rest, Renamed: true})
+		}
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].Name < out[b].Name })
 	return out

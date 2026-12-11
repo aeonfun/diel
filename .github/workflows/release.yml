@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   release:
-    if: github.repository == 'aeonfun/diel'  # engine releases only; instance copies have no Blacksmith runners and would queue forever
+    # aeonfun/aeon-next goes once the GitHub repo is renamed to aeonfun/diel.
+    if: github.repository == 'aeonfun/diel' || github.repository == 'aeonfun/aeon-next'  # engine releases only; instance copies have no Blacksmith runners and would queue forever
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:

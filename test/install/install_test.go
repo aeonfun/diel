@@ -215,6 +215,18 @@ func TestInstallRefusesBadRelease(t *testing.T) {
 	}
 }
 
+// With no latest release to find, the hint points at a Diel release, never
+// a tag from before the rename (those have no diel assets).
+func TestInstallLatestNotFoundHint(t *testing.T) {
+	r := runInstall(t, fakeRelease(t), "latest", "", "")
+	if r.err == nil {
+		t.Fatalf("install succeeded with no release:\n%s", r.out)
+	}
+	if !strings.Contains(r.out, "pass the tag of a Diel release") || strings.Contains(r.out, "v0.") {
+		t.Errorf("hint:\n%s", r.out)
+	}
+}
+
 // A private repo 404s the public download URL; a logged-in gh fetches the same
 // assets instead, and they are verified exactly as a public download would be.
 func TestInstallFallsBackToGH(t *testing.T) {

@@ -21,6 +21,16 @@ Or from a checkout of this repo (its root holds the Codex marketplace,
 `.agents/plugins/marketplace.json`): `codex plugin marketplace add .`, then the
 same `add` line.
 
+Had the Aeon Next plugin (`aeon@aeon`)? Remove it and its marketplace first,
+then add this one as above:
+
+```bash
+codex plugin remove aeon@aeon
+codex plugin marketplace remove aeon
+codex plugin marketplace add aeonfun/diel
+codex plugin add diel@diel
+```
+
 What it adds: the `diel-operator` skill, which has Codex run Diel
 through the CLI (`diel status`, `diel run <skill>`, `diel doctor`
 and so on) from inside an instance folder, instead of editing files or calling

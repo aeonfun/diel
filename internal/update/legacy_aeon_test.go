@@ -36,15 +36,16 @@ func TestRenameAeonNextWorkflows(t *testing.T) {
 		}
 	}
 	cases := map[string]string{
-		"name: Aeon Next":                           "name: Diel",
-		"ENGINE_PIN: aeonfun/aeon-next@v0.3.0":      "ENGINE_PIN: aeonfun/diel@v0.3.0",
-		"run: $AEON_RUN_ID and ./aeon run":          "run: $DIEL_RUN_ID and ./diel run",
-		"# aeon:schedule begin":                     "# diel:schedule begin",
-		"types: [aeon-ping]":                        "types: [diel-ping]",
-		"see https://www.aeon.fun and aeonfun/aeon": "see https://www.aeon.fun and aeonfun/aeon",
-		"AEON_FEE_BPS: 30, AeonFee":                 "AEON_FEE_BPS: 30, AeonFee",
-		"aeonfun/aeon-next-archive":                 "aeonfun/aeon-next-archive",
-		"$MINIAEON_RUN_ID aeonfun/miniaeon-bd":      "$DIEL_RUN_ID aeonfun/miniaeon-bd",
+		"name: Aeon Next":                                                    "name: Diel",
+		"ENGINE_PIN: aeonfun/aeon-next@v0.3.0":                               "ENGINE_PIN: aeonfun/diel@v0.3.0",
+		"run: $AEON_RUN_ID and ./aeon run":                                   "run: $DIEL_RUN_ID and ./diel run",
+		"# aeon:schedule begin":                                              "# diel:schedule begin",
+		"types: [aeon-ping]":                                                 "types: [diel-ping]",
+		"see https://www.aeon.fun and aeonfun/aeon":                          "see https://www.aeon.fun and aeonfun/aeon",
+		"AEON_FEE_BPS: 30, AeonFee":                                          "AEON_FEE_BPS: 30, AeonFee",
+		"aeonfun/aeon-next-archive":                                          "aeonfun/aeon-next-archive",
+		"$MINIAEON_RUN_ID aeonfun/miniaeon-bd":                               "$DIEL_RUN_ID aeonfun/miniaeon-bd",
+		"./aeon run\ngit clone https://github.com/aeonfun/aeon.git aeon-src": "./diel run\ngit clone https://github.com/aeonfun/aeon.git aeon-src",
 	}
 	for in, want := range cases {
 		if got := renameLegacyText(in); got != want {
@@ -63,6 +64,10 @@ func TestRenameInstanceRefsAeonNext(t *testing.T) {
 		"$AEON_FEE_BPS ../aeon ./aeon-src aeon":          "$AEON_FEE_BPS ../aeon ./aeon-src aeon",
 		"https://www.aeon.fun aeonfun/aeon":              "https://www.aeon.fun aeonfun/aeon",
 		"miniaeon.yml MINIAEON_X":                        "diel.yml DIEL_X",
+		// A line that drives the Aeon product keeps its names.
+		"gh workflow run aeon.yml -R aeonfun/aeon -f t=$AEON_GIT_TOKEN": "gh workflow run aeon.yml -R aeonfun/aeon -f t=$AEON_GIT_TOKEN",
+		"AEON_X=1\ncurl https://www.aeon.fun/x?k=$AEON_X\n./aeon run":   "DIEL_X=1\ncurl https://www.aeon.fun/x?k=$AEON_X\n./diel run",
+		"gh workflow run aeon.yml -R aeonfun/aeon-next":                 "gh workflow run diel.yml -R aeonfun/aeon-next",
 	}
 	for in, want := range cases {
 		if got, _ := renameInstanceRefs(in); got != want {
@@ -71,6 +76,9 @@ func TestRenameInstanceRefsAeonNext(t *testing.T) {
 	}
 	if _, n := renameInstanceRefs("$AEON_A $AEON_FEE_BPS aeon.yml"); n != 2 {
 		t.Fatalf("count %d, want 2", n)
+	}
+	if _, n := renameInstanceRefs("$AEON_A\ngh workflow run aeon.yml -R aeonfun/aeon\n"); n != 1 {
+		t.Fatalf("count %d, want 1", n)
 	}
 }
 
@@ -120,7 +128,7 @@ func aeonWS(t *testing.T, inRepo bool, sub string) (ws, home string) {
 	write(t, filepath.Join(ws, "aeon.toml"), cfg)
 	key := func(p string) string { return lockKey(ws, root, p) }
 	write(t, filepath.Join(ws, "aeon.lock"), `{"version":"v0.3.0","repo":"aeonfun/aeon-next","channel":"edge","files":{"aeon":"`+merge3.Hash([]byte(launcher))+`","AGENTS.md":"x","`+key(".github/workflows/aeon.yml")+`":"`+merge3.Hash([]byte(wf))+`","`+key(".github/workflows/aeon-secrets.yml")+`":"`+merge3.Hash([]byte(sec))+`"}}`+"\n")
-	write(t, filepath.Join(ws, "skills", "mine", "run.sh"), "echo $AEON_RUN_ID $AEON_FEE_BPS\n./aeon run x && gh workflow run aeon.yml\ncat aeon.toml # https://www.aeon.fun\n")
+	write(t, filepath.Join(ws, "skills", "mine", "run.sh"), "echo $AEON_RUN_ID $AEON_FEE_BPS\n./aeon run x && gh workflow run aeon.yml\ncat aeon.toml\ngh workflow run aeon.yml -R aeonfun/aeon -f token=$AEON_GIT_TOKEN # https://www.aeon.fun\n")
 	write(t, filepath.Join(ws, ".gitignore"), read(t, filepath.Join(ws, ".gitignore"))+".aeon/\n")
 	write(t, filepath.Join(ws, ".aeon", "state"), "AEON_RUN_ID=1\n")
 	if inRepo {
@@ -179,7 +187,7 @@ func TestMigrateAeonNextWorkspace(t *testing.T) {
 	if !strings.Contains(cfg, "DIEL_SOURCE_TOKEN = \"api/x\"") || strings.Contains(cfg, "AEON_SOURCE_TOKEN") {
 		t.Fatalf("pass name not renamed:\n%s", cfg)
 	}
-	if got := read(t, filepath.Join(ws, "skills", "mine", "run.sh")); got != "echo $DIEL_RUN_ID $AEON_FEE_BPS\n./diel run x && gh workflow run diel.yml\ncat diel.toml # https://www.aeon.fun\n" {
+	if got := read(t, filepath.Join(ws, "skills", "mine", "run.sh")); got != "echo $DIEL_RUN_ID $AEON_FEE_BPS\n./diel run x && gh workflow run diel.yml\ncat diel.toml\ngh workflow run aeon.yml -R aeonfun/aeon -f token=$AEON_GIT_TOKEN # https://www.aeon.fun\n" {
 		t.Fatalf("custom skill:\n%s", got)
 	}
 	if got := read(t, filepath.Join(ws, ".aeon", "state")); got != "AEON_RUN_ID=1\n" {
@@ -339,5 +347,104 @@ func TestMigrateMiniAeonWithAeonToml(t *testing.T) {
 	}
 	if found := Legacy(ws, c); len(found) != 0 {
 		t.Fatalf("still legacy: %v", found)
+	}
+}
+
+// pinAeonNext is an Aeon Next workflow as a release init wrote it: the
+// engine pin filled, while the lock still hashes the template as shipped.
+func pinAeonNext(t *testing.T, wf string) string {
+	t.Helper()
+	pinned, changed, err := scaffold.SyncPin([]byte(renameLegacyText(wf)), "aeonfun/diel@v0.7.3")
+	if err != nil || !changed {
+		t.Fatalf("pin: changed %v err %v", changed, err)
+	}
+	return toAeonNext.Replace(string(pinned))
+}
+
+// A workflow init pinned (its lock hash the raw template) is not an edit:
+// migrate removes it without keeping a copy or a to-do about edits.
+func TestMigrateAeonNextPinnedWorkflowIsNotEdited(t *testing.T) {
+	ws, _ := aeonWS(t, true, "")
+	wf := filepath.Join(ws, ".github", "workflows", "aeon.yml")
+	pinned := pinAeonNext(t, read(t, wf))
+	if !strings.Contains(pinned, `ENGINE_PIN: "aeonfun/aeon-next@v0.7.3"`) {
+		t.Fatalf("fixture not pinned:\n%s", pinned)
+	}
+	write(t, wf, pinned)
+	gitT(t, ws, "commit", "-qam", "release init")
+	rep, err := Migrate(ws, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(wf + editedSuffix); !os.IsNotExist(err) {
+		t.Fatal("pinned workflow kept as edited")
+	}
+	if all := strings.Join(append(rep.Steps, rep.Manual...), "\n"); strings.Contains(all, "edited") {
+		t.Fatalf("report speaks of edits:\n%s", all)
+	}
+}
+
+// A kept copy whose only difference from its old template is the filled
+// engine pin (kept by an earlier migrate) goes on the first update, with no
+// note about carried edits.
+func TestApplyDropsKeptPinnedAeonNextWorkflow(t *testing.T) {
+	f := newFixture(t, false)
+	old := aeonTemplate(t, "workflows-diel.yml")
+	tdir := filepath.Join(f.srcRoot, filepath.FromSlash(scaffold.TemplatesDir))
+	write(t, filepath.Join(tdir, "workflows-aeon.yml"), old)
+	gitT(t, f.srcRoot, "add", "-A")
+	gitT(t, f.srcRoot, "commit", "-qm", "old workflow")
+	gitT(t, f.srcRoot, "tag", "-f", "v0.1.0")
+	wf := ".github/workflows/diel.yml"
+	kept := ".github/workflows/aeon.yml" + editedSuffix
+	if err := os.Remove(filepath.Join(f.ws, filepath.FromSlash(wf))); err != nil {
+		t.Fatal(err)
+	}
+	l, _, _ := ReadLock(f.ws)
+	delete(l.Files, wf)
+	if err := WriteLock(f.ws, l); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(f.ws, filepath.FromSlash(kept)), pinAeonNext(t, old))
+	gitT(t, f.ws, "add", "-A")
+	gitT(t, f.ws, "commit", "-qm", "migrated")
+	rep, err := Apply(context.Background(), f.opts(ModeHere))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if actions(rep)[wf] != merge3.Add {
+		t.Fatalf("%s: %s", wf, actions(rep)[wf])
+	}
+	if _, err := os.Stat(filepath.Join(f.ws, filepath.FromSlash(kept))); !os.IsNotExist(err) {
+		t.Fatal("kept copy still there")
+	}
+	for _, n := range rep.Notes {
+		if strings.Contains(n, "aeon.yml") {
+			t.Fatalf("note about the kept copy: %s", n)
+		}
+	}
+}
+
+// A folder named aeon/ (a clone of the Aeon product, say) is not the old
+// launcher: a Diel workspace that has one is not an old workspace.
+func TestLegacyIgnoresAeonFolder(t *testing.T) {
+	ws := t.TempDir()
+	if err := scaffold.MustInit(ws, false); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(ws, "aeon", "README.md"), "notes\n")
+	write(t, filepath.Join(ws, "miniaeon", "x"), "x\n")
+	if found := Legacy(ws, nil); len(found) != 0 {
+		t.Fatalf("legacy found %v", found)
+	}
+	write(t, filepath.Join(ws, "aeon.sh"), "")
+	if err := os.Rename(filepath.Join(ws, "aeon"), filepath.Join(ws, "aeon.d")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(ws, "aeon.sh"), filepath.Join(ws, "aeon")); err != nil {
+		t.Fatal(err)
+	}
+	if found := Legacy(ws, nil); len(found) != 1 || found[0] != "aeon" {
+		t.Fatalf("launcher file not found: %v", found)
 	}
 }

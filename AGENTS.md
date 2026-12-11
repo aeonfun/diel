@@ -9,7 +9,8 @@ repo (`./dev.sh init /tmp/ws`) and run the fresh build there (`cd /tmp/ws &&
 ## Layout
 
 - `cmd/diel/` entry point, `internal/` engine packages, `test/` e2e, emulated,
-  eval and install suites.
+  eval and install suites. `cmd/aeon/` is only a stub that tells old Aeon Next
+  binaries and workflows to move to diel; releases do not ship it.
 - `internal/scaffold/templates/` is what `diel init` writes, including the
   built-in skills. It is the only copy: edit skills there.
 - `examples/` optional packs, `plugins/` the Claude and Codex wrappers (their

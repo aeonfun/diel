@@ -63,8 +63,39 @@ var legacyDashed = map[string]string{
 // types become diel ones, and aeonfun/miniaeon and aeonfun/aeon-next become
 // aeonfun/diel. Names that only start with "miniaeon-" (an instance repo like
 // miniaeon-bd) stay, and so do names that are not the engine's: aeonfun/aeon
-// (another product), aeon.fun, aeonfun and AEON_FEE_*.
+// (another product), aeon.fun, aeonfun and AEON_FEE_*; a line that names
+// aeonfun/aeon or aeon.fun is left whole.
 func renameLegacyText(s string) string {
+	out, _ := otherAeonLines(s, func(s string) (string, int) { return renameLegacyLine(s), 0 })
+	return out
+}
+
+// otherAeon names the Aeon product (aeonfun/aeon, not aeon-next) or its
+// site: a line with it drives Aeon, whose aeon.yml and AEON_* names are its
+// own, so the rename leaves the whole line alone.
+var otherAeon = regexp.MustCompile(`aeonfun/aeon(?:[^A-Za-z0-9_-]|$)|aeon\.fun`)
+
+// otherAeonLines applies f to s line by line, skipping lines that name the
+// Aeon product (otherAeon), and sums f's counts.
+func otherAeonLines(s string, f func(string) (string, int)) (string, int) {
+	if !otherAeon.MatchString(s) {
+		return f(s)
+	}
+	var b strings.Builder
+	n := 0
+	for _, ln := range strings.SplitAfter(s, "\n") {
+		if otherAeon.MatchString(ln) {
+			b.WriteString(ln)
+			continue
+		}
+		r, k := f(ln)
+		b.WriteString(r)
+		n += k
+	}
+	return b.String(), n
+}
+
+func renameLegacyLine(s string) string {
 	s = legacyWord.ReplaceAllStringFunc(s, func(m string) string {
 		switch m {
 		case "MINIAEON_":
@@ -185,7 +216,8 @@ func carryWorkflow(ctx context.Context, edited, base, theirs []byte, oursLabel, 
 
 // carryKept is the update's result for the new workflow at p when migrate
 // kept an edited old workflow for it: the edits merged onto the new
-// template (carried: the kept copy can go), or, when the old template
+// template (carried: the kept copy can go; with no edits outside the managed
+// regions it just goes, unsaid), or, when the old template
 // cannot be read, the new template with a note to carry them by hand (and,
 // when the base version could not be fetched at all, the likely token cause
 // and how to retry).
@@ -197,9 +229,14 @@ func carryKept(ctx context.Context, base *baseTree, kw editedWorkflow, theirs []
 	}
 	if old == nil {
 		if repo := base.legacySource(); base.unfetched && repo != "" {
-			return merge3.Result{Action: merge3.Add, Content: theirs}, fmt.Sprintf("%s: your edited %s workflow is kept as %s, but its template (%s %s) could not be fetched to carry the edits over, most likely because the token cannot read %s (a token for %s only, say): with a gh login or DIEL_SOURCE_TOKEN that reads %s, run `diel update --to %s --here` again (after this update is committed, `diel update rollback` first; if it stops on conflicts, `diel update abort` first), or copy the edits to %s by hand, then delete %s", p, product, kw.edited, product, baseVer, repo, DefaultRepo, repo, to, p, kw.edited), false, nil
+			return merge3.Result{Action: merge3.Add, Content: theirs}, fmt.Sprintf("%s: your %s workflow is kept as %s in case you edited it, but its template (%s %s) could not be fetched to carry any edits over, most likely because the token cannot read %s (a token for %s only, say): with a gh login or DIEL_SOURCE_TOKEN that reads %s, run `diel update --to %s --here` again (after this update is committed, `diel update rollback` first; if it stops on conflicts, `diel update abort` first), or, if you edited it, copy the edits to %s by hand; then delete %s", p, product, kw.edited, product, baseVer, repo, DefaultRepo, repo, to, p, kw.edited), false, nil
 		}
-		return merge3.Result{Action: merge3.Add, Content: theirs}, fmt.Sprintf("%s: your edited %s workflow is kept as %s, but its template (%s %s) could not be read to carry the edits over: copy them to %s by hand, then delete %s", p, product, kw.edited, product, baseVer, p, kw.edited), false, nil
+		return merge3.Result{Action: merge3.Add, Content: theirs}, fmt.Sprintf("%s: your %s workflow is kept as %s in case you edited it, but its template (%s %s) could not be read to carry any edits over: if you edited it, copy the edits to %s by hand; then delete %s", p, product, kw.edited, product, baseVer, p, kw.edited), false, nil
+	}
+	// Only the managed regions differ (init filled the engine pin): no
+	// edits, so the kept copy just goes.
+	if scaffold.SameOutsideRegions([]byte(renameLegacyText(string(kw.data))), []byte(renameLegacyText(string(old)))) {
+		return merge3.Result{Action: merge3.Add, Content: theirs}, "", true, nil
 	}
 	out, clean, err := carryWorkflow(ctx, kw.data, old, theirs, "your "+product+" workflow", product+" "+baseVer, "diel "+Display(to))
 	if err != nil {
@@ -217,7 +254,9 @@ func carryKept(ctx context.Context, base *baseTree, kw editedWorkflow, theirs []
 // names (gh workflow run miniaeon.yml), the miniaeon-ping and aeon-ping
 // dispatch types, and Aeon Next's config, lock, state dir and launcher
 // (aeon.toml, aeon.lock, .aeon/, ./aeon). Each must start a word, so
-// miniaeon.yml is not read as aeon.yml; AEON_FEE_* is not the engine's.
+// miniaeon.yml is not read as aeon.yml; AEON_FEE_* is not the engine's, nor
+// is a line that names the Aeon product (gh workflow run aeon.yml -R
+// aeonfun/aeon).
 var instanceRef = regexp.MustCompile(`MINIAEON_|miniaeon-secrets\.yml|miniaeon\.yml|miniaeon-ping|AEON_[A-Z0-9_]*|aeon-secrets\.yml|aeon\.yml|aeon-ping|aeon\.toml|aeon\.lock|\.aeon/|\./aeon`)
 
 var instanceTo = map[string]string{
@@ -232,6 +271,10 @@ var instanceTo = map[string]string{
 
 // renameInstanceRefs gives s today's names (see instanceRef), and counts them.
 func renameInstanceRefs(s string) (string, int) {
+	return otherAeonLines(s, renameInstanceLine)
+}
+
+func renameInstanceLine(s string) (string, int) {
 	return replaceTokens(s, instanceRef, func(s string, i, j int) (string, bool) {
 		m := s[i:j]
 		if m == "./aeon" && i > 0 && s[i-1] == '.' {

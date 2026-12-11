@@ -151,16 +151,20 @@ func secretsStatus(cfg *config.File, args []string, out io.Writer) int {
 	return 0
 }
 
-// printLeftovers lists the MiniAeon repo secrets Diel never reads, with
+// printLeftovers lists the MiniAeon and Aeon Next repo secrets Diel never reads, with
 // the rename or removal each needs. They do not fail status: nothing reads
 // them.
 func printLeftovers(out io.Writer, ls []secrets.Leftover, repo string) {
 	for _, l := range ls {
+		art := "a"
+		if l.Product == "Aeon Next" {
+			art = "an"
+		}
 		if l.Renamed {
-			fmt.Fprintf(out, "leftover: %s is a MiniAeon secret Diel never reads, and %s is set: remove it with `gh secret delete %s --repo %s`\n", l.Name, l.RenameTo, l.Name, repo)
+			fmt.Fprintf(out, "leftover: %s is %s %s secret Diel never reads, and %s is set: remove it with `gh secret delete %s --repo %s`\n", l.Name, art, l.Product, l.RenameTo, l.Name, repo)
 			continue
 		}
-		fmt.Fprintf(out, "leftover: %s is a MiniAeon secret Diel never reads: store the value as %s (`diel secrets set %s`), then `gh secret delete %s --repo %s`\n", l.Name, l.RenameTo, l.RenameTo, l.Name, repo)
+		fmt.Fprintf(out, "leftover: %s is %s %s secret Diel never reads: store the value as %s (`diel secrets set %s`), then `gh secret delete %s --repo %s`\n", l.Name, art, l.Product, l.RenameTo, l.RenameTo, l.Name, repo)
 	}
 }
 

@@ -274,25 +274,34 @@ func TestSecretsSetMergesDaemonEnv(t *testing.T) {
 	}
 }
 
-// status lists MiniAeon repo secrets as leftovers with their rename, and a
+// status lists MiniAeon repo secrets, and Aeon Next ones already set under
+// their DIEL_* name, as leftovers with their rename, and a
 // [cascade] openai-codex fallback as an optional login that its vault-login
 // secret (DIEL_OAUTH_OPENAI_CODEX) satisfies.
 func TestSecretsStatusLeftoversAndCascadeCodex(t *testing.T) {
 	cfg := secretsWorkspace(t, "")
 	cfg.Cascade.Order = []string{"anthropic", "openai-codex"}
-	fakeGH(t, "CLAUDE_CODE_OAUTH_TOKEN", "MINIAEON_TELEGRAM_BOT_TOKEN", "MINIAEON_GH_GLOBAL", "DIEL_GH_GLOBAL")
+	fakeGH(t, "CLAUDE_CODE_OAUTH_TOKEN", "MINIAEON_TELEGRAM_BOT_TOKEN", "MINIAEON_GH_GLOBAL", "DIEL_GH_GLOBAL", "AEON_GH_GLOBAL", "AEON_GIT_TOKEN", "AEON_FEE_BPS", "DIEL_FEE_BPS")
 	var table bytes.Buffer
 	captureStderr(t, func() int { return secretsStatus(cfg, []string{"--repo", "acme/inst"}, &table) })
 	got := table.String()
 	for _, want := range []string{
 		"leftover: MINIAEON_GH_GLOBAL is a MiniAeon secret Diel never reads, and DIEL_GH_GLOBAL is set: remove it with `gh secret delete MINIAEON_GH_GLOBAL --repo acme/inst`",
 		"leftover: MINIAEON_TELEGRAM_BOT_TOKEN is a MiniAeon secret Diel never reads: store the value as DIEL_TELEGRAM_BOT_TOKEN",
+		"leftover: AEON_GH_GLOBAL is an Aeon Next secret Diel never reads, and DIEL_GH_GLOBAL is set: remove it with `gh secret delete AEON_GH_GLOBAL --repo acme/inst`",
 		"OPENAI_CODEX_OAUTH_TOKEN (DIEL_TOKEN_OPENAI_CODEX)?",
 		"cascade fallback openai-codex has no secret on acme/inst",
 		"diel auth push-secret openai-codex --repo acme/inst` (DIEL_OAUTH_OPENAI_CODEX)",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("table lacks %q:\n%s", want, got)
+		}
+	}
+	// An AEON_* name with no DIEL_* twin may be the Aeon product's, and
+	// AEON_FEE_* is never Diel's.
+	for _, no := range []string{"leftover: AEON_GIT_TOKEN", "leftover: AEON_FEE_BPS"} {
+		if strings.Contains(got, no) {
+			t.Errorf("table has %q:\n%s", no, got)
 		}
 	}
 	fakeGH(t, "CLAUDE_CODE_OAUTH_TOKEN", "DIEL_OAUTH_OPENAI_CODEX")
