@@ -257,10 +257,20 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 			},
 			OursLabel: "yours", BaseLabel: "diel " + Display(baseRef), TheirsLabel: "diel " + Display(o.To),
 		}
-		oursRegions := managedSides(ctx, &in, base, p)
+		renamed := renameEdited(ctx, &in, base, p)
+		oursRegions := managedSides(&in)
 		r, err := merge3.Decide(ctx, in)
 		if err != nil {
 			return rep, fmt.Errorf("%s: %w", p, err)
+		}
+		if renamed {
+			if r.Action == merge3.Same || r.Action == merge3.Keep {
+				// The edits stay, under today's names.
+				r = merge3.Result{Action: merge3.Merged, Content: in.Ours}
+			}
+			if r.Action.Changes() && r.Action != merge3.Update {
+				rep.Notes = append(rep.Notes, p+": your edits were given today's names (MINIAEON_* and AEON_* -> DIEL_*, aeon.toml -> diel.toml, `aeon` and `miniaeon` commands -> `diel`); check them")
+			}
 		}
 		if oursRegions != nil && r.Action.Changes() && r.Content != nil {
 			// The managed regions go back as they were; the sync steps below
@@ -520,7 +530,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 // the merge. A base the lock does not record (a workspace initialized before
 // init recorded the workflow) is the old version's template when the file
 // matches it outside the regions. nil when the file has no regions.
-func managedSides(ctx context.Context, in *merge3.Input, base *baseTree, p string) map[string][]string {
+func managedSides(in *merge3.Input) map[string][]string {
 	if in.Ours == nil || in.Theirs == nil || !scaffold.HasRegions(in.Theirs) {
 		return nil
 	}
@@ -537,11 +547,10 @@ func managedSides(ctx context.Context, in *merge3.Input, base *baseTree, p strin
 	if in.BaseHash != "" && merge3.Hash(in.Ours) == in.BaseHash {
 		return mine
 	}
-	files, ok := base.files(ctx)
-	if !ok {
+	if in.Base == nil {
 		return mine
 	}
-	b, ok := files[p]
+	b, ok := in.Base()
 	if !ok {
 		return mine
 	}

@@ -28,3 +28,18 @@ func TestCommittedHintFollowsOrigin(t *testing.T) {
 		t.Fatalf("github origin: %q", got)
 	}
 }
+
+// An update that stopped on conflicts exits non-zero, like one that failed:
+// a script chaining `diel update --here && git push` must not push the
+// conflict markers.
+func TestUpdateExitOnConflicts(t *testing.T) {
+	if rc := updateExit(update.Report{Pending: true, Conflicts: []string{"AGENTS.md"}}, nil); rc != 1 {
+		t.Fatalf("stopped on conflicts: rc %d", rc)
+	}
+	if rc := updateExit(update.Report{Committed: true}, nil); rc != 0 {
+		t.Fatalf("committed: rc %d", rc)
+	}
+	if rc := updateExit(update.Report{PR: "https://github.com/o/r/pull/1", Conflicts: []string{"AGENTS.md"}}, nil); rc != 0 {
+		t.Fatalf("draft PR: rc %d", rc)
+	}
+}

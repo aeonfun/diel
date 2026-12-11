@@ -248,16 +248,59 @@ func carryKept(ctx context.Context, base *baseTree, kw editedWorkflow, theirs []
 	return merge3.Result{Action: merge3.Conflict, Content: out}, fmt.Sprintf("%s: your edits to %s were carried over, but some clash with the new version: settle the marked sections (%s goes, it is in git history)", p, kw.old, kw.edited), true, nil
 }
 
+// legacyBase reports whether files, the base version's engine-owned files,
+// are an old (MiniAeon or Aeon Next) version's: they ship an old workflow.
+func legacyBase(files map[string][]byte) bool {
+	for p := range files {
+		dir, name := path.Split(p)
+		if _, ok := legacyWorkflows[name]; ok && strings.HasSuffix(strings.TrimSuffix(dir, "/"), ".github/workflows") {
+			return true
+		}
+	}
+	return false
+}
+
+// renameEdited gives an engine-owned file the operator edited today's names
+// when its base is an old version's (the first update after migrate, which
+// leaves engine-owned files alone): ours and the base both go through
+// renameLegacyText, as a kept workflow does, so the edits merge under the new
+// names instead of keeping the old ones. It reports whether ours changed.
+func renameEdited(ctx context.Context, in *merge3.Input, base *baseTree, p string) bool {
+	if in.Ours == nil || in.BaseHash == "" || merge3.Hash(in.Ours) == in.BaseHash {
+		return false
+	}
+	files, ok := base.files(ctx)
+	if !ok || !legacyBase(files) {
+		return false
+	}
+	if b, ok := files[p]; ok && merge3.Hash(b) == in.BaseHash {
+		nb := []byte(renameLegacyText(string(b)))
+		in.BaseHash = merge3.Hash(nb)
+		in.Base = func() ([]byte, bool) { return nb, true }
+	}
+	ours := []byte(renameLegacyText(string(in.Ours)))
+	if bytes.Equal(ours, in.Ours) {
+		return false
+	}
+	in.Ours = ours
+	return true
+}
+
 // instanceRef finds the old names an instance's own files still use and the
 // engine no longer answers to: MINIAEON_* and AEON_* environment and secret
 // names (the engine exports and reads DIEL_* only), the old workflow file
 // names (gh workflow run miniaeon.yml), the miniaeon-ping and aeon-ping
 // dispatch types, and Aeon Next's config, lock, state dir and launcher
-// (aeon.toml, aeon.lock, .aeon/, ./aeon). Each must start a word, so
-// miniaeon.yml is not read as aeon.yml; AEON_FEE_* is not the engine's, nor
-// is a line that names the Aeon product (gh workflow run aeon.yml -R
-// aeonfun/aeon).
-var instanceRef = regexp.MustCompile(`MINIAEON_|miniaeon-secrets\.yml|miniaeon\.yml|miniaeon-ping|AEON_[A-Z0-9_]*|aeon-secrets\.yml|aeon\.yml|aeon-ping|aeon\.toml|aeon\.lock|\.aeon/|\./aeon`)
+// (aeon.toml, aeon.lock, .aeon/, ./aeon), and MiniAeon's state dir, launcher
+// and commands an earlier move to Aeon Next left behind (.miniaeon/,
+// ./miniaeon, `miniaeon run`). Each must start a word, so miniaeon.yml is not
+// read as aeon.yml; AEON_FEE_* is not the engine's, nor is a line that names
+// the Aeon product (gh workflow run aeon.yml -R aeonfun/aeon).
+var instanceRef = regexp.MustCompile(`MINIAEON_|miniaeon-secrets\.yml|miniaeon\.yml|miniaeon-ping|miniaeon [a-z][a-z-]*|\.miniaeon/|\./miniaeon|AEON_[A-Z0-9_]*|aeon-secrets\.yml|aeon\.yml|aeon-ping|aeon\.toml|aeon\.lock|\.aeon/|\./aeon`)
+
+// miniaeonCommands are the engine commands a `miniaeon <command>` call is
+// renamed for; any other word after "miniaeon " is prose.
+var miniaeonCommands = map[string]bool{"run": true, "run-due": true, "run-event": true, "tool": true, "delegate": true, "due": true, "status": true, "trace": true, "logs": true, "skills": true, "auth": true, "secrets": true, "doctor": true, "sync": true, "pull": true, "fetch": true, "pack": true, "update": true, "init": true, "grants": true, "approve": true, "approvals": true, "outbound": true, "outbox": true, "heartbeat": true, "selfcheck": true, "daemon": true, "recall": true, "history": true, "campaign": true, "source": true, "resume": true, "wake": true, "evidence": true, "intentions": true, "reconcile": true, "watchdog": true, "health": true, "usage": true, "version": true}
 
 var instanceTo = map[string]string{
 	"MINIAEON_":     "DIEL_",
@@ -267,6 +310,8 @@ var instanceTo = map[string]string{
 	"aeon.lock":     "diel.lock",
 	".aeon/":        ".diel/",
 	"./aeon":        "./diel",
+	".miniaeon/":    ".diel/",
+	"./miniaeon":    "./diel",
 }
 
 // renameInstanceRefs gives s today's names (see instanceRef), and counts them.
@@ -277,8 +322,15 @@ func renameInstanceRefs(s string) (string, int) {
 func renameInstanceLine(s string) (string, int) {
 	return replaceTokens(s, instanceRef, func(s string, i, j int) (string, bool) {
 		m := s[i:j]
-		if m == "./aeon" && i > 0 && s[i-1] == '.' {
+		launcher := m == "./aeon" || m == "./miniaeon"
+		if launcher && i > 0 && s[i-1] == '.' {
 			return "", false // ../aeon
+		}
+		if cmd, ok := strings.CutPrefix(m, "miniaeon "); ok {
+			if !miniaeonCommands[cmd] || j < len(s) && wordByte(s[j]) {
+				return "", false
+			}
+			return "diel " + cmd, true
 		}
 		if strings.HasPrefix(m, "AEON_") {
 			if keptEnv(m) {
@@ -286,7 +338,7 @@ func renameInstanceLine(s string) (string, int) {
 			}
 			return "DIEL_" + strings.TrimPrefix(m, "AEON_"), true
 		}
-		if !strings.HasSuffix(m, "_") && !strings.HasSuffix(m, "/") && j < len(s) && (wordByte(s[j]) || s[j] == '-' || (m == "./aeon" && (s[j] == '.' || s[j] == '/'))) {
+		if !strings.HasSuffix(m, "_") && !strings.HasSuffix(m, "/") && j < len(s) && (wordByte(s[j]) || s[j] == '-' || (launcher && (s[j] == '.' || s[j] == '/'))) {
 			return "", false // aeon-ping-x, ./aeon.fun, ./aeon-src
 		}
 		if to, ok := instanceTo[m]; ok {
