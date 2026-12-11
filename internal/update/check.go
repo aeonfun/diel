@@ -143,7 +143,7 @@ func LatestOn(ctx context.Context, gh GitHub, repo, channel, current string) (re
 	var best *Release
 	for i := range rels {
 		r := &rels[i]
-		if r.Draft || !IsTag(r.Tag) || (Prerelease(r.Tag) && !pre) {
+		if r.Draft || !IsTag(r.Tag) || (Prerelease(r.Tag) && !pre) || preDiel[r.Tag] {
 			continue
 		}
 		if best == nil || Compare(r.Tag, best.Tag) > 0 {
@@ -223,10 +223,15 @@ func behind(channel, current, latest, from string) bool {
 		return true
 	}
 	if channel == "stable" && IsTag(current) {
-		return Compare(latest, current) > 0
+		return preDiel[current] || Compare(latest, current) > 0
 	}
 	return true
 }
+
+// preDiel holds the Aeon Next releases cut before the rename. They carry aeon
+// builds and higher numbers than Diel, which restarted at v0.1.0: never offer
+// them, and any Diel release is newer than them.
+var preDiel = map[string]bool{"v0.7.0": true, "v0.7.1": true, "v0.7.2": true, "v0.7.3": true}
 
 // packCheckTimeout bounds one pack's remote lookup.
 const packCheckTimeout = 20 * time.Second

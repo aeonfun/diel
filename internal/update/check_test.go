@@ -100,6 +100,24 @@ func TestCheckStable(t *testing.T) {
 	}
 }
 
+func TestCheckSkipsPreDielReleases(t *testing.T) {
+	ws := t.TempDir()
+	rels := []Release{{Tag: "v0.1.0"}, {Tag: "v0.7.3"}, {Tag: "v0.7.2"}}
+	gh := fakeAPI(t, rels, shaB, nil)
+	// A Diel workspace is never offered an older aeon build.
+	cfg := cfgWith(t, ws, "[actions]\nsource_repo = \"o/r\"\nsource_ref = \"v0.1.0\"\n")
+	st := Check(context.Background(), ws, cfg, gh, time.Now())
+	if st.Latest != "v0.1.0" || st.Behind {
+		t.Fatalf("diel on v0.1.0: %+v", st)
+	}
+	// A migrated workspace still pinned to an Aeon Next release is behind Diel.
+	cfg = cfgWith(t, ws, "[actions]\nsource_repo = \"o/r\"\nsource_ref = \"v0.7.3\"\n")
+	st = Check(context.Background(), ws, cfg, gh, time.Now())
+	if st.Latest != "v0.1.0" || !st.Behind {
+		t.Fatalf("migrated on v0.7.3: %+v", st)
+	}
+}
+
 func TestCheckStableCommitPastRelease(t *testing.T) {
 	ws := t.TempDir()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
