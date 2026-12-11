@@ -1,7 +1,7 @@
 # Diel
 
 <p align="center">
-  <img src="docs/assets/readme-hero.jpg" alt="Diel - a small, local-first skill runner. Markdown skills, git-backed memory, one agent loop, GitHub Actions for background runs. 37 skills, 11 model providers, your own keys." width="100%" />
+  <img src="docs/assets/readme-hero.jpg" alt="Diel: an orange sun rising over a chrome sea inside a glass sphere. One binary. Markdown skills. Git-backed memory. 37 skills, 11 model providers, your own keys." width="100%" />
 </p>
 
 <p align="center">
