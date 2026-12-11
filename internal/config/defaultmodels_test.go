@@ -79,14 +79,14 @@ func TestDefaultModelTiers(t *testing.T) {
 }
 
 // TestWorkflowModelsMatchDefaults keeps the model literals CI pins by hand on
-// the table: AEON_LIVE_MODEL runs the live and scorer-eval suites on the
+// the table: DIEL_LIVE_MODEL runs the live and scorer-eval suites on the
 // anthropic small default, so a table change that forgets the YAML fails here.
 func TestWorkflowModelsMatchDefaults(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("..", "..", ".github", "workflows", "*.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	live := regexp.MustCompile(`AEON_LIVE_MODEL:\s*(\S+)`)
+	live := regexp.MustCompile(`DIEL_LIVE_MODEL:\s*(\S+)`)
 	want := DefaultModels["anthropic"].Small
 	checked := 0
 	for _, f := range files {
@@ -97,12 +97,12 @@ func TestWorkflowModelsMatchDefaults(t *testing.T) {
 		for _, m := range live.FindAllStringSubmatch(string(raw), -1) {
 			checked++
 			if m[1] != want {
-				t.Errorf("%s: AEON_LIVE_MODEL %s, want %s (DefaultModels anthropic small)", f, m[1], want)
+				t.Errorf("%s: DIEL_LIVE_MODEL %s, want %s (DefaultModels anthropic small)", f, m[1], want)
 			}
 		}
 	}
 	if checked == 0 {
-		t.Fatal("no workflow sets AEON_LIVE_MODEL; the pattern or paths are stale")
+		t.Fatal("no workflow sets DIEL_LIVE_MODEL; the pattern or paths are stale")
 	}
 }
 

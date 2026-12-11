@@ -20,7 +20,7 @@ type Usage struct {
 	CacheCreate  int     `json:"cache_creation_input_tokens"`
 	CostUSD      float64 `json:"cost_usd,omitempty"`
 	Unknown      bool    `json:"unknown,omitempty"`
-	// Estimated marks CostUSD as Aeon Next's own estimate (priced from token
+	// Estimated marks CostUSD as Diel's own estimate (priced from token
 	// counts or a fixed per-run charge) rather than a cost omp reported.
 	Estimated bool `json:"cost_estimated,omitempty"`
 	// PricedAs names the rate an estimate used: a pricing table key, or
@@ -80,7 +80,7 @@ func contains(xs []string, want string) bool {
 
 // Turn is one model turn of a run: what it read and wrote, what it cost, and
 // the tools it called. The runner keeps a run's turns in the gitignored
-// .aeon/<run-id>/turns.json so `aeon trace --report` can show how the
+// .diel/<run-id>/turns.json so `diel trace --report` can show how the
 // context grew turn by turn. Attempt is the run's cascade attempt (1-based) the
 // turn belongs to. Model and Provider are what omp says answered the turn;
 // TTFTMs is its time to first token and DurationMs its generation time, both in

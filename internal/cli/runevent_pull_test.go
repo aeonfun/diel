@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // behindWorkspace is a workspace checkout whose origin has a commit it has not
@@ -44,7 +44,7 @@ func behindWorkspace(t *testing.T) (ws, tip string, git func(dir string, args ..
 			t.Fatal(err)
 		}
 	}
-	write("aeon.toml", "version = 1\n[omp]\nbinary = \"omp\"\n[skills.watcher]\nenabled = true\n")
+	write("diel.toml", "version = 1\n[omp]\nbinary = \"omp\"\n[skills.watcher]\nenabled = true\n")
 	write("skills/watcher/SKILL.md", "# watcher\n")
 	write("skills/watcher/skill.toml", "name = \"watcher\"\non = [\"issues\"]\n")
 	git(ws, "add", "-A")
@@ -101,7 +101,7 @@ func TestRunEventPullsBeforeDispatch(t *testing.T) {
 // local checkout without pulling.
 func TestRunDueNoGitDoesNotPull(t *testing.T) {
 	ws, _, git := behindWorkspace(t)
-	t.Setenv("AEON_UPDATE_CHECK", "off")
+	t.Setenv("DIEL_UPDATE_CHECK", "off")
 	before := git(ws, "rev-parse", "HEAD")
 	chdir(t, ws)
 	if code := cmdRunDue([]string{"--no-git"}); code != 0 {

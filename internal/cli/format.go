@@ -7,10 +7,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
+	"github.com/aeonfun/diel/internal/channels"
 )
 
-const formatUsage = "usage: aeon format --channel telegram|slack [--title T] [--severity info|warn|error] [--json] [--rich] [--footer TEXT] <file|->"
+const formatUsage = "usage: diel format --channel telegram|slack [--title T] [--severity info|warn|error] [--json] [--rich] [--footer TEXT] <file|->"
 
 // cmdFormat previews what a markdown result becomes on a channel, without
 // sending anything: the Telegram HTML parts (or, with --rich, the rich message

@@ -12,7 +12,7 @@
 // writers add to, so the merge adds both sides' increments over the common base.
 // Resolver (fallback.go) wraps Resolve with a merge for any other JSON state
 // file and a keep-upstream fallback for everything else, and is what the engine
-// wires into gitpub.PushResolving and PullResolving, so `aeon sync`,
+// wires into gitpub.PushResolving and PullResolving, so `diel sync`,
 // `pull` and the publish path converge without a manual conflict fix.
 package statesync
 
@@ -24,12 +24,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
-	"github.com/aeonfun/aeon-next/internal/health"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/update"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/health"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/update"
 )
 
 // Workspace-relative rollup paths this resolver owns. Everything else is a real

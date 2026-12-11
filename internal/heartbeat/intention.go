@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // Status is where an intention sits in its short life.

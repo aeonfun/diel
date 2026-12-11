@@ -6,7 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // TestConfirmToggleSkill drives the real Update() dispatch: x on an enabled skill

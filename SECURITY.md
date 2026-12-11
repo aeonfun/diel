@@ -1,6 +1,6 @@
 # Security policy
 
-Aeon Next runs an AI agent unattended, with your model logins, repo tokens and
+Diel runs an AI agent unattended, with your model logins, repo tokens and
 skill secrets close by. If you find a way to get around its guards, please tell
 us privately first.
 
@@ -9,7 +9,7 @@ us privately first.
 Please do not open a public issue for a security problem. Use GitHub's private
 vulnerability reporting:
 
-**[Report a vulnerability](https://github.com/aeonfun/aeon-next/security/advisories/new)**
+**[Report a vulnerability](https://github.com/aeonfun/diel/security/advisories/new)**
 (repo, **Security** tab, **Report a vulnerability**). Only the maintainers see
 it, so a fix can ship before the details are public.
 
@@ -18,7 +18,7 @@ If you cannot use the form, email **aaron@aeon.fun**.
 Please include what you can:
 
 - The command, skill, workflow or file affected (a path is best).
-- `aeon --version`, your OS, and whether it ran locally or on GitHub
+- `diel --version`, your OS, and whether it ran locally or on GitHub
   Actions.
 - Steps to reproduce, or a small proof of concept.
 - What an attacker gains: a secret read, a write outside a skill's write scope,
@@ -32,7 +32,7 @@ anonymous.
 
 ## Supported versions
 
-Fixes land on `main` and ship in the next release. Run `aeon update` to
+Fixes land on `main` and ship in the next release. Run `diel update` to
 move an instance to it ([Updating](docs/updating.md)). Older releases do not
 get fixes.
 
@@ -48,7 +48,7 @@ In scope:
   sent without a valid approval.
 - Escaping the macOS run sandbox.
 - The Actions workflow handing the run job a token it should not hold.
-- The installer or `aeon update` accepting a download whose checksum does
+- The installer or `diel update` accepting a download whose checksum does
   not match.
 
 Out of scope:

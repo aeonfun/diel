@@ -6,16 +6,16 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/envelope"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/registry"
-	"github.com/aeonfun/aeon-next/internal/retrieval"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/envelope"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/registry"
+	"github.com/aeonfun/diel/internal/retrieval"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/skill"
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -249,13 +249,13 @@ func modelSummary(cfg *config.File) []string {
 		}
 	}
 	return append(out,
-		"switch for good: set [omp] provider or [models] top/standard/small/scorer in aeon.toml (or ask here to change them)",
+		"switch for good: set [omp] provider or [models] top/standard/small/scorer in diel.toml (or ask here to change them)",
 		"switch one run: /run <skill> --model provider/model")
 }
 
 // skAutoProvider is the provider [omp] provider = "auto" resolves to, read
 // without running omp (auth.AutoProviderLocal), so unset tiers show the
-// defaults a run takes, as `aeon resources` does, instead of "unresolved".
+// defaults a run takes, as `diel resources` does, instead of "unresolved".
 func skAutoProvider(cfg *config.File) string {
 	if cfg == nil {
 		return ""

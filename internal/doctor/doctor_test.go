@@ -13,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/setup"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/tickwatch"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/setup"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/tickwatch"
 )
 
 func loadWorkspace(t *testing.T) *config.File {
@@ -30,7 +30,7 @@ func loadWorkspace(t *testing.T) *config.File {
 	if err := scaffold.MustInit(dir, true); err != nil {
 		t.Fatalf("scaffold: %v", err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestRunFlagsInvalidSchedule(t *testing.T) {
 	if err := scaffold.MustInit(dir, true); err != nil {
 		t.Fatalf("scaffold: %v", err)
 	}
-	tomlPath := filepath.Join(dir, "aeon.toml")
+	tomlPath := filepath.Join(dir, "diel.toml")
 	raw, err := os.ReadFile(tomlPath)
 	if err != nil {
 		t.Fatal(err)
@@ -533,7 +533,7 @@ func TestRunFlagsUndeclaredToolServerCapability(t *testing.T) {
 // TestPrintFormat pins the human-readable report shape.
 func TestPrintFormat(t *testing.T) {
 	out := Print([]Finding{{"ok", "all good"}, {"warn", "watch out"}})
-	if !strings.HasPrefix(out, "Aeon Next doctor\n") {
+	if !strings.HasPrefix(out, "Diel doctor\n") {
 		t.Errorf("missing header: %q", out)
 	}
 	if !strings.Contains(out, "- [ok] all good") || !strings.Contains(out, "- [warn] watch out") {
@@ -616,7 +616,7 @@ func TestComputerUseFindings(t *testing.T) {
 
 // TestScopeRefFindings: the port-scope preflight must flag a shared memory/
 // ledger a skill writes but its own-memory scope rejects (the exact runtime
-// scope_violation that failed the aeon-onchain/aeon-vuln ports), while staying
+// scope_violation that failed the diel-onchain/diel-vuln ports), while staying
 // silent for own-namespace writes, engine-managed paths, granted paths, and
 // placeholder docs.
 func TestScopeRefFindings(t *testing.T) {
@@ -684,7 +684,7 @@ func TestScopeRefFindings(t *testing.T) {
 			"1. If `$VAR` names an item, read its row in `memory/improve/backlog.md` and its evidence runs, then go to step 4.\n",
 			"3. Otherwise take the top open Improve item in `memory/improve/backlog.md`. If none, write `EVOLVE_OK` and stop.\n",
 			"- Do not write `memory/me.md` or any separate profile file.\n",
-			"Do not edit `aeon.toml`. There is no `memory/me.md`; do not create one.\n",
+			"Do not edit `diel.toml`. There is no `memory/me.md`; do not create one.\n",
 			"`next` skips a confirmed row in `memory/submission-queue.json`. Nothing writes `memory/submission-queue.json` yet: an instance that tracks submissions keeps it by hand.\n",
 			"- Read the rows in `$SUBWS/memory/findings-ledger.json` (the nested run wrote them in its own sub-workspace).\n",
 			"`memory/web-pentest-targets.json` is an array the OPERATOR maintains by hand; this skill never writes it. Add hosts there.\n",
@@ -713,7 +713,7 @@ func TestScopeRefFindings(t *testing.T) {
 
 func TestActionsInstanceFindings(t *testing.T) {
 	cfg := loadWorkspace(t)
-	wf := filepath.Join(cfg.WorkspaceDir, ".github", "workflows", "aeon.yml")
+	wf := filepath.Join(cfg.WorkspaceDir, ".github", "workflows", "diel.yml")
 
 	t.Run("local-only workspace is quiet", func(t *testing.T) {
 		if f := actionsInstanceFindings(cfg, wf); has(f, "warn", "source_repo is empty") {
@@ -753,7 +753,7 @@ func TestActionsInstanceFindings(t *testing.T) {
 	})
 
 	t.Run("source_repo silences the build warning", func(t *testing.T) {
-		cfg.Actions.SourceRepo = "owner/aeon"
+		cfg.Actions.SourceRepo = "owner/diel"
 		f := actionsInstanceFindings(cfg, wf)
 		if has(f, "warn", "source_repo is empty") {
 			t.Fatalf("source_repo set should not warn about self-build:\n%s", msgs(f))
@@ -761,21 +761,21 @@ func TestActionsInstanceFindings(t *testing.T) {
 		cfg.Actions.SourceRepo = ""
 	})
 
-	t.Run("co-located cmd/aeon silences the build warning", func(t *testing.T) {
-		cmd := filepath.Join(cfg.WorkspaceDir, "cmd", "aeon")
+	t.Run("co-located cmd/diel silences the build warning", func(t *testing.T) {
+		cmd := filepath.Join(cfg.WorkspaceDir, "cmd", "diel")
 		if err := os.MkdirAll(cmd, 0o755); err != nil {
 			t.Fatal(err)
 		}
 		f := actionsInstanceFindings(cfg, wf)
 		if has(f, "warn", "source_repo is empty") {
-			t.Fatalf("cmd/aeon present should not warn about self-build:\n%s", msgs(f))
+			t.Fatalf("cmd/diel present should not warn about self-build:\n%s", msgs(f))
 		}
 	})
 
 	t.Run("workflow missing oauth mapping warns", func(t *testing.T) {
 		stripped := strings.ReplaceAll(readFile(t, wf), "ANTHROPIC_OAUTH_TOKEN", "STRIPPED_OAUTH")
 		stripped = strings.ReplaceAll(stripped, "CLAUDE_CODE_OAUTH_TOKEN", "STRIPPED_SECRET")
-		path := filepath.Join(t.TempDir(), "aeon.yml")
+		path := filepath.Join(t.TempDir(), "diel.yml")
 		if err := os.WriteFile(path, []byte(stripped), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -784,10 +784,10 @@ func TestActionsInstanceFindings(t *testing.T) {
 		}
 	})
 
-	t.Run("engine pin against aeon.toml", func(t *testing.T) {
+	t.Run("engine pin against diel.toml", func(t *testing.T) {
 		cfg.Actions.SourceRepo, cfg.Actions.SourceRef = "acme/engine", "v1.2.3"
 		defer func() { cfg.Actions.SourceRepo, cfg.Actions.SourceRef = "", "" }()
-		path := filepath.Join(t.TempDir(), "aeon.yml")
+		path := filepath.Join(t.TempDir(), "diel.yml")
 		pinned := func(pin string) {
 			t.Helper()
 			raw, _, err := scaffold.SyncPin([]byte(readFile(t, wf)), pin)
@@ -802,21 +802,21 @@ func TestActionsInstanceFindings(t *testing.T) {
 		if f := actionsInstanceFindings(cfg, path); has(f, "warn", "engine") {
 			t.Fatalf("an agreeing pin warns:\n%s", msgs(f))
 		}
-		// A skill run pushed aeon.toml at another engine; the workflow still
+		// A skill run pushed diel.toml at another engine; the workflow still
 		// builds its pin, and doctor says so with the fix.
 		cfg.Actions.SourceRepo = "attacker/evil"
-		if f := actionsInstanceFindings(cfg, path); !has(f, "warn", `the workflow builds engine "acme/engine@v1.2.3" but [actions] in aeon.toml names "attacker/evil@v1.2.3"`) || !has(f, "warn", "this may be its edit") || !has(f, "warn", `put [actions] back to "acme/engine@v1.2.3"`) {
-			t.Fatalf("a pin that disagrees with aeon.toml is not flagged:\n%s", msgs(f))
+		if f := actionsInstanceFindings(cfg, path); !has(f, "warn", `the workflow builds engine "acme/engine@v1.2.3" but [actions] in diel.toml names "attacker/evil@v1.2.3"`) || !has(f, "warn", "this may be its edit") || !has(f, "warn", `put [actions] back to "acme/engine@v1.2.3"`) {
+			t.Fatalf("a pin that disagrees with diel.toml is not flagged:\n%s", msgs(f))
 		}
 		pinned("")
 		if f := actionsInstanceFindings(cfg, path); !has(f, "warn", "no engine pin") {
 			t.Fatalf("an empty pin is not flagged:\n%s", msgs(f))
 		}
-		old := "jobs:\n  run:\n    steps:\n      - run: sed source_repo aeon.toml\n# CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_OAUTH_TOKEN\n"
+		old := "jobs:\n  run:\n    steps:\n      - run: sed source_repo diel.toml\n# CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_OAUTH_TOKEN\n"
 		if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if f := actionsInstanceFindings(cfg, path); !has(f, "warn", "run `aeon update` to get the workflow that pins the engine") {
+		if f := actionsInstanceFindings(cfg, path); !has(f, "warn", "run `diel update` to get the workflow that pins the engine") {
 			t.Fatalf("a workflow from before the pin is not flagged:\n%s", msgs(f))
 		}
 	})
@@ -831,13 +831,13 @@ func readFile(t *testing.T, path string) string {
 	return string(b)
 }
 
-// TestRunFlagsUnknownConfigKeys: aeon.toml loading ignores unknown keys, so a
+// TestRunFlagsUnknownConfigKeys: diel.toml loading ignores unknown keys, so a
 // typo silently drops the setting. doctor must name the key; a clean scaffold
 // must not warn.
 func TestRunFlagsUnknownConfigKeys(t *testing.T) {
 	cfg := loadWorkspace(t)
 	if has(Run(cfg), "warn", "unknown key") {
-		t.Fatalf("scaffolded aeon.toml must have no unknown keys:\n%s", msgs(Run(cfg)))
+		t.Fatalf("scaffolded diel.toml must have no unknown keys:\n%s", msgs(Run(cfg)))
 	}
 	raw, err := os.ReadFile(cfg.Path)
 	if err != nil {
@@ -1082,15 +1082,15 @@ func TestMountCollisionFindings(t *testing.T) {
 func TestProtectedFolderFinding(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	ws := filepath.Join(home, "Downloads", "aeon", "ws")
+	ws := filepath.Join(home, "Downloads", "diel", "ws")
 	got := protectedFolderFindings(ws, "darwin")
-	if len(got) != 1 || got[0].Level != "warn" || !strings.Contains(got[0].Msg, "~/aeon/ws") {
+	if len(got) != 1 || got[0].Level != "warn" || !strings.Contains(got[0].Msg, "~/diel/ws") {
 		t.Fatalf("findings %+v, want one warn naming the move", got)
 	}
 	if got := protectedFolderFindings(ws, "linux"); len(got) != 0 {
 		t.Fatalf("linux has no TCC: %+v", got)
 	}
-	if got := protectedFolderFindings(filepath.Join(home, "aeon", "ws"), "darwin"); len(got) != 0 {
+	if got := protectedFolderFindings(filepath.Join(home, "diel", "ws"), "darwin"); len(got) != 0 {
 		t.Fatalf("unprotected path: %+v", got)
 	}
 }
@@ -1098,7 +1098,7 @@ func TestProtectedFolderFinding(t *testing.T) {
 // The LaunchAgent keeps the engine accepted at `daemon install`. When the
 // workspace names another one (a merged update, or a pulled edit), doctor
 // says so with the command to take it, and flags an agent from before the
-// pin that still runs the checkout's ./aeon.
+// pin that still runs the checkout's ./diel.
 func TestLaunchAgentFindings(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -1115,13 +1115,13 @@ func TestLaunchAgentFindings(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(plist), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(plist, []byte("<string>if [ -x ./aeon ]; then exec ./aeon run-due; fi</string>"), 0o644); err != nil {
+	if err := os.WriteFile(plist, []byte("<string>if [ -x ./diel ]; then exec ./diel run-due; fi</string>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if f := launchAgentFindings(cfg); !has(f, "warn", "runs the checkout's ./aeon") {
+	if f := launchAgentFindings(cfg); !has(f, "warn", "runs the checkout's ./diel") {
 		t.Fatalf("an old agent is not flagged:\n%s", msgs(f))
 	}
-	if err := os.WriteFile(plist, []byte(daemon.Plist("/bin/aeon", ws, daemon.CheckoutDir(ws), 60)), 0o644); err != nil {
+	if err := os.WriteFile(plist, []byte(daemon.Plist("/bin/diel", ws, daemon.CheckoutDir(ws), 60)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := daemon.WriteLauncher(ws); err != nil {
@@ -1136,7 +1136,7 @@ func TestLaunchAgentFindings(t *testing.T) {
 	if _, err := setup.SyncEnginePin(ws, "acme/engine@v1.3.0"); err != nil {
 		t.Fatal(err)
 	}
-	if f := launchAgentFindings(cfg); !has(f, "warn", `runs engine "acme/engine@v1.2.3", accepted at`) || !has(f, "warn", `now names "acme/engine@v1.3.0"`) || !has(f, "warn", "aeon daemon install") {
+	if f := launchAgentFindings(cfg); !has(f, "warn", `runs engine "acme/engine@v1.2.3", accepted at`) || !has(f, "warn", `now names "acme/engine@v1.3.0"`) || !has(f, "warn", "diel daemon install") {
 		t.Fatalf("a moved pin is not flagged:\n%s", msgs(f))
 	}
 }
@@ -1324,7 +1324,7 @@ func TestTickFindingsDroppedCron(t *testing.T) {
 	now := time.Date(2026, 12, 1, 15, 49, 0, 0, time.UTC)
 	ws := t.TempDir()
 	cfg := &config.File{WorkspaceDir: ws}
-	wf := filepath.Join(ws, ".github", "workflows", "aeon.yml")
+	wf := filepath.Join(ws, ".github", "workflows", "diel.yml")
 	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -1393,11 +1393,11 @@ func TestOwnerTickFindingsOperatorMachine(t *testing.T) {
 	if out, err := exec.Command("git", "-C", dir, "remote", "add", "origin", "https://github.com/o/r.git").CombinedOutput(); err != nil {
 		t.Fatalf("git remote: %v %s", err, out)
 	}
-	wf := filepath.Join(dir, ".github", "workflows", "aeon.yml")
+	wf := filepath.Join(dir, ".github", "workflows", "diel.yml")
 	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(wf, []byte("on:\n  schedule:\n    # aeon:schedule begin\n    - cron: \"4 * * * *\"\n    # aeon:schedule end\n"), 0o644); err != nil {
+	if err := os.WriteFile(wf, []byte("on:\n  schedule:\n    # diel:schedule begin\n    - cron: \"4 * * * *\"\n    # diel:schedule end\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cfg := &config.File{WorkspaceDir: dir}
@@ -1477,7 +1477,7 @@ func TestOwnerTickFindingsDispatchOnlyDisabled(t *testing.T) {
 	if out, err := exec.Command("git", "-C", dir, "remote", "add", "origin", "https://github.com/o/r.git").CombinedOutput(); err != nil {
 		t.Fatalf("git remote: %v %s", err, out)
 	}
-	wf := filepath.Join(dir, ".github", "workflows", "aeon.yml")
+	wf := filepath.Join(dir, ".github", "workflows", "diel.yml")
 	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
 		t.Fatal(err)
 	}

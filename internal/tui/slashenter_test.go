@@ -7,8 +7,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // TestSlashEnterRunsHighlighted drives the real Update() dispatch: typing "/"
@@ -19,7 +19,7 @@ func TestSlashEnterRunsHighlighted(t *testing.T) {
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestSlashEnterCompletesArgCommand(t *testing.T) {
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

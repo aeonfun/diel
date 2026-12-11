@@ -31,7 +31,7 @@ type RunLister interface {
 const runListBodyLimit = 16 << 20
 
 // WorkflowRunsPage lists one page of runs of a workflow file (e.g.
-// "aeon.yml") in owner/repo, newest first. It needs a token with
+// "diel.yml") in owner/repo, newest first. It needs a token with
 // actions: read (the instance template grants it to github.token). The call is
 // bounded by ctx and by the client's own timeout.
 func (Git) WorkflowRunsPage(ctx context.Context, repo, workflow string, page, perPage int) ([]WorkflowRun, error) {

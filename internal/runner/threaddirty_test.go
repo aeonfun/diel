@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 // threadWritingNotify simulates a real delivered Telegram send's side effect:
@@ -33,7 +33,7 @@ func (n threadWritingNotify) Send(_ context.Context, m channels.Message) channel
 // channel notification writes memory/threads/<channel>_<key>.json before the
 // mid-run commit, but that path was missing from the commit's own path list -
 // so it was left permanently untracked, and the next self-evolution proposal
-// this same run makes fails Propose()'s refuseDirty check on Aeon Next's own
+// this same run makes fails Propose()'s refuseDirty check on Diel's own
 // delivery bookkeeping. Enabling Telegram broke every proposal a notified
 // skill ever made. Real gitpub.Git against a real repo - a fake stub can't
 // reproduce a real dirty-tree refusal.
@@ -41,7 +41,7 @@ func TestSelfEvolutionProposalSurvivesThreadedNotify(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	root := t.TempDir()
 	writeInstance(t, root)
-	mustWrite(t, filepath.Join(root, ".gitignore"), ".aeon/\n")
+	mustWrite(t, filepath.Join(root, ".gitignore"), ".diel/\n")
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "skill.toml"), "name = \"evolve\"\nwrite_scope = \"skills\"\nrole = \"thinker\"\n")
 	mustWrite(t, filepath.Join(root, "skills", "evolve", "SKILL.md"), "# evolve\n")
 	target := filepath.Join(root, "skills", "evolve", "SKILL.md")
@@ -52,7 +52,7 @@ func TestSelfEvolutionProposalSurvivesThreadedNotify(t *testing.T) {
 	runGit(t, root, "add", "-A")
 	runGit(t, root, "commit", "-q", "-m", "init")
 
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

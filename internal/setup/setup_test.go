@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 func TestSetInSectionIsBlockAware(t *testing.T) {
@@ -45,7 +45,7 @@ func TestApplyWritesEverything(t *testing.T) {
 	if err := Apply(dir, a); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,12 +82,12 @@ func TestApplyWritesEverything(t *testing.T) {
 		t.Fatal("soul not written")
 	}
 	// Channel secrets land in a 0600 daemon.env outside the workspace, not in
-	// aeon.toml and not under .aeon/ where a skill could read them.
+	// diel.toml and not under .diel/ where a skill could read them.
 	envPath := daemon.EnvPath(dir)
 	if !strings.HasPrefix(envPath, home) {
 		t.Fatalf("daemon.env %s is not under the user config dir", envPath)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".aeon", "daemon.env")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, ".diel", "daemon.env")); !os.IsNotExist(err) {
 		t.Fatalf("daemon.env written inside the workspace: %v", err)
 	}
 	fi, err := os.Stat(envPath)
@@ -100,12 +100,12 @@ func TestApplyWritesEverything(t *testing.T) {
 	if b, _ := os.ReadFile(envPath); !strings.Contains(string(b), "TELEGRAM_BOT_TOKEN='tok'") {
 		t.Fatal("token not in daemon.env")
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "aeon.toml")); strings.Contains(string(b), "tok") {
-		t.Fatal("secret must not be written into aeon.toml")
+	if b, _ := os.ReadFile(filepath.Join(dir, "diel.toml")); strings.Contains(string(b), "tok") {
+		t.Fatal("secret must not be written into diel.toml")
 	}
 	// .gitignore protects the secrets dir.
-	if b, _ := os.ReadFile(filepath.Join(dir, ".gitignore")); !containsLine(string(b), ".aeon/") {
-		t.Fatal(".gitignore must ignore .aeon/")
+	if b, _ := os.ReadFile(filepath.Join(dir, ".gitignore")); !containsLine(string(b), ".diel/") {
+		t.Fatal(".gitignore must ignore .diel/")
 	}
 }
 
@@ -120,7 +120,7 @@ func TestApplyLeavesTiersForAuto(t *testing.T) {
 	if err := Apply(dir, Answers{Provider: "auto"}); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestApplyLeavesTiersForAuto(t *testing.T) {
 	if err := Apply(dir, Answers{Provider: "claude"}); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err = config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err = config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,21 +147,21 @@ func TestSetActionsSourceRoundTrips(t *testing.T) {
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetActionsSource(dir, "aeonfun/aeon-next", "v1.2.3"); err != nil {
+	if err := SetActionsSource(dir, "aeonfun/diel", "v1.2.3"); err != nil {
 		t.Fatal(err)
 	}
-	f, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	f, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Actions.SourceRepo != "aeonfun/aeon-next" || f.Actions.SourceRef != "v1.2.3" {
+	if f.Actions.SourceRepo != "aeonfun/diel" || f.Actions.SourceRef != "v1.2.3" {
 		t.Fatalf("source not set: %+v", f.Actions)
 	}
 	// Clearing reverts to the co-located default (empty repo).
 	if err := SetActionsSource(dir, "", ""); err != nil {
 		t.Fatal(err)
 	}
-	f, err = config.Load(filepath.Join(dir, "aeon.toml"))
+	f, err = config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestSetActionsSourceRoundTrips(t *testing.T) {
 
 func TestSetActionsSourceAddsSectionWhenAbsent(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	// A workspace predating the [actions] section: setInSection alone would leave
 	// it untouched, so ensureSection must append the header first.
 	if err := os.WriteFile(path, []byte("version = 1\n\n[omp]\nprovider = \"auto\"\n"), 0o644); err != nil {
@@ -195,14 +195,14 @@ func TestApplySetsActionsSource(t *testing.T) {
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := Apply(dir, Answers{SourceRepo: "owner/aeon"}); err != nil {
+	if err := Apply(dir, Answers{SourceRepo: "owner/diel"}); err != nil {
 		t.Fatal(err)
 	}
-	f, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	f, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Actions.SourceRepo != "owner/aeon" {
+	if f.Actions.SourceRepo != "owner/diel" {
 		t.Fatalf("source not applied: %+v", f.Actions)
 	}
 }
@@ -231,13 +231,13 @@ func TestValidSourceRef(t *testing.T) {
 }
 
 // TestSetActionsSourceRejectsBadRefBeforeWriting: an invalid ref is refused
-// before aeon.toml is touched, so the file is byte-for-byte unchanged.
+// before diel.toml is touched, so the file is byte-for-byte unchanged.
 func TestSetActionsSourceRejectsBadRefBeforeWriting(t *testing.T) {
 	dir := t.TempDir()
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	before, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -247,7 +247,7 @@ func TestSetActionsSourceRejectsBadRefBeforeWriting(t *testing.T) {
 	}
 	after, _ := os.ReadFile(path)
 	if string(after) != string(before) {
-		t.Fatal("aeon.toml changed despite the rejected ref")
+		t.Fatal("diel.toml changed despite the rejected ref")
 	}
 }
 
@@ -256,18 +256,18 @@ func TestSetActionsSourceRejectsBadRefBeforeWriting(t *testing.T) {
 // written back instead of leaving the half-edited file behind.
 func TestSetActionsSourceRestoresOnInvalidResult(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	orig := "this is = = not toml [[[\n"
 	if err := os.WriteFile(path, []byte(orig), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	err := SetActionsSource(dir, "owner/repo", "main")
-	if err == nil || !strings.Contains(err.Error(), "invalid aeon.toml") {
+	if err == nil || !strings.Contains(err.Error(), "invalid diel.toml") {
 		t.Fatalf("expected an invalid-result error, got %v", err)
 	}
 	got, _ := os.ReadFile(path)
 	if string(got) != orig {
-		t.Fatalf("aeon.toml not restored:\n%s", got)
+		t.Fatalf("diel.toml not restored:\n%s", got)
 	}
 }
 
@@ -346,28 +346,28 @@ func TestSetPassPrefix(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
-			if err := os.WriteFile(filepath.Join(dir, "aeon.toml"), []byte("version = 1\n"+tc.extra), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "diel.toml"), []byte("version = 1\n"+tc.extra), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if err := SetPassPrefix(dir, "aeon/one"); err != nil {
+			if err := SetPassPrefix(dir, "diel/one"); err != nil {
 				t.Fatal(err)
 			}
-			if err := SetPassPrefix(dir, "/aeon/two/"); err != nil {
+			if err := SetPassPrefix(dir, "/diel/two/"); err != nil {
 				t.Fatal(err)
 			}
-			cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if cfg.Secrets.PassPrefix != "aeon/two" {
+			if cfg.Secrets.PassPrefix != "diel/two" {
 				t.Fatalf("pass_prefix = %q", cfg.Secrets.PassPrefix)
 			}
 			if tc.extra != "" && cfg.Secrets.Pass["GH_GLOBAL"] != "api/gh" {
 				t.Fatalf("[secrets.pass] lost: %v", cfg.Secrets.Pass)
 			}
-			raw, _ := os.ReadFile(filepath.Join(dir, "aeon.toml"))
+			raw, _ := os.ReadFile(filepath.Join(dir, "diel.toml"))
 			if strings.Count(string(raw), "pass_prefix") != 1 {
-				t.Fatalf("aeon.toml:\n%s", raw)
+				t.Fatalf("diel.toml:\n%s", raw)
 			}
 		})
 	}
@@ -376,7 +376,7 @@ func TestSetPassPrefix(t *testing.T) {
 	}
 }
 
-// The default answers (Enter everywhere) must not grow the short aeon.toml
+// The default answers (Enter everywhere) must not grow the short diel.toml
 // with a subscription table that only repeats the code defaults.
 func TestApplyDefaultsKeepConfigShort(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
@@ -387,7 +387,7 @@ func TestApplyDefaultsKeepConfigShort(t *testing.T) {
 	if err := Apply(dir, Answers{Provider: "auto", UsageTarget: 80, Reserve: 10, MaintenanceEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(dir, "aeon.toml"))
+	b, err := os.ReadFile(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

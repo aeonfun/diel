@@ -12,21 +12,21 @@ import (
 
 	"github.com/mattn/go-isatty"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
-// maxResultLines caps how much of a skill's output `aeon run` prints; the
+// maxResultLines caps how much of a skill's output `diel run` prints; the
 // rest stays in the output file the summary names.
 const maxResultLines = 60
 
-// stdoutIsTerminal reports whether a person is reading `aeon run`. Pipes,
+// stdoutIsTerminal reports whether a person is reading `diel run`. Pipes,
 // CI logs and scripts get the ledger record instead, unchanged.
 var stdoutIsTerminal = func() bool {
 	fd := os.Stdout.Fd()
 	return isatty.IsTerminal(fd) || isatty.IsCygwinTerminal(fd)
 }
 
-// runStreams reports whether `aeon run` shows the live progress stream on
+// runStreams reports whether `diel run` shows the live progress stream on
 // stderr: only for a person watching an interactive run. Pipes, scripts and
 // --json (which own stdout's bytes) do not get it.
 func runStreams(asJSON bool) bool {
@@ -34,7 +34,7 @@ func runStreams(asJSON bool) bool {
 }
 
 // writeRunResult prints a finished run: the ledger record for pipes, scripts and
-// --json (exactly what `aeon run` has always printed), and the output plus a
+// --json (exactly what `diel run` has always printed), and the output plus a
 // summary for a person at a terminal. A run a gate refused before it started
 // has no more to show than its reason, so it gets the short summary off a
 // terminal too; --json still prints its record.
@@ -47,7 +47,7 @@ func writeRunResult(w io.Writer, workspace string, rec *ledger.Record, asJSON, t
 	printRunResult(w, workspace, rec)
 }
 
-// printRunResult is what a person at a terminal sees after `aeon run`: the
+// printRunResult is what a person at a terminal sees after `diel run`: the
 // skill's output, then one line saying what happened and what to type next.
 func printRunResult(w io.Writer, workspace string, rec *ledger.Record) {
 	ok := rec.SkillSuccess != nil && *rec.SkillSuccess
@@ -107,11 +107,11 @@ func runSummary(workspace string, rec *ledger.Record, ok bool) []string {
 	}
 	switch {
 	case rec.Choice == "pending":
-		lines = append(lines, "  pick one: aeon choose "+rec.ID+" a|b|neither")
+		lines = append(lines, "  pick one: diel choose "+rec.ID+" a|b|neither")
 	case rec.Approval != nil && rec.Approval.State == ledger.ApprovalPending:
-		lines = append(lines, "  approval needed: "+rec.Approval.Ref, "  aeon approve "+rec.ID+"   (or --reject)")
+		lines = append(lines, "  approval needed: "+rec.Approval.Ref, "  diel approve "+rec.ID+"   (or --reject)")
 	case !ok:
-		lines = append(lines, "  details: aeon trace "+rec.ID)
+		lines = append(lines, "  details: diel trace "+rec.ID)
 	}
 	return lines
 }

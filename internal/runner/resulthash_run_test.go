@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // resultTamperNotify corrupts the run's content-addressed result while it sends, so

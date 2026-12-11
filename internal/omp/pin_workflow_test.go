@@ -18,7 +18,7 @@ func TestWorkflowsInstallThePinnedOMP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files = append(files, filepath.Join("..", "scaffold", "templates", "workflows-aeon.yml"))
+	files = append(files, filepath.Join("..", "scaffold", "templates", "workflows-diel.yml"))
 
 	sum := pinnedSums["linux-x64"]
 	version := regexp.MustCompile(`OMP_VERSION:\s*(\S+)`)

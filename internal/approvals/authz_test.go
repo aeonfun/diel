@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 func pollOnce(t *testing.T, p *Poller, upd []any) (*tgServer, int) {

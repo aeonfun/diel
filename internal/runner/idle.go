@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // IdleMaxAge bounds the skip_if_unchanged skip: a skill whose inputs have not

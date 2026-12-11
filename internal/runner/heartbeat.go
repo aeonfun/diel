@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/heartbeat"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/heartbeat"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // HeartbeatWiring binds the self-directed loop's run primitives to the real

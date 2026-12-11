@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Issue #334: exact targets are canonicalized by `aeon tool repo-target`
+// Issue #334: exact targets are canonicalized by `diel tool repo-target`
 // (internal/repotarget, which carries the behaviour tests: accepted forms, the
 // 22 reject cases, the whole-list rejection and the feed round trip). One
 // implementation serves every skill that takes one, so they cannot drift
@@ -20,7 +20,7 @@ func TestSecurityContractsHandleGitLabTargets(t *testing.T) {
 	root := filepath.Join("..", "..", "examples", "security", "skills")
 	want := map[string][]string{
 		"repo-radar": {
-			"aeon tool repo-target",
+			"diel tool repo-target",
 			"exact_repos",
 			"repos/<owner>/<repo>",
 			"never search for substitutes",

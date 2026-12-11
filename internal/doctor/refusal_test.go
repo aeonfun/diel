@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // A model refusing a skill's work is listed with what to do, though it is not

@@ -75,7 +75,7 @@ func TestSlackApprovalBlocks(t *testing.T) {
 		}
 		if b["type"] == "context" {
 			el := b["elements"].([]map[string]any)
-			if strings.Contains(el[0]["text"].(string), "aeon approve run_y") &&
+			if strings.Contains(el[0]["text"].(string), "diel approve run_y") &&
 				strings.Contains(el[0]["text"].(string), "--reject") {
 				hasCmds = true
 			}
@@ -120,7 +120,7 @@ func TestDisclosureCardButtons(t *testing.T) {
 		t.Fatalf("buttons: %q %q", send, decline)
 	}
 	b, _ := json.Marshal(SlackPayload(Message{Title: "t", Body: "b", Approval: a}))
-	if !strings.Contains(string(b), "aeon outbound approve "+a.Draft) {
+	if !strings.Contains(string(b), "diel outbound approve "+a.Draft) {
 		t.Fatalf("slack card: %s", b)
 	}
 }

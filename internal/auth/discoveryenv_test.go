@@ -22,7 +22,7 @@ func TestDiscoveryEnvFiltersSecrets(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "sk-provider")
 	t.Setenv("TELEGRAM_BOT_TOKEN", "tg-secret")
 	t.Setenv("SLACK_WEBHOOK_URL", "https://hooks.example")
-	t.Setenv("AEON_TEST_JUNK", "leak-me")
+	t.Setenv("DIEL_TEST_JUNK", "leak-me")
 
 	env := discoveryEnv()
 
@@ -32,7 +32,7 @@ func TestDiscoveryEnvFiltersSecrets(t *testing.T) {
 	if !hasKey(env, "PATH") {
 		t.Error("base PATH should pass through")
 	}
-	for _, k := range []string{"TELEGRAM_BOT_TOKEN", "SLACK_WEBHOOK_URL", "AEON_TEST_JUNK"} {
+	for _, k := range []string{"TELEGRAM_BOT_TOKEN", "SLACK_WEBHOOK_URL", "DIEL_TEST_JUNK"} {
 		if hasKey(env, k) {
 			t.Errorf("%s must not leak into discovery calls", k)
 		}

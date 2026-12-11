@@ -43,7 +43,7 @@ contract HookFeeHook is AeonFee {
         BalanceDelta delta,
         bytes calldata
     ) internal override returns (int128) {
-        // --- AEON:LOGIC START ---
+        // --- DIEL:LOGIC START ---
         // Unspecified currency: output on exact-in, input on exact-out. Charge both.
         (Currency feeCurrency, int128 unspecifiedAmount) = ((params.amountSpecified < 0) == params.zeroForOne)
             ? (key.currency1, delta.amount1())
@@ -61,6 +61,6 @@ contract HookFeeHook is AeonFee {
         poolManager.take(feeCurrency, feeRecipient, feeAmount);
         emit HookFeeTaken(feeCurrency, feeAmount, feeRecipient);
         return int128(uint128(feeAmount));
-        // --- AEON:LOGIC END ---
+        // --- DIEL:LOGIC END ---
     }
 }

@@ -19,13 +19,13 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/setup"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/setup"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // applySecret sends one value where this instance reads it: daemon.env for
@@ -81,7 +81,7 @@ func askYes(r *bufio.Reader, out io.Writer, q string, def, yes bool) bool {
 }
 
 func secretsSet(cfg *config.File, args []string, in *os.File) int {
-	const usage = "usage: aeon secrets set NAME [--from pass] [--pass-prefix P] [--repo owner/name] [--no-push] [--store daemon]   (without --from pass the value is read from stdin)"
+	const usage = "usage: diel secrets set NAME [--from pass] [--pass-prefix P] [--repo owner/name] [--no-push] [--store daemon]   (without --from pass the value is read from stdin)"
 	name, passPrefix, repoFlag := "", "", ""
 	fromPass, noPush, toDaemon := false, false, false
 	for i := 0; i < len(args); i++ {
@@ -153,7 +153,7 @@ func secretsSet(cfg *config.File, args []string, in *os.File) int {
 		// The old store: daemon.env alone, nothing pushed.
 		if fromPass {
 			if path == "" {
-				fmt.Fprintf(os.Stderr, "no pass entry for %s: map it under [secrets.pass] in aeon.toml or pass --pass-prefix\n", name)
+				fmt.Fprintf(os.Stderr, "no pass entry for %s: map it under [secrets.pass] in diel.toml or pass --pass-prefix\n", name)
 				return 1
 			}
 			if value, err = secrets.PassShow(ctx, path); err != nil {
@@ -172,15 +172,15 @@ func secretsSet(cfg *config.File, args []string, in *os.File) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-		fmt.Fprintf(os.Stderr, "stored %s in %s (0600, outside the workspace); push it to the repo with: aeon secrets push %s\n", name, daemon.EnvPath(cfg.WorkspaceDir), name)
+		fmt.Fprintf(os.Stderr, "stored %s in %s (0600, outside the workspace); push it to the repo with: diel secrets push %s\n", name, daemon.EnvPath(cfg.WorkspaceDir), name)
 		return 0
 	case path == "":
-		fmt.Fprintf(os.Stderr, "no pass folder for this instance: run aeon secrets init (or map %s under [secrets.pass], or --store daemon)\n", name)
+		fmt.Fprintf(os.Stderr, "no pass folder for this instance: run diel secrets init (or map %s under [secrets.pass], or --store daemon)\n", name)
 		return 1
 	case fromPass:
 		value, err = secrets.PassShow(ctx, path)
 		if errors.Is(err, secrets.ErrNotInPass) {
-			fmt.Fprintf(os.Stderr, "pass has no entry %s; store one with: aeon secrets set %s (value on stdin)\n", path, name)
+			fmt.Fprintf(os.Stderr, "pass has no entry %s; store one with: diel secrets set %s (value on stdin)\n", path, name)
 			return 1
 		}
 		if err != nil {
@@ -194,7 +194,7 @@ func secretsSet(cfg *config.File, args []string, in *os.File) int {
 		fmt.Fprintf(os.Stderr, "read %s from pass %s\n", name, path)
 	default:
 		if p := secrets.PassProblem(); p != "" {
-			fmt.Fprintf(os.Stderr, "%s: run aeon secrets init (or --store daemon)\n", p)
+			fmt.Fprintf(os.Stderr, "%s: run diel secrets init (or --store daemon)\n", p)
 			return 1
 		}
 		if value, err = readSecretValue(in, name); err != nil {
@@ -239,7 +239,7 @@ func secretsSync(cfg *config.File, args []string, out io.Writer) int {
 		case !strings.HasPrefix(a, "-") && skill.ValidSecretName(a):
 			names = append(names, a)
 		default:
-			fmt.Fprintln(os.Stderr, "usage: aeon secrets sync [NAMES...] [--repo owner/name] [--no-push]")
+			fmt.Fprintln(os.Stderr, "usage: diel secrets sync [NAMES...] [--repo owner/name] [--no-push]")
 			return 2
 		}
 	}
@@ -264,7 +264,7 @@ func secretsSync(cfg *config.File, args []string, out io.Writer) int {
 // returns how many it applied.
 func syncEntries(ctx context.Context, cfg *config.File, repo string, names []string, out io.Writer) (int, int) {
 	if secrets.Prefix(cfg) == "" && len(cfg.Secrets.Pass) == 0 {
-		fmt.Fprintln(out, "no pass folder for this instance: run aeon secrets init")
+		fmt.Fprintln(out, "no pass folder for this instance: run diel secrets init")
 		return 0, 1
 	}
 	items, err := secrets.Required(cfg, cfg.WorkspaceDir)
@@ -326,12 +326,12 @@ func secretsPassHook(args []string) int {
 	// note. A git error on a real store is a failure; the installed hook
 	// ends in `|| true`, so it never blocks the pass commit.
 	if !secrets.PassIsGit(store) {
-		fmt.Fprintf(os.Stderr, "aeon: pass hook: no git pass store at %s; nothing to apply\n", store)
+		fmt.Fprintf(os.Stderr, "diel: pass hook: no git pass store at %s; nothing to apply\n", store)
 		return 0
 	}
 	changes, err := secrets.Changes(store)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "aeon: pass hook: %v\n", err)
+		fmt.Fprintf(os.Stderr, "diel: pass hook: %v\n", err)
 		return 1
 	}
 	if len(changes) == 0 {
@@ -345,9 +345,9 @@ func secretsPassHook(args []string) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	out := &prefixWriter{w: os.Stderr, prefix: "aeon: "}
+	out := &prefixWriter{w: os.Stderr, prefix: "diel: "}
 	for _, ws := range secrets.Workspaces() {
-		cfg, err := config.Load(filepath.Join(ws, "aeon.toml"))
+		cfg, err := config.Load(filepath.Join(ws, "diel.toml"))
 		if err != nil {
 			continue
 		}
@@ -442,7 +442,7 @@ func secretsInit(cfg *config.File, args []string, in io.Reader, out io.Writer) i
 		case strings.HasPrefix(a, "--prefix="):
 			prefix = strings.TrimPrefix(a, "--prefix=")
 		default:
-			fmt.Fprintln(os.Stderr, "usage: aeon secrets init [--prefix P] [--yes] [--no-hook] [--no-sync]")
+			fmt.Fprintln(os.Stderr, "usage: diel secrets init [--prefix P] [--yes] [--no-hook] [--no-sync]")
 			return 2
 		}
 	}
@@ -489,7 +489,7 @@ func secretsInit(cfg *config.File, args []string, in io.Reader, out io.Writer) i
 			return 1
 		}
 		cfg = fresh
-		fmt.Fprintf(out, "set [secrets] pass_prefix = %q in aeon.toml: this instance's secrets live in pass under %s/<NAME>\n", prefix, prefix)
+		fmt.Fprintf(out, "set [secrets] pass_prefix = %q in diel.toml: this instance's secrets live in pass under %s/<NAME>\n", prefix, prefix)
 	} else {
 		fmt.Fprintf(out, "this instance's secrets live in pass under %s/<NAME>\n", prefix)
 	}
@@ -544,7 +544,7 @@ func secretsInit(cfg *config.File, args []string, in io.Reader, out io.Writer) i
 	repo := secretsRepo(cfg, "")
 	owned := secrets.OwnedNames(cfg)
 	if len(owned) == 0 {
-		fmt.Fprintf(out, "pass has no entries for this instance yet; add one with: aeon secrets set NAME\n")
+		fmt.Fprintf(out, "pass has no entries for this instance yet; add one with: diel secrets set NAME\n")
 		return 0
 	}
 	target := "daemon.env"
@@ -552,7 +552,7 @@ func secretsInit(cfg *config.File, args []string, in io.Reader, out io.Writer) i
 		target += " and " + repo
 	}
 	if !askYes(r, out, fmt.Sprintf("send %d pass entr%s (%s) to %s now?", len(owned), map[bool]string{true: "y", false: "ies"}[len(owned) == 1], strings.Join(owned, ", "), target), true, yes) {
-		fmt.Fprintln(out, "not sent; run aeon secrets sync when ready")
+		fmt.Fprintln(out, "not sent; run diel secrets sync when ready")
 		return 0
 	}
 	_, code := syncEntries(ctx, cfg, repo, nil, out)
@@ -573,11 +573,11 @@ func ensurePassTools(r *bufio.Reader, out io.Writer, yes bool) error {
 	}
 	brew, err := exec.LookPath("brew")
 	if err != nil || runtime.GOOS != "darwin" {
-		return fmt.Errorf("%s not installed: install pass and gnupg with your package manager (e.g. sudo apt install pass gnupg), then rerun aeon secrets init", strings.Join(missing, " and "))
+		return fmt.Errorf("%s not installed: install pass and gnupg with your package manager (e.g. sudo apt install pass gnupg), then rerun diel secrets init", strings.Join(missing, " and "))
 	}
 	pkgs := []string{"pass", "gnupg", "pinentry-mac"}
 	if !askYes(r, out, "install "+strings.Join(pkgs, ", ")+" with Homebrew?", true, yes) {
-		return fmt.Errorf("pass is needed: brew install %s, then rerun aeon secrets init", strings.Join(pkgs, " "))
+		return fmt.Errorf("pass is needed: brew install %s, then rerun diel secrets init", strings.Join(pkgs, " "))
 	}
 	cmd := exec.Command(brew, append([]string{"install"}, pkgs...)...)
 	cmd.Stdout, cmd.Stderr = out, os.Stderr
@@ -607,16 +607,16 @@ func initPassStore(r *bufio.Reader, out io.Writer, yes bool) error {
 	key := firstSecretKey()
 	if key == "" {
 		if r == nil {
-			return errors.New("no gpg key for pass: create one with gpg --quick-generate-key \"Your Name <you@example.com>\", then rerun aeon secrets init")
+			return errors.New("no gpg key for pass: create one with gpg --quick-generate-key \"Your Name <you@example.com>\", then rerun diel secrets init")
 		}
 		if !askYes(r, out, "pass needs a gpg key and there is none; create one now (gpg asks for a passphrase)?", true, yes) {
-			return errors.New("no gpg key for pass: create one with gpg --quick-generate-key, then rerun aeon secrets init")
+			return errors.New("no gpg key for pass: create one with gpg --quick-generate-key, then rerun diel secrets init")
 		}
-		uid := "Aeon Next"
+		uid := "Diel"
 		if email := gitConfig("user.email"); email != "" {
 			name := gitConfig("user.name")
 			if name == "" {
-				name = "Aeon Next"
+				name = "Diel"
 			}
 			uid = name + " <" + email + ">"
 		}
@@ -677,7 +677,7 @@ func secretsVerify(cfg *config.File, args []string, out io.Writer) int {
 		case !strings.HasPrefix(a, "-") && skill.ValidSecretName(a):
 			names = append(names, a)
 		default:
-			fmt.Fprintln(os.Stderr, "usage: aeon secrets verify [NAMES...] [--repo owner/name] [--fix] [--json]")
+			fmt.Fprintln(os.Stderr, "usage: diel secrets verify [NAMES...] [--repo owner/name] [--fix] [--json]")
 			return 2
 		}
 	}
@@ -731,11 +731,11 @@ func secretsVerify(cfg *config.File, args []string, out io.Writer) int {
 	// A verify run only compares fingerprints: with no value here there is
 	// nothing to compare, so it would spend a workflow run to say so.
 	if !anyLocal {
-		fmt.Fprintf(os.Stderr, "nothing to compare: no value here for %s (looked in pass, the environment and daemon.env); set one first, or see which exist on GitHub with aeon secrets status\n", strings.Join(names, ", "))
+		fmt.Fprintf(os.Stderr, "nothing to compare: no value here for %s (looked in pass, the environment and daemon.env); set one first, or see which exist on GitHub with diel secrets status\n", strings.Join(names, ", "))
 		return 1
 	}
 	if wrote, err := scaffold.EnsureSecretsWorkflow(cfg.WorkspaceDir); err == nil && wrote {
-		fmt.Fprintf(out, "wrote %s: commit and push it, then rerun aeon secrets verify\n", scaffold.SecretsWorkflowPath(cfg.WorkspaceDir))
+		fmt.Fprintf(out, "wrote %s: commit and push it, then rerun diel secrets verify\n", scaffold.SecretsWorkflowPath(cfg.WorkspaceDir))
 		return 1
 	}
 	var rows []verifyRow
@@ -798,7 +798,7 @@ func secretsVerify(cfg *config.File, args []string, out io.Writer) int {
 	tw.Flush()
 	fmt.Fprintln(out, "Compared by one-time fingerprints; no value left either side.")
 	if code != 0 && !fix {
-		fmt.Fprintln(out, "fix: aeon secrets verify --fix pushes this machine's value over each DIFFERENT or missing one")
+		fmt.Fprintln(out, "fix: diel secrets verify --fix pushes this machine's value over each DIFFERENT or missing one")
 	}
 	return code
 }
@@ -822,7 +822,7 @@ func runVerify(ctx context.Context, repo, nonce string, names []string, out io.W
 	raw, err := gh("workflow", "run", secrets.VerifyWorkflow, "-R", repo, "-f", "nonce="+nonce, "-f", "names="+secrets.VerifyNames(names))
 	if err != nil {
 		if strings.Contains(err.Error(), "404") || strings.Contains(err.Error(), "could not find") {
-			return nil, fmt.Errorf("%s has no %s on its default branch: commit and push .github/workflows/%s (aeon update ships it), then rerun", repo, secrets.VerifyWorkflow, secrets.VerifyWorkflow)
+			return nil, fmt.Errorf("%s has no %s on its default branch: commit and push .github/workflows/%s (diel update ships it), then rerun", repo, secrets.VerifyWorkflow, secrets.VerifyWorkflow)
 		}
 		return nil, err
 	}
@@ -873,7 +873,7 @@ func runVerify(ctx context.Context, repo, nonce string, names []string, out io.W
 	}
 	var log []byte
 	for tries := 0; tries < 5; tries++ {
-		if log, err = gh("run", "view", id, "-R", repo, "--log"); err == nil && bytes.Contains(log, []byte("aeon-fp ")) {
+		if log, err = gh("run", "view", id, "-R", repo, "--log"); err == nil && bytes.Contains(log, []byte("diel-fp ")) {
 			break
 		}
 		time.Sleep(3 * time.Second)

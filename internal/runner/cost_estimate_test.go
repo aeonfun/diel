@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/pricing"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/pricing"
 )
 
 // usageOMP is a fake engine that reports a fixed usage, standing in for a
@@ -33,7 +33,7 @@ func TestUnreportedCostStillTripsDailyCap(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestReportedCostIsAuthoritative(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/merge3"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/merge3"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // A MiniAeon-era workspace is detected (update refuses it) and migrate moves
@@ -30,7 +30,7 @@ func TestMigrateMiniAeonWorkspace(t *testing.T) {
 	if err := scaffold.MustInit(ws, false); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"aeon", ".github/workflows/aeon.yml", ".github/workflows/aeon-secrets.yml"} {
+	for _, p := range []string{"diel", ".github/workflows/diel.yml", ".github/workflows/diel-secrets.yml"} {
 		if err := os.Remove(filepath.Join(ws, filepath.FromSlash(p))); err != nil {
 			t.Fatal(err)
 		}
@@ -39,15 +39,15 @@ func TestMigrateMiniAeonWorkspace(t *testing.T) {
 	write(t, filepath.Join(ws, ".github/workflows/miniaeon.yml"), wf)
 	write(t, filepath.Join(ws, "miniaeon"), "#!/bin/sh\n")
 	write(t, filepath.Join(ws, NoticeFile), "{\"key\":\"6a3b60b\"}\n")
-	cfg := read(t, filepath.Join(ws, "aeon.toml"))
+	cfg := read(t, filepath.Join(ws, "diel.toml"))
 	cfg = strings.Replace(cfg, "source_repo = \"\"", "source_repo = \"aeonfun/miniaeon\"", 1)
 	cfg += "\n[update]\nchannel = \"edge\"\n\n[secrets.pass]\nMINIAEON_SOURCE_TOKEN = \"api/x\"\n"
-	write(t, filepath.Join(ws, "aeon.toml"), cfg)
+	write(t, filepath.Join(ws, "diel.toml"), cfg)
 	write(t, filepath.Join(ws, "miniaeon.lock"), `{"version":"9dac9dc","repo":"aeonfun/miniaeon","channel":"edge","files":{"miniaeon":"`+merge3.Hash([]byte("#!/bin/sh\n"))+`","AGENTS.md":"x",".github/workflows/miniaeon.yml":"y"}}`+"\n")
 	gitT(t, ws, "add", "-A")
 	gitT(t, ws, "commit", "-qm", "miniaeon workspace")
 
-	c, err := config.Load(filepath.Join(ws, "aeon.toml"))
+	c, err := config.Load(filepath.Join(ws, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,20 +67,20 @@ func TestMigrateMiniAeonWorkspace(t *testing.T) {
 		}
 	}
 	l, ok, _ := ReadLock(ws)
-	if !ok || l.Repo != DefaultRepo || l.Channel != "stable" || l.Files["AGENTS.md"] != "x" || l.Files["aeon"] != "" || l.Files[".github/workflows/aeon.yml"] != "" {
+	if !ok || l.Repo != DefaultRepo || l.Channel != "stable" || l.Files["AGENTS.md"] != "x" || l.Files["diel"] != "" || l.Files[".github/workflows/diel.yml"] != "" {
 		t.Fatalf("lock %+v", l)
 	}
-	c, err = config.Load(filepath.Join(ws, "aeon.toml"))
+	c, err = config.Load(filepath.Join(ws, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c.Actions.SourceRepo != DefaultRepo || c.UpdateChannel() != "stable" {
-		t.Fatalf("aeon.toml source %q channel %q", c.Actions.SourceRepo, c.UpdateChannel())
+		t.Fatalf("diel.toml source %q channel %q", c.Actions.SourceRepo, c.UpdateChannel())
 	}
-	if !strings.Contains(read(t, filepath.Join(ws, "aeon.toml")), "AEON_SOURCE_TOKEN = \"api/x\"") {
+	if !strings.Contains(read(t, filepath.Join(ws, "diel.toml")), "DIEL_SOURCE_TOKEN = \"api/x\"") {
 		t.Fatal("pass name not renamed")
 	}
-	if strings.Join(rep.Secrets, ",") != "MINIAEON_SOURCE_TOKEN -> AEON_SOURCE_TOKEN" {
+	if strings.Join(rep.Secrets, ",") != "MINIAEON_SOURCE_TOKEN -> DIEL_SOURCE_TOKEN" {
 		t.Fatalf("secrets %v", rep.Secrets)
 	}
 	if found := Legacy(ws, c); len(found) != 0 {
@@ -118,7 +118,7 @@ func legacyWSIn(t *testing.T, inRepo bool, extraPass, sub string) string {
 	if err := scaffold.MustInit(ws, false); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"aeon", ".github/workflows/aeon.yml", ".github/workflows/aeon-secrets.yml"} {
+	for _, p := range []string{"diel", ".github/workflows/diel.yml", ".github/workflows/diel-secrets.yml"} {
 		if err := os.Remove(legacyPath(ws, root, p)); err != nil {
 			t.Fatal(err)
 		}
@@ -127,10 +127,10 @@ func legacyWSIn(t *testing.T, inRepo bool, extraPass, sub string) string {
 	write(t, filepath.Join(root, ".github/workflows/miniaeon.yml"), wf)
 	write(t, filepath.Join(ws, "miniaeon"), "#!/bin/sh\n")
 	write(t, filepath.Join(ws, NoticeFile), "{\"key\":\"6a3b60b\"}\n")
-	cfg := read(t, filepath.Join(ws, "aeon.toml"))
+	cfg := read(t, filepath.Join(ws, "diel.toml"))
 	cfg = strings.Replace(cfg, "source_repo = \"\"", "source_repo = \"aeonfun/miniaeon\"", 1)
 	cfg += "\n[update]\nchannel = \"edge\"\n\n[secrets.pass]\nMINIAEON_SOURCE_TOKEN = \"api/x\"\n" + extraPass
-	write(t, filepath.Join(ws, "aeon.toml"), cfg)
+	write(t, filepath.Join(ws, "diel.toml"), cfg)
 	write(t, filepath.Join(ws, "miniaeon.lock"), `{"version":"9dac9dc47674081094663c8d3a617f3ff230bfdd","repo":"aeonfun/miniaeon","channel":"edge","files":{"miniaeon":"`+merge3.Hash([]byte("#!/bin/sh\n"))+`","AGENTS.md":"x",".github/workflows/miniaeon.yml":"`+merge3.Hash([]byte(wf))+`"}}`+"\n")
 	if inRepo {
 		gitT(t, root, "add", "-A")
@@ -143,7 +143,7 @@ func legacyWSIn(t *testing.T, inRepo bool, extraPass, sub string) string {
 func legacySnap(t *testing.T, ws string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	for _, p := range []string{"miniaeon", "miniaeon.lock", LockFile, "aeon.toml", ".github/workflows/miniaeon.yml", ".github/workflows/aeon.yml", NoticeFile} {
+	for _, p := range []string{"miniaeon", "miniaeon.lock", LockFile, "diel.toml", ".github/workflows/miniaeon.yml", ".github/workflows/diel.yml", NoticeFile} {
 		if b, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(p))); err == nil {
 			out[p] = string(b)
 		}
@@ -172,7 +172,7 @@ func TestMigrateRefusesDirtyLegacyFiles(t *testing.T) {
 }
 
 // Outside git there is no history to fall back on: every file migrate
-// removes or rewrites is kept as <name>.miniaeon.bak, and it says so.
+// removes or rewrites is kept as <name>.migrate.bak, and it says so.
 func TestMigrateOutsideGitKeepsBackups(t *testing.T) {
 	ws := legacyWS(t, false, "")
 	write(t, filepath.Join(ws, "miniaeon"), "#!/bin/sh\necho mine\n")
@@ -185,34 +185,34 @@ func TestMigrateOutsideGitKeepsBackups(t *testing.T) {
 	if strings.Contains(steps, "git history") {
 		t.Fatalf("claims git history outside git:\n%s", steps)
 	}
-	if !strings.Contains(steps, "miniaeon.miniaeon.bak") {
+	if !strings.Contains(steps, "miniaeon.migrate.bak") {
 		t.Fatalf("no backup named:\n%s", steps)
 	}
-	for _, p := range []string{"miniaeon", "miniaeon.lock", ".github/workflows/miniaeon.yml", "aeon.toml", NoticeFile} {
-		if got := read(t, filepath.Join(ws, filepath.FromSlash(p))+".miniaeon.bak"); got != before[p] {
-			t.Errorf("%s.miniaeon.bak = %q, want the old copy", p, got)
+	for _, p := range []string{"miniaeon", "miniaeon.lock", ".github/workflows/miniaeon.yml", "diel.toml", NoticeFile} {
+		if got := read(t, filepath.Join(ws, filepath.FromSlash(p))+backupSuffix); got != before[p] {
+			t.Errorf("%s.migrate.bak = %q, want the old copy", p, got)
 		}
 	}
 }
 
-// A pass name whose AEON_ form is already there is left alone (and said so)
-// rather than renamed into a duplicate key that breaks aeon.toml.
+// A pass name whose DIEL_ form is already there is left alone (and said so)
+// rather than renamed into a duplicate key that breaks diel.toml.
 func TestMigrateSkipsSecretNameCollision(t *testing.T) {
-	ws := legacyWS(t, true, "MINIAEON_X = \"api/old\"\nAEON_X = \"api/new\"\n")
+	ws := legacyWS(t, true, "MINIAEON_X = \"api/old\"\nDIEL_X = \"api/new\"\n")
 	rep, err := Migrate(ws, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := config.Load(filepath.Join(ws, "aeon.toml"))
+	c, err := config.Load(filepath.Join(ws, "diel.toml"))
 	if err != nil {
-		t.Fatalf("aeon.toml after migrate: %v", err)
+		t.Fatalf("diel.toml after migrate: %v", err)
 	}
 	if c.Actions.SourceRepo != DefaultRepo {
 		t.Fatalf("source %q", c.Actions.SourceRepo)
 	}
-	cfg := read(t, filepath.Join(ws, "aeon.toml"))
-	if !strings.Contains(cfg, "MINIAEON_X = \"api/old\"") || !strings.Contains(cfg, "AEON_SOURCE_TOKEN = \"api/x\"") {
-		t.Fatalf("aeon.toml:\n%s", cfg)
+	cfg := read(t, filepath.Join(ws, "diel.toml"))
+	if !strings.Contains(cfg, "MINIAEON_X = \"api/old\"") || !strings.Contains(cfg, "DIEL_SOURCE_TOKEN = \"api/x\"") {
+		t.Fatalf("diel.toml:\n%s", cfg)
 	}
 	if !strings.Contains(strings.Join(rep.Manual, "\n"), "MINIAEON_X") {
 		t.Fatalf("collision not reported: %v", rep.Manual)
@@ -271,7 +271,7 @@ func TestMigrateSecretsFromRepo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if asked != "o/inst" || rep.SecretsRepo != "o/inst" || strings.Join(rep.Secrets, ",") != "MINIAEON_TOKEN_ZAI -> AEON_TOKEN_ZAI" {
+	if asked != "o/inst" || rep.SecretsRepo != "o/inst" || strings.Join(rep.Secrets, ",") != "MINIAEON_TOKEN_ZAI -> DIEL_TOKEN_ZAI" {
 		t.Fatalf("asked %q: %+v", asked, rep)
 	}
 	var b strings.Builder
@@ -283,7 +283,7 @@ func TestMigrateSecretsFromRepo(t *testing.T) {
 	rep, _ = Migrate(ws, true)
 	b.Reset()
 	PrintMigrate(&b, rep, true)
-	if len(rep.Secrets) != 0 || !strings.Contains(b.String(), "no MINIAEON_* secrets are set on o/inst") {
+	if len(rep.Secrets) != 0 || !strings.Contains(b.String(), "no MINIAEON_* or AEON_* secrets are set on o/inst") {
 		t.Fatalf("none set: %v\n%s", rep.Secrets, b.String())
 	}
 	// A workflow whose jobs use an environment: its secrets are not in the
@@ -294,20 +294,20 @@ func TestMigrateSecretsFromRepo(t *testing.T) {
 	rep, _ = Migrate(ws, true)
 	b.Reset()
 	PrintMigrate(&b, rep, true)
-	if strings.Join(rep.Secrets, ",") != "MINIAEON_SOURCE_TOKEN -> AEON_SOURCE_TOKEN" || !rep.SecretsEnv || !strings.Contains(b.String(), "environment secrets were not checked") {
+	if strings.Join(rep.Secrets, ",") != "MINIAEON_SOURCE_TOKEN -> DIEL_SOURCE_TOKEN" || !rep.SecretsEnv || !strings.Contains(b.String(), "environment secrets were not checked") {
 		t.Fatalf("environment: %v\n%s", rep.Secrets, b.String())
 	}
 	repoSecrets = func(string) (map[string]bool, error) { return nil, errors.New("gh secret list: HTTP 403") }
 	rep, _ = Migrate(ws, true)
 	b.Reset()
 	PrintMigrate(&b, rep, true)
-	if strings.Join(rep.Secrets, ",") != "MINIAEON_SOURCE_TOKEN -> AEON_SOURCE_TOKEN" || !strings.Contains(b.String(), "could not be listed: gh secret list: HTTP 403") {
+	if strings.Join(rep.Secrets, ",") != "MINIAEON_SOURCE_TOKEN -> DIEL_SOURCE_TOKEN" || !strings.Contains(b.String(), "could not be listed: gh secret list: HTTP 403") {
 		t.Fatalf("fallback: %v\n%s", rep.Secrets, b.String())
 	}
 }
 
 // Migrate says the source token must now read the new engine repo, renames
-// old names in aeon.toml comments (never in settings), and on an Actions-only
+// old names in diel.toml comments (never in settings), and on an Actions-only
 // instance skips the old daemon settings to-do.
 func TestMigrateNotesTokenCommentsAndActionsOnly(t *testing.T) {
 	home := t.TempDir()
@@ -317,7 +317,7 @@ func TestMigrateNotesTokenCommentsAndActionsOnly(t *testing.T) {
 	}
 	for _, owner := range []string{"local", "actions"} {
 		ws := legacyWS(t, true, "")
-		cfgPath := filepath.Join(ws, "aeon.toml")
+		cfgPath := filepath.Join(ws, "diel.toml")
 		write(t, cfgPath, "# set MINIAEON_SOURCE_TOKEN with `miniaeon secrets push`; see aeonfun/miniaeon-bd\n"+strings.Replace(read(t, cfgPath), "[scheduler]\n", "[scheduler]\nowner = \""+owner+"\"\n", 1))
 		gitT(t, ws, "commit", "-qam", "owner")
 		rep, err := Migrate(ws, false)
@@ -325,32 +325,32 @@ func TestMigrateNotesTokenCommentsAndActionsOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		manual := strings.Join(rep.Manual, "\n")
-		if !strings.Contains(manual, "AEON_SOURCE_TOKEN must now read "+DefaultRepo) {
+		if !strings.Contains(manual, "DIEL_SOURCE_TOKEN must now read "+DefaultRepo) {
 			t.Fatalf("no source token note: %s", manual)
 		}
 		if got := strings.Contains(manual, "old daemon settings"); got != (owner == "local") {
 			t.Fatalf("owner %s: daemon settings to-do %v", owner, got)
 		}
 		cfg := read(t, cfgPath)
-		if !strings.HasPrefix(cfg, "# set AEON_SOURCE_TOKEN with `aeon secrets push`; see aeonfun/miniaeon-bd\n") || !strings.Contains(cfg, "AEON_SOURCE_TOKEN = \"api/x\"") {
-			t.Fatalf("aeon.toml:\n%s", cfg)
+		if !strings.HasPrefix(cfg, "# set DIEL_SOURCE_TOKEN with `diel secrets push`; see aeonfun/miniaeon-bd\n") || !strings.Contains(cfg, "DIEL_SOURCE_TOKEN = \"api/x\"") {
+			t.Fatalf("diel.toml:\n%s", cfg)
 		}
 	}
 }
 
-// Comment lines from a real MiniAeon instance's aeon.toml (miniaeon-bd): the
+// Comment lines from a real MiniAeon instance's diel.toml (miniaeon-bd): the
 // engine names move, an outside name in quotes (its Langfuse project) stays,
-// and "a MINIAEON_" reads "an AEON_".
+// and "a MINIAEON_" still reads "a DIEL_".
 func TestRenameLegacyCommentsRealInstance(t *testing.T) {
 	cases := [][2]string{
-		{"# GitHub origin, else \"local\". `miniaeon run <skill>` works anywhere.", "# GitHub origin, else \"local\". `aeon run <skill>` works anywhere."},
-		{"# A private source_repo needs a MINIAEON_SOURCE_TOKEN secret that can READ", "# A private source_repo needs an AEON_SOURCE_TOKEN secret that can READ"},
-		{"# read-only PAT: export MINIAEON_GH_READ_TOKEN to a fine-grained read-only PAT", "# read-only PAT: export AEON_GH_READ_TOKEN to a fine-grained read-only PAT"},
+		{"# GitHub origin, else \"local\". `miniaeon run <skill>` works anywhere.", "# GitHub origin, else \"local\". `diel run <skill>` works anywhere."},
+		{"# A private source_repo needs a MINIAEON_SOURCE_TOKEN secret that can READ", "# A private source_repo needs a DIEL_SOURCE_TOKEN secret that can READ"},
+		{"# read-only PAT: export MINIAEON_GH_READ_TOKEN to a fine-grained read-only PAT", "# read-only PAT: export DIEL_GH_READ_TOKEN to a fine-grained read-only PAT"},
 		{"# Keys are repo secrets for the Langfuse project \"miniaeon\" (Aaron, 2026-11-04).", "# Keys are repo secrets for the Langfuse project \"miniaeon\" (Aaron, 2026-11-04)."},
-		{"# Langfuse export is on once MINIAEON_LANGFUSE_PUBLIC_KEY and", "# Langfuse export is on once AEON_LANGFUSE_PUBLIC_KEY and"},
-		{"# Where `miniaeon secrets push --from pass` reads each value.", "# Where `aeon secrets push --from pass` reads each value."},
-		{"# MiniAeon never merges it.", "# Aeon Next never merges it."},
-		{"# a miniaeon-bd note, a \"miniaeon\" name and a miniaeon.yml run", "# a miniaeon-bd note, a \"miniaeon\" name and an aeon.yml run"},
+		{"# Langfuse export is on once MINIAEON_LANGFUSE_PUBLIC_KEY and", "# Langfuse export is on once DIEL_LANGFUSE_PUBLIC_KEY and"},
+		{"# Where `miniaeon secrets push --from pass` reads each value.", "# Where `diel secrets push --from pass` reads each value."},
+		{"# MiniAeon never merges it.", "# Diel never merges it."},
+		{"# a miniaeon-bd note, a \"miniaeon\" name and a miniaeon.yml run", "# a miniaeon-bd note, a \"miniaeon\" name and a diel.yml run"},
 	}
 	var in, want []string
 	for _, c := range cases {

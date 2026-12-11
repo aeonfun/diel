@@ -150,7 +150,7 @@ func ValidateTruffleHog(scanner string, exitCode int, stdout, stderr []byte) (Re
 	return r, nil
 }
 
-// ValidateDeepSec checks the --log that `aeon tool deepsec-bounded` wrote
+// ValidateDeepSec checks the --log that `diel tool deepsec-bounded` wrote
 // for `deepsec export --format json`. deepsec prints header lines before its
 // findings, so the log must hold one complete JSON array that starts on a
 // line of its own; the first such line, read forward, is the array. deepsec
@@ -217,12 +217,12 @@ func containsSecretField(v any) bool {
 	return false
 }
 
-// Main implements `aeon tool scanner-result osv ...`. It always emits the
+// Main implements `diel tool scanner-result osv ...`. It always emits the
 // receipt JSON, including on validation failure, so the failed attempt remains
 // durable evidence when the caller redirects stdout to the run evidence dir.
 func Main(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || (args[0] != "osv" && args[0] != "semgrep" && args[0] != "trufflehog" && args[0] != "deepsec") {
-		fmt.Fprintf(stderr, "usage: aeon tool scanner-result %s\n", Usage)
+		fmt.Fprintf(stderr, "usage: diel tool scanner-result %s\n", Usage)
 		return 2
 	}
 	mode := args[0]
@@ -235,7 +235,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	headSHA := fs.String("head-sha", "", "scanned git commit")
 	scanner := fs.String("scanner", "", "manifest scanner key (trufflehog only)")
 	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || *exitCode < 0 || *stdoutPath == "" || *stderrPath == "" || strings.TrimSpace(*repo) == "" || strings.TrimSpace(*headSHA) == "" {
-		fmt.Fprintf(stderr, "usage: aeon tool scanner-result %s\n", Usage)
+		fmt.Fprintf(stderr, "usage: diel tool scanner-result %s\n", Usage)
 		return 2
 	}
 	out, err := os.ReadFile(*stdoutPath)

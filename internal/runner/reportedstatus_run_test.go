@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // fakeTextOMP is a fake invoker (implements Fake()) that returns a fixed final
 // message, so runOnce reaches the canonical-result stage without auth, model
-// resolution, or a network. It lets a test drive the AEON_STATUS parsing in
+// resolution, or a network. It lets a test drive the DIEL_STATUS parsing in
 // the real runner, not just the helper.
 type fakeTextOMP struct{ text string }
 
@@ -27,9 +27,9 @@ func (fakeTextOMP) Fake() {}
 func writeStatusInstance(t *testing.T, root string) {
 	t.Helper()
 	files := map[string]string{
-		"aeon.toml": `version = 1
+		"diel.toml": `version = 1
 [omp]
-binary = "/nonexistent/aeon-omp-status-test"
+binary = "/nonexistent/diel-omp-status-test"
 provider = "anthropic"
 [skills.st]
 enabled = true
@@ -41,7 +41,7 @@ write_scope = "own-memory"
 tools = ["read", "write"]
 `,
 		"skills/st/SKILL.md": "# st\nDo the thing and report status.\n",
-		"AGENTS.md":          "Aeon Next\n",
+		"AGENTS.md":          "Diel\n",
 		"STRATEGY.md":        "defaults\n",
 		"memory/MEMORY.md":   "index\n",
 	}
@@ -58,7 +58,7 @@ tools = ["read", "write"]
 
 func runStatus(t *testing.T, root, text string) *ledger.Record {
 	t.Helper()
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func runStatus(t *testing.T, root, text string) *ledger.Record {
 }
 
 // TestReportedStatusRun proves the runner honors a skill's terminal
-// AEON_STATUS line: "fail" downgrades skill_success and surfaces the reason,
+// DIEL_STATUS line: "fail" downgrades skill_success and surfaces the reason,
 // "partial" keeps success but records the caveat, and a plain OK sentinel is
 // unchanged (no regression for skills that never emit the marker).
 func TestReportedStatusRun(t *testing.T) {
@@ -81,7 +81,7 @@ func TestReportedStatusRun(t *testing.T) {
 	t.Run("fail downgrades success", func(t *testing.T) {
 		root := t.TempDir()
 		writeStatusInstance(t, root)
-		got := runStatus(t, root, "could not write the file\nAEON_STATUS: fail disk full")
+		got := runStatus(t, root, "could not write the file\nDIEL_STATUS: fail disk full")
 		if got.SkillSuccess == nil || *got.SkillSuccess {
 			t.Fatalf("a self-reported failure must not bank success, got %v", got.SkillSuccess)
 		}
@@ -93,7 +93,7 @@ func TestReportedStatusRun(t *testing.T) {
 	t.Run("partial keeps success and records caveat", func(t *testing.T) {
 		root := t.TempDir()
 		writeStatusInstance(t, root)
-		got := runStatus(t, root, "# card\nmapped 3 hosts\nAEON_STATUS: partial advisory IDs unverified")
+		got := runStatus(t, root, "# card\nmapped 3 hosts\nDIEL_STATUS: partial advisory IDs unverified")
 		if got.SkillSuccess == nil || !*got.SkillSuccess {
 			t.Fatalf("partial coverage is still a success, got %v", got.SkillSuccess)
 		}

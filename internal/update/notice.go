@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // NoticeFile records which update offer the operator was last told about, so
@@ -71,11 +71,11 @@ func MergeNotice(ws string, ours, theirs []byte) error {
 const CheckEvery = 12 * time.Hour
 
 // AutoCheckOff reports whether the scheduled check is switched off for this
-// process: AEON_UPDATE_CHECK=off, or a test binary (which must never call
-// GitHub from a tick) unless AEON_UPDATE_IN_TESTS=1.
+// process: DIEL_UPDATE_CHECK=off, or a test binary (which must never call
+// GitHub from a tick) unless DIEL_UPDATE_IN_TESTS=1.
 func AutoCheckOff() bool {
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("AEON_UPDATE_CHECK")), "off") {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("DIEL_UPDATE_CHECK")), "off") {
 		return true
 	}
-	return testing.Testing() && os.Getenv("AEON_UPDATE_IN_TESTS") != "1"
+	return testing.Testing() && os.Getenv("DIEL_UPDATE_IN_TESTS") != "1"
 }

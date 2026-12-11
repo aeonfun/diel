@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 const (
@@ -27,9 +27,9 @@ const (
 	// StatusPartial marks a run that died while the engine was already running,
 	// so a side effect may have landed. It is terminal and, unlike lost, is never
 	// auto-replayed by reconciliation: replaying could duplicate that side effect.
-	// An operator resolves it explicitly: inspect it (aeon logs|trace
+	// An operator resolves it explicitly: inspect it (diel logs|trace
 	// <run-id>) and, once any landed side effect is accounted for, re-run the
-	// skill by hand (aeon run <skill>).
+	// skill by hand (diel run <skill>).
 	StatusPartial = "partial"
 
 	PublishPending   = "pending"
@@ -51,7 +51,7 @@ const (
 
 	// ScoreFlagQuiet marks a skipped score on a successful run whose result was
 	// one quiet line (a verifier's HEARTBEAT_OK, or one line under a
-	// AEON_NOTIFY: none card): nothing to grade, so no judge call.
+	// DIEL_NOTIFY: none card): nothing to grade, so no judge call.
 	ScoreFlagQuiet = "quiet"
 
 	// Approval states (decision surface, borrowed from browser-use/agency): a run
@@ -76,7 +76,7 @@ const (
 type Usage = usage.Usage
 
 // NestedRun is one engine run a skill started from its own shell (a nested
-// `aeon run` in a throwaway sub-workspace), as the nested run reported it
+// `diel run` in a throwaway sub-workspace), as the nested run reported it
 // to its parent when it finished. Usage is everything it spent, its scorer
 // included; BilledUSD is the part an API key paid for (Record.BilledCostUSD of
 // the nested run), so a nested run on a subscription login counts toward a
@@ -183,7 +183,7 @@ type IssueInput struct {
 // would store a prompt injection that later readers of memory/events (monolith,
 // the scorer) ingest, and would publish it into git history. The record keeps
 // only the body's SHA-256 and byte length; the full body stays in the gitignored
-// run-dir file handed to the worker as AEON_EVENT_FILE.
+// run-dir file handed to the worker as DIEL_EVENT_FILE.
 func (e *RunEvent) ForLedger() *RunEvent {
 	if e == nil {
 		return nil
@@ -263,15 +263,15 @@ type Record struct {
 	Unmasked          string     `json:"unmasked,omitempty"`          // why saved omp logins could not be masked from the run's output (no sqlite3)
 	FallbackReason    string     `json:"fallback_reason,omitempty"`
 	Remedy            string     `json:"remedy,omitempty"`         // what the operator should do about a provider failure the run hit
-	ConfigEdit        string     `json:"config_edit,omitempty"`    // an aeon.toml edit made during the run: reverted and held for the operator, and who it was blamed on
+	ConfigEdit        string     `json:"config_edit,omitempty"`    // a diel.toml edit made during the run: reverted and held for the operator, and who it was blamed on
 	ScrubbedFiles     []string   `json:"scrubbed_files,omitempty"` // kept files the engine rewrote with a credential masked before the commit
-	Caveat            string     `json:"caveat,omitempty"`         // partial-coverage note a skill self-reported (AEON_STATUS: partial): a declared tool was missing or a scan truncated, so the result is not full coverage
+	Caveat            string     `json:"caveat,omitempty"`         // partial-coverage note a skill self-reported (DIEL_STATUS: partial): a declared tool was missing or a scan truncated, so the result is not full coverage
 	Attempts          int        `json:"attempts,omitempty"`
 	ProposalURL       string     `json:"proposal_url,omitempty"`
 	ProposalSHA       string     `json:"proposal_sha,omitempty"`     // head of ProposalURL when a skill registered it for approval
 	MutationsStaged   int        `json:"mutations_staged,omitempty"` // source files the run wrote that were staged as a proposal instead of kept
 	MutationsPath     string     `json:"mutations_path,omitempty"`   // where those staged files are kept, memory/proposals/<run id>
-	LimitStop         string     `json:"limit_stop,omitempty"`       // the limit that stopped the run mid-flight, as its aeon.toml key
+	LimitStop         string     `json:"limit_stop,omitempty"`       // the limit that stopped the run mid-flight, as its diel.toml key
 	IdempotencyKey    string     `json:"idempotency_key,omitempty"`
 	Choice            string     `json:"choice,omitempty"`
 	Reaction          *Reaction  `json:"reaction,omitempty"`
@@ -286,7 +286,7 @@ type Record struct {
 	UpdatedAt         time.Time  `json:"updated_at"`
 	CompletedAt       *time.Time `json:"completed_at,omitempty"`
 	// ActionsRunID and ActionsRunAttempt name the GitHub Actions job that ran
-	// this record, so `aeon fetch` can find the run dir it uploaded.
+	// this record, so `diel fetch` can find the run dir it uploaded.
 	ActionsRunID      int64 `json:"actions_run_id,omitempty"`
 	ActionsRunAttempt int   `json:"actions_run_attempt,omitempty"`
 	// NestedRuns are the engine runs this run's skill started from its own
@@ -331,7 +331,7 @@ type Reaction struct {
 }
 
 // Approval is a human go/no-go on a run that prepared work needing consent before
-// it lands (borrowed from browser-use/agency's card approvals). Aeon Next never
+// it lands (borrowed from browser-use/agency's card approvals). Diel never
 // auto-merges a self-evolution or maintenance change; this records the operator's
 // explicit decision and, once approved, what applying it produced. State is one of
 // ApprovalPending/ApprovalApproved/ApprovalRejected. Kind names what is gated
@@ -648,7 +648,7 @@ func badRecordError(path string, err error) error {
 }
 
 // BadRecordsWarning is one plain line naming the run records ListWithErrors
-// could not decode, for the footer of a listing (aeon status, usage) and
+// could not decode, for the footer of a listing (diel status, usage) and
 // doctor, or "" when there are none. A corrupt record used to drop its run
 // from every listing without a word.
 func (s *Store) BadRecordsWarning(bad []BadRecord) string {
@@ -710,11 +710,11 @@ func (s *Store) Resolve(id string) (*Record, error) {
 	}
 	switch len(matches) {
 	case 0:
-		return nil, fmt.Errorf("no run %q (list runs: aeon status)", id)
+		return nil, fmt.Errorf("no run %q (list runs: diel status)", id)
 	case 1:
 		return s.Load(matches[0])
 	}
-	return nil, fmt.Errorf("run %q matches %d runs; give more of the id (list runs: aeon status)", id, len(matches))
+	return nil, fmt.Errorf("run %q matches %d runs; give more of the id (list runs: diel status)", id, len(matches))
 }
 
 // BadRecord is a ledger file that failed to decode. Surfacing it lets a reader
@@ -792,7 +792,7 @@ func (s *Store) List() ([]*Record, error) {
 
 // PeekCron reads the cron rollup for display only: a missing file is empty,
 // and one that does not parse is an error, never rebuilt here (LoadCron
-// rewrites it), so a read-only command such as doctor or `aeon skills`
+// rewrites it), so a read-only command such as doctor or `diel skills`
 // changes nothing on disk.
 func (s *Store) PeekCron() (map[string]CronEntry, error) {
 	m, _, err := s.readCron()
@@ -851,12 +851,12 @@ func (s *Store) readCron() (map[string]CronEntry, []byte, error) {
 }
 
 // healCron keeps the unparseable bytes, then regenerates the file from the
-// ledger. The copy goes under .aeon, which scope never records and git
+// ledger. The copy goes under .diel, which scope never records and git
 // ignores, so it can neither be reverted as a stray write nor published. If
 // the copy cannot be written the file is left alone: nothing is overwritten
 // without being kept.
 func (s *Store) healCron(raw []byte, parseErr error) error {
-	dir := filepath.Join(s.Root, ".aeon")
+	dir := filepath.Join(s.Root, ".diel")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("%w (keeping a copy failed: %v)", parseErr, err)
 	}
@@ -867,7 +867,7 @@ func (s *Store) healCron(raw []byte, parseErr error) error {
 	if err := s.RebuildCron(); err != nil {
 		return fmt.Errorf("%w (rebuild from run records failed: %v)", parseErr, err)
 	}
-	fmt.Fprintf(os.Stderr, "aeon: %s did not parse (%v); rebuilt it from the run records, unparseable copy kept at %s\n", s.CronPath(), parseErr, keep)
+	fmt.Fprintf(os.Stderr, "diel: %s did not parse (%v); rebuilt it from the run records, unparseable copy kept at %s\n", s.CronPath(), parseErr, keep)
 	return nil
 }
 
@@ -993,7 +993,7 @@ const StatusFailed = "failed"
 // stored status stays completed (the engine finished the run), which the cron
 // reducer and health ranking read; a refused or provider-failed run used to
 // show as "completed" beside its error. The CLI and the TUI show the same
-// word, and `aeon run --json` / `aeon status <id>` print it as
+// word, and `diel run --json` / `diel status <id>` print it as
 // display_status.
 func DisplayStatus(rec *Record) string {
 	if Interrupted(rec) {
@@ -1146,7 +1146,7 @@ func cronOlder(rec *Record, e CronEntry) bool {
 // saw them: a dispatched copy at the creation stamp, then the record as stored
 // at its completion (or its last update, for a run still in flight). Folding
 // only the final state lost LastDispatch for every finished run and applied
-// overlapping runs in the wrong order. Each `aeon circuit reset` is
+// overlapping runs in the wrong order. Each `diel circuit reset` is
 // replayed at its own time too, after any run step at the same instant.
 //
 // The dispatched copy keeps the record's final Error and Deadline, so a run

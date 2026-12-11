@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // A follow-up child that did not succeed is reported on the job: a failed
@@ -60,7 +60,7 @@ func TestFollowUpFailed(t *testing.T) {
 	}
 }
 
-// aeon run retries the queued outbox before its run: a workflow_dispatch
+// diel run retries the queued outbox before its run: a workflow_dispatch
 // that names a skill runs no scheduler tick, so messages that failed in an
 // earlier job were never retried. --no-git carries over;
 // --no-notify sends nothing.

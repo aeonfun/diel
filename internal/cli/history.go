@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/agenthistory"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/agenthistory"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // cmdHistory previews the digest a local_history_read skill receives, built
@@ -38,7 +38,7 @@ func cmdHistory(args []string) int {
 			}
 			tokens = append(tokens, strings.TrimPrefix(a, "--")+"="+args[i])
 		default:
-			fmt.Fprintln(os.Stderr, "usage: aeon history [--days N] [--project SUBSTR] [--headless] [--json]")
+			fmt.Fprintln(os.Stderr, "usage: diel history [--days N] [--project SUBSTR] [--headless] [--json]")
 			return 2
 		}
 	}

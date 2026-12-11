@@ -6,11 +6,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/langfuse"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/langfuse"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
-const langfuseUsage = "usage: aeon langfuse [status] | check | send <run-id> [--force] | sync"
+const langfuseUsage = "usage: diel langfuse [status] | check | send <run-id> [--force] | sync"
 
 // cmdLangfuse reports and drives the Langfuse trace export: status (on or
 // off, and why), check (the keys reach their project), send (export one run

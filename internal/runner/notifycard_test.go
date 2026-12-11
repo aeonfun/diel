@@ -102,7 +102,7 @@ func TestQuietResult(t *testing.T) {
 }
 
 // A successful run with no fresh card.md sends its result under the card cap,
-// not the whole digest (traces-improv aeon:uncapped-message-without-card).
+// not the whole digest (traces-improv diel:uncapped-message-without-card).
 // The cut ends on a whole line and points at the full result; a short result
 // and a failed run's result are sent as they are.
 func TestFreshNotifyCardCapsAResultWithoutACard(t *testing.T) {
@@ -152,12 +152,12 @@ func TestFreshNotifyCardCapsAResultWithoutACard(t *testing.T) {
 const digestResult = `# Digest - 2026-11-09
 
 ## Metrics
-- stars: aeonfun/aeon 4,210 (+37), acme/agent 1,120 (+12), aeonfun/aeon-next 310 (+4)
+- stars: aeonfun/aeon 4,210 (+37), acme/agent 1,120 (+12), aeonfun/diel 310 (+4)
 - merged: 14 PRs, 62 CI runs (last 1d)
 - traffic: 1,840 visits, 5,210 page views, 3.2% bounce
 
 ## Top
-1. Anthropic ships a new agent SDK release with scheduled tasks - why: Aeon and Aeon Next both depend on its tool loop - https://example.com/anthropic-agent-sdk-release-notes
+1. Anthropic ships a new agent SDK release with scheduled tasks - why: Aeon and Diel both depend on its tool loop - https://example.com/anthropic-agent-sdk-release-notes
 2. Telegram adds rich message blocks to the Bot API - why: the rich card path can drop its HTML split fallback - https://example.com/telegram-bot-api-rich-blocks-changelog
 3. Uniswap v4 hook audit tooling gets a fuzz harness - why: the sc-audit skill could reuse it for hook invariants - https://example.com/uniswap-v4-hook-fuzz-harness
 4. OpenRouter adds per-key spend caps - why: removes a custom budget guard we maintain - https://example.com/openrouter-per-key-spend-caps
@@ -268,7 +268,7 @@ func TestCapCardDigestSnapshot(t *testing.T) {
 
 // The card rule skills read names the engine's own cap: a skill told "under
 // 500" as a hard limit rewrote a 504-character card twice (traces-improv
-// aeon:card-rewrite-loop) though the engine sends up to maxCardRunes.
+// diel:card-rewrite-loop) though the engine sends up to maxCardRunes.
 func TestAgentsCardRuleStatesTheEngineCap(t *testing.T) {
 	t.Parallel()
 	b, err := os.ReadFile(filepath.Join("..", "scaffold", "templates", "AGENTS.md"))

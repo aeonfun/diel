@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // StepResult records one transition of the lifecycle contract.
@@ -41,12 +41,12 @@ type VerifyReport struct {
 // scope cap whatever the live install was allowed.
 func VerifyWith(source, ref string, opts InstallOptions) (VerifyReport, error) {
 	rep := VerifyReport{Source: source}
-	tmp, err := os.MkdirTemp("", "aeon-verify-")
+	tmp, err := os.MkdirTemp("", "diel-verify-")
 	if err != nil {
 		return rep, err
 	}
 	defer os.RemoveAll(tmp)
-	cfgPath := filepath.Join(tmp, "aeon.toml")
+	cfgPath := filepath.Join(tmp, "diel.toml")
 	if err := os.WriteFile(cfgPath, []byte("version = 1\n"), 0o644); err != nil {
 		return rep, err
 	}
@@ -238,7 +238,7 @@ func orphans(workspace string, ent Entry) string {
 	if _, err := os.Stat(filepath.Join(workspace, "packs", ent.Name)); err == nil {
 		return "packs/" + ent.Name
 	}
-	cfgPath := filepath.Join(workspace, "aeon.toml")
+	cfgPath := filepath.Join(workspace, "diel.toml")
 	for _, sk := range ent.Skills {
 		if builtins[sk] {
 			continue

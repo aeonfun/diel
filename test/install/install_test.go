@@ -37,14 +37,14 @@ func fakeRelease(t *testing.T) release {
 		t.Skipf("no release asset for %s", runtime.GOARCH)
 	}
 	bin := []byte(`#!/bin/sh
-[ -n "${AEON_FAKE_LOG:-}" ] && echo "$*" >> "$AEON_FAKE_LOG"
+[ -n "${DIEL_FAKE_LOG:-}" ] && echo "$*" >> "$DIEL_FAKE_LOG"
 if [ "$1" = omp ] && [ -n "${FAKE_OMP_FAIL:-}" ]; then echo "omp: download failed" >&2; exit 1; fi
-echo 'aeon 9.9.9 (fake)'
+echo 'diel 9.9.9 (fake)'
 `)
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
-	if err := tw.WriteHeader(&tar.Header{Name: "aeon", Mode: 0o755, Size: int64(len(bin))}); err != nil {
+	if err := tw.WriteHeader(&tar.Header{Name: "diel", Mode: 0o755, Size: int64(len(bin))}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tw.Write(bin); err != nil {
@@ -56,7 +56,7 @@ echo 'aeon 9.9.9 (fake)'
 	if err := gz.Close(); err != nil {
 		t.Fatal(err)
 	}
-	asset := fmt.Sprintf("aeon_9.9.9_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
+	asset := fmt.Sprintf("diel_9.9.9_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
 	sum := sha256.Sum256(buf.Bytes())
 	return release{
 		asset:     asset,
@@ -110,7 +110,7 @@ func runInstallWith(t *testing.T, rel release, o opts) result {
 		t.Fatal(err)
 	}
 	binDir := filepath.Join(home, "bin")
-	bin := filepath.Join(binDir, "aeon")
+	bin := filepath.Join(binDir, "diel")
 	if o.existing != "" {
 		if err := os.MkdirAll(binDir, 0o755); err != nil {
 			t.Fatal(err)
@@ -138,9 +138,9 @@ func runInstallWith(t *testing.T, rel release, o opts) result {
 		"CURL_HOME=" + home,
 		"CURL_CA_BUNDLE=" + caFile,
 		"GH_CONFIG_DIR=" + filepath.Join(home, "gh"),
-		"AEON_DOWNLOAD_BASE=" + srv.URL,
-		"AEON_API_BASE=" + srv.URL,
-		"AEON_INSTALL_DIR=" + binDir,
+		"DIEL_DOWNLOAD_BASE=" + srv.URL,
+		"DIEL_API_BASE=" + srv.URL,
+		"DIEL_INSTALL_DIR=" + binDir,
 	}
 	if o.shell != "" {
 		cmd.Env = append(cmd.Env, "SHELL="+o.shell)
@@ -165,7 +165,7 @@ func TestInstallsVerifiedRelease(t *testing.T) {
 			t.Errorf("installed binary is not executable: %v", fi.Mode())
 		}
 		ran, err := exec.Command(r.bin).Output()
-		if err != nil || !strings.Contains(string(ran), "aeon 9.9.9") {
+		if err != nil || !strings.Contains(string(ran), "diel 9.9.9") {
 			t.Errorf("installed binary does not run: %v %q", err, ran)
 		}
 		if !strings.Contains(r.out, "export PATH=") {
@@ -181,7 +181,7 @@ func TestInstallRefusesBadRelease(t *testing.T) {
 	tampered := good
 	tampered.archive = append(append([]byte{}, good.archive...), 0)
 	noEntry := good
-	noEntry.checksums = strings.Repeat("0", 64) + "  aeon_9.9.9_plan9_mips.tar.gz\n"
+	noEntry.checksums = strings.Repeat("0", 64) + "  diel_9.9.9_plan9_mips.tar.gz\n"
 	missing := good
 	missing.archive = nil
 
@@ -207,11 +207,23 @@ func TestInstallRefusesBadRelease(t *testing.T) {
 			if err != nil || string(got) != old {
 				t.Errorf("existing binary changed: %q, %v", got, err)
 			}
-			leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(r.bin), ".aeon.new.*"))
+			leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(r.bin), ".diel.new.*"))
 			if len(leftovers) > 0 {
 				t.Errorf("partial install left behind: %v", leftovers)
 			}
 		})
+	}
+}
+
+// With no latest release to find, the hint points at a Diel release, never
+// a tag from before the rename (those have no diel assets).
+func TestInstallLatestNotFoundHint(t *testing.T) {
+	r := runInstall(t, fakeRelease(t), "latest", "", "")
+	if r.err == nil {
+		t.Fatalf("install succeeded with no release:\n%s", r.out)
+	}
+	if !strings.Contains(r.out, "pass the tag of a Diel release") || strings.Contains(r.out, "v0.") {
+		t.Errorf("hint:\n%s", r.out)
 	}
 }
 
@@ -247,11 +259,11 @@ esac
 	if r.err != nil {
 		t.Fatalf("gh fallback failed: %v\n%s", r.err, r.out)
 	}
-	if ran, err := exec.Command(r.bin).Output(); err != nil || !strings.Contains(string(ran), "aeon 9.9.9") {
+	if ran, err := exec.Command(r.bin).Output(); err != nil || !strings.Contains(string(ran), "diel 9.9.9") {
 		t.Fatalf("installed binary does not run: %v %q", err, ran)
 	}
 	calls, _ := os.ReadFile(filepath.Join(stub, "calls"))
-	if !strings.Contains(string(calls), "release download "+tag+" --repo aeonfun/aeon-next") {
+	if !strings.Contains(string(calls), "release download "+tag+" --repo aeonfun/diel") {
 		t.Errorf("gh was not asked for the release: %q", calls)
 	}
 
@@ -268,7 +280,7 @@ esac
 
 // A fresh Mac has no ~/.local/bin on PATH, so a new terminal would answer
 // "command not found". When the user agrees (a terminal prompt, or
-// AEON_MODIFY_PATH=1) the installer adds the directory to the profile the
+// DIEL_MODIFY_PATH=1) the installer adds the directory to the profile the
 // user's shell reads, once, and prints the line for the current terminal.
 // With no terminal and no opt-in it only prints the line.
 func TestInstallAddsDirToPath(t *testing.T) {
@@ -293,7 +305,7 @@ func TestInstallAddsDirToPath(t *testing.T) {
 			}
 			home := t.TempDir()
 			for i := 0; i < 2; i++ {
-				r := runInstallWith(t, rel, opts{arg: tag, home: home, shell: tc.shell, interp: tc.interp, env: []string{"AEON_MODIFY_PATH=1"}})
+				r := runInstallWith(t, rel, opts{arg: tag, home: home, shell: tc.shell, interp: tc.interp, env: []string{"DIEL_MODIFY_PATH=1"}})
 				if r.err != nil {
 					t.Fatalf("install %d failed: %v\n%s", i+1, r.err, r.out)
 				}
@@ -309,29 +321,29 @@ func TestInstallAddsDirToPath(t *testing.T) {
 		})
 	}
 
-	t.Run("a new zsh finds aeon", func(t *testing.T) {
+	t.Run("a new zsh finds diel", func(t *testing.T) {
 		zsh, err := exec.LookPath("zsh")
 		if err != nil {
 			t.Skip("zsh not installed")
 		}
 		home := t.TempDir()
-		if r := runInstallWith(t, rel, opts{arg: tag, home: home, shell: "/bin/zsh", env: []string{"AEON_MODIFY_PATH=1"}}); r.err != nil {
+		if r := runInstallWith(t, rel, opts{arg: tag, home: home, shell: "/bin/zsh", env: []string{"DIEL_MODIFY_PATH=1"}}); r.err != nil {
 			t.Fatalf("install failed: %v\n%s", r.err, r.out)
 		}
-		cmd := exec.Command(zsh, "-i", "-c", "command -v aeon")
+		cmd := exec.Command(zsh, "-i", "-c", "command -v diel")
 		cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}
 		out, err := cmd.Output()
-		if err != nil || strings.TrimSpace(string(out)) != filepath.Join(home, "bin", "aeon") {
-			t.Fatalf("a new interactive zsh does not find aeon: %v %q", err, out)
+		if err != nil || strings.TrimSpace(string(out)) != filepath.Join(home, "bin", "diel") {
+			t.Fatalf("a new interactive zsh does not find diel: %v %q", err, out)
 		}
 	})
 
 	t.Run("left alone", func(t *testing.T) {
 		for _, o := range []opts{
-			{arg: tag, shell: "/bin/zsh", env: []string{"AEON_NO_MODIFY_PATH=1"}},
-			{arg: tag, shell: "/bin/zsh", env: []string{"AEON_NO_MODIFY_PATH=1", "AEON_MODIFY_PATH=1"}},
-			{arg: tag, shell: "/bin/zsh", env: []string{"AEON_MODIFY_PATH=0"}},
-			{arg: tag, shell: "/bin/zsh", env: []string{"AEON_MODIFY_PATH=false"}},
+			{arg: tag, shell: "/bin/zsh", env: []string{"DIEL_NO_MODIFY_PATH=1"}},
+			{arg: tag, shell: "/bin/zsh", env: []string{"DIEL_NO_MODIFY_PATH=1", "DIEL_MODIFY_PATH=1"}},
+			{arg: tag, shell: "/bin/zsh", env: []string{"DIEL_MODIFY_PATH=0"}},
+			{arg: tag, shell: "/bin/zsh", env: []string{"DIEL_MODIFY_PATH=false"}},
 			{arg: tag, shell: "/bin/zsh"},
 			{arg: tag, shell: "/bin/bash"},
 			{arg: tag, shell: "/usr/bin/fish"},
@@ -348,7 +360,7 @@ func TestInstallAddsDirToPath(t *testing.T) {
 			if !strings.Contains(r.out, "is not on PATH") {
 				t.Errorf("SHELL=%s %v: no hint printed:\n%s", o.shell, o.env, r.out)
 			}
-			// The next step must work in this shell, which cannot find a bare aeon.
+			// The next step must work in this shell, which cannot find a bare diel.
 			if want := "next: " + r.bin + " init my-agent"; !strings.Contains(r.out, want) {
 				t.Errorf("SHELL=%s %v: next step does not use the full path %q:\n%s", o.shell, o.env, want, r.out)
 			}
@@ -372,8 +384,8 @@ func TestInstallRunsUnderDash(t *testing.T) {
 }
 
 // The installer fetches the pinned omp so the first run works without the user
-// learning a second tool. A failed fetch still leaves aeon installed and
-// says how to retry; AEON_NO_OMP=1 skips it.
+// learning a second tool. A failed fetch still leaves diel installed and
+// says how to retry; DIEL_NO_OMP=1 skips it.
 func TestInstallFetchesOMP(t *testing.T) {
 	rel := fakeRelease(t)
 	for _, tc := range []struct {
@@ -383,19 +395,19 @@ func TestInstallFetchesOMP(t *testing.T) {
 		wantOut   string
 	}{
 		{"fetched", nil, true, "fetching omp"},
-		{"fetch fails", []string{"FAKE_OMP_FAIL=1"}, true, "could not fetch omp; aeon is installed, retry with: aeon omp setup"},
-		{"skipped", []string{"AEON_NO_OMP=1"}, false, ""},
-		{"0 is off", []string{"AEON_NO_OMP=0"}, true, "fetching omp"},
-		{"no is off", []string{"AEON_NO_OMP=no"}, true, "aeon/omp"},
+		{"fetch fails", []string{"FAKE_OMP_FAIL=1"}, true, "could not fetch omp; diel is installed, retry with: diel omp setup"},
+		{"skipped", []string{"DIEL_NO_OMP=1"}, false, ""},
+		{"0 is off", []string{"DIEL_NO_OMP=0"}, true, "fetching omp"},
+		{"no is off", []string{"DIEL_NO_OMP=no"}, true, "diel/omp"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			log := filepath.Join(t.TempDir(), "calls")
-			r := runInstallWith(t, rel, opts{arg: tag, shell: "/bin/zsh", env: append([]string{"AEON_FAKE_LOG=" + log}, tc.env...)})
+			r := runInstallWith(t, rel, opts{arg: tag, shell: "/bin/zsh", env: append([]string{"DIEL_FAKE_LOG=" + log}, tc.env...)})
 			if r.err != nil {
 				t.Fatalf("install failed: %v\n%s", r.err, r.out)
 			}
 			if _, err := os.Stat(r.bin); err != nil {
-				t.Fatalf("aeon not installed: %v", err)
+				t.Fatalf("diel not installed: %v", err)
 			}
 			calls, _ := os.ReadFile(log)
 			if got := strings.Contains(string(calls), "omp setup"); got != tc.wantSetup {
@@ -413,8 +425,8 @@ func TestInstallFetchesOMP(t *testing.T) {
 
 // pass is the optional secret store: the installer adds pass and gnupg with
 // Homebrew (no sudo) only when asked (a terminal prompt, or
-// AEON_WITH_PASS=1), otherwise says how; it says which package to install
-// when there is no Homebrew, and AEON_NO_PASS=1 skips it.
+// DIEL_WITH_PASS=1), otherwise says how; it says which package to install
+// when there is no Homebrew, and DIEL_NO_PASS=1 skips it.
 func TestInstallPass(t *testing.T) {
 	for _, tool := range []string{"pass", "gpg"} {
 		for _, d := range []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"} {
@@ -432,11 +444,11 @@ func TestInstallPass(t *testing.T) {
 		wantOut  string
 	}{
 		{"homebrew, not asked", true, nil, false, "install it later with: brew install pass gnupg"},
-		{"homebrew, opted in", true, []string{"AEON_WITH_PASS=1"}, true, "installing pass and gnupg"},
+		{"homebrew, opted in", true, []string{"DIEL_WITH_PASS=1"}, true, "installing pass and gnupg"},
 		{"no homebrew", false, nil, false, "install it with your package manager"},
-		{"skipped", true, []string{"AEON_NO_PASS=1", "AEON_WITH_PASS=1"}, false, ""},
-		{"0 is off", true, []string{"AEON_WITH_PASS=0"}, false, "install it later with: brew install pass gnupg"},
-		{"NO_PASS=false is off", true, []string{"AEON_NO_PASS=false", "AEON_WITH_PASS=1"}, true, "installing pass and gnupg"},
+		{"skipped", true, []string{"DIEL_NO_PASS=1", "DIEL_WITH_PASS=1"}, false, ""},
+		{"0 is off", true, []string{"DIEL_WITH_PASS=0"}, false, "install it later with: brew install pass gnupg"},
+		{"NO_PASS=false is off", true, []string{"DIEL_NO_PASS=false", "DIEL_WITH_PASS=1"}, true, "installing pass and gnupg"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -446,7 +458,7 @@ func TestInstallPass(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			r := runInstallWith(t, rel, opts{arg: tag, shell: "/bin/zsh", pathDir: dir, env: append([]string{"AEON_NO_OMP=1"}, tc.env...)})
+			r := runInstallWith(t, rel, opts{arg: tag, shell: "/bin/zsh", pathDir: dir, env: append([]string{"DIEL_NO_OMP=1"}, tc.env...)})
 			if r.err != nil {
 				t.Fatalf("install failed: %v\n%s", r.err, r.out)
 			}

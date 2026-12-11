@@ -13,9 +13,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // ompDir is the workspace's omp project config dir. omp loads far more than
@@ -239,9 +239,9 @@ func blockItem(line string) (string, bool) {
 // runOverlay is the --config overlay a run hands omp. omp merges project
 // settings (.omp/config.yml and settings.json, but also .claude/settings.json,
 // .cursor/settings.json, .codex/config.toml, .gemini/settings.json) under it,
-// so every key that keeps a run inside Aeon Next's bounds is pinned here rather
+// so every key that keeps a run inside Diel's bounds is pinned here rather
 // than left at its default. It is rewritten before each omp invocation: it
-// sits under the scope-skipped .aeon/, and the cascade can move the run to
+// sits under the scope-skipped .diel/, and the cascade can move the run to
 // another provider.
 type runOverlay struct {
 	path string
@@ -255,7 +255,7 @@ type runOverlay struct {
 }
 
 // mcpStartupMs is how long omp waits for mounted MCP servers before it fixes
-// the tool list. omp's default is 250ms, which a cold `aeon mcp proxy`
+// the tool list. omp's default is 250ms, which a cold `diel mcp proxy`
 // (430-634ms on a first macOS run) misses, and omp then rejects a --tools list
 // naming that server's tools as unknown. 0 would wait without a bound, so a
 // hung server is cut off here and reported (OMP_MCP_REQUIRE_READY).
@@ -267,14 +267,14 @@ const mcpStartupMs = 10000
 const outputMaxColumns = 2048
 
 // localProviders are omp's keyless local model engines, which it probes on
-// localhost and may fall back to. Aeon Next never runs a skill on one.
+// localhost and may fall back to. Diel never runs a skill on one.
 var localProviders = []string{"ollama", "llama.cpp", "lm-studio", "apple", "local", "vllm"}
 
 // foreignSources are omp discovery providers that read other tools' project
 // and user config: MCP servers (.mcp.json, .cursor/mcp.json, .vscode,
 // .codex/config.toml, ...), custom tools and hooks (.claude/tools,
 // .codex/tools), system prompts, skills, prompts and ssh hosts. The run's
-// tools, MCP servers and prompt come from Aeon Next alone; native (.omp, which
+// tools, MCP servers and prompt come from Diel alone; native (.omp, which
 // the engine owns) and the AGENTS.md / CLAUDE.md context files stay on.
 // "cursor" is also the Cursor model provider's id, so it is left on for a run
 // that may use that provider.
@@ -341,7 +341,7 @@ func (o *runOverlay) yaml(provider, model string) []byte {
 	b.WriteString("codexResets:\n  autoRedeem: \"no\"\n")
 	// Belt and braces with --no-lsp: no language server starts on a write.
 	b.WriteString("lsp:\n  diagnosticsOnWrite: false\n  formatOnWrite: false\n")
-	// Aeon Next owns the cascade and model attribution: omp must not switch
+	// Diel owns the cascade and model attribution: omp must not switch
 	// model or wait out a usage window on its own, and should fail fast so
 	// the cascade decides.
 	b.WriteString("retry:\n  maxRetries: 3\n  maxDelayMs: 60000\n  modelFallback: false\n  usageAwareFallback: false\n  waitForUsageReset: false\n")
@@ -360,7 +360,7 @@ func (o *runOverlay) yaml(provider, model string) []byte {
 	// before a provider sees them, and puts the real values back in tool
 	// arguments, so a command still runs with the credential. It matches by
 	// value: the GH_GLOBAL PAT reaches a granted run as GH_TOKEN and
-	// GITHUB_TOKEN (BuildEnv), so it is masked wherever it appears. Aeon Next's
+	// GITHUB_TOKEN (BuildEnv), so it is masked wherever it appears. Diel's
 	// own redaction of omp.jsonl, outputs and channels works on the real values
 	// and is unchanged.
 	b.WriteString("secrets:\n  enabled: true\n")
@@ -392,7 +392,7 @@ func prepareTaskAgents(ctx context.Context, workspace string, req omp.Request, d
 		}
 		unpack = omp.UnpackAgents
 	}
-	dir, err := os.MkdirTemp("", "aeon-agents-")
+	dir, err := os.MkdirTemp("", "diel-agents-")
 	if err != nil {
 		return err
 	}

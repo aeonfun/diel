@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 const testSHA = "447ef8c5268af42f04dca4a4b890522f180c779a"

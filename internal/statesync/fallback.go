@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/outbound"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/update"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/update"
 )
 
 // ConflictsDir holds the local side of every conflict the Resolver settled by

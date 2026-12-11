@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // forgeFixture is an instance where boss (own-memory) may delegate to
@@ -25,7 +25,7 @@ func forgeFixture(t *testing.T, forge func(store *ledger.Store, runID string, no
 	mustWrite(t, filepath.Join(root, "skills", "boss", "skill.toml"),
 		"name = \"boss\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\ntools = [\"read\", \"write\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "boss", "SKILL.md"), "# boss\nDelegate to heartbeat.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func chainFixture(t *testing.T) (*config.File, *ledger.Store, *ledger.Record, ma
 			"name = \""+name+"\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\ntools = [\"read\", \"write\"]\n")
 		mustWrite(t, filepath.Join(root, "skills", name, "SKILL.md"), "# "+name+"\nDelegate.\n")
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

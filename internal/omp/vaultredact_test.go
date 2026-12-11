@@ -17,7 +17,7 @@ func TestExecRedactsCredentialReadFromProfileVault(t *testing.T) {
 	dir := t.TempDir()
 	isolateOMPResolution(t)
 	realHome := filepath.Join(dir, "home")
-	agent := filepath.Join(realHome, ".omp", "profiles", "aeon", "agent")
+	agent := filepath.Join(realHome, ".omp", "profiles", "diel", "agent")
 	if err := os.MkdirAll(agent, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestExecRedactsCredentialReadFromProfileVault(t *testing.T) {
 	bin := filepath.Join(dir, "omp")
 	stub := `#!/bin/sh
 [ "$1" = "--version" ] && { echo fake-omp; exit 0; }
-vault=$(cat "$HOME/.omp/profiles/aeon/agent/agent.db")
+vault=$(cat "$HOME/.omp/profiles/diel/agent/agent.db")
 printf '{"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"text","text":"%s"}]}]}\n' "$vault"
 `
 	if err := os.WriteFile(bin, []byte(stub), 0o755); err != nil {
@@ -50,7 +50,7 @@ printf '{"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"
 	res, err := (Exec{}).Run(context.Background(), Request{
 		Binary:     bin,
 		Workspace:  dir,
-		Profile:    "aeon",
+		Profile:    "diel",
 		Prompt:     "read the vault",
 		StdoutFile: trace,
 	})
@@ -89,7 +89,7 @@ func vaultHome(t *testing.T) (string, func(rows string)) {
 	dir := t.TempDir()
 	isolateOMPResolution(t)
 	home := filepath.Join(dir, "home")
-	agent := filepath.Join(home, ".omp", "profiles", "aeon", "agent")
+	agent := filepath.Join(home, ".omp", "profiles", "diel", "agent")
 	if err := os.MkdirAll(agent, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +347,7 @@ func TestVaultSecretValuesAgainstRealSqlite(t *testing.T) {
 	dir := t.TempDir()
 	isolateOMPResolution(t)
 	home := filepath.Join(dir, "home")
-	agent := filepath.Join(home, ".omp", "profiles", "aeon", "agent")
+	agent := filepath.Join(home, ".omp", "profiles", "diel", "agent")
 	if err := os.MkdirAll(agent, 0o755); err != nil {
 		t.Fatal(err)
 	}

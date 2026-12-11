@@ -11,7 +11,7 @@ import (
 )
 
 // Anchors holds the identity of the engine's own top-level trees (.git,
-// .aeon, .omp). Take skips them by name, so a run that renames one (to
+// .diel, .omp). Take skips them by name, so a run that renames one (to
 // .GIT, or with mv .git backup) would otherwise either hide the move (the
 // workspace is left without its repository) or have the scope check revert
 // the tree under its new name, deleting it. The runner pins them before omp

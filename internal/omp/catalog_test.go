@@ -87,7 +87,7 @@ func TestRefreshCatalogOnlyForOpenRouterOncePerHome(t *testing.T) {
 	h := newCatalogHarness(t, oneModel, 0, "")
 	ctx := context.Background()
 	for _, m := range []string{"anthropic/claude-haiku-5-5", "small", ""} {
-		if note := refreshCatalog(ctx, h.bin, h.env, "aeon", m); note != "" {
+		if note := refreshCatalog(ctx, h.bin, h.env, "diel", m); note != "" {
 			t.Fatalf("%q: note %q", m, note)
 		}
 	}
@@ -95,12 +95,12 @@ func TestRefreshCatalogOnlyForOpenRouterOncePerHome(t *testing.T) {
 		t.Fatalf("non-OpenRouter models refreshed: %q", got)
 	}
 	for i := 0; i < 2; i++ {
-		if note := refreshCatalog(ctx, h.bin, h.env, "aeon", "openrouter/anthropic/claude-haiku-5.5"); note != "" {
+		if note := refreshCatalog(ctx, h.bin, h.env, "diel", "openrouter/anthropic/claude-haiku-5.5"); note != "" {
 			t.Fatalf("note %q", note)
 		}
 	}
 	got := h.calls(t)
-	if len(got) != 1 || got[0] != "refresh --profile aeon models refresh openrouter --json" {
+	if len(got) != 1 || got[0] != "refresh --profile diel models refresh openrouter --json" {
 		t.Fatalf("calls = %q, want one refresh on the run's profile", got)
 	}
 	// Another profile is another catalog.
@@ -185,7 +185,7 @@ func TestRunRefreshesOpenRouterCatalogFirst(t *testing.T) {
 			h := newCatalogHarness(t, c.out, 0, "")
 			ws := t.TempDir()
 			res, err := (Exec{}).Run(context.Background(), Request{
-				Binary: h.bin, Workspace: ws, Prompt: "hi", Profile: "aeon",
+				Binary: h.bin, Workspace: ws, Prompt: "hi", Profile: "diel",
 				Model: "openrouter/anthropic/claude-haiku-5.5", ExtraEnv: h.env[2:],
 			})
 			if err != nil {

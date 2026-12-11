@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // Store keeps one JSON file per campaign under memory/campaigns/, beside the
@@ -51,7 +51,7 @@ func (s *Store) Load(id string) (*Campaign, error) {
 	}
 	data, err := os.ReadFile(s.Path(id))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("no campaign %q (see `aeon campaign list`)", id)
+		return nil, fmt.Errorf("no campaign %q (see `diel campaign list`)", id)
 	}
 	if err != nil {
 		return nil, err
@@ -61,7 +61,7 @@ func (s *Store) Load(id string) (*Campaign, error) {
 		return nil, fmt.Errorf("campaign %s is not valid JSON: %w", id, err)
 	}
 	if c.Version > SchemaVersion {
-		return nil, fmt.Errorf("campaign %s was written by a newer aeon (schema %d, this one reads %d)", id, c.Version, SchemaVersion)
+		return nil, fmt.Errorf("campaign %s was written by a newer diel (schema %d, this one reads %d)", id, c.Version, SchemaVersion)
 	}
 	if c.ID != id {
 		return nil, fmt.Errorf("campaign file %s holds id %q", id, c.ID)

@@ -5,7 +5,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // TestSlashSkillInvokesRun checks that a bare "/skillname" (no matching built-in

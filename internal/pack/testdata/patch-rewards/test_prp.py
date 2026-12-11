@@ -429,7 +429,7 @@ class OperatorCommandsTest(unittest.TestCase):
 
         self.patch_attr("gh_api", fake)
         out = prp.hunt(self.ledger, ["libpng=pnggroup/libpng", "nginx/nginx", "ossl=OpenSSL", "x=foo/bar"],
-                       {"repo": "o/inst", "base": "main", "workflow": "aeon.yml", "skill": "patch-rewards", "dry_run": False})
+                       {"repo": "o/inst", "base": "main", "workflow": "diel.yml", "skill": "patch-rewards", "dry_run": False})
         by = {r["branch"]: r for r in out}
         self.assertIn("run merge-hunts first", by["hunt/libpng"]["error"])  # unmerged results are never reset
         self.assertEqual(by["hunt/nginx"]["branch_state"], "fast-forwarded")
@@ -440,7 +440,7 @@ class OperatorCommandsTest(unittest.TestCase):
         self.assertIn(("PATCH", "repos/o/inst/git/refs/heads/hunt/nginx", {"sha": "abc", "force": False}), calls)
 
         calls.clear()
-        dry = prp.hunt(self.ledger, ["nginx/nginx"], {"repo": "o/inst", "base": "main", "workflow": "aeon.yml",
+        dry = prp.hunt(self.ledger, ["nginx/nginx"], {"repo": "o/inst", "base": "main", "workflow": "diel.yml",
                                                       "skill": "patch-rewards", "dry_run": True})
         self.assertEqual(calls, [])
         self.assertTrue(dry[0]["dry_run"] and dry[0]["in_scope"])

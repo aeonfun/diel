@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 func lockInfoPath(ws string) string {
-	return filepath.Join(ws, ".aeon", "run.lock", "info")
+	return filepath.Join(ws, ".diel", "run.lock", "info")
 }
 
 // The step deadline the runner records survives the renewer rewriting the
@@ -108,7 +108,7 @@ func TestRenewerStopsPastTheStepDeadline(t *testing.T) {
 // step deadline.
 func writeRenewingLock(t *testing.T, root string, pid int, now, deadline time.Time) {
 	t.Helper()
-	dir := filepath.Join(root, ".aeon", "run.lock")
+	dir := filepath.Join(root, ".diel", "run.lock")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestWatchdogReapsARenewingLockPastItsDeadline(t *testing.T) {
 	if !strings.Contains(res.Detail, "past its step deadline") {
 		t.Fatalf("detail = %q", res.Detail)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".aeon", "run.lock")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".diel", "run.lock")); !os.IsNotExist(err) {
 		t.Fatal("the wedged holder's lock must be cleared")
 	}
 }

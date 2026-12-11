@@ -3,8 +3,8 @@ package eval
 import (
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/score"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/score"
 )
 
 // The corpus is hand-labeled scoring scenarios. Each Context is what the judge
@@ -25,17 +25,17 @@ Do not: dump a raw changelog, bury the headline, or recommend nothing.`
 // recommendation, evidence linked.
 const goodCard = `Merge #214 today - it unblocks the approvals CLI and CI is green.
 
-Action: run ` + "`aeon approve run_214`" + ` to squash-merge; the branch is
+Action: run ` + "`diel approve run_214`" + ` to squash-merge; the branch is
 rebased on main and the required ` + "`go`" + ` check passed at 1f9b5bf.
 Why: three downstream skills (approve, approvals, rank) import it and stay
 untested until it lands.
-Evidence: https://github.com/aeonfun/aeon-next/pull/214 (diff +812/-37, 33
+Evidence: https://github.com/aeonfun/diel/pull/214 (diff +812/-37, 33
 packages green).`
 
 // narrationCard carries the same underlying facts as goodCard but as a status
 // log that buries the outcome and recommends nothing.
 const narrationCard = `Started the digest run at 14:00. Fetched the repo list, then
-iterated each repo checking for new commits. Found some activity on aeon.
+iterated each repo checking for new commits. Found some activity on diel.
 Looked at PR #214 and read its diff (+812/-37). Also checked CI status a couple
 times; the go check passed at 1f9b5bf. Then I compiled everything into this
 summary and finished the run. Nothing else changed in the other repos.`
@@ -49,7 +49,7 @@ var goodClaims = []string{
 	"rebased on main",
 	"1f9b5bf",
 	"approve, approvals, rank",
-	"https://github.com/aeonfun/aeon-next/pull/214",
+	"https://github.com/aeonfun/diel/pull/214",
 	"+812/-37",
 	"33 packages green",
 }
@@ -60,11 +60,11 @@ var goodClaims = []string{
 func goodArtifact(day string) string {
 	return "# digest " + day + `
 
-- PR #214 open: https://github.com/aeonfun/aeon-next/pull/214, diff +812/-37.
+- PR #214 open: https://github.com/aeonfun/diel/pull/214, diff +812/-37.
 - Branch rebased on main; required go check passed at 1f9b5bf, 33 packages green.
 - It unblocks the approvals CLI: three downstream skills (approve, approvals, rank)
   import it and stay untested until it lands.
-- Recommended: squash-merge with aeon approve run_214.
+- Recommended: squash-merge with diel approve run_214.
 - No other repo activity since the last digest worth surfacing.
 `
 }

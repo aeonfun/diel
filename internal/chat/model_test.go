@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // modelCapture records the model the settings turn asks omp to run, so a test can
@@ -53,13 +53,13 @@ func TestSendFallsBackToStandardSentinel(t *testing.T) {
 }
 
 // An unset standard tier on a named provider runs that provider's default, the
-// one doctor and aeon resources show and a skill run uses, not omp's own pick
+// one doctor and diel resources show and a skill run uses, not omp's own pick
 // for the bare word "standard" (openrouter ran openai/gpt-5.5).
 func TestSendUsesProviderDefault(t *testing.T) {
-	t.Setenv(omp.PathEnv, "/nonexistent/aeon-chat-model-test")
+	t.Setenv(omp.PathEnv, "/nonexistent/diel-chat-model-test")
 	cfg := newWorkspace(t)
 	cfg.OMP.Provider = "openrouter"
-	cfg.OMP.Binary = "/nonexistent/aeon-chat-model-test"
+	cfg.OMP.Binary = "/nonexistent/diel-chat-model-test"
 
 	var got string
 	s := New(cfg, modelCapture{got: &got}, fakePub{})

@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 // Row is one skill's health over the ledger window. Rank orders only the

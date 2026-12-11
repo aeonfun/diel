@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/heartbeat"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/heartbeat"
 )
 
 // TestOutboxListShowsRetryableIDs: `outbox list` prints each item's whole id,
@@ -17,7 +17,7 @@ import (
 func TestOutboxListShowsRetryableIDs(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	chdir(t, ws)

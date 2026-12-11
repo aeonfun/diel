@@ -24,12 +24,12 @@ import (
 const Capability = "local_history_read"
 
 // DigestRel is the workspace-relative path the runner writes the digest to.
-// .aeon/ is gitignored and skipped by the write-scope snapshot, and the path
+// .diel/ is gitignored and skipped by the write-scope snapshot, and the path
 // is fixed (no run id) so the skill can name it and the prompt stays cacheable.
-const DigestRel = ".aeon/history/agent-history.json"
+const DigestRel = ".diel/history/agent-history.json"
 
 // EnvFile is the env var that carries the digest's absolute path to the run.
-const EnvFile = "AEON_HISTORY_FILE"
+const EnvFile = "DIEL_HISTORY_FILE"
 
 // Defaults for Options.
 const (
@@ -47,7 +47,7 @@ type Options struct {
 	// Project keeps only sessions whose working directory contains it.
 	Project string
 	// IncludeHeadless keeps `claude -p` and `codex exec` sessions, which are
-	// usually already-automated runs (Aeon Next, Aeon, benches), not operator work.
+	// usually already-automated runs (Diel, Aeon, benches), not operator work.
 	IncludeHeadless bool
 	MinSessions     int
 	Top             int

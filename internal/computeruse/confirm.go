@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
+	"github.com/aeonfun/diel/internal/channels"
 )
 
 // A confirm-set action in an unattended run is routed to the operator through a
@@ -175,7 +175,7 @@ func (b *ConfirmBroker) redact(s string) string {
 
 func (b *ConfirmBroker) send(ctx context.Context, id string, req ConfirmRequest) error {
 	var t strings.Builder
-	fmt.Fprintf(&t, "Aeon Next computer-use needs your OK\n\nSkill: %s (%s)\nAction: %s\nTool: %s\n", b.Skill, b.RunID, req.Action, req.Tool)
+	fmt.Fprintf(&t, "Diel computer-use needs your OK\n\nSkill: %s (%s)\nAction: %s\nTool: %s\n", b.Skill, b.RunID, req.Action, req.Tool)
 	if req.Target != "" {
 		fmt.Fprintf(&t, "Target: %s\n", b.redact(req.Target))
 	}
@@ -330,12 +330,12 @@ func (b *ConfirmBroker) client() *http.Client {
 }
 
 // readOffset reads the approvals poller's update watermark
-// (.aeon/telegram-offset), so the broker skips taps already handled.
+// (.diel/telegram-offset), so the broker skips taps already handled.
 func readOffset(workspace string) int64 {
 	if workspace == "" {
 		return 0
 	}
-	b, err := os.ReadFile(filepath.Join(workspace, ".aeon", "telegram-offset"))
+	b, err := os.ReadFile(filepath.Join(workspace, ".diel", "telegram-offset"))
 	if err != nil {
 		return 0
 	}

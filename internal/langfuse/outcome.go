@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/repotarget"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/repotarget"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // Outcome is what a run produced, as typed scores: read after the run from the

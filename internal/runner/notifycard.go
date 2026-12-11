@@ -7,10 +7,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
-const noNotifyCard = "AEON_NOTIFY: none"
+const noNotifyCard = "DIEL_NOTIFY: none"
 
 // AGENTS.md asks for a card of about 500 characters and says a card up to
 // maxCardRunes is sent as written, so a model does not rewrite a card over a
@@ -36,7 +36,7 @@ func quietResult(text string) bool {
 
 // freshNotifyCard lets a skill keep a full latest.md while sending a short
 // operator card. A card left by a previous run is never reused. It reports
-// quiet, so nothing is sent, when the card says AEON_NOTIFY: none or the
+// quiet, so nothing is sent, when the card says DIEL_NOTIFY: none or the
 // message would be a quietResult; a failed run is never quiet. A successful run
 // with no fresh card sends its result under the same card cap: a skill written
 // before the card convention ("your final message is the result") would
@@ -69,7 +69,7 @@ func freshCard(workspace, cardRel string, priorMod time.Time) string {
 // quietScoreSkip reports whether a successful run's result is too empty to be
 // worth a judge call: one all-clear line (HEARTBEAT_OK,
 // COMPETITOR_MONITOR_OK - no changes) from any role, or a one-line result whose
-// fresh card is AEON_NOTIFY: none. Grading either cost more than the run
+// fresh card is DIEL_NOTIFY: none. Grading either cost more than the run
 // itself on the Sonnet instances, for a result with nothing to grade and no
 // message sent. A failed run is never quiet.
 func quietScoreSkip(canonical string, noneCard, skillOK bool) bool {

@@ -1,9 +1,9 @@
 // Package repotarget canonicalizes exact repository targets for the security
-// pack. It backs `aeon tool repo-target`, which repo-radar and
+// pack. It backs `diel tool repo-target`, which repo-radar and
 // scanner skills run on every exact target before anything is fetched or cloned,
 // so the feed and the scanner agree on identity.
 //
-//	aeon tool repo-target [--deny <target> ...] <target> [<target> ...]
+//	diel tool repo-target [--deny <target> ...] <target> [<target> ...]
 //
 // Prints one JSON object per target on stdout, in order. If any target is
 // invalid, on an unsupported host, or canonicalizes to the same key as a
@@ -43,7 +43,7 @@ import (
 	"unicode"
 )
 
-// Usage is the argument synopsis after `aeon tool repo-target`.
+// Usage is the argument synopsis after `diel tool repo-target`.
 const Usage = "[--deny <target> ...] <target> [<target> ...]"
 
 var (
@@ -215,7 +215,7 @@ func Canonicalize(raw string) (Target, error) {
 	}, nil
 }
 
-// Main is the `aeon tool repo-target` entry point: exit 0 with one JSON
+// Main is the `diel tool repo-target` entry point: exit 0 with one JSON
 // line per target, or exit 2 with every rejection on stderr and nothing on
 // stdout.
 func Main(args []string, stdout, stderr io.Writer) int {
@@ -233,7 +233,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		raws = append(raws, args[i])
 	}
 	if len(raws) == 0 {
-		fmt.Fprintf(stderr, "usage: aeon tool repo-target %s\n", Usage)
+		fmt.Fprintf(stderr, "usage: diel tool repo-target %s\n", Usage)
 		return 2
 	}
 	denied := make(map[string]bool, len(denyRaws))

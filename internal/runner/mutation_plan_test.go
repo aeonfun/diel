@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // The reported count is the size of the set that is staged: one plan feeds both
@@ -133,7 +133,7 @@ func TestTamperedResultKeepsItsCauseWhenStagingFails(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "internal/keep.go"), "package x\n")
 	mustWrite(t, filepath.Join(root, "skills/coder/skill.toml"), "name = \"coder\"\nwrite_scope = \"workspace\"\nrole = \"worker\"\n")
 	mustWrite(t, filepath.Join(root, "skills/coder/SKILL.md"), "Improve the engine source.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestStagingFailureClearsTheStagedCount(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "internal/keep.go"), "package x\n")
 	mustWrite(t, filepath.Join(root, "skills/coder/skill.toml"), "name = \"coder\"\nwrite_scope = \"workspace\"\nrole = \"worker\"\n")
 	mustWrite(t, filepath.Join(root, "skills/coder/SKILL.md"), "Improve the engine source.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

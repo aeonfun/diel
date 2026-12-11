@@ -14,7 +14,7 @@ import (
 func TestExecCountsExtraCostTowardTheCostLimit(t *testing.T) {
 	events := `{"type":"turn_start"}
 {"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-sonnet-5","stopReason":"toolUse","content":[],"usage":{"input":1000,"output":200,"cost":{"total":0.1}}}}
-{"type":"tool_execution_start","toolCallId":"toolu_1","toolName":"bash","args":{"command":"aeon run vuln-scanner"}}
+{"type":"tool_execution_start","toolCallId":"toolu_1","toolName":"bash","args":{"command":"diel run vuln-scanner"}}
 {"type":"tool_execution_end","toolCallId":"toolu_1","toolName":"bash","result":{"content":[{"type":"text","text":"{}"}]}}
 `
 	bin, _ := fakeJSONLOMP(t, events, "0", 0)

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 var now = time.Date(2026, 9, 9, 12, 0, 0, 0, time.UTC)
@@ -17,7 +17,7 @@ var now = time.Date(2026, 9, 9, 12, 0, 0, 0, time.UTC)
 func scaffoldWorkspace(t *testing.T) (string, *config.File) {
 	t.Helper()
 	root := t.TempDir()
-	write(t, filepath.Join(root, "aeon.toml"), `version = 1
+	write(t, filepath.Join(root, "diel.toml"), `version = 1
 [omp]
 binary = "omp"
 [models]
@@ -28,11 +28,11 @@ top = "top-m"
 enabled = true
 write_scope = "own-memory"
 `)
-	write(t, filepath.Join(root, "AGENTS.md"), "Aeon Next\n")
+	write(t, filepath.Join(root, "AGENTS.md"), "Diel\n")
 	write(t, filepath.Join(root, "STRATEGY.md"), "north star\n")
 	write(t, filepath.Join(root, "skills", "digest", "skill.toml"), "name = \"digest\"\nwrite_scope = \"own-memory\"\n")
 	write(t, filepath.Join(root, "skills", "digest", "SKILL.md"), "# digest\nSummarize the day.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

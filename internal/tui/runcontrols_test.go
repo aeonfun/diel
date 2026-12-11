@@ -8,20 +8,20 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // newReactModel builds a runs-focused model over a fresh scaffolded workspace so
-// execSlash's transcript/persist path has a real aeon.toml to write against.
+// execSlash's transcript/persist path has a real diel.toml to write against.
 func newReactModel(t *testing.T) model {
 	t.Helper()
 	dir := t.TempDir()
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

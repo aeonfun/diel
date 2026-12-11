@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // TestPollScheduledOnlyOnOwner: run-due polls Telegram only on the executor that

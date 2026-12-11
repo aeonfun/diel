@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // Status is the outcome of one criterion probe.
@@ -80,7 +80,7 @@ func Run(workspace string, cfg *config.File, now time.Time) Report {
 
 func criterion1Install(workspace string) Result {
 	r := Result{ID: 1, Name: "install from a clean machine with one CLI flow"}
-	need := []string{"aeon.toml", "AGENTS.md", "STRATEGY.md", "skills"}
+	need := []string{"diel.toml", "AGENTS.md", "STRATEGY.md", "skills"}
 	var missing []string
 	for _, p := range need {
 		if _, err := os.Stat(filepath.Join(workspace, p)); err != nil {
@@ -93,7 +93,7 @@ func criterion1Install(workspace string) Result {
 		return r
 	}
 	r.Status = Pass
-	r.Detail = "scaffold contract intact (aeon.toml, AGENTS.md, STRATEGY.md, skills/)"
+	r.Detail = "scaffold contract intact (diel.toml, AGENTS.md, STRATEGY.md, skills/)"
 	return r
 }
 

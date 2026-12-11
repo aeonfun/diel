@@ -19,14 +19,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/resumable"
+	"github.com/aeonfun/diel/internal/resumable"
 )
 
 // releaseServer serves a release whose archive is arc. archiveHandler answers
 // /assets/arc; everything else is the release API and the checksums.
 func releaseServer(t *testing.T, arc []byte, sums string, archiveHandler http.HandlerFunc) *httptest.Server {
 	t.Helper()
-	name := fmt.Sprintf("aeon_0.2.0_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
+	name := fmt.Sprintf("diel_0.2.0_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -57,7 +57,7 @@ func shrinkDownloads(t *testing.T, idle time.Duration) {
 // The archive arrives over several seconds, longer than the 100ms whole-request
 // timeout the client carries: only a stall may end the download.
 func TestDownloadIsNotBoundedByTheWholeRequestTimeout(t *testing.T) {
-	bin := bytes.Repeat([]byte("aeon-binary\n"), 4096)
+	bin := bytes.Repeat([]byte("diel-binary\n"), 4096)
 	arc := tarball(t, bin)
 	sum := sha256.Sum256(arc)
 	srv := releaseServer(t, arc, hex.EncodeToString(sum[:])+"  %s\n", func(w http.ResponseWriter, r *http.Request) {
@@ -72,7 +72,7 @@ func TestDownloadIsNotBoundedByTheWholeRequestTimeout(t *testing.T) {
 	})
 	shrinkDownloads(t, time.Second)
 	gh := GitHub{API: srv.URL, HTTP: &http.Client{Timeout: 100 * time.Millisecond}}
-	dst := filepath.Join(t.TempDir(), "aeon")
+	dst := filepath.Join(t.TempDir(), "diel")
 	if err := downloadRelease(context.Background(), gh, "o/r", "v0.2.0", dst, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestDownloadIsNotBoundedByTheWholeRequestTimeout(t *testing.T) {
 
 // A connection that dies halfway keeps its bytes; the next attempt asks for the rest.
 func TestDownloadResumesAfterAConnectionCut(t *testing.T) {
-	bin := bytes.Repeat([]byte("aeon-binary\n"), 8192)
+	bin := bytes.Repeat([]byte("diel-binary\n"), 8192)
 	arc := tarball(t, bin)
 	sum := sha256.Sum256(arc)
 	var mu sync.Mutex
@@ -117,7 +117,7 @@ func TestDownloadResumesAfterAConnectionCut(t *testing.T) {
 	})
 	shrinkDownloads(t, time.Second)
 	gh := GitHub{API: srv.URL, HTTP: srv.Client()}
-	dst := filepath.Join(t.TempDir(), "aeon")
+	dst := filepath.Join(t.TempDir(), "diel")
 	var out bytes.Buffer
 	if err := downloadRelease(context.Background(), gh, "o/r", "v0.2.0", dst, &out); err != nil {
 		t.Fatal(err)
@@ -130,12 +130,12 @@ func TestDownloadResumesAfterAConnectionCut(t *testing.T) {
 	if len(ranges) != 2 || ranges[0] != "" || !strings.HasPrefix(ranges[1], "bytes=") {
 		t.Errorf("Range headers = %q, want [\"\" \"bytes=<offset>-\"]", ranges)
 	}
-	if !strings.Contains(out.String(), "downloading aeon_0.2.0") {
+	if !strings.Contains(out.String(), "downloading diel_0.2.0") {
 		t.Errorf("no progress was printed: %q", out.String())
 	}
 }
 
-// A stalled download leaves its bytes for the next `aeon update` and says so.
+// A stalled download leaves its bytes for the next `diel update` and says so.
 func TestDownloadStallKeepsThePartFile(t *testing.T) {
 	arc := tarball(t, []byte("bin"))
 	srv := releaseServer(t, arc, strings.Repeat("0", 64)+"  %s\n", func(w http.ResponseWriter, r *http.Request) {
@@ -147,7 +147,7 @@ func TestDownloadStallKeepsThePartFile(t *testing.T) {
 	shrinkDownloads(t, 150*time.Millisecond)
 	downloadOptions.Attempts = 1
 	gh := GitHub{API: srv.URL, HTTP: srv.Client()}
-	dst := filepath.Join(t.TempDir(), "aeon")
+	dst := filepath.Join(t.TempDir(), "diel")
 	err := downloadRelease(context.Background(), gh, "o/r", "v0.2.0", dst, nil)
 	if err == nil || !strings.Contains(err.Error(), "no data received") || !strings.Contains(withResumeHint(err).Error(), "resume") {
 		t.Fatalf("err = %v, want a no-data error that says the update can be resumed", err)
@@ -163,7 +163,7 @@ func TestDownloadChecksumMismatchRemovesThePart(t *testing.T) {
 	srv := releaseServer(t, arc, strings.Repeat("0", 64)+"  %s\n", func(w http.ResponseWriter, r *http.Request) { w.Write(arc) })
 	shrinkDownloads(t, time.Second)
 	gh := GitHub{API: srv.URL, HTTP: srv.Client()}
-	dst := filepath.Join(t.TempDir(), "aeon")
+	dst := filepath.Join(t.TempDir(), "diel")
 	err := downloadRelease(context.Background(), gh, "o/r", "v0.2.0", dst, nil)
 	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
 		t.Fatalf("err = %v, want a checksum mismatch", err)
@@ -210,7 +210,7 @@ func TestObtainStopsOnCancelWithoutASourceBuild(t *testing.T) {
 // missing release binary, and the resume hint shows only when the source build
 // fails too, since the kept bytes are then the way forward.
 func TestObtainReportsADownloadFailureAsSuch(t *testing.T) {
-	t.Setenv("AEON_GIT_BASE", "file://"+t.TempDir())
+	t.Setenv("DIEL_GIT_BASE", "file://"+t.TempDir())
 	arc := tarball(t, []byte("bin"))
 	srv := releaseServer(t, arc, strings.Repeat("0", 64)+"  %s\n", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", strconv.Itoa(len(arc)+1000))

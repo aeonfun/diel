@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // omp's pinned usage provider does not recognize a durable environment bearer

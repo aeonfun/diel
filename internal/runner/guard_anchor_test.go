@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // A skill that moves the workspace's .git, by a case-only rename (.GIT, the
@@ -22,7 +22,7 @@ func TestRunPutsBackAMovedGitDir(t *testing.T) {
 	if err := os.Chmod(fake, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AEON_OMP_PATH", fake)
+	t.Setenv("DIEL_OMP_PATH", fake)
 	for _, to := range []string{".GIT", "backup", "memory/heartbeat/git"} {
 		t.Run(strings.ReplaceAll(to, "/", "_"), func(t *testing.T) {
 			root := t.TempDir()

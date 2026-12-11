@@ -31,14 +31,14 @@ func emitLines(lines ...string) []string {
 func TestEmitFromLineShowsToolExecution(t *testing.T) {
 	t.Parallel()
 	got := emitLines(
-		`{"type":"tool_execution_start","toolCallId":"toolu_01","toolName":"read","args":{"path":"aeon.toml"},"intent":"Reading config"}`,
-		`{"type":"tool_execution_update","toolCallId":"toolu_01","toolName":"read","args":{"path":"aeon.toml"},"partialResult":{"content":[]}}`,
+		`{"type":"tool_execution_start","toolCallId":"toolu_01","toolName":"read","args":{"path":"diel.toml"},"intent":"Reading config"}`,
+		`{"type":"tool_execution_update","toolCallId":"toolu_01","toolName":"read","args":{"path":"diel.toml"},"partialResult":{"content":[]}}`,
 		`{"type":"tool_execution_end","toolCallId":"toolu_01","toolName":"read","result":{"content":[{"type":"text","text":"[skills]"}]},"isError":false}`,
-		`{"type":"tool_execution_start","toolCallId":"toolu_01","toolName":"read","args":{"path":"aeon.toml"}}`,
+		`{"type":"tool_execution_start","toolCallId":"toolu_01","toolName":"read","args":{"path":"diel.toml"}}`,
 		`{"type":"tool_execution_start","toolCallId":"toolu_02","toolName":"grep","args":{"pattern":"cron =\n"}}`,
 		`{"type":"tool_execution_start","toolCallId":"toolu_03","toolName":"edit","args":{"edits":[]}}`,
 	)
-	want := []string{"tool:read aeon.toml", "tool:grep cron =", "tool:edit"}
+	want := []string{"tool:read diel.toml", "tool:grep cron =", "tool:edit"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("events = %q, want %q", got, want)
 	}
@@ -62,8 +62,8 @@ func TestEmitFromLineStreamsTextDeltas(t *testing.T) {
 		`{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":1,"delta":"the config."}}`,
 		`{"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":1,"content":"\n\nChecking the config."}}`,
 		`{"type":"message_update","assistantMessageEvent":{"type":"done","reason":"toolUse"}}`,
-		`{"type":"message_end","message":{"role":"assistant","content":[{"type":"thinking","thinking":"plan"},{"type":"text","text":"\n\nChecking the config."},{"type":"toolCall","id":"toolu_01","name":"read","arguments":{"path":"aeon.toml"}}],"stopReason":"toolUse"}}`,
-		`{"type":"tool_execution_start","toolCallId":"toolu_01","toolName":"read","args":{"path":"aeon.toml"}}`,
+		`{"type":"message_end","message":{"role":"assistant","content":[{"type":"thinking","thinking":"plan"},{"type":"text","text":"\n\nChecking the config."},{"type":"toolCall","id":"toolu_01","name":"read","arguments":{"path":"diel.toml"}}],"stopReason":"toolUse"}}`,
+		`{"type":"tool_execution_start","toolCallId":"toolu_01","toolName":"read","args":{"path":"diel.toml"}}`,
 		`{"type":"tool_execution_end","toolCallId":"toolu_01","toolName":"read","result":{"content":[{"type":"text","text":"[skills]"}]},"isError":false}`,
 		`{"type":"turn_end","message":{"role":"assistant","content":[{"type":"text","text":"\n\nChecking the config."}],"stopReason":"toolUse"},"toolResults":[]}`,
 		`{"type":"turn_start"}`,
@@ -76,7 +76,7 @@ func TestEmitFromLineStreamsTextDeltas(t *testing.T) {
 	want := []string{
 		"text:\n\nChecking ",
 		"text:the config.",
-		"tool:read aeon.toml",
+		"tool:read diel.toml",
 		"text:Done",
 		"text:, cron set.", // message_end is authoritative for what the deltas missed
 	}
@@ -185,7 +185,7 @@ func TestRedactSessionFilesRecursesIntoSessionFolders(t *testing.T) {
 		filepath.Join(dir, "2026-10-07T10-00-00-000Z_01a0b1c2-d3e4-7f00-8a9b-0c1d2e3f4a5b.jsonl"): `{"type":"message","message":{"role":"assistant","content":[{"type":"text","text":"key ` + secret + `"}]}}` + "\n",
 		filepath.Join(stem, "Review1.jsonl"):                                                      `{"type":"message","message":{"role":"toolResult","content":[{"type":"text","text":"` + secret + `"}]}}` + "\n",
 		filepath.Join(stem, "Review1.md"):                                                         "# Review\nfound " + secret + "\n",
-		filepath.Join(stem, "AeonHalf1.json"):                                                     "{\n  \"token\": \"" + secret + "\"\n}\n",
+		filepath.Join(stem, "DielHalf1.json"):                                                     "{\n  \"token\": \"" + secret + "\"\n}\n",
 		filepath.Join(stem, "3.bash.log"):                                                         "ANTHROPIC_API_KEY=" + secret + "\n",
 		filepath.Join(stem, "local", "a.txt"):                                                     secret,
 		filepath.Join(stem, "local", "ok.txt"):                                                    "nothing to mask",

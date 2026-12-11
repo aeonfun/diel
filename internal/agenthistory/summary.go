@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Summary renders the digest as short plain text for `aeon history`.
+// Summary renders the digest as short plain text for `diel history`.
 func (d *Digest) Summary() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d sessions over %d active days (window %d days", d.Sessions, d.ActiveDays, d.WindowDays)

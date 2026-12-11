@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // TestStartOrQueueRunEnqueuesWhenBusy checks that launching a run while one is
@@ -110,12 +110,12 @@ func TestTickMsgDrainsQueue(t *testing.T) {
 // given risk, so a model built on it resolves that risk the same way a run does.
 func writeCriticalWorkspace(t *testing.T, root, name, risk string) *config.File {
 	t.Helper()
-	mustWrite(t, filepath.Join(root, "aeon.toml"),
+	mustWrite(t, filepath.Join(root, "diel.toml"),
 		"version = 1\n[omp]\nbinary = \"omp\"\n[skills."+name+"]\nenabled = true\nrisk = \""+risk+"\"\n")
 	mustWrite(t, filepath.Join(root, "skills", name, "skill.toml"),
 		"name = \""+name+"\"\nwrite_scope = \"own-memory\"\nrisk = \""+risk+"\"\n")
 	mustWrite(t, filepath.Join(root, "skills", name, "SKILL.md"), "# "+name+"\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

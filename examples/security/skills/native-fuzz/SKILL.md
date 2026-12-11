@@ -8,7 +8,7 @@ bounded fuzzing campaign in userland, and proves any discovered crash with a det
 unit-test reproducer.
 
 No Docker or root containers are used. All compilation and fuzzing runs inside
-the scratch directory Aeon Next provisioned in `$AEON_SCAN_DIR`.
+the scratch directory Diel provisioned in `$DIEL_SCAN_DIR`.
 
 ## Config (defaults; override from `${var}` or `memory/skills/native-fuzz/config.md`)
 
@@ -29,17 +29,17 @@ e.g. `local:/path fuzz_time=3m max_targets=1`.
 ## Pipeline
 
 ### 1. Staging and Toolchain Verification
-1. Resolve the target into `$AEON_SCAN_DIR/target`:
-   - If `fixture:<name>`, copy `skills/native-fuzz/fixtures/<name>` to `$AEON_SCAN_DIR/fixture-<name>`.
-   - If `local:<path>`, copy `<path>` to `$AEON_SCAN_DIR/local-target`.
-   - If `owner/repo`, clone with `git clone --depth 1 https://github.com/<owner>/<repo> "$AEON_SCAN_DIR/repo"`.
+1. Resolve the target into `$DIEL_SCAN_DIR/target`:
+   - If `fixture:<name>`, copy `skills/native-fuzz/fixtures/<name>` to `$DIEL_SCAN_DIR/fixture-<name>`.
+   - If `local:<path>`, copy `<path>` to `$DIEL_SCAN_DIR/local-target`.
+   - If `owner/repo`, clone with `git clone --depth 1 https://github.com/<owner>/<repo> "$DIEL_SCAN_DIR/repo"`.
 2. Detect language:
    - Go: presence of `go.mod` or `.go` files. Verify `go version`.
    - Rust: presence of `Cargo.toml`. Verify `cargo --version` and `rustc --version`; a rustup shim on PATH is not an installed toolchain. If either fails and `rustup` exists, run `rustup toolchain install stable --profile minimal` once and `rustup default stable`, then verify both commands again. If installation fails, record the Rust arm as `needs_env` with the real error; do not claim a Rust fuzz pass.
 3. Verify the target builds before fuzzing:
    - Go: `go test -run=^$ ./...` (compilation check without running tests).
    - Rust: `cargo check --tests`.
-   - If the build fails, you did not fuzz anything: record the failure reason in scratch and end your final message with `AEON_STATUS: fail target did not build (<reason>)`. Do not exit as if a clean run found no crashes - a build failure and a real fuzz campaign that found nothing must not look identical.
+   - If the build fails, you did not fuzz anything: record the failure reason in scratch and end your final message with `DIEL_STATUS: fail target did not build (<reason>)`. Do not exit as if a clean run found no crashes - a build failure and a real fuzz campaign that found nothing must not look identical.
 
 ### 2. Attack Surface Discovery
 Search the codebase for untrusted input ingestion interfaces:
@@ -101,10 +101,10 @@ proptest! {
 ```
 
 ### 5. Bounded Fuzz Execution
-Run each synthesized harness inside `$AEON_SCAN_DIR` with a strict time cap:
+Run each synthesized harness inside `$DIEL_SCAN_DIR` with a strict time cap:
 - **Go**:
   ```bash
-  export GOCACHE="$AEON_SCAN_DIR/.gocache"
+  export GOCACHE="$DIEL_SCAN_DIR/.gocache"
   timeout 360 go test -fuzz=Fuzz<TargetName> -fuzztime=${fuzz_time} ./<pkg_path>
   ```
 - **Rust**:
@@ -142,8 +142,8 @@ Every distinct crash mechanism named in the card or report must have its own rep
 
 ## Do not
 
-- Do not create or run test code outside `$AEON_SCAN_DIR`. Never write to a workspace-local `.scan/` directory.
-- Do not auto-file, report, or submit findings externally. Stage disclosure drafts only, whatever `$AEON_OUTBOUND` says.
-- Do not touch or modify the target's original repository files outside the copy in `$AEON_SCAN_DIR`.
+- Do not create or run test code outside `$DIEL_SCAN_DIR`. Never write to a workspace-local `.scan/` directory.
+- Do not auto-file, report, or submit findings externally. Stage disclosure drafts only, whatever `$DIEL_OUTBOUND` says.
+- Do not touch or modify the target's original repository files outside the copy in `$DIEL_SCAN_DIR`.
 - Do not attempt to install or execute Docker or root-requiring fuzzers.
 - If fixture mode, skip disclosure and ledger.

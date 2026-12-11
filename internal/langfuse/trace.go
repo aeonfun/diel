@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // Content levels: how much text a trace carries.
@@ -166,7 +166,7 @@ func (c *Client) BuildRun(r Run) []Span {
 	rec := r.Record
 	t := trace{
 		id:      TraceID(rec.ID),
-		name:    "aeon:" + rec.Skill,
+		name:    "diel:" + rec.Skill,
 		session: SessionID(rec),
 		tags:    runTags(rec, c.Repo),
 		user:    Target(r),

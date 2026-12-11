@@ -15,8 +15,8 @@ type TierModels struct {
 // DefaultModels is the single source of truth for the model a tier runs on when
 // [models] leaves it unset: the run's provider's current flagship (top), mid
 // (standard) and fast (small, scorer) model. Keys are canonical omp provider
-// ids. The scaffold, `aeon init`, doctor, docs/models.md and the CI workflows'
-// AEON_LIVE_MODEL all follow it; TestWorkflowModelsMatchDefaults keeps the
+// ids. The scaffold, `diel init`, doctor, docs/models.md and the CI workflows'
+// DIEL_LIVE_MODEL all follow it; TestWorkflowModelsMatchDefaults keeps the
 // workflows from drifting.
 //
 // Checked 2026-10-07 against the pinned omp (v18.8.3) `omp models --json`

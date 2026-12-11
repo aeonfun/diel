@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/due"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/due"
 )
 
 // Maintain prunes event dedupe keys last seen beyond the 72h window, keeps a
@@ -56,7 +56,7 @@ func TestMaintenanceGateSkipsUnattendedRun(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeInstance(t, root)
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}

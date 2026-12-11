@@ -63,7 +63,7 @@ or:
 verdict: REJECTED
 ```
 
-Aeon Next's ledger parses that final line to set `skill_success`. You must not use a Markdown heading for it, paraphrase it as prose, or leave it only in a separately written evidence file.
+Diel's ledger parses that final line to set `skill_success`. You must not use a Markdown heading for it, paraphrase it as prose, or leave it only in a separately written evidence file.
 
 ## Do not
 

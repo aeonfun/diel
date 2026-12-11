@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/providerpause"
 )
 
 var pauseNow = time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
@@ -21,7 +21,7 @@ func pauseCfg(t *testing.T, provider string, order ...string) *config.File {
 	t.Helper()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func (w *writeThenFail) Run(ctx context.Context, req omp.Request) (omp.Result, e
 func TestRateLimitDoesNotMaskAScopeViolation(t *testing.T) {
 	t.Parallel()
 	cfg := pauseCfg(t, "openai-codex", "openai-codex")
-	o := &writeThenFail{path: filepath.Join(cfg.WorkspaceDir, "aeon.toml"), err: fmt.Errorf("429 rate limit")}
+	o := &writeThenFail{path: filepath.Join(cfg.WorkspaceDir, "diel.toml"), err: fmt.Errorf("429 rate limit")}
 	rec, _ := Run(context.Background(), cfg, Options{Skill: "heartbeat", TriggerKind: "schedule", NoGit: true, NoScore: true, NoNotify: true}, Deps{
 		OMP: o, Git: noopGit{}, Notify: skipNotify{},
 		Now:          func() time.Time { return pauseNow },

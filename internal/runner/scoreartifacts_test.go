@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // TestScoreArtifactsIncludesCurrentRunLog pins the ordering between the scope
-// diff and Aeon Next's own run-log append. The append happens after changes is
+// diff and Diel's own run-log append. The append happens after changes is
 // captured, so the current log is not itself a scope change; scoreArtifacts
 // must still hand its current on-disk contents to the scorer.
 func TestScoreArtifactsIncludesCurrentRunLog(t *testing.T) {
@@ -42,7 +42,7 @@ func TestScoreArtifactsIncludesCurrentRunLog(t *testing.T) {
 
 // TestScoreArtifactsIncludesOutputAndMemory pins issue #216: scoreArtifacts
 // previously reused the proposal path, whose scope.IsMutation filter is
-// deliberately restricted to the self-evolution proposal paths (aeon.toml,
+// deliberately restricted to the self-evolution proposal paths (diel.toml,
 // AGENTS.md, STRATEGY.md, soul/, skills/) and excludes output/ and memory/ -
 // so an ordinary skill's actual written deliverable never reached the
 // scorer. scoreArtifacts must see every allowed write, not just
@@ -120,7 +120,7 @@ func TestCollectMutationsIncludesGoSource(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	paths := []string{
-		"cmd/aeon/main.go",
+		"cmd/diel/main.go",
 		"internal/runner/runner.go",
 	}
 	changes := make([]scope.Change, 0, len(paths))

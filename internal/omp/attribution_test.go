@@ -50,7 +50,7 @@ func TestWriteAttributionExtension(t *testing.T) {
 	}
 }
 
-// Swapped requests tag a JSON body with user "aeon" (OpenRouter's
+// Swapped requests tag a JSON body with user "diel" (OpenRouter's
 // external_user) and the run id as x-session-id; a body that already names a
 // user or is not JSON, a harness-gated model and other hosts go out as they
 // came. The behavior was checked once under bun against a fake fetch; these
@@ -60,7 +60,7 @@ func TestAttributionExtensionTagsBody(t *testing.T) {
 	src := attributionExtensionSource
 	for name, want := range map[string][]string{
 		"user injected": {
-			`const USER = "aeon";`,
+			`const USER = "diel";`,
 			`payload.user = USER;`,
 			`return base(input, { ...init, headers, body: JSON.stringify(payload) });`,
 		},
@@ -82,8 +82,8 @@ func TestAttributionExtensionTagsBody(t *testing.T) {
 			`if (input instanceof Request && init?.body == null) return input.clone().text().then(send, () => base(input, init));`,
 		},
 		"session id from the run": {
-			`const runID = String(process.env.AEON_RUN_ID ?? "");`,
-			`if (runID) headers.set("x-session-id", ("aeon:" + runID).slice(0, 256));`,
+			`const runID = String(process.env.DIEL_RUN_ID ?? "");`,
+			`if (runID) headers.set("x-session-id", ("diel:" + runID).slice(0, 256));`,
 		},
 	} {
 		for _, w := range want {
@@ -108,7 +108,7 @@ func TestAttributionExtensionTagsBody(t *testing.T) {
 func TestAttributionExtensionIsPrivate(t *testing.T) {
 	t.Parallel()
 	dir := attributionDir()
-	if base, err := os.UserCacheDir(); err != nil || dir != filepath.Join(base, "aeon", "omp-ext") {
+	if base, err := os.UserCacheDir(); err != nil || dir != filepath.Join(base, "diel", "omp-ext") {
 		t.Fatalf("extension dir = %s, want the user cache dir (%v)", dir, err)
 	}
 	path := attributionExtension()

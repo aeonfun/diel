@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Every platform Aeon Next builds for must have a pinned checksum, or a fetch on
+// Every platform Diel builds for must have a pinned checksum, or a fetch on
 // that host fails at the point it is needed instead of at review time.
 func TestPinnedSumsCoverSupportedPlatforms(t *testing.T) {
 	t.Parallel()
@@ -119,7 +119,7 @@ func TestPreferredFallsBackToPathBehaviour(t *testing.T) {
 }
 
 // isolateOMPResolution hides every omp this host could resolve ahead of the one a
-// test hands in: the AEON_OMP_PATH override and this tool's cache. Both
+// test hands in: the DIEL_OMP_PATH override and this tool's cache. Both
 // XDG_CACHE_HOME and HOME are needed because os.UserCacheDir reads the first on
 // linux and $HOME/Library/Caches on darwin.
 func isolateOMPResolution(t *testing.T) {

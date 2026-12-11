@@ -10,11 +10,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/outbound"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/secrets"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/secrets"
 )
 
 // TestChatRunNeverUsesHiddenSelection: from chat, the runs-list cursor is not
@@ -172,8 +172,8 @@ func TestSlashSkillAsksForDisabledSkill(t *testing.T) {
 // TestSmallTUIFixes covers the audit nits that are one-line behaviors.
 func TestSmallTUIFixes(t *testing.T) {
 	// A choose-best result names /choose, not the CLI.
-	out := tuiHints("## Variant B\n\naeon choose run_20261015T120000Z_digest_abc123 a|b|neither\n")
-	if !strings.Contains(out, "/choose a|b|neither abc123") || strings.Contains(out, "aeon choose") {
+	out := tuiHints("## Variant B\n\ndiel choose run_20261015T120000Z_digest_abc123 a|b|neither\n")
+	if !strings.Contains(out, "/choose a|b|neither abc123") || strings.Contains(out, "diel choose") {
 		t.Fatalf("choose hint = %q", out)
 	}
 
@@ -186,7 +186,7 @@ func TestSmallTUIFixes(t *testing.T) {
 	}
 
 	// A catalog pack from the engine source shows the ref it fetches.
-	req := packInstallReq{name: "research", src: "aeonfun/aeon-next@v0.1.0#examples/research"}
+	req := packInstallReq{name: "research", src: "aeonfun/diel@v0.1.0#examples/research"}
 	if p := installPrompt(req); !strings.Contains(p, "(ref v0.1.0)") || strings.Contains(p, "ref default") {
 		t.Fatalf("install prompt = %q", p)
 	}
@@ -216,7 +216,7 @@ func TestSmallTUIFixes(t *testing.T) {
 
 // TestWizardEscSaysWhenNothingChanged: esc on the first step of /setup closes
 // it with nothing applied and no login handoff; esc later applies the answers
-// so far, and says aeon.toml is unchanged when they changed nothing (it no
+// so far, and says diel.toml is unchanged when they changed nothing (it no
 // longer switches the evolve toggle off on the way).
 func TestWizardEscSaysWhenNothingChanged(t *testing.T) {
 	m := newChatModel(t)
@@ -240,9 +240,9 @@ func TestWizardEscSaysWhenNothingChanged(t *testing.T) {
 	m.loadStep()
 	m, _ = upd(t, m, tea.KeyMsg{Type: tea.KeyEsc})
 	if after, _ := os.ReadFile(m.cfg.Path); string(after) != string(before) {
-		t.Fatalf("esc with no answers changed aeon.toml:\n%s", after)
+		t.Fatalf("esc with no answers changed diel.toml:\n%s", after)
 	}
-	if !strings.Contains(m.status, "aeon.toml unchanged") {
+	if !strings.Contains(m.status, "diel.toml unchanged") {
 		t.Fatalf("status = %q", m.status)
 	}
 }
@@ -251,7 +251,7 @@ func TestWizardEscSaysWhenNothingChanged(t *testing.T) {
 // views.
 func fakeSelf(t *testing.T) {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "aeon")
+	p := filepath.Join(t.TempDir(), "diel")
 	if err := os.WriteFile(p, []byte("#!/bin/sh\necho \"ran: $*\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func TestParityCommandsRoute(t *testing.T) {
 		if got.activeOverlay != overlayCLI || strings.ReplaceAll(got.overlayArg, "\n", " ") != argv {
 			t.Fatalf("%s: overlay=%v arg=%q, want the CLI view of %q", line, got.activeOverlay, got.overlayArg, argv)
 		}
-		if out := ansi.Strip(got.overlayLoader(overlayCLI, got.overlayArg)()); !strings.Contains(out, "$ aeon "+argv) || !strings.Contains(out, "ran: "+argv) {
+		if out := ansi.Strip(got.overlayLoader(overlayCLI, got.overlayArg)()); !strings.Contains(out, "$ diel "+argv) || !strings.Contains(out, "ran: "+argv) {
 			t.Fatalf("%s: view = %q", line, out)
 		}
 	}
@@ -386,10 +386,10 @@ func TestOutboundApproveShowsVersion(t *testing.T) {
 	ws := t.TempDir()
 	toml := "version = 1\n[security]\noutbound = \"approve\"\n[scheduler]\nowner = \"local\"\n[sandbox]\nmode = \"macos\"\n" +
 		"[grants.disclose]\ncapabilities = [\"outbound_send\"]\ntargets = [\"acme/widget\"]\n"
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte(toml), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte(toml), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(ws, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(ws, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

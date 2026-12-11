@@ -1,32 +1,32 @@
 # Operating an instance
 
 ```bash
-aeon status [run-id]       # recent runs, or one run's full record; warns on dead letters and failed unpublished ingests
-aeon logs [run-id] [-f|--follow] [--full] [--json]   # record, canonical result and omp log tail (newest run by default); long log lines are cut unless --full; a run that never started shows its reason (its record with --json); --follow streams the trace until the run ends
-aeon trace <run-id> [--report]   # delegation tree; --report adds per-turn usage
-aeon fetch <run-id>        # download an Actions run's dir so logs, trace and the TUI show it
-aeon fetch --unpublished   # apply and push commits Actions ticks could not push
-aeon due [--names]         # what is due now, with slot, lateness and policy
-aeon skills                # every skill: on/off, schedule, scope, model tier, tools
-aeon grants                # the [grants.*] in force, with expiry and capabilities
-aeon resources             # model tiers and tool servers, with their health
-aeon health                # skill health ranking
-aeon usage [--since 7d|2w|24h] [--by skill|provider|model|day] [--json]   # COST is list price; SUB = share run on a subscription (not billed), EST = share Aeon Next priced itself
-aeon reconcile [--no-git]  # settle stuck runs and retry the outbox now, commit, and push when it committed (the push carries every unpushed commit; a failed push is a warning; --no-git: neither)
-aeon watchdog              # kill a wedged run and clear the lock
-aeon circuit [status] | reset <skill>   # failure streaks and paused skills; end one streak now
-aeon evidence claim|add|list|show   # claims and the evidence for and against them; status is derived from the entries
-aeon campaign create|list|show|next|link|retry|reconcile|pause|resume|cancel   # a durable objective: dependent tasks, each linked to the runs that did it
-aeon outbox [list] | retry [run-id]
-aeon resume <run-id> [--force] [--confirm]   # restart a partial or failed run from its checkpoint (local only)
-aeon choose <run-id> a|b|neither
-aeon selfcheck [--json]
+diel status [run-id]       # recent runs, or one run's full record; warns on dead letters and failed unpublished ingests
+diel logs [run-id] [-f|--follow] [--full] [--json]   # record, canonical result and omp log tail (newest run by default); long log lines are cut unless --full; a run that never started shows its reason (its record with --json); --follow streams the trace until the run ends
+diel trace <run-id> [--report]   # delegation tree; --report adds per-turn usage
+diel fetch <run-id>        # download an Actions run's dir so logs, trace and the TUI show it
+diel fetch --unpublished   # apply and push commits Actions ticks could not push
+diel due [--names]         # what is due now, with slot, lateness and policy
+diel skills                # every skill: on/off, schedule, scope, model tier, tools
+diel grants                # the [grants.*] in force, with expiry and capabilities
+diel resources             # model tiers and tool servers, with their health
+diel health                # skill health ranking
+diel usage [--since 7d|2w|24h] [--by skill|provider|model|day] [--json]   # COST is list price; SUB = share run on a subscription (not billed), EST = share Diel priced itself
+diel reconcile [--no-git]  # settle stuck runs and retry the outbox now, commit, and push when it committed (the push carries every unpushed commit; a failed push is a warning; --no-git: neither)
+diel watchdog              # kill a wedged run and clear the lock
+diel circuit [status] | reset <skill>   # failure streaks and paused skills; end one streak now
+diel evidence claim|add|list|show   # claims and the evidence for and against them; status is derived from the entries
+diel campaign create|list|show|next|link|retry|reconcile|pause|resume|cancel   # a durable objective: dependent tasks, each linked to the runs that did it
+diel outbox [list] | retry [run-id]
+diel resume <run-id> [--force] [--confirm]   # restart a partial or failed run from its checkpoint (local only)
+diel choose <run-id> a|b|neither
+diel selfcheck [--json]
 ```
 
-`aeon run` takes `--var`, `--model provider/model`, `--timeout 90m`,
+`diel run` takes `--var`, `--model provider/model`, `--timeout 90m`,
 `--confirm`, `--no-git` (no pull, commit or push), `--no-score`,
 `--no-notify` and `--json`. `--model` pins one manual run without
-editing `aeon.toml`; it disables provider fallback and
+editing `diel.toml`; it disables provider fallback and
 `usage_threshold_percent` routing (the run goes to the provider you named,
 with no quota check), and fails if omp serves another model. At a terminal it prints the result and a one-line summary;
 piped (stdout not a terminal) or with `--json` it prints the run's JSON
@@ -34,7 +34,7 @@ record. `run-due` and `run-event` take the same `--no-git`; `run-event` also
 takes `--no-score` and `--no-notify`.
 
 A record's `status` is where the run is in its life (`completed` = the engine
-finished it); whether the skill worked is `skill_success`. `aeon status`, the
+finished it); whether the skill worked is `skill_success`. `diel status`, the
 TUI and the printed record's `display_status` combine both: `failed` for a
 finished run whose skill failed, `skipped` for one a gate, refusal or provider
 limit skipped, `interrupted` for one that was stopped.
@@ -58,7 +58,7 @@ limit skipped, `interrupted` for one that was stopped.
 - The circuit breaker pauses a skill's scheduled and event runs for
   `circuit_pause_hours` after `circuit_fails` unattended failures in a row
   (scheduled, event, delegated). An event for a paused skill is recorded as a
-  `circuit open:` policy skip. A run you start by hand (`aeon run`, a
+  `circuit open:` policy skip. A run you start by hand (`diel run`, a
   workflow_dispatch with a skill) counts in the totals and health but never
   opens it; its success still ends a streak. `circuit reset <skill>` ends a
   streak now and is recorded under `memory/events/resets/`, so a rebuilt
@@ -99,7 +99,7 @@ limit skipped, `interrupted` for one that was stopped.
   a pack cannot be granted write access to it.
 - `campaign` keeps a long objective as one file, `memory/campaigns/<id>.json`:
   tasks that name a skill, an optional `var` and model, and the tasks they wait
-  for. `create <spec.json>` stores it, `next <id>` prints the `aeon run`
+  for. `create <spec.json>` stores it, `next <id>` prints the `diel run`
   commands for the tasks that may start now (dependencies done, under
   `max_concurrent`, before the deadline), and `link <id> <task> <run-id>`
   attributes a run to a task, once. The run must already have a record in this
@@ -124,7 +124,7 @@ limit skipped, `interrupted` for one that was stopped.
   after 12 failed attempts it moves to `memory/outbox/dead/` (`doctor` warns),
   and `outbox retry` puts it (or every dead one) back in the queue, commits
   `memory/outbox` and pushes when there is an origin (exit 1 if that push
-  fails: run `aeon sync`). An item Actions queued is then retried on the next
+  fails: run `diel sync`). An item Actions queued is then retried on the next
   Actions tick, not by a run here.
 - `choose` picks the winning variant of a `choose-best` run and promotes it to
   `output/<skill>/latest.md`; `react <run-id> up|down` records your verdict on
@@ -136,31 +136,34 @@ limit skipped, `interrupted` for one that was stopped.
   since each tick runs monolith; local daemon only; each worker it delegates to
   must be enabled too, or the tick's hand-off is refused, and `doctor` lists
   the disabled ones) keeps durable
-  intentions: `aeon intentions list|add <note>|tend|done|drop <id>`,
-  `aeon wake` shows the next self-scheduled wake (`wake now` clears it so
+  intentions: `diel intentions list|add <note>|tend|done|drop <id>`,
+  `diel wake` shows the next self-scheduled wake (`wake now` clears it so
   the next tick runs instead of waiting; `wake set <duration|HH:MM> [reason]`
-  schedules one), and `aeon heartbeat tick` (or bare
-  `aeon heartbeat`) runs one step by hand. Only a tick acts on the monolith's
-  decision: `aeon run monolith` records the decision in
+  schedules one), and `diel heartbeat tick` (or bare
+  `diel heartbeat`) runs one step by hand. Only a tick acts on the monolith's
+  decision: `diel run monolith` records the decision in
   `output/monolith/latest.md` and stops there (no share is queued, nothing is
   delegated), and says so.
-- `aeon daemon install` (macOS) runs `run-due` on `tick_seconds` from a
+- `diel daemon install` (macOS) runs `run-due` on `tick_seconds` from a
   LaunchAgent with its own checkout; `uninstall` and `status` manage it. The
   checkout pulls whatever origin has, so the agent runs nothing from it: it
   runs the engine's own copy of the launcher, kept next to daemon.env outside
   the workspace, and builds the engine pinned at install (the workflow's
-  `ENGINE_PIN`, refused while aeon.toml disagrees) into its own dir there,
-  never aeon.toml's source or the checkout's code. A pulled change to the
+  `ENGINE_PIN`, refused while diel.toml disagrees) into its own dir there,
+  never diel.toml's source or the checkout's code. A pulled change to the
   launcher, the workflow pin or `[actions]` is logged and shown by `doctor`,
-  and takes effect only when you run `aeon daemon install` again. Each
-  workspace gets its own agent (`fun.aeon.aeon.<name>-<hash>`), so two
+  and takes effect only when you run `diel daemon install` again. Each
+  workspace gets its own agent (`fun.aeon.diel.<name>-<hash>`), so two
   workspaces tick side by side. An agent from before v0.2.3 used one shared
   `fun.aeon.aeon` label: `install` replaces it when it ticks the same
   workspace, and `status` names it otherwise (`daemon uninstall --legacy`
-  removes it). `install` refuses a workspace inside ~/Desktop, ~/Documents,
+  removes it). A per-workspace agent from before the rename to Diel
+  (`fun.aeon.aeon.<name>-<hash>`) is replaced by `install` and removed by
+  `uninstall` for its workspace, and `--orphans` cleans one whose workspace
+  is gone. `install` refuses a workspace inside ~/Desktop, ~/Documents,
   ~/Downloads or iCloud Drive: macOS privacy protection keeps launchd out of
   them, so the first tick would hang. Move or clone it (for example to
-  `~/aeon/<name>`) and install there, or pass `--force`.
+  `~/diel/<name>`) and install there, or pass `--force`.
 
 ### Keeping the laptop in sync
 
@@ -172,10 +175,10 @@ repo. Your own clone stays current without manual steps:
   tree on the same branch with no commits of its own, and never while a run
   holds that workspace. A dirty or diverged workspace is left alone and
   `status` and `doctor` say so ("workspace 3 commit(s) behind origin/main,
-  dirty ..., run aeon pull").
-- `aeon run`, the TUI on start, and every TUI run pull first, so a skill
+  dirty ..., run diel pull").
+- `diel run`, the TUI on start, and every TUI run pull first, so a skill
   you run by hand reads current state (`--no-git` skips it).
-- `aeon pull` pulls without pushing; `aeon sync` pulls then pushes.
+- `diel pull` pulls without pushing; `diel sync` pulls then pushes.
 
 A pull or push never stays stuck on a conflict. The rollups (cron-state,
 ranking, daily logs, provider and grant records) are rebuilt or merged. Any
@@ -185,30 +188,30 @@ merge key by key, and where both sides changed one value origin wins. Anything
 else keeps origin's version and saves yours, committed, under
 `memory/conflicts/<UTC time>/<path>` (listed in `memory/conflicts/<UTC time>.json`;
 a second batch in the same second gets `<UTC time>-2`), and one Error alert per
-sync names the files. `aeon doctor` warns while any batch is there. Once you
+sync names the files. `diel doctor` warns while any batch is there. Once you
 have compared the saved copies and copied back what you need, remove the batch
 to clear the warning:
 
 ```bash
 git rm -r -q memory/conflicts/<UTC time> memory/conflicts/<UTC time>.json
 git commit -m "resolve sync conflict <UTC time>"
-aeon sync
+diel sync
 ```
 
 Setup and maintenance:
 
 ```bash
-aeon auth login|logout [provider]   # the aeon omp profile; auth list (or status) shows its logins
-aeon auth providers                 # provider ids omp can log in to
-aeon auth export|seed|push-secret [provider] [--profile name]   # the profile's OAuth credential as base64, restored from AEON_OAUTH_<PROVIDER>, or pushed as a repo secret (auth token mints a durable one instead)
-aeon omp status|setup               # which omp a run uses and the pin; install the pinned build
-aeon source [show] | set <owner/repo> [--ref <ref>] | clear   # the engine Actions builds; clear builds from this repo
-aeon pack list | disable <skill> | remove <name>   # installed packs; turn a pack skill off; uninstall a pack and its skills
-aeon toolchain key|stage            # Actions: the toolchain cache key, and staging the toolchain before any skill runs
+diel auth login|logout [provider]   # the diel omp profile; auth list (or status) shows its logins
+diel auth providers                 # provider ids omp can log in to
+diel auth export|seed|push-secret [provider] [--profile name]   # the profile's OAuth credential as base64, restored from DIEL_OAUTH_<PROVIDER>, or pushed as a repo secret (auth token mints a durable one instead)
+diel omp status|setup               # which omp a run uses and the pin; install the pinned build
+diel source [show] | set <owner/repo> [--ref <ref>] | clear   # the engine Actions builds; clear builds from this repo
+diel pack list | disable <skill> | remove <name>   # installed packs; turn a pack skill off; uninstall a pack and its skills
+diel toolchain key|stage            # Actions: the toolchain cache key, and staging the toolchain before any skill runs
 ```
 
-`aeon tool <name>` holds helpers a skill calls from its own shell during a
-run (bare `aeon tool` lists them): `checkpoint --stage <name> --artifact
+`diel tool <name>` holds helpers a skill calls from its own shell during a
+run (bare `diel tool` lists them): `checkpoint --stage <name> --artifact
 <file>` saves a checkpoint `resume` restarts from, `repo-target` canonicalizes
 a repo target before anything is fetched, `ledger-match --ledger FILE --repo TARGET
 --clone DIR` reads candidate fingerprints on stdin and says which the findings
@@ -223,35 +226,35 @@ subcommands are launched by omp during a run, never by hand.
 
 ## Recall
 
-`aeon recall <query>` searches the workspace's markdown knowledge (`memory/`,
+`diel recall <query>` searches the workspace's markdown knowledge (`memory/`,
 `skills/`, `soul/`, `STRATEGY.md`, `AGENTS.md`) and prints the notes most relevant
 to a query, ranked with a snippet. It is a BM25 keyword index
 (`internal/retrieval`) built in memory on each call, with no model or network.
 It is for the operator: nothing from it is injected into a skill's run.
 
 ```bash
-aeon recall --k 3 skill health circuit breaker
+diel recall --k 3 skill health circuit breaker
 ```
 
 ## Approvals
 
-Aeon Next never auto-merges. When a run opens a self-evolution or maintenance PR it
+Diel never auto-merges. When a run opens a self-evolution or maintenance PR it
 records a pending approval and sends a decision card: Telegram with tappable
 Approve/Reject buttons, Slack with a PR link and the exact commands (an incoming
 webhook cannot receive a button click). Approving squash-merges the PR over the
 REST API (the way agent-authored PRs merge reliably); rejecting closes it.
 
 ```bash
-aeon approvals            # list runs awaiting a go/no-go
-aeon approve <run-id>     # merge the held PR
-aeon approve <run-id> --reject
-aeon approvals poll       # ingest Telegram button taps once (run-due does this each tick)
+diel approvals            # list runs awaiting a go/no-go
+diel approve <run-id>     # merge the held PR
+diel approve <run-id> --reject
+diel approvals poll       # ingest Telegram button taps once (run-due does this each tick)
 ```
 
 The scheduler ingests Telegram taps every `run-due` tick on the schedule's owner
 (`approvals poll` works anywhere); the button routes to the
 same `Approve` path as the CLI, so a tap and a command do the same thing. A skill
-sets how its approved PR merges with `merge_method` in `skill.toml`/`aeon.toml`
+sets how its approved PR merges with `merge_method` in `skill.toml`/`diel.toml`
 (`squash` default, `merge`, or `rebase`).
 
 Only an approver can tap. With `TELEGRAM_CHAT_ID` set to your private chat with
@@ -266,13 +269,13 @@ hand.
 
 The scorer grades a run after the fact; RISE ranks candidate work before any is
 run. A discovery skill (`propose-work`) writes candidates to `memory/candidates/`
-with a four-part score - reach, impact, strategic-fit, ease, each 0-25. `aeon
+with a four-part score - reach, impact, strategic-fit, ease, each 0-25. `diel
 rank` orders them by impact points (`round(impact / 2.5)`), then full RISE total,
 then recency, so the scheduler and operator spend budget on the highest-leverage
 work.
 
 ```bash
-aeon rank --top 5            # or -n 5
+diel rank --top 5            # or -n 5
 ```
 
 ## Mining your coding-agent history
@@ -284,15 +287,15 @@ which drafts it as a proposal PR. It is on demand only and never enables or
 schedules anything.
 
 ```bash
-aeon history                 # preview exactly what the skill will see ([--days N] [--project SUBSTR] [--headless] [--json])
-aeon run history-miner       # mine the last 60 days
-aeon run history-miner --var "days=30 project=api focus on release chores"
+diel history                 # preview exactly what the skill will see ([--days N] [--project SUBSTR] [--headless] [--json])
+diel run history-miner       # mine the last 60 days
+diel run history-miner --var "days=30 project=api focus on release chores"
 ```
 
 The model never reads your transcripts. Before the run the engine reads them
 from its own home (`~/.claude/projects` and `~/.codex/sessions`, or
 `$CLAUDE_CONFIG_DIR` / `$CODEX_HOME`) and writes a digest to
-`.aeon/history/agent-history.json` (gitignored, removed after the run). The
+`.diel/history/agent-history.json` (gitignored, removed after the run). The
 digest keeps only session titles, each session's opening prompt, shell commands
 as `binary subcommand`, slash commands, MCP tool names, and project folder
 names. Tool output, file contents and subagent sessions are dropped; headless
@@ -303,19 +306,19 @@ Every string is masked for known secret values and credential-shaped text
 A skill gets the digest only by declaring the `local_history_read` capability,
 and only on a local run under an active grant (`init` adds `[grants.history]`;
 set `revoked = true` to turn it off). history-miner has no shell: it hands its
-top idea to skill-writer with a follow-up request (below). Like every Aeon Next
+top idea to skill-writer with a follow-up request (below). Like every Diel
 check this is not a sandbox, and the skill is told never to read past its
 digest.
 
 ### Follow-up runs
 
-A run with a shell delegates with `aeon delegate <skill> [--var value]
-[--handoff json]`. The parent defaults to `$AEON_RUN_ID` (`--parent
+A run with a shell delegates with `diel delegate <skill> [--var value]
+[--handoff json]`. The parent defaults to `$DIEL_RUN_ID` (`--parent
 <run-id>` names one; only a run in flight is accepted), `--action` defaults to
 `run`, and the child must be listed in the parent's
 `[skills.<name>.delegate]`. `--handoff` takes `{"type": "...", "version": 1,
 "payload": {...}}`, which the child gets in its prompt and
-`$AEON_HANDOFF_FILE`.
+`$DIEL_HANDOFF_FILE`.
 
 A skill that may delegate (`[skills.<name>.delegate]`) can start one child run
 without a shell. It writes `output/<name>/followup.json`:
@@ -325,7 +328,7 @@ without a shell. It writes `output/<name>/followup.json`:
 ```
 
 Once the run has finished and succeeded, the engine starts that child the way
-the heartbeat loop does, after the same delegate check as `aeon delegate`.
+the heartbeat loop does, after the same delegate check as `diel delegate`.
 Only a file this run wrote counts, only a top-level run may ask, and the
 parent's `--no-git` / `--no-notify` / `--no-score` carry over. The run record
 keeps the request under `follow_up`; a refused one (no delegate block, a child
@@ -339,12 +342,12 @@ adds an `::error` annotation on Actions.
 
 ## Learning from decisions
 
-Every reaction (`react`) and approval is a reward signal. `aeon profile`
+Every reaction (`react`) and approval is a reward signal. `diel profile`
 tallies them per skill - which the operator consistently upvotes or approves,
 which they reject - and the `preference-profile` skill proposes that, through
 the maintenance approval flow, into an Operator preferences block of
 `soul/SOUL.md`, so skills that read the soul lead with what the operator
-repeatedly cares about (`aeon doctor` flags a leftover `memory/me.md` from
+repeatedly cares about (`diel doctor` flags a leftover `memory/me.md` from
 before the move). Repeated discovered work is collapsed by a semantic dedupe
 key ({project, subject, problem, outcome}, not timestamp) so a skill does not
 re-propose a fix it already surfaced.

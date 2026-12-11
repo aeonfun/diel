@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/due"
+	"github.com/aeonfun/diel/internal/due"
 )
 
 func TestPrintDueItemsExplainsScheduledRun(t *testing.T) {

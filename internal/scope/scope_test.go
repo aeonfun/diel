@@ -8,7 +8,7 @@ import (
 
 func TestOwnMemoryRevert(t *testing.T) {
 	root := t.TempDir()
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n")
 	mustWrite(t, filepath.Join(root, "memory", "MEMORY.md"), "index\n")
 	before, err := Take(root)
 	if err != nil {
@@ -21,7 +21,7 @@ func TestOwnMemoryRevert(t *testing.T) {
 	t.Cleanup(func() { CleanupSnap(backup) })
 
 	mustWrite(t, filepath.Join(root, "output", "heartbeat", "status.txt"), "HEARTBEAT_OK\n")
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "hacked\n")
+	mustWrite(t, filepath.Join(root, "diel.toml"), "hacked\n")
 	mustWrite(t, filepath.Join(root, "evil.txt"), "nope\n")
 
 	after, err := Take(root)
@@ -37,9 +37,9 @@ func TestOwnMemoryRevert(t *testing.T) {
 	if err := Revert(root, "", backup, before, changes); err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := os.ReadFile(filepath.Join(root, "aeon.toml"))
+	raw, _ := os.ReadFile(filepath.Join(root, "diel.toml"))
 	if string(raw) != "version = 1\n" {
-		t.Fatalf("aeon.toml not restored: %q", raw)
+		t.Fatalf("diel.toml not restored: %q", raw)
 	}
 	if _, err := os.Stat(filepath.Join(root, "evil.txt")); !os.IsNotExist(err) {
 		t.Fatal("evil.txt should be gone")
@@ -54,10 +54,10 @@ func TestOwnMemoryRevert(t *testing.T) {
 // creates must live outside the workspace root, so a skill running with write
 // access to root - hostile or merely careless - cannot destroy the rollback
 // data Revert needs, even by wiping the whole workspace. Before this fix the
-// backup lived at root/.aeon/snap, squarely inside what a skill can touch.
+// backup lived at root/.diel/snap, squarely inside what a skill can touch.
 func TestPersistBackupSurvivesWorkspaceDestruction(t *testing.T) {
 	root := t.TempDir()
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n")
 	before, err := Take(root)
 	if err != nil {
 		t.Fatal(err)
@@ -68,12 +68,12 @@ func TestPersistBackupSurvivesWorkspaceDestruction(t *testing.T) {
 	}
 	defer CleanupSnap(backup)
 
-	if _, err := os.Stat(filepath.Join(root, ".aeon", "snap")); !os.IsNotExist(err) {
-		t.Fatalf("backup must not live under the workspace root, found one at %v (err=%v)", filepath.Join(root, ".aeon", "snap"), err)
+	if _, err := os.Stat(filepath.Join(root, ".diel", "snap")); !os.IsNotExist(err) {
+		t.Fatalf("backup must not live under the workspace root, found one at %v (err=%v)", filepath.Join(root, ".diel", "snap"), err)
 	}
 
 	// Simulate the worst case: a skill (or a bug) wipes the entire workspace,
-	// not just the old .aeon/snap path.
+	// not just the old .diel/snap path.
 	if err := os.RemoveAll(root); err != nil {
 		t.Fatal(err)
 	}
@@ -85,9 +85,9 @@ func TestPersistBackupSurvivesWorkspaceDestruction(t *testing.T) {
 	if err := Revert(root, "", backup, before, changes); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(root, "aeon.toml"))
+	raw, err := os.ReadFile(filepath.Join(root, "diel.toml"))
 	if err != nil || string(raw) != "version = 1\n" {
-		t.Fatalf("aeon.toml not restored after workspace destruction: %q, err=%v", raw, err)
+		t.Fatalf("diel.toml not restored after workspace destruction: %q, err=%v", raw, err)
 	}
 }
 
@@ -96,7 +96,7 @@ func TestPersistBackupSurvivesWorkspaceDestruction(t *testing.T) {
 // a Snapshot-derived path today.
 func TestBackupReadRejectsPathEscape(t *testing.T) {
 	root := t.TempDir()
-	mustWrite(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
+	mustWrite(t, filepath.Join(root, "diel.toml"), "version = 1\n")
 	before, err := Take(root)
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +107,7 @@ func TestBackupReadRejectsPathEscape(t *testing.T) {
 	}
 	defer CleanupSnap(backup)
 
-	for _, bad := range []string{"../aeon.toml", "..", "/etc/passwd", "a/../../b"} {
+	for _, bad := range []string{"../diel.toml", "..", "/etc/passwd", "a/../../b"} {
 		if _, err := backup.Read(bad); err == nil {
 			t.Errorf("Read(%q) should be rejected, got no error", bad)
 		}
@@ -118,7 +118,7 @@ func TestSkillsScopeIsNotWorkspace(t *testing.T) {
 	allow := Allowed("skills", "evolve", "run_1")
 	ch := Diff(Snapshot{}, Snapshot{
 		"skills/heartbeat/SKILL.md": "abc",
-		"cmd/aeon/main.go":          "nope",
+		"cmd/diel/main.go":          "nope",
 		"internal/runner/runner.go": "nope",
 	}, allow)
 	v := Violations(ch)
@@ -216,8 +216,8 @@ func TestAllowedScopeWidening(t *testing.T) {
 	if got := Allowed("shared-memory", "s", "run_1"); !hasPrefix(got, "memory/MEMORY.md") {
 		t.Errorf("shared-memory must allow memory/MEMORY.md, got %v", got)
 	}
-	if got := Allowed("config", "s", "run_1"); !hasPrefix(got, "aeon.toml") {
-		t.Errorf("config must allow aeon.toml, got %v", got)
+	if got := Allowed("config", "s", "run_1"); !hasPrefix(got, "diel.toml") {
+		t.Errorf("config must allow diel.toml, got %v", got)
 	}
 	if got := Allowed("skills", "s", "run_1"); !hasPrefix(got, "scripts") {
 		t.Errorf("skills scope must also allow scripts, got %v", got)
@@ -242,10 +242,10 @@ func TestAllowedScopeWidening(t *testing.T) {
 
 func TestIsMutationClassification(t *testing.T) {
 	mut := []string{
-		"aeon.toml", "aeon.toml/x", "AGENTS.md", "STRATEGY.md",
+		"diel.toml", "diel.toml/x", "AGENTS.md", "STRATEGY.md",
 		"soul", "soul/SOUL.md", "skills", "skills/browse/skill.toml",
 		"scripts", "scripts/stage-deploy.sh",
-		"./aeon.toml", // leading ./ is trimmed before matching
+		"./diel.toml", // leading ./ is trimmed before matching
 	}
 	for _, p := range mut {
 		if !IsMutation(p) {
@@ -254,7 +254,7 @@ func TestIsMutationClassification(t *testing.T) {
 	}
 	notMut := []string{
 		"output/heartbeat/x.md", "memory/heartbeat/state.json",
-		"memory/MEMORY.md", "README.md", "aeon.tomlx", "soulmate.md",
+		"memory/MEMORY.md", "README.md", "diel.tomlx", "soulmate.md",
 		"scripts.sh", // a root file named like the dir is not the dir
 	}
 	for _, p := range notMut {
@@ -272,7 +272,7 @@ func TestMutationFilterBoundary(t *testing.T) {
 	// config: none are run state, so a broad-scope write to any of them is a
 	// proposal, not a direct change to the checkout.
 	outside := []string{
-		"cmd", "cmd/aeon/main.go", "internal", "internal/runner/runner.go",
+		"cmd", "cmd/diel/main.go", "internal", "internal/runner/runner.go",
 		"go.mod", "go.sum", "test/e2e/e2e_test.go",
 		".github", ".github/workflows/test.yml",
 		"Makefile", "dev.sh", "install.sh", ".goreleaser.yaml",
@@ -308,7 +308,7 @@ func TestMutationFilterBoundary(t *testing.T) {
 			}
 		}
 		// A grant never overrides the instruction/config surface.
-		for _, p := range []string{"aeon.toml", "skills/x/SKILL.md", "soul/SOUL.md", "scripts/x.sh"} {
+		for _, p := range []string{"diel.toml", "skills/x/SKILL.md", "soul/SOUL.md", "scripts/x.sh"} {
 			if !isMut(p) {
 				t.Errorf("%s: %q must stay a mutation", ws, p)
 			}
@@ -322,7 +322,7 @@ func TestMutationFilterBoundary(t *testing.T) {
 	// Narrow scopes are unchanged: exactly IsMutation, whatever they are granted.
 	for _, ws := range []string{"", "none", "own-memory", "shared-memory", "skills", "config", "global-instructions", "banana"} {
 		isMut := MutationFilter(ws, Allowed(ws, "coder", "run_1"))
-		for _, p := range append(append(append([]string{}, outside...), runState...), "aeon.toml", "skills/x/SKILL.md", "AGENTS.md") {
+		for _, p := range append(append(append([]string{}, outside...), runState...), "diel.toml", "skills/x/SKILL.md", "AGENTS.md") {
 			if got, want := isMut(p), IsMutation(p); got != want {
 				t.Errorf("%s: MutationFilter(%q) = %v, want IsMutation's %v", ws, p, got, want)
 			}

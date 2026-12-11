@@ -8,7 +8,7 @@ import (
 )
 
 // liveTrace writes omp's --mode json stream to the run's omp.jsonl as it
-// arrives, so `aeon logs --follow` (or any tail) can watch a run in flight
+// arrives, so `diel logs --follow` (or any tail) can watch a run in flight
 // instead of seeing nothing until omp exits (a long scan wrote 45MB at once).
 //
 // Every line goes through RedactJSONL before it touches the disk. A

@@ -10,27 +10,27 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/daemon"
+	"github.com/aeonfun/diel/internal/daemon"
 )
 
 // The pass store's post-commit hook carries this block. pass commits every
 // insert, edit, generate, mv and rm when the store is a git repo, so the
-// block sees each change and hands it to `aeon secrets pass-hook`, which
+// block sees each change and hands it to `diel secrets pass-hook`, which
 // pushes the entries of registered workspaces to their repos.
 const (
-	hookBegin = "# aeon:pass-hook begin"
-	hookEnd   = "# aeon:pass-hook end"
+	hookBegin = "# diel:pass-hook begin"
+	hookEnd   = "# diel:pass-hook end"
 )
 
 func hookBlock(bin string) string {
 	return hookBegin + `
-# Sends the pass entries of Aeon Next workspaces (aeon secrets init) to their
+# Sends the pass entries of Diel workspaces (diel secrets init) to their
 # GitHub repos and daemon.env when pass changes them. Remove this block to stop.
-if [ "${AEON_PASS_HOOK:-}" != off ]; then
-	aeon_bin=` + shQuote(bin) + `
-	[ -x "$aeon_bin" ] || aeon_bin=$(command -v aeon 2>/dev/null) || aeon_bin=
-	if [ -n "$aeon_bin" ]; then
-		"$aeon_bin" secrets pass-hook --store "$(pwd)" || true
+if [ "${DIEL_PASS_HOOK:-}" != off ]; then
+	diel_bin=` + shQuote(bin) + `
+	[ -x "$diel_bin" ] || diel_bin=$(command -v diel 2>/dev/null) || diel_bin=
+	if [ -n "$diel_bin" ]; then
+		"$diel_bin" secrets pass-hook --store "$(pwd)" || true
 	fi
 fi
 ` + hookEnd
@@ -103,7 +103,7 @@ func HookInstalled(store string) bool {
 }
 
 // InstallHook writes the block into the store's post-commit hook, calling bin
-// (falling back on aeon on PATH). A hook already there keeps its own
+// (falling back on diel on PATH). A hook already there keeps its own
 // lines: the block is replaced in place or appended to a shell script. A hook
 // in another language is left alone and reported.
 func InstallHook(store, bin string) error {
@@ -135,7 +135,7 @@ func InstallHook(store, bin string) error {
 			}
 			body = text + block + "\n"
 		default:
-			return fmt.Errorf("%s exists and is not a shell script; add a call to `aeon secrets pass-hook --store <store>` to it by hand", path)
+			return fmt.Errorf("%s exists and is not a shell script; add a call to `diel secrets pass-hook --store <store>` to it by hand", path)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -240,7 +240,7 @@ func Register(workspace string) error {
 	}
 	var keep []string
 	for _, w := range Workspaces() {
-		if _, err := os.Stat(filepath.Join(w, "aeon.toml")); err == nil && w != abs {
+		if _, err := os.Stat(filepath.Join(w, "diel.toml")); err == nil && w != abs {
 			keep = append(keep, w)
 		}
 	}

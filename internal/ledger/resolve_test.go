@@ -13,7 +13,7 @@ import (
 // unique prefix, and names the problem otherwise.
 func TestResolveRunIDs(t *testing.T) {
 	s := New(t.TempDir())
-	if _, err := s.Resolve("run_20261008T212441Z_heartbe"); err == nil || !strings.Contains(err.Error(), `no run "run_20261008T212441Z_heartbe" (list runs: aeon status)`) {
+	if _, err := s.Resolve("run_20261008T212441Z_heartbe"); err == nil || !strings.Contains(err.Error(), `no run "run_20261008T212441Z_heartbe" (list runs: diel status)`) {
 		t.Fatalf("empty ledger: err = %v, want the no-run hint", err)
 	}
 	ids := []string{
@@ -38,7 +38,7 @@ func TestResolveRunIDs(t *testing.T) {
 		{in: ids[0], want: ids[0]},
 		{in: "run_20261008T213550Z_followup-patrol_6", want: ids[2]},
 		{in: "run_20261008T213550Z_followup-patrol_", err: `run "run_20261008T213550Z_followup-patrol_" matches 2 runs`},
-		{in: "run_20261008T999999Z", err: `no run "run_20261008T999999Z" (list runs: aeon status)`},
+		{in: "run_20261008T999999Z", err: `no run "run_20261008T999999Z" (list runs: diel status)`},
 		{in: "../cron-state", err: "invalid run id"},
 		// The short id the TUI shows: the hash tail, whole or a prefix of it.
 		{in: "6d3e6e", want: ids[2]},

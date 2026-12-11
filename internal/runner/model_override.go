@@ -4,9 +4,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // ValidModelOverride accepts one concrete omp provider/model selector.

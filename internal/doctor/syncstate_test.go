@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
+	"github.com/aeonfun/diel/internal/channels"
 )
 
 // What a failed unpublished ingest, a kept-upstream sync conflict and a dead
@@ -37,7 +37,7 @@ func TestSyncStateFindings(t *testing.T) {
 	if b := SyncStateBrief(ws, now); len(b) != 2 || !strings.Contains(b[0], "1 unpublished Actions artifact(s)") || !strings.Contains(b[1], "1 notification(s) dead-lettered") {
 		t.Fatalf("status brief = %q", b)
 	}
-	if !has(f, "warn", "unpublished-48-1") || !has(f, "warn", "aeon fetch --unpublished") || has(f, "warn", "unpublished-1-1") {
+	if !has(f, "warn", "unpublished-48-1") || !has(f, "warn", "diel fetch --unpublished") || has(f, "warn", "unpublished-1-1") {
 		t.Fatalf("failed ingest (an expired artifact left out): %+v", f)
 	}
 	if has(f, "warn", "pull --rebase") {
@@ -46,7 +46,7 @@ func TestSyncStateFindings(t *testing.T) {
 	if !has(f, "warn", "memory/conflicts/20261209T024000Z/") || !has(f, "warn", "output/heartbeat/latest.md") {
 		t.Fatalf("conflict batch: %+v", f)
 	}
-	if !has(f, "warn", "1 notification(s) dead-lettered") || !has(f, "warn", "telegram: 401") || !has(f, "warn", "aeon outbox retry") {
+	if !has(f, "warn", "1 notification(s) dead-lettered") || !has(f, "warn", "telegram: 401") || !has(f, "warn", "diel outbox retry") {
 		t.Fatalf("dead letter: %+v", f)
 	}
 	// Removing the batch, as the warning says, clears it.

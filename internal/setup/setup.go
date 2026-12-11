@@ -1,7 +1,7 @@
-// Package setup holds the workspace-configuration logic shared by the `aeon
+// Package setup holds the workspace-configuration logic shared by the `diel
 // init` interview (package cli) and the TUI's first-run wizard (package tui).
 // Both collect the same answers; this package owns turning those answers into the
-// on-disk config (aeon.toml, STRATEGY.md, soul/, gitignored channel secrets) so
+// on-disk config (diel.toml, STRATEGY.md, soul/, gitignored channel secrets) so
 // the two front ends can never drift.
 package setup
 
@@ -13,10 +13,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // Answers is the result of onboarding, whether collected by the CLI interview or
@@ -42,19 +42,19 @@ type Answers struct {
 	AllowPRs           bool
 	EnableEvolve       bool
 	RunHeartbeat       bool
-	// SourceRepo is the owner/name slug Actions builds aeon from. Empty
+	// SourceRepo is the owner/name slug Actions builds diel from. Empty
 	// keeps the co-located default (this repo must then carry the Go source).
 	SourceRepo string
 	SourceRef  string
 }
 
-// Apply writes the answers into the scaffolded workspace: it edits aeon.toml in
+// Apply writes the answers into the scaffolded workspace: it edits diel.toml in
 // place (section-aware so the layout and comments survive), writes STRATEGY.md
 // and optional soul files, stores channel secrets in a 0600 daemon.env outside
 // the workspace, and makes sure .gitignore protects the runtime dirs. It reloads
-// aeon.toml at the end so a bad answer surfaces as an error, not a corrupt file.
+// diel.toml at the end so a bad answer surfaces as an error, not a corrupt file.
 func Apply(dir string, a Answers) error {
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -76,7 +76,7 @@ func Apply(dir string, a Answers) error {
 	if a.ModelScorer != "" {
 		t = setInSection(t, "[models]", "scorer", quote(a.ModelScorer))
 	}
-	// The short aeon.toml has no subscription table: the code defaults (target
+	// The short diel.toml has no subscription table: the code defaults (target
 	// 80, reserve 10, no gate on unknown usage) apply until an answer differs.
 	if !hasSection(t, "[subscriptions.primary]") && (a.RenewalDate != "" || (a.UsageTarget > 0 && a.UsageTarget != 80) || (a.Reserve > 0 && a.Reserve != 10)) {
 		t = ensureSection(t, "[subscriptions.primary]")
@@ -132,13 +132,13 @@ func Apply(dir string, a Answers) error {
 		}
 	}
 	if _, err := config.Load(path); err != nil {
-		return fmt.Errorf("setup produced an invalid aeon.toml: %w", err)
+		return fmt.Errorf("setup produced an invalid diel.toml: %w", err)
 	}
 	return nil
 }
 
 // withDefaultModels fills the model tiers neither answered nor already set in
-// aeon.toml from config.DefaultModels for the chosen provider, so a new
+// diel.toml from config.DefaultModels for the chosen provider, so a new
 // workspace starts on pinned ids doctor can check against the omp catalog. A
 // provider the table does not cover (or auto) leaves them empty: an empty tier
 // takes the run provider's default at run time.
@@ -164,13 +164,13 @@ func withDefaultModels(path string, a Answers) Answers {
 }
 
 // SetActionsSource points the generated Actions workflow at a source repo to
-// build aeon from (an "owner/name" slug), or clears it (empty repo) so the
+// build diel from (an "owner/name" slug), or clears it (empty repo) so the
 // workflow builds from the workspace repo itself. It edits [actions] in
-// aeon.toml in place, preserving layout and comments, adding the section on an
+// diel.toml in place, preserving layout and comments, adding the section on an
 // older workspace that predates it, and reloads to reject a corrupt write. The
 // repo and ref are validated before anything is written, and a write that does
 // not reload cleanly is rolled back to the original bytes, so a failed call
-// never leaves a broken aeon.toml behind.
+// never leaves a broken diel.toml behind.
 func SetActionsSource(dir, repo, ref string) error {
 	if repo != "" && !ValidRepoSlug(repo) {
 		return fmt.Errorf("invalid repo %q (want owner/name)", repo)
@@ -178,7 +178,7 @@ func SetActionsSource(dir, repo, ref string) error {
 	if ref != "" && !ValidSourceRef(ref) {
 		return fmt.Errorf("invalid ref %q (want a git ref: letters, digits, . _ / -, no leading -, no ..)", ref)
 	}
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -189,17 +189,17 @@ func SetActionsSource(dir, repo, ref string) error {
 	}
 	if _, err := config.Load(path); err != nil {
 		if rerr := os.WriteFile(path, raw, 0o644); rerr != nil {
-			return fmt.Errorf("source edit produced an invalid aeon.toml (%v) and restoring the original failed: %w", err, rerr)
+			return fmt.Errorf("source edit produced an invalid diel.toml (%v) and restoring the original failed: %w", err, rerr)
 		}
-		return fmt.Errorf("source edit produced an invalid aeon.toml, left unchanged: %w", err)
+		return fmt.Errorf("source edit produced an invalid diel.toml, left unchanged: %w", err)
 	}
 	if _, err := SyncEnginePin(dir, EnginePin(repo, ref)); err != nil {
-		return fmt.Errorf("aeon.toml updated, but not the workflow's engine pin: %w", err)
+		return fmt.Errorf("diel.toml updated, but not the workflow's engine pin: %w", err)
 	}
 	return nil
 }
 
-// ActionsSourceText is aeon.toml text with [actions] source_repo and
+// ActionsSourceText is diel.toml text with [actions] source_repo and
 // source_ref set, in place (the section added when missing). It neither
 // validates nor writes: SetActionsSource does both.
 func ActionsSourceText(text, repo, ref string) string {
@@ -208,18 +208,18 @@ func ActionsSourceText(text, repo, ref string) string {
 	return setInSection(t, "[actions]", "source_ref", quote(ref))
 }
 
-// UpdateChannelText is aeon.toml text with [update] channel set, in place
+// UpdateChannelText is diel.toml text with [update] channel set, in place
 // (the section added when missing).
 func UpdateChannelText(text, channel string) string {
 	t := ensureSection(text, "[update]")
 	return setInSection(t, "[update]", "channel", quote(channel))
 }
 
-// SetUpdateChannel sets [update] channel in aeon.toml, in place, adding the
+// SetUpdateChannel sets [update] channel in diel.toml, in place, adding the
 // section when it is missing. A write that does not reload cleanly is rolled
 // back.
 func SetUpdateChannel(dir, channel string) error {
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -230,14 +230,14 @@ func SetUpdateChannel(dir, channel string) error {
 	}
 	if _, err := config.Load(path); err != nil {
 		if rerr := os.WriteFile(path, raw, 0o644); rerr != nil {
-			return fmt.Errorf("channel edit produced an invalid aeon.toml (%v) and restoring the original failed: %w", err, rerr)
+			return fmt.Errorf("channel edit produced an invalid diel.toml (%v) and restoring the original failed: %w", err, rerr)
 		}
-		return fmt.Errorf("channel edit produced an invalid aeon.toml, left unchanged: %w", err)
+		return fmt.Errorf("channel edit produced an invalid diel.toml, left unchanged: %w", err)
 	}
 	return nil
 }
 
-// SetPassPrefix sets [secrets] pass_prefix in aeon.toml, in place. A file with
+// SetPassPrefix sets [secrets] pass_prefix in diel.toml, in place. A file with
 // [secrets.pass] but no [secrets] gets the header just above it. A write that
 // does not reload cleanly is rolled back.
 func SetPassPrefix(dir, prefix string) error {
@@ -245,7 +245,7 @@ func SetPassPrefix(dir, prefix string) error {
 	if !config.PassPathOK(prefix) {
 		return fmt.Errorf("invalid pass folder %q", prefix)
 	}
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -273,9 +273,9 @@ func SetPassPrefix(dir, prefix string) error {
 	}
 	if _, err := config.Load(path); err != nil {
 		if rerr := os.WriteFile(path, raw, 0o644); rerr != nil {
-			return fmt.Errorf("pass_prefix edit produced an invalid aeon.toml (%v) and restoring the original failed: %w", err, rerr)
+			return fmt.Errorf("pass_prefix edit produced an invalid diel.toml (%v) and restoring the original failed: %w", err, rerr)
 		}
-		return fmt.Errorf("pass_prefix edit produced an invalid aeon.toml, left unchanged: %w", err)
+		return fmt.Errorf("pass_prefix edit produced an invalid diel.toml, left unchanged: %w", err)
 	}
 	return nil
 }
@@ -413,15 +413,15 @@ func writeChannelSecrets(dir string, a Answers) error {
 }
 
 // ensureGitignore guarantees the workspace ignores the runtime dirs that hold
-// secrets (run state and a legacy daemon.env under .aeon/, omp's isolated home under .omp/) and
+// secrets (run state and a legacy daemon.env under .diel/, omp's isolated home under .omp/) and
 // scanner scratch under .scan/, so a
 // configured repo never commits them. It adds nothing else: the scaffold's
-// .gitignore template owns the rest, and the root ./aeon launcher is
-// committed, so ignoring /aeon would drop it from the next `git add -A`.
+// .gitignore template owns the rest, and the root ./diel launcher is
+// committed, so ignoring /diel would drop it from the next `git add -A`.
 // On a workspace that already ignores both, it leaves .gitignore untouched.
 func ensureGitignore(dir string) error {
 	path := filepath.Join(dir, ".gitignore")
-	want := []string{".aeon/", ".omp/", ".scan/"}
+	want := []string{".diel/", ".omp/", ".scan/"}
 	existing := ""
 	if b, err := os.ReadFile(path); err == nil {
 		existing = string(b)
@@ -530,19 +530,19 @@ func PinRepo(pin string) string {
 }
 
 // PinAdvice explains a workflow engine pin that differs from [actions] in
-// aeon.toml (toml, as EnginePin gives it). aeon.toml is what a skill run can
+// diel.toml (toml, as EnginePin gives it). diel.toml is what a skill run can
 // push, so the difference may be its edit: nothing takes the new source until
-// the operator names it themselves, with `aeon source set`.
+// the operator names it themselves, with `diel source set`.
 func PinAdvice(pin, toml string) string {
-	accept := "aeon source clear"
+	accept := "diel source clear"
 	if repo := PinRepo(toml); repo != "" {
-		accept = "aeon source set " + repo
+		accept = "diel source set " + repo
 		if _, ref, ok := strings.Cut(toml, "@"); ok {
 			accept += " --ref " + ref
 		}
 	}
 	if toml == "" {
-		accept = "aeon source set <owner/repo> --ref <ref>"
+		accept = "diel source set <owner/repo> --ref <ref>"
 	}
-	return fmt.Sprintf("the workflow builds engine %q but [actions] in aeon.toml names %q. A skill run can push aeon.toml, so this may be its edit, and nothing builds aeon.toml's source. If you made the change, run `%s` and push aeon.toml with the workflow; if you did not, put [actions] back to %q", pin, toml, accept, pin)
+	return fmt.Sprintf("the workflow builds engine %q but [actions] in diel.toml names %q. A skill run can push diel.toml, so this may be its edit, and nothing builds diel.toml's source. If you made the change, run `%s` and push diel.toml with the workflow; if you did not, put [actions] back to %q", pin, toml, accept, pin)
 }

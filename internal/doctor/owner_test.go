@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 func TestOwnerFindings(t *testing.T) {
@@ -55,7 +55,7 @@ func TestOwnerFindingsWarnsIdleDaemon(t *testing.T) {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	wf := filepath.Join(ws, ".github", "workflows", "aeon.yml")
+	wf := filepath.Join(ws, ".github", "workflows", "diel.yml")
 	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestOwnerFindingsWarnsUnrecognizedHost(t *testing.T) {
 				t.Fatalf("git %v: %v\n%s", args, err, out)
 			}
 		}
-		wf := filepath.Join(dir, ".github", "workflows", "aeon.yml")
+		wf := filepath.Join(dir, ".github", "workflows", "diel.yml")
 		if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +143,7 @@ func TestOwnerFindingsWarnsUnresolvedAlias(t *testing.T) {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	wf := filepath.Join(ws, ".github", "workflows", "aeon.yml")
+	wf := filepath.Join(ws, ".github", "workflows", "diel.yml")
 	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
 		t.Fatal(err)
 	}

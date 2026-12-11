@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/providerpause"
 )
 
 // stormOMP fails its first attempt with res/err and answers after that. It
@@ -47,7 +47,7 @@ func runStorm(t *testing.T, cfg *config.File, o *stormOMP) *ledger.Record {
 func TestRetryCapLeavesTheCascadeItsTurn(t *testing.T) {
 	t.Parallel()
 	cfg := pauseCfg(t, "openai-codex", "openai-codex", "openrouter")
-	o := &stormOMP{err: errors.New("retry cancelled by aeon after 9 retries over 3m20s, to leave the rest of the run's time for the cascade (while retrying: 429 Too Many Requests)")}
+	o := &stormOMP{err: errors.New("retry cancelled by diel after 9 retries over 3m20s, to leave the rest of the run's time for the cascade (while retrying: 429 Too Many Requests)")}
 	rec := runStorm(t, cfg, o)
 	if len(o.reqs) != 2 {
 		t.Fatalf("attempts = %d, want the cascade to run a second (error %q)", len(o.reqs), rec.Error)

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // TestBlindReviewOmitsToolTrace: the default (blind) review envelope must carry
@@ -204,11 +204,11 @@ func TestPromptExplainsChannelThatIsOff(t *testing.T) {
 }
 
 // The scorer must see the contract's message rules even when they sit far down
-// a long SKILL.md: bounty-radar requires AEON_NOTIFY: none at char ~10k,
+// a long SKILL.md: bounty-radar requires DIEL_NOTIFY: none at char ~10k,
 // past the old 4000-char cut, and the scorer docked every such run for it
-// (traces-improv aeon:scorer-misses-notify-none-rule).
+// (traces-improv diel:scorer-misses-notify-none-rule).
 func TestScorerSeesLateContractRules(t *testing.T) {
-	rule := "When queue started a scanner, write exactly AEON_NOTIFY: none to output/bounty-radar/card.md."
+	rule := "When queue started a scanner, write exactly DIEL_NOTIFY: none to output/bounty-radar/card.md."
 	filler := strings.Repeat("Step detail that is not about the message.\n", 240) // ~10k chars
 	whole := "# bounty-radar\n" + filler + "## Output\n" + rule + "\n"
 	g := buildPrompt(Context{RunID: "r", Skill: "bounty-radar", Contract: whole}, "h", "c", "st", "so", "sy")
@@ -232,11 +232,11 @@ func TestScorerSeesLateContractRules(t *testing.T) {
 	}
 }
 
-// AEON_NOTIFY: none is the engine's own quiet marker; the rubric must name it
+// DIEL_NOTIFY: none is the engine's own quiet marker; the rubric must name it
 // so the scorer judges whether silence was right, not the missing message.
 func TestScorerRubricNamesTheNotifyNoneMarker(t *testing.T) {
 	g := buildPrompt(Context{RunID: "r", Skill: "s"}, "h", "c", "st", "so", "sy")
-	if !strings.Contains(g, "AEON_NOTIFY: none is the engine's own marker for sending nothing on purpose") {
-		t.Fatal("the rubric does not explain the AEON_NOTIFY: none marker")
+	if !strings.Contains(g, "DIEL_NOTIFY: none is the engine's own marker for sending nothing on purpose") {
+		t.Fatal("the rubric does not explain the DIEL_NOTIFY: none marker")
 	}
 }

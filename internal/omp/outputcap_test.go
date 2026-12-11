@@ -66,8 +66,8 @@ for a in "$@"; do
   fi
 done
 printf '%s' "$HOME" > "` + dir + `/seen-home"
-cp "$HOME/.omp/profiles/aeon/agent/models.yml" "` + dir + `/seen-models.yml" 2>/dev/null
-cat "$HOME/.omp/profiles/aeon/agent/agent.db" > "` + dir + `/seen-vault" 2>/dev/null
+cp "$HOME/.omp/profiles/diel/agent/models.yml" "` + dir + `/seen-models.yml" 2>/dev/null
+cat "$HOME/.omp/profiles/diel/agent/agent.db" > "` + dir + `/seen-vault" 2>/dev/null
 echo '{"type":"turn_end","message":{"role":"assistant","content":[{"type":"text","text":"DONE"}]}}'
 `
 	if err := os.WriteFile(bin, []byte(stub), 0o755); err != nil {
@@ -77,7 +77,7 @@ echo '{"type":"turn_end","message":{"role":"assistant","content":[{"type":"text"
 	return bin
 }
 
-// fakeOperatorHome creates an operator ~/.omp with a aeon profile vault and
+// fakeOperatorHome creates an operator ~/.omp with a diel profile vault and
 // points HOME (and TMPDIR, for the isolated home) into the test dir.
 func fakeOperatorHome(t *testing.T, dir string) (realOmp string) {
 	t.Helper()
@@ -87,7 +87,7 @@ func fakeOperatorHome(t *testing.T, dir string) (realOmp string) {
 	}
 	realHome := filepath.Join(dir, "home")
 	realOmp = filepath.Join(realHome, ".omp")
-	agent := filepath.Join(realOmp, "profiles", "aeon", "agent")
+	agent := filepath.Join(realOmp, "profiles", "diel", "agent")
 	if err := os.MkdirAll(agent, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestExecCapsOpenRouterCompletion(t *testing.T) {
 		Binary:          bin,
 		Workspace:       dir,
 		Prompt:          "go",
-		Profile:         "aeon",
+		Profile:         "diel",
 		Model:           "openrouter/openai/gpt-4.1-mini",
 		MaxOutputTokens: 60000,
 	})
@@ -144,7 +144,7 @@ func TestExecCapsOpenRouterCompletion(t *testing.T) {
 		t.Errorf("per-run HOME %s not removed after the run (stat err %v)", seenHome, err)
 	}
 	for _, name := range modelsConfigFiles {
-		if _, err := os.Stat(filepath.Join(realOmp, "profiles", "aeon", "agent", name)); err == nil {
+		if _, err := os.Stat(filepath.Join(realOmp, "profiles", "diel", "agent", name)); err == nil {
 			t.Errorf("operator ~/.omp gained %s", name)
 		}
 	}
@@ -156,7 +156,7 @@ func TestExecOutputCapBelowCatalog(t *testing.T) {
 	fakeOperatorHome(t, dir)
 	bin := fakeCapOMP(t, dir)
 	if _, err := (Exec{}).Run(context.Background(), Request{
-		Binary: bin, Workspace: dir, Prompt: "go", Profile: "aeon",
+		Binary: bin, Workspace: dir, Prompt: "go", Profile: "diel",
 		Model: "openrouter/z-ai/glm-4.7-flash", MaxOutputTokens: 16000,
 	}); err != nil {
 		t.Fatal(err)
@@ -188,20 +188,20 @@ func TestExecOutputCapNotApplied(t *testing.T) {
 			dir := t.TempDir()
 			realOmp := fakeOperatorHome(t, dir)
 			bin := fakeCapOMP(t, dir)
-			opFile := filepath.Join(realOmp, "profiles", "aeon", "agent", "models.yml")
+			opFile := filepath.Join(realOmp, "profiles", "diel", "agent", "models.yml")
 			if tc.operator {
 				if err := os.WriteFile(opFile, []byte("providers: {}\n"), 0o644); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if _, err := (Exec{}).Run(context.Background(), Request{
-				Binary: bin, Workspace: dir, Prompt: "go", Profile: "aeon",
+				Binary: bin, Workspace: dir, Prompt: "go", Profile: "diel",
 				Model: tc.model, MaxOutputTokens: tc.limit,
 			}); err != nil {
 				t.Fatal(err)
 			}
 			seenHome, _ := os.ReadFile(filepath.Join(dir, "seen-home"))
-			if want := isoHome(t, "aeon", dir); string(seenHome) != want {
+			if want := isoHome(t, "diel", dir); string(seenHome) != want {
 				t.Errorf("HOME = %q, want the shared isolated home %q", seenHome, want)
 			}
 			raw, _ := os.ReadFile(filepath.Join(dir, "seen-models.yml"))
@@ -223,7 +223,7 @@ func TestOutputCapHomeNestedChild(t *testing.T) {
 	dir := t.TempDir()
 	realOmp := fakeOperatorHome(t, dir)
 	bin := fakeCapOMP(t, dir)
-	req := Request{Profile: "aeon", Model: "openrouter/openai/gpt-4.1-mini", MaxOutputTokens: 8000}
+	req := Request{Profile: "diel", Model: "openrouter/openai/gpt-4.1-mini", MaxOutputTokens: 8000}
 	parent, cleanup, _, err := outputCapHome(context.Background(), bin, os.Environ(), req)
 	if err != nil || parent == "" {
 		t.Fatalf("parent cap home = %q, %v", parent, err)
@@ -234,9 +234,9 @@ func TestOutputCapHomeNestedChild(t *testing.T) {
 	if got, err := realOmpDir(); err != nil || got != realOmp {
 		t.Fatalf("child realOmpDir = %q (%v), want %q", got, err, realOmp)
 	}
-	iso := isoHome(t, "aeon", "")
-	want := filepath.Join(realOmp, "profiles", "aeon")
-	if target, err := os.Readlink(filepath.Join(iso, ".omp", "profiles", "aeon")); err != nil || target != want {
+	iso := isoHome(t, "diel", "")
+	want := filepath.Join(realOmp, "profiles", "diel")
+	if target, err := os.Readlink(filepath.Join(iso, ".omp", "profiles", "diel")); err != nil || target != want {
 		t.Fatalf("child isolated home links %q (%v), want %q", target, err, want)
 	}
 	child, cleanupChild, _, err := outputCapHome(context.Background(), bin, os.Environ(), req)
@@ -244,7 +244,7 @@ func TestOutputCapHomeNestedChild(t *testing.T) {
 		t.Fatalf("child cap home = %q, %v", child, err)
 	}
 	defer cleanupChild()
-	vault := filepath.Join(child, ".omp", "profiles", "aeon", "agent", "agent.db")
+	vault := filepath.Join(child, ".omp", "profiles", "diel", "agent", "agent.db")
 	if target, err := os.Readlink(vault); err != nil || !strings.HasPrefix(target, realOmp) {
 		t.Fatalf("child vault links %q (%v), want under %q", target, err, realOmp)
 	}

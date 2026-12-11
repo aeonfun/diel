@@ -10,10 +10,10 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // newPackModel scaffolds a workspace with the research example vendored at
@@ -50,7 +50,7 @@ func newPackModel(t *testing.T) model {
 	gitIn(t, dir, "init", "-q")
 	gitIn(t, dir, "add", "-A")
 	gitIn(t, dir, "commit", "-q", "-m", "init")
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,8 +172,8 @@ func TestPackInstallFromEngineSource(t *testing.T) {
 	if want := repo + "@" + ref + "#examples/crypto"; !m.confirmActive || !strings.Contains(m.confirmPrompt, want) {
 		t.Fatalf("confirm %v %q, want it to name %s", m.confirmActive, m.confirmPrompt, want)
 	}
-	t.Setenv("AEON_GIT_BASE", "file://"+filepath.ToSlash(filepath.Join(t.TempDir(), "none")))
-	t.Setenv("AEON_SOURCE_TOKEN", "x")
+	t.Setenv("DIEL_GIT_BASE", "file://"+filepath.ToSlash(filepath.Join(t.TempDir(), "none")))
+	t.Setenv("DIEL_SOURCE_TOKEN", "x")
 	req, err := parsePackInstall([]string{"crypto"}, m.cfg.WorkspaceDir)
 	if err != nil {
 		t.Fatal(err)
@@ -394,7 +394,7 @@ func TestToolchainOverlay(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(sd, "SKILL.md"), []byte("# "+name+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		f, err := os.OpenFile(filepath.Join(dir, "aeon.toml"), os.O_APPEND|os.O_WRONLY, 0)
+		f, err := os.OpenFile(filepath.Join(dir, "diel.toml"), os.O_APPEND|os.O_WRONLY, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -405,7 +405,7 @@ func TestToolchainOverlay(t *testing.T) {
 		_, _ = f.WriteString("\n[skills." + name + "]\nenabled = " + on + "\n")
 		_ = f.Close()
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

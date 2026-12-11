@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/mcpproxy"
-	"github.com/aeonfun/aeon-next/internal/mcptest"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/mcpproxy"
+	"github.com/aeonfun/diel/internal/mcptest"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // TestHelperMCPServer is not a real test: it is the fake MCP backend the run
@@ -69,7 +69,7 @@ func TestPlainMCPServerIsProbedAndWrapped(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "test-only-not-a-real-key")
 	root := t.TempDir()
 	writeInstance(t, root)
-	f, err := os.OpenFile(filepath.Join(root, "aeon.toml"), os.O_APPEND|os.O_WRONLY, 0)
+	f, err := os.OpenFile(filepath.Join(root, "diel.toml"), os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestPlainMCPServerIsProbedAndWrapped(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "research", "skill.toml"),
 		"name = \"research\"\nruntime = \"local\"\nwrite_scope = \"own-memory\"\ntools = [\"pages.browser_navigate\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "research", "SKILL.md"), "# research\nLook something up.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestMCPProbeSeesTheLiveEmptyConfigHome(t *testing.T) {
 	root := t.TempDir()
 	writeInstance(t, root)
 	seen := filepath.Join(t.TempDir(), "cfg-seen")
-	f, err := os.OpenFile(filepath.Join(root, "aeon.toml"), os.O_APPEND|os.O_WRONLY, 0)
+	f, err := os.OpenFile(filepath.Join(root, "diel.toml"), os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestMCPProbeSeesTheLiveEmptyConfigHome(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "research", "skill.toml"),
 		"name = \"research\"\nruntime = \"local\"\nwrite_scope = \"own-memory\"\ntools = [\"pages.browser_navigate\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "research", "SKILL.md"), "# research\nLook something up.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestPlainMCPServerThatWillNotStartSkipsTheRun(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "test-only-not-a-real-key")
 	root := t.TempDir()
 	writeInstance(t, root)
-	f, err := os.OpenFile(filepath.Join(root, "aeon.toml"), os.O_APPEND|os.O_WRONLY, 0)
+	f, err := os.OpenFile(filepath.Join(root, "diel.toml"), os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestPlainMCPServerThatWillNotStartSkipsTheRun(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "research", "skill.toml"),
 		"name = \"research\"\nruntime = \"local\"\nwrite_scope = \"own-memory\"\ntools = [\"pages.browser_navigate\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "research", "SKILL.md"), "# research\nLook something up.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func TestSlowServerTimeoutReachesTheMCPConfig(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "test-only-not-a-real-key")
 	root := t.TempDir()
 	writeInstance(t, root)
-	f, err := os.OpenFile(filepath.Join(root, "aeon.toml"), os.O_APPEND|os.O_WRONLY, 0)
+	f, err := os.OpenFile(filepath.Join(root, "diel.toml"), os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestSlowServerTimeoutReachesTheMCPConfig(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "research", "skill.toml"),
 		"name = \"research\"\nruntime = \"local\"\nwrite_scope = \"own-memory\"\ntools = [\"pages.browser_navigate\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "research", "SKILL.md"), "# research\nLook something up.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

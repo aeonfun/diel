@@ -45,7 +45,7 @@ func mkfile(t *testing.T, path, data string) {
 	}
 }
 
-// A run that moves .git, .aeon or .omp, by a case-only rename or to any
+// A run that moves .git, .diel or .omp, by a case-only rename or to any
 // other name, has the tree put back under its own name and the move reported
 // as a violation (#534). Before, the scope check either missed the move,
 // leaving the workspace without its repository, or reverted the tree under its
@@ -55,13 +55,13 @@ func TestAnchorsPutBackAMovedTree(t *testing.T) {
 		{".git", ".GIT"},
 		{".git", "backup"},
 		{".git", "memory/heartbeat/git"},
-		{".git", ".aeon/stash"},
-		{".aeon", ".AEON"},
+		{".git", ".diel/stash"},
+		{".diel", ".DIEL"},
 		{".omp", ".OMP"},
 	} {
 		t.Run(strings.ReplaceAll(tc.from+" to "+tc.to, "/", "_"), func(t *testing.T) {
 			root := t.TempDir()
-			for _, d := range []string{".git", ".aeon", ".omp"} {
+			for _, d := range []string{".git", ".diel", ".omp"} {
 				mkfile(t, filepath.Join(root, d, "probe"), d+"\n")
 			}
 			mkfile(t, filepath.Join(root, "memory", "heartbeat", "notes.md"), "x\n")
@@ -69,7 +69,7 @@ func TestAnchorsPutBackAMovedTree(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			a, err := PinAnchors(root, []string{".git", ".aeon", ".omp"})
+			a, err := PinAnchors(root, []string{".git", ".diel", ".omp"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -172,12 +172,12 @@ func TestAnchorsLeaveADeletedTree(t *testing.T) {
 func TestSkipIgnoresLookAlikeNames(t *testing.T) {
 	root := t.TempDir()
 	mkfile(t, filepath.Join(root, ".git", "HEAD"), "x\n")
-	mkfile(t, filepath.Join(root, ".aeon", "run.lock"), "x\n")
+	mkfile(t, filepath.Join(root, ".diel", "run.lock"), "x\n")
 	before, err := Take(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The e in .aеon is Cyrillic, so it is not the protected .aeon directory.
+	// The e in .aеon is Cyrillic, so it is not the protected .diel directory.
 	want := []string{"added:.aеon", "added:.gİt", "added:.gİt/HEAD"}
 	mkfile(t, filepath.Join(root, ".gİt", "HEAD"), "planted\n")
 	mkfile(t, filepath.Join(root, ".aеon"), "planted\n")

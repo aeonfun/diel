@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // snapStateDir is where a workspace's snapshot state lives (daemon.SnapshotDir);
@@ -31,7 +31,7 @@ type snapManifest struct {
 	Parent  string `json:"parent_run_id,omitempty"`
 	PID     int    `json:"pid"`
 	Started string `json:"started,omitempty"`
-	// StartedAt is when the run took its baseline, in aeon's own state: the
+	// StartedAt is when the run took its baseline, in diel's own state: the
 	// floor of alive, whatever the manifest file's dates say.
 	StartedAt time.Time    `json:"started_at,omitzero"`
 	Allow     []string     `json:"allow"`
@@ -47,7 +47,7 @@ type snapManifest struct {
 // aliveEvery is how often a live run touches its manifest, and aliveSlack how
 // long after the last touch a dead run may still have been writing. A change
 // made later than that was made after the run died (an operator's edit, an
-// `aeon health` refresh), so crash recovery keeps it.
+// `diel health` refresh), so crash recovery keeps it.
 const aliveEvery = 15 * time.Second
 
 // aliveSlack is a variable so a test can shorten it.
@@ -105,7 +105,7 @@ func takeRunSnapshot(workspace, runID, parent string, allow []string) (*runSnaps
 	// Best effort: without the manifest a crash of this run is not recovered,
 	// which is how every run behaved before; the run itself is still checked.
 	if err := writeManifest(s.dir, s.man); err != nil {
-		fmt.Fprintf(os.Stderr, "aeon: scope manifest for %s: %v\n", runID, err)
+		fmt.Fprintf(os.Stderr, "diel: scope manifest for %s: %v\n", runID, err)
 	} else {
 		s.stopAlive = keepAlive(manifestPath(s.dir, runID))
 	}
@@ -278,7 +278,7 @@ func readManifests(dir string) ([]snapManifest, error) {
 // run's omp tree was still running at this acquire (and was just ended), so
 // it may have written until now: then nothing is kept that way. The rest are
 // reverted from the vault the way the run itself would have, quarantined under
-// .aeon/<run>/reverted so an edit stays recoverable, and the run's record
+// .diel/<run>/reverted so an edit stays recoverable, and the run's record
 // lists them. A tree of runs (a parent and its delegated children) is judged
 // against the oldest baseline with every member's allow list.
 func recoverCrashedRuns(workspace string, orphansLive bool) {
@@ -320,13 +320,13 @@ func recoverCrashedRuns(workspace string, orphansLive bool) {
 		}
 		viol, kept, err := revertCrashed(workspace, dir, base, allow, cutoff)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "aeon: crash recovery of %s: %v\n", base.RunID, err)
+			fmt.Fprintf(os.Stderr, "diel: crash recovery of %s: %v\n", base.RunID, err)
 		}
 		if len(viol) > 0 {
-			fmt.Fprintf(os.Stderr, "aeon: run %s died mid-run; reverted its out-of-scope writes: %s\n", base.RunID, strings.Join(viol, ", "))
+			fmt.Fprintf(os.Stderr, "diel: run %s died mid-run; reverted its out-of-scope writes: %s\n", base.RunID, strings.Join(viol, ", "))
 		}
 		if len(kept) > 0 {
-			fmt.Fprintf(os.Stderr, "aeon: run %s died mid-run; kept changes made after it died: %s\n", base.RunID, strings.Join(kept, ", "))
+			fmt.Fprintf(os.Stderr, "diel: run %s died mid-run; kept changes made after it died: %s\n", base.RunID, strings.Join(kept, ", "))
 		}
 		if len(viol) > 0 || len(kept) > 0 || err != nil {
 			noteCrashRevert(workspace, base.RunID, viol, kept, err)
@@ -367,7 +367,7 @@ func markCrashedRun(workspace, runID string, pid int, now time.Time) {
 		return
 	}
 	_ = store.TouchCron(rec.Skill, rec)
-	fmt.Fprintf(os.Stderr, "aeon: run %s (pid %d) died mid-run; marked it partial\n", runID, pid)
+	fmt.Fprintf(os.Stderr, "diel: run %s (pid %d) died mid-run; marked it partial\n", runID, pid)
 }
 
 func revertCrashed(workspace, dir string, base *snapManifest, allow []string, cutoff time.Time) (viol, kept []string, err error) {
@@ -392,7 +392,7 @@ func revertCrashed(workspace, dir string, base *snapManifest, allow []string, cu
 	}
 	backup := scope.OpenVault(snapVault(dir), base.Before.Snap)
 	err = scope.RevertWithOptions(workspace, backup, base.Before.Snap, changes, scope.RevertOptions{
-		Quarantine: filepath.Join(workspace, ".aeon", base.RunID, "reverted"),
+		Quarantine: filepath.Join(workspace, ".diel", base.RunID, "reverted"),
 	})
 	return viol, kept, err
 }
@@ -420,9 +420,9 @@ func noteCrashRevert(workspace, runID string, viol, kept []string, revertErr err
 // os.TempDir(). A run removes its own on return; a killed one leaves them
 // (backup copies, cloned scan targets, credential configs).
 var staleScratchPrefixes = []string{
-	"aeon-snap-", "aeon-pin-", "aeon-scan-", "aeon-gh-", "aeon-mcp-",
-	"aeon-cu-", "aeon-agents-", "aeon-unpublished-", "aeon-cfg-",
-	"aeon-merge-", "aeon-pack-", "aeon-verify-", "aeon-src-",
+	"diel-snap-", "diel-pin-", "diel-scan-", "diel-gh-", "diel-mcp-",
+	"diel-cu-", "diel-agents-", "diel-unpublished-", "diel-cfg-",
+	"diel-merge-", "diel-pack-", "diel-verify-", "diel-src-",
 }
 
 // staleScratchAge is how old such an entry must be to be swept: far past the

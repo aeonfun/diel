@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/remedy"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/remedy"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // refusedRun is a run a gate refused before it started: completed in the
@@ -24,7 +24,7 @@ func refusedRun() *ledger.Record {
 		Skill:     "heartbeat",
 		Status:    ledger.StatusCompleted,
 		CreatedAt: now,
-		Error:     remedy.NotSignedIn + ": run `aeon auth login`",
+		Error:     remedy.NotSignedIn + ": run `diel auth login`",
 	}
 }
 
@@ -46,7 +46,7 @@ func TestRefusedRunPrintsItsReason(t *testing.T) {
 func refusedWorkspace(t *testing.T) *ledger.Record {
 	t.Helper()
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	chdir(t, ws)
@@ -101,7 +101,7 @@ func TestTUIScaffoldNeedsATerminal(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	chdir(t, t.TempDir())
 	code, stdout := captureStderr(t, func() int { return cmdTUI() })
-	if code != 2 || !strings.Contains(stdout, "no Aeon Next workspace here") || !strings.Contains(stdout, "aeon init my-agent") {
+	if code != 2 || !strings.Contains(stdout, "no Diel workspace here") || !strings.Contains(stdout, "diel init my-agent") {
 		t.Fatalf("exit %d:\n%s", code, stdout)
 	}
 }
@@ -112,7 +112,7 @@ func TestWarnBadTriggers(t *testing.T) {
 	if err := scaffold.Init(dir, true); err != nil {
 		t.Fatal(err)
 	}
-	p := filepath.Join(dir, "aeon.toml")
+	p := filepath.Join(dir, "diel.toml")
 	b, _ := os.ReadFile(p)
 	s := strings.Replace(string(b), "[skills.heartbeat]\nenabled = true\nschedule = \"0 8 * * *\"\n", "[skills.heartbeat]\nenabled = true\nschedule = \"every day\"\n", 1)
 	if s == string(b) {

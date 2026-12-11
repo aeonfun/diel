@@ -10,7 +10,7 @@ import (
 
 func corruptCopies(t *testing.T, s *Store) []string {
 	t.Helper()
-	m, err := filepath.Glob(filepath.Join(s.Root, ".aeon", "cron-state.corrupt-*.json"))
+	m, err := filepath.Glob(filepath.Join(s.Root, ".diel", "cron-state.corrupt-*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,8 +105,8 @@ func TestLoadCronLeavesValidFileAlone(t *testing.T) {
 	if got := corruptCopies(t, s); len(got) != 0 {
 		t.Fatalf("valid file left a copy: %v", got)
 	}
-	if _, err := os.Stat(filepath.Join(s.Root, ".aeon")); !os.IsNotExist(err) {
-		t.Fatalf("valid file must not touch .aeon: %v", err)
+	if _, err := os.Stat(filepath.Join(s.Root, ".diel")); !os.IsNotExist(err) {
+		t.Fatalf("valid file must not touch .diel: %v", err)
 	}
 }
 
@@ -140,7 +140,7 @@ func TestLoadCronReportsFailedRebuild(t *testing.T) {
 // If the unparseable bytes cannot be kept, the file is not overwritten.
 func TestLoadCronDoesNotOverwriteWithoutCopy(t *testing.T) {
 	s := healStore(t, "<<<<<<< HEAD\n")
-	if err := os.WriteFile(filepath.Join(s.Root, ".aeon"), []byte("a file, not a dir"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(s.Root, ".diel"), []byte("a file, not a dir"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.LoadCron(); err == nil || !strings.Contains(err.Error(), "keeping a copy failed") {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/help"
 
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // TestFooterStatusWhenSidebarHidden checks that a narrow terminal (sidebar off)

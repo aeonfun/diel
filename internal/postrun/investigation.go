@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/ledgermatch"
-	"github.com/aeonfun/aeon-next/internal/repotarget"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledgermatch"
+	"github.com/aeonfun/diel/internal/repotarget"
 )
 
 // InvestigationReceiptV1 holds a skill to a per-run receipt: the investigation

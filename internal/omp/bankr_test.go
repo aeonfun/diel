@@ -83,7 +83,7 @@ func TestExecDeclaresBankrProvider(t *testing.T) {
 	fakeBankrModels(t)
 
 	if _, err := (Exec{}).Run(context.Background(), Request{
-		Binary: bin, Workspace: dir, Prompt: "go", Profile: "aeon",
+		Binary: bin, Workspace: dir, Prompt: "go", Profile: "diel",
 		Model: "bankr/claude-haiku-5.5",
 	}); err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func TestExecDeclaresBankrProvider(t *testing.T) {
 		t.Errorf("operator vault not reachable through the per-run HOME (read %q)", vault)
 	}
 	for _, name := range modelsConfigFiles {
-		if _, err := os.Stat(filepath.Join(realOmp, "profiles", "aeon", "agent", name)); err == nil {
+		if _, err := os.Stat(filepath.Join(realOmp, "profiles", "diel", "agent", name)); err == nil {
 			t.Errorf("operator ~/.omp gained %s", name)
 		}
 	}
@@ -133,12 +133,12 @@ func TestExecBankrOperatorModelsWins(t *testing.T) {
 	dir := t.TempDir()
 	realOmp := fakeOperatorHome(t, dir)
 	bin := fakeCapOMP(t, dir)
-	opFile := filepath.Join(realOmp, "profiles", "aeon", "agent", "models.yml")
+	opFile := filepath.Join(realOmp, "profiles", "diel", "agent", "models.yml")
 	if err := os.WriteFile(opFile, []byte("providers: {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (Exec{}).Run(context.Background(), Request{
-		Binary: bin, Workspace: dir, Prompt: "go", Profile: "aeon",
+		Binary: bin, Workspace: dir, Prompt: "go", Profile: "diel",
 		Model: "bankr/claude-haiku-5.5",
 	}); err != nil {
 		t.Fatal(err)

@@ -11,16 +11,16 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/setup"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/setup"
 )
 
 // The first-run wizard is the TUI's onboarding: on a freshly scaffolded
 // workspace (or on demand via /setup) it walks the operator through the same
-// choices `aeon init` asks, applies the config-only answers via setup.Apply,
+// choices `diel init` asks, applies the config-only answers via setup.Apply,
 // hands the terminal to the real `auth login` for the chosen provider, and once
 // authenticated has omp generate STRATEGY.md from a one-line description. It is
 // one field at a time so it stays legible on any terminal; esc applies what has
@@ -320,14 +320,14 @@ func (m model) finishWizard() (tea.Model, tea.Cmd) {
 	if m.cfg != nil {
 		dir = m.cfg.WorkspaceDir
 	}
-	before, _ := os.ReadFile(filepath.Join(dir, "aeon.toml"))
+	before, _ := os.ReadFile(filepath.Join(dir, "diel.toml"))
 	if err := setup.Apply(dir, m.wiz.ans); err != nil {
 		m.status = "setup: " + err.Error()
 		m.statusErr = true
 	} else {
-		m.status = "setup complete - aeon.toml unchanged"
-		if after, _ := os.ReadFile(filepath.Join(dir, "aeon.toml")); string(after) != string(before) {
-			m.status = "setup complete - aeon.toml updated"
+		m.status = "setup complete - diel.toml unchanged"
+		if after, _ := os.ReadFile(filepath.Join(dir, "diel.toml")); string(after) != string(before) {
+			m.status = "setup complete - diel.toml updated"
 		}
 		if m.cfg != nil && m.cfg.Path != "" {
 			if c, e := config.Load(m.cfg.Path); e == nil {
@@ -397,7 +397,7 @@ func (m *model) takeSetupStrategy(msg loginDoneMsg) string {
 }
 
 // generateStrategyCmd asks omp (one-shot, no tools) to write STRATEGY.md from the
-// operator's one-line description, then commits it. It runs on the aeon
+// operator's one-line description, then commits it. It runs on the diel
 // profile with only the resolved provider's credentials, mirroring the settings
 // chat's env selection.
 func generateStrategyCmd(cfg *config.File, seed string) tea.Cmd {
@@ -466,7 +466,7 @@ func (m model) viewWizard(w, h int) string {
 	// and rows span exactly the content width - no stray gap before the border.
 	innerW := boxW - 2
 
-	head := sectionHeader("Aeon Next setup  "+stepCounter(m.wiz.step), innerW, true)
+	head := sectionHeader("Diel setup  "+stepCounter(m.wiz.step), innerW, true)
 	title := okStyle.Render(m.wiz.title)
 	prompt := inkStyle.Render(truncate(m.wiz.promp, innerW))
 

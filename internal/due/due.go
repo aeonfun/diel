@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/skill"
 	"github.com/robfig/cron/v3"
 )
 
@@ -99,7 +99,7 @@ func itemsOn(cfg *config.File, skills []*skill.Skill, cronState map[string]ledge
 		sched, err := parseSchedule(s.Schedule)
 		if err != nil {
 			// An unparseable cron string can never match; skip this skill so one
-			// typo in aeon.toml does not stop the whole run-due tick.
+			// typo in diel.toml does not stop the whole run-due tick.
 			continue
 		}
 		if s.OnMissed == "run_latest_only" {

@@ -277,7 +277,7 @@ exit 1
 	})
 }
 
-// Aeon Next cancelling the run sends TERM to the helper; the helper must take
+// Diel cancelling the run sends TERM to the helper; the helper must take
 // the command's whole group down with it and exit 128+15.
 func TestDeepSecBoundForwardsStopSignal(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "child.pid")

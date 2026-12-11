@@ -1,5 +1,5 @@
 // Package sandbox builds the OS sandbox a local omp run is launched in
-// ([sandbox] mode in aeon.toml; unset, it is on for a local macOS run while
+// ([sandbox] mode in diel.toml; unset, it is on for a local macOS run while
 // [security] outbound is not on). omp's isolated $HOME hides the operator's
 // home-level configs from omp itself, but a skill's shell can still name the
 // real home: `HOME=/Users/op gh auth token`, `security find-generic-password`,
@@ -86,15 +86,15 @@ var Nested = func() bool {
 // LocalBrowserConflict is why a local computer-use run cannot be sandboxed:
 // Chrome starts its own seatbelt sandbox for every helper process, and that
 // fails ("sandbox initialization failed: Operation not permitted") inside any
-// sandbox-exec profile, even an allow-everything one. Aeon Next keeps Chrome's
+// sandbox-exec profile, even an allow-everything one. Diel keeps Chrome's
 // sandbox (it never passes --no-sandbox), so such a run goes unsandboxed here.
 const LocalBrowserConflict = "local computer use runs Chrome, whose own sandbox cannot start inside sandbox-exec"
 
-// NestedConflict: aeon was started inside another sandbox (an agent shell,
+// NestedConflict: diel was started inside another sandbox (an agent shell,
 // a locked-down terminal). macOS allows one sandbox-exec layer, so the run goes
 // ahead unsandboxed and its record says why, instead of failing with a
 // sandbox_apply error.
-const NestedConflict = "aeon is already running inside a sandbox-exec profile"
+const NestedConflict = "diel is already running inside a sandbox-exec profile"
 
 // Options is what a macOS profile denies.
 type Options struct {
@@ -349,7 +349,7 @@ func DefaultOptions(home string, env []string) Options {
 		add(&o.WriteDeny, p)
 	}
 	// Every dir on the engine's PATH: the LaunchAgent and the operator's
-	// shell look up git, gh, go and aeon there.
+	// shell look up git, gh, go and diel there.
 	for _, d := range filepath.SplitList(m["PATH"]) {
 		add(&o.WriteDeny, d)
 	}
@@ -517,7 +517,7 @@ func regexpQuote(s string) string {
 // WriteProfile writes profile to a fresh 0600 file outside any workspace and
 // returns its path and a cleanup. sandbox-exec reads it once at launch.
 func WriteProfile(profile string) (string, func(), error) {
-	dir := filepath.Join(os.TempDir(), "aeon-sandbox")
+	dir := filepath.Join(os.TempDir(), "diel-sandbox")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", func() {}, err
 	}

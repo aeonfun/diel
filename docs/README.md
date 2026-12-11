@@ -1,9 +1,9 @@
-# Aeon Next docs
+# Diel docs
 
 New here? Read these three in order:
 
 1. [Install and first run](install.md): what you need per OS, the installer,
-   and your first `aeon run heartbeat`.
+   and your first `diel run heartbeat`.
 2. [Actions](actions.md): put the instance on GitHub so skills run on a
    schedule without your laptop.
 3. [Channels](channels.md): get results on Telegram or Slack.
@@ -24,11 +24,11 @@ know? [Glossary](glossary.md).
 | [Dashboard (TUI)](tui.md) | keys, chat commands, confirmations |
 | [What a run is](runs.md) | run states, budgets, write scope, secrets allowlist, sandbox, outbound switch |
 | [Secrets](secrets.md) | what an instance needs, `pass`, `secrets push` |
-| [Configuration](configuration.md) | every `aeon.toml` section and `skill.toml` field |
+| [Configuration](configuration.md) | every `diel.toml` section and `skill.toml` field |
 | [Self-improvement skills](self-improvement.md) | the improve, evolve loop, skill health, finding new skills, the learning loop |
 | [Packs](packs.md) | optional skill packs, install and lock, audit-prompt experiments |
 | [Operating an instance](operating.md) | status, logs, usage, daemon, recall, approvals, RISE ranking, history mining |
-| [Updating](updating.md) | engine pins, `aeon update`, releases |
+| [Updating](updating.md) | engine pins, `diel update`, releases |
 | [Langfuse traces](langfuse.md) | sending runs to your own Langfuse |
 | [Layout](layout.md) | what an instance holds, what this repo holds |
 | [Channel formatting](formatting.md) | how a result renders on Telegram and Slack |

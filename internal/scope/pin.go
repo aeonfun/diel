@@ -44,7 +44,7 @@ func PinPaths(root string, paths []string, keep bool) (*Pin, error) {
 	if !keep {
 		return p, nil
 	}
-	base, err := os.MkdirTemp("", "aeon-pin-")
+	base, err := os.MkdirTemp("", "diel-pin-")
 	if err != nil {
 		return nil, err
 	}

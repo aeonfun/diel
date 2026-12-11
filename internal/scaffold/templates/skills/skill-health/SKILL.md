@@ -1,6 +1,6 @@
 # skill-health
 
-Rank recent Aeon Next runs. The control plane already wrote `memory/skill-health/ranking.md`. You narrate it.
+Rank recent Diel runs. The control plane already wrote `memory/skill-health/ranking.md`. You narrate it.
 
 ## Do
 
@@ -30,7 +30,7 @@ If every skill is healthy (no flags), write `SKILL_HEALTH_OK` plus the rank tabl
 
 ## Do not
 
-- Do not edit `aeon.toml`, `AGENTS.md`, `STRATEGY.md`, `soul/`, or other skills.
+- Do not edit `diel.toml`, `AGENTS.md`, `STRATEGY.md`, `soul/`, or other skills.
 - Do not send Telegram or Slack yourself.
 - Do not invent scores. Use ranking.json. An unscored skill's `avg_score` of 0 means no score, not a score of 0.
 - You cannot approve your own work. This is a report, not a merge.

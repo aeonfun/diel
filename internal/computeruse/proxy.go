@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/mcpproxy"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/mcpproxy"
 )
 
 // The interceptor (§8) sits between omp and the browser backend's MCP server as a
@@ -28,7 +28,7 @@ import (
 // when a backend tool would otherwise report a blocked navigation as success.
 //
 // The runner wires this proxy in automatically for a computer-use run
-// (wrapComputerUseServers): omp launches `aeon computer-use proxy` in place of
+// (wrapComputerUseServers): omp launches `diel computer-use proxy` in place of
 // the backend's own MCP server. Two conditions make omp's print-mode tool
 // discovery succeed through the wrapper: the run workspace must be a git
 // repository (omp only reads a workspace .omp/mcp.json as project config inside
@@ -308,7 +308,7 @@ func RunProxy(ctx context.Context, cfg *config.File, opts ProxyOptions, realCmd 
 					// object is never forwarded: the backend could read a tools/call
 					// in it that the gate never saw. omp sends one message per line,
 					// so this only refuses what omp would not send.
-					writeOut(rpcError(nil, -32600, "Aeon Next accepts one JSON-RPC message per line; batches and unparseable messages are refused"))
+					writeOut(rpcError(nil, -32600, "Diel accepts one JSON-RPC message per line; batches and unparseable messages are refused"))
 				case cachedInit != nil && env.Method == "initialize" && len(env.ID) > 0:
 					writeOut(initResponse(env.ID, cachedInit))
 				case cachedInit != nil && strings.HasPrefix(env.Method, "notifications/initialized"):
@@ -429,7 +429,7 @@ func interceptClientLine(cfg *config.File, opts ProxyOptions, line []byte, now f
 	m, ok := decodeEnvelope(line)
 	if !ok {
 		// Not one message: refused, never forwarded (see RunProxy).
-		return rpcError(nil, -32600, "Aeon Next accepts one JSON-RPC message per line"), true
+		return rpcError(nil, -32600, "Diel accepts one JSON-RPC message per line"), true
 	}
 	// Only requests (with an id) for tools/call are gated; notifications and other
 	// methods pass through so the handshake and listing are untouched.
@@ -441,16 +441,16 @@ func interceptClientLine(cfg *config.File, opts ProxyOptions, line []byte, now f
 		Arguments json.RawMessage
 	}
 	if p.Name, p.Arguments, ok = decodeCallParams(m.Params); !ok {
-		return toolError(m.ID, "Aeon Next blocked this call: its params could not be read"), true
+		return toolError(m.ID, "Diel blocked this call: its params could not be read"), true
 	}
 
 	if !opts.allowsTool(p.Name) {
 		opts.logAction(cfg.WorkspaceDir, toolVerb(p.Name), "", Decision{Verdict: "deny"}, now())
-		return toolError(m.ID, "Aeon Next blocked this action ("+p.Name+"): the tool is not in this skill's declared tools"), true
+		return toolError(m.ID, "Diel blocked this action ("+p.Name+"): the tool is not in this skill's declared tools"), true
 	}
 	if opts.latch.engaged(cfg.WorkspaceDir) {
 		opts.logAction(cfg.WorkspaceDir, toolVerb(p.Name), "", Decision{Verdict: "deny", Reason: "emergency stop engaged"}, now())
-		return toolError(m.ID, "Aeon Next blocked this action ("+p.Name+"): emergency stop engaged"), true
+		return toolError(m.ID, "Diel blocked this action ("+p.Name+"): emergency stop engaged"), true
 	}
 	dec, action, target := decideToolCall(cfg.ComputerUse, cfg.WorkspaceDir, p.Name, p.Arguments, pr)
 	verdict := dec.Verdict
@@ -486,7 +486,7 @@ func interceptClientLine(cfg *config.File, opts ProxyOptions, line []byte, now f
 	if reason == "" {
 		reason = "not permitted by the computer-use policy"
 	}
-	return toolError(m.ID, "Aeon Next blocked this action ("+action+"): "+reason), true
+	return toolError(m.ID, "Diel blocked this action ("+action+"): "+reason), true
 }
 
 // decideToolCall maps one backend tool call to a policy verdict (see policy.go).
@@ -620,7 +620,7 @@ func promptOperator(action, target string) bool {
 	if where == "" {
 		where = "the current page"
 	}
-	fmt.Fprintf(tty, "\n[Aeon Next] Allow computer-use action %q on %s? [y/N] ", action, where)
+	fmt.Fprintf(tty, "\n[Diel] Allow computer-use action %q on %s? [y/N] ", action, where)
 	return confirmReply(tty)
 }
 

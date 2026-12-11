@@ -6,12 +6,12 @@ import (
 )
 
 // LinuxUnit is the systemd user unit name (without .service or .timer) for
-// one workspace: "aeon-", the folder name and the same short path hash the
+// one workspace: "diel-", the folder name and the same short path hash the
 // macOS label carries, so two workspaces of one user get their own units
-// instead of the second install overwriting the first's aeon.service.
+// instead of the second install overwriting the first's diel.service.
 func LinuxUnit(workspace string) string {
 	l := Label(workspace)
-	return "aeon-" + strings.TrimPrefix(l, LegacyLabel+".")
+	return "diel-" + strings.TrimPrefix(l, LabelPrefix+".")
 }
 
 // LinuxSchedule is what `daemon install` prints off macOS, where there is no
@@ -31,9 +31,9 @@ func LinuxSchedule(bin, workspace string, interval int) string {
 	fmt.Fprintf(&b, "cron (crontab -e, then add this line):\n")
 	fmt.Fprintf(&b, "%s * * * * cd %s && %s run-due >> %s 2>&1\n\n", every, q(workspace), q(bin), q(log))
 	fmt.Fprintf(&b, "systemd user timer (save both files, then: systemctl --user daemon-reload && systemctl --user enable --now %s.timer):\n", unit)
-	fmt.Fprintf(&b, "# ~/.config/systemd/user/%s.service\n[Unit]\nDescription=Aeon Next run-due (%s)\n\n[Service]\nType=oneshot\nWorkingDirectory=%s\nExecStart=%s run-due\n\n", unit, workspace, workspace, bin)
-	fmt.Fprintf(&b, "# ~/.config/systemd/user/%s.timer\n[Unit]\nDescription=Aeon Next tick (%s)\n\n[Timer]\nOnBootSec=2min\nOnUnitActiveSec=%dmin\n\n[Install]\nWantedBy=timers.target\n\n", unit, workspace, mins)
-	fmt.Fprintf(&b, "Either way run-due reads provider keys and channel tokens from %s, so cron and systemd need nothing in their environment: store each with aeon secrets set NAME --store daemon (or use a provider login from aeon auth login). To keep the timer running while you are logged out: loginctl enable-linger \"$USER\".\n", EnvPath(workspace))
+	fmt.Fprintf(&b, "# ~/.config/systemd/user/%s.service\n[Unit]\nDescription=Diel run-due (%s)\n\n[Service]\nType=oneshot\nWorkingDirectory=%s\nExecStart=%s run-due\n\n", unit, workspace, workspace, bin)
+	fmt.Fprintf(&b, "# ~/.config/systemd/user/%s.timer\n[Unit]\nDescription=Diel tick (%s)\n\n[Timer]\nOnBootSec=2min\nOnUnitActiveSec=%dmin\n\n[Install]\nWantedBy=timers.target\n\n", unit, workspace, mins)
+	fmt.Fprintf(&b, "Either way run-due reads provider keys and channel tokens from %s, so cron and systemd need nothing in their environment: store each with diel secrets set NAME --store daemon (or use a provider login from diel auth login). To keep the timer running while you are logged out: loginctl enable-linger \"$USER\".\n", EnvPath(workspace))
 	fmt.Fprintf(&b, "To stop it later, delete the crontab line, or: systemctl --user disable --now %s.timer and remove both unit files.\n", unit)
 	return b.String()
 }

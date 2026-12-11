@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // followUpInstance is a two-skill instance: heartbeat (the parent, with the
@@ -32,13 +32,13 @@ func followUpInstance(t *testing.T, delegate string) *config.File {
 			t.Fatal(err)
 		}
 	}
-	f, err := os.OpenFile(filepath.Join(root, "aeon.toml"), os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(filepath.Join(root, "diel.toml"), os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, _ = f.WriteString("\n[skills.worker]\nenabled = true\nwrite_scope = \"own-memory\"\nmodel = \"small\"\n" + delegate + "\n")
 	_ = f.Close()
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

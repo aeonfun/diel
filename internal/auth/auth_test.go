@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 func TestCanonicalProvider(t *testing.T) {
@@ -109,7 +109,7 @@ func TestPickSelectorConcreteIdNoFuzzyFallback(t *testing.T) {
 }
 
 // TestPickSelectorTierDiversity pins the capability-tier axis of PickSelector,
-// the resolution path the live suite's AEON_LIVE_MODEL pin otherwise bypasses
+// the resolution path the live suite's DIEL_LIVE_MODEL pin otherwise bypasses
 // (it forces one model for every tier). Two catalog shapes:
 //
 //   - A clean ladder (haiku/sonnet/opus) resolves small/standard/top to three
@@ -307,15 +307,15 @@ func TestTokenSecretName(t *testing.T) {
 	if got := TokenSecretName("claude-max"); got != "CLAUDE_CODE_OAUTH_TOKEN" {
 		t.Fatalf("anthropic secret name: %q", got)
 	}
-	if got := TokenSecretName("openai-codex"); got != "AEON_TOKEN_OPENAI_CODEX" {
+	if got := TokenSecretName("openai-codex"); got != "DIEL_TOKEN_OPENAI_CODEX" {
 		t.Fatalf("codex secret name: %q", got)
 	}
 	// Grok and Cursor logins: the alias resolves to the canonical id, and the
 	// secret name must match the one the deploy workflow reads.
-	if got := TokenSecretName("grok"); got != "AEON_TOKEN_XAI_OAUTH" {
+	if got := TokenSecretName("grok"); got != "DIEL_TOKEN_XAI_OAUTH" {
 		t.Fatalf("grok secret name: %q", got)
 	}
-	if got := TokenSecretName("cursor"); got != "AEON_TOKEN_CURSOR" {
+	if got := TokenSecretName("cursor"); got != "DIEL_TOKEN_CURSOR" {
 		t.Fatalf("cursor secret name: %q", got)
 	}
 }

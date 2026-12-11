@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // SourceToken is the repo secret the workflow checks out the engine source
 // repo with.
-const SourceToken = "AEON_SOURCE_TOKEN"
+const SourceToken = "DIEL_SOURCE_TOKEN"
 
 // SourceFallbacks are the repo secrets the workflow uses for the source
 // checkout when SourceToken is not set, in order. The fleet PAT (GH_GLOBAL)

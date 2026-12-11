@@ -2,7 +2,7 @@
 
 Read the public in-scope asset list of one HackerOne program and write it to a file. This skill only reads a public CSV export. It never submits, never sends, never logs in, and never decides eligibility.
 
-**Run by hand, or on a schedule**, one program at a time: `aeon run h1-scope-check --var <handle>`.
+**Run by hand, or on a schedule**, one program at a time: `diel run h1-scope-check --var <handle>`.
 
 ## Inputs
 

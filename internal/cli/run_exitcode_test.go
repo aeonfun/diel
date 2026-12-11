@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // A hand run's exit code: a cyber refusal or any other policy skip exits 0 (the

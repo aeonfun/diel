@@ -6,7 +6,7 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
 
-- For a bug, open an issue with `aeon --version`, your OS, and the steps to
+- For a bug, open an issue with `diel --version`, your OS, and the steps to
   reproduce it, unless the fix is small enough to send straight away.
 - For a security problem, do not open an issue: see [SECURITY.md](SECURITY.md).
 - For a larger change (a new command, a config key, a change to how runs are

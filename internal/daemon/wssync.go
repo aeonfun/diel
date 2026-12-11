@@ -10,7 +10,7 @@ import (
 
 // WorkspaceSync is what the daemon last found when it tried to bring the
 // operator workspace up to origin after a tick (see runner.KeepOwnerCurrent).
-// It lives in the operator workspace's gitignored .aeon/, so status and
+// It lives in the operator workspace's gitignored .diel/, so status and
 // doctor there can say why the workspace is behind.
 type WorkspaceSync struct {
 	CheckedAt time.Time `json:"checked_at"`
@@ -24,10 +24,10 @@ type WorkspaceSync struct {
 }
 
 func workspaceSyncPath(workspace string) string {
-	return filepath.Join(workspace, ".aeon", "workspace-sync.json")
+	return filepath.Join(workspace, ".diel", "workspace-sync.json")
 }
 
-// SaveWorkspaceSync records s in the workspace's .aeon/.
+// SaveWorkspaceSync records s in the workspace's .diel/.
 func SaveWorkspaceSync(workspace string, s WorkspaceSync) error {
 	raw, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
@@ -54,7 +54,7 @@ func LoadWorkspaceSync(workspace string) (s WorkspaceSync, ok bool) {
 }
 
 // ClearWorkspaceSync drops the record once the workspace was brought up to
-// origin some other way (aeon pull or sync).
+// origin some other way (diel pull or sync).
 func ClearWorkspaceSync(workspace string) {
 	_ = os.Remove(workspaceSyncPath(workspace))
 }
@@ -64,7 +64,7 @@ func ClearWorkspaceSync(workspace string) {
 func (s WorkspaceSync) Problem() string {
 	at := s.CheckedAt.Local().Format("2006-01-02 15:04")
 	if s.Error != "" {
-		return fmt.Sprintf("the daemon could not update this workspace from origin (%s): %s; run aeon pull", at, s.Error)
+		return fmt.Sprintf("the daemon could not update this workspace from origin (%s): %s; run diel pull", at, s.Error)
 	}
 	if s.Behind == 0 {
 		return ""
@@ -76,5 +76,5 @@ func (s WorkspaceSync) Problem() string {
 	case s.Ahead > 0:
 		why = fmt.Sprintf("%d local commit(s) not on origin", s.Ahead)
 	}
-	return fmt.Sprintf("workspace %d commit(s) behind origin/%s, %s, as of %s; the daemon only fast-forwards a clean tree, run aeon pull", s.Behind, s.Branch, why, at)
+	return fmt.Sprintf("workspace %d commit(s) behind origin/%s, %s, as of %s; the daemon only fast-forwards a clean tree, run diel pull", s.Behind, s.Branch, why, at)
 }

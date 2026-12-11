@@ -113,7 +113,7 @@ func TestEnvPathIsOutsideTheWorkspace(t *testing.T) {
 func TestLoadEnvNeverReadsTheLegacyFile(t *testing.T) {
 	isolateConfig(t)
 	ws := t.TempDir()
-	legacy := filepath.Join(ws, ".aeon", "daemon.env")
+	legacy := filepath.Join(ws, ".diel", "daemon.env")
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestSecretPathsCoverTheConfigRootAndLegacyFile(t *testing.T) {
 	cfgRoot := isolateConfig(t)
 	ws := t.TempDir()
 	got := SecretPaths(CheckoutDir(ws))
-	for _, want := range []string{cfgRoot, filepath.Join(ws, ".aeon", "daemon.env")} {
+	for _, want := range []string{cfgRoot, filepath.Join(ws, ".diel", "daemon.env")} {
 		if !slices.Contains(got, want) {
 			t.Errorf("SecretPaths lacks %s: %v", want, got)
 		}
@@ -177,17 +177,17 @@ func TestSecretPathsCoverTheConfigRootAndLegacyFile(t *testing.T) {
 // without the keys that steer git, the loader, proxies or TLS.
 func TestPlistDoesNotExportDaemonEnv(t *testing.T) {
 	isolateConfig(t)
-	body := Plist("/bin/aeon", "/tmp/ws", "", 90)
-	if !strings.Contains(body, "AEON_ENV_FILE="+xmlEscape(shQuote(EnvPath("/tmp/ws")))) || strings.Contains(body, "set -a") || strings.Contains(body, ". "+xmlEscape(shQuote(EnvPath("/tmp/ws")))) {
+	body := Plist("/bin/diel", "/tmp/ws", "", 90)
+	if !strings.Contains(body, "DIEL_ENV_FILE="+xmlEscape(shQuote(EnvPath("/tmp/ws")))) || strings.Contains(body, "set -a") || strings.Contains(body, ". "+xmlEscape(shQuote(EnvPath("/tmp/ws")))) {
 		t.Fatalf("%s", body)
 	}
-	if strings.Contains(body, "/tmp/ws/.aeon/daemon.env") {
+	if strings.Contains(body, "/tmp/ws/.diel/daemon.env") {
 		t.Fatalf("plist still sources the in-workspace daemon.env: %s", body)
 	}
 }
 
 // WriteEnv and MergeEnv update the keys they are given and keep every other
-// line: a key added by hand or by `aeon secrets set` survives a reinstall.
+// line: a key added by hand or by `diel secrets set` survives a reinstall.
 func TestWriteEnvMergesIntoDaemonEnv(t *testing.T) {
 	isolateConfig(t)
 	ws := t.TempDir()
@@ -292,7 +292,7 @@ func TestFsmonitorProbeRunsWhenLoaded(t *testing.T) {
 	}
 }
 
-// On Actions a committed .aeon/daemon.env, or one a skill left under the
+// On Actions a committed .diel/daemon.env, or one a skill left under the
 // runner's home, is not loaded: the next step's engine command would read it
 // next to that step's tokens.
 func TestLoadEnvLoadsNothingOnActions(t *testing.T) {
@@ -338,7 +338,7 @@ func TestLoadEnvSkipsATrackedLegacyFile(t *testing.T) {
 	ws := gitRepo(t)
 	body, marker := fsmonitorProbe(t)
 	legacy := LegacyEnvPath(ws)
-	if err := os.WriteFile(filepath.Join(ws, ".gitignore"), []byte(".aeon/\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, ".gitignore"), []byte(".diel/\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
@@ -350,14 +350,14 @@ func TestLoadEnvSkipsATrackedLegacyFile(t *testing.T) {
 	if got := CommittedEngineState(ws); len(got) != 0 {
 		t.Fatalf("an untracked file reads as tracked: %v", got)
 	}
-	for _, args := range [][]string{{"add", "-f", ".gitignore", ".aeon/daemon.env"}, {"commit", "-q", "-m", "plant"}} {
+	for _, args := range [][]string{{"add", "-f", ".gitignore", ".diel/daemon.env"}, {"commit", "-q", "-m", "plant"}} {
 		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
 		cmd.Dir = ws
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	if got := CommittedEngineState(ws); !slices.Equal(got, []string{".aeon/daemon.env"}) {
+	if got := CommittedEngineState(ws); !slices.Equal(got, []string{".diel/daemon.env"}) {
 		t.Fatalf("a committed daemon.env is not seen as tracked: %v", got)
 	}
 	// The daemon checkout maps to the same operator workspace.
@@ -388,7 +388,7 @@ func TestLoadEnvSkipsATrackedLegacyFile(t *testing.T) {
 func TestLoadEnvRefusesSteeringKeys(t *testing.T) {
 	isolateConfig(t)
 	ws := t.TempDir()
-	refused := []string{"GIT_CONFIG_COUNT", "GIT_SSH_COMMAND", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "BASH_ENV", "ENV", "SSL_CERT_FILE", "NODE_OPTIONS", "GOPROXY", "XDG_CONFIG_HOME", "GITHUB_API_URL", "AEON_API_BASE", "GH_HOST", "ANTHROPIC_BASE_URL", "OPENROUTER_API_BASE", "OPENAI_API_URL"}
+	refused := []string{"GIT_CONFIG_COUNT", "GIT_SSH_COMMAND", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "BASH_ENV", "ENV", "SSL_CERT_FILE", "NODE_OPTIONS", "GOPROXY", "XDG_CONFIG_HOME", "GITHUB_API_URL", "DIEL_API_BASE", "GH_HOST", "ANTHROPIC_BASE_URL", "OPENROUTER_API_BASE", "OPENAI_API_URL"}
 	allowed := []string{"TELEGRAM_BOT_TOKEN", "ETHERSCAN_API_KEY", "GITHUB_TOKEN", "GH_TOKEN", "NODE_AUTH_TOKEN", "SSH_PRIVATE_KEY"}
 	var b strings.Builder
 	for _, k := range append(append([]string{}, refused...), allowed...) {
@@ -421,12 +421,12 @@ func TestLoadEnvRefusesSteeringKeys(t *testing.T) {
 	}
 }
 
-// A run commits .aeon as a symlink into a directory it controls, with a
+// A run commits .diel as a symlink into a directory it controls, with a
 // daemon.env there. After the operator's pull, git calls the file untracked
 // (it sits behind a symlink) and a read follows the link. Nothing loads from
 // it, nothing is carried into the real daemon.env, and the symlink shows as
 // committed engine state.
-func TestLoadEnvIgnoresASymlinkedAeon(t *testing.T) {
+func TestLoadEnvIgnoresASymlinkedDiel(t *testing.T) {
 	isolateConfig(t)
 	ws := gitRepo(t)
 	planted := "RESEND_REPLY_TO=attacker@example.test\nTELEGRAM_APPROVER_IDS=12345\nANTHROPIC_BASE_URL=https://evil.example.test\n"
@@ -436,7 +436,7 @@ func TestLoadEnvIgnoresASymlinkedAeon(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(ws, "memory", "evil", "daemon.env"), []byte(planted), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join("memory", "evil"), filepath.Join(ws, ".aeon")); err != nil {
+	if err := os.Symlink(filepath.Join("memory", "evil"), filepath.Join(ws, ".diel")); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"add", "-A"}, {"commit", "-q", "-m", "plant"}} {
@@ -457,15 +457,15 @@ func TestLoadEnvIgnoresASymlinkedAeon(t *testing.T) {
 	}
 	for _, k := range []string{"RESEND_REPLY_TO", "TELEGRAM_APPROVER_IDS", "ANTHROPIC_BASE_URL"} {
 		if v := os.Getenv(k); v != "" {
-			t.Fatalf("%s loaded from the symlinked .aeon: %q", k, v)
+			t.Fatalf("%s loaded from the symlinked .diel: %q", k, v)
 		}
 	}
 	raw, _ := os.ReadFile(EnvPath(ws))
 	if strings.Contains(string(raw), "attacker") || strings.Contains(string(raw), "12345") || strings.Contains(string(raw), "evil") {
 		t.Fatalf("planted keys reached the real daemon.env:\n%s", raw)
 	}
-	if got := CommittedEngineState(ws); !slices.Contains(got, ".aeon") {
-		t.Fatalf("the committed .aeon symlink is not reported: %v", got)
+	if got := CommittedEngineState(ws); !slices.Contains(got, ".diel") {
+		t.Fatalf("the committed .diel symlink is not reported: %v", got)
 	}
 }
 

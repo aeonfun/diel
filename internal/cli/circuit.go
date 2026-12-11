@@ -7,13 +7,13 @@ import (
 	"sort"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
-const circuitUsage = "usage: aeon circuit [status] | aeon circuit reset <skill> [--no-git]"
+const circuitUsage = "usage: diel circuit [status] | diel circuit reset <skill> [--no-git]"
 
 // cmdCircuit shows the skills with a failure streak, and which of them the
 // circuit breaker has paused, and ends one streak once the operator fixed its
@@ -88,7 +88,7 @@ func cmdCircuit(args []string) int {
 			// A removed skill can still hold a streak to clear; with none,
 			// a name no skill folder has is a typo.
 			if _, err := os.Stat(filepath.Join(cfg.WorkspaceDir, "skills", name)); err != nil {
-				fmt.Fprintf(os.Stderr, "unknown skill %q (aeon skills lists them)\n", name)
+				fmt.Fprintf(os.Stderr, "unknown skill %q (diel skills lists them)\n", name)
 				return 1
 			}
 			fmt.Printf("%s has no failure streak\n", name)
@@ -103,13 +103,13 @@ func cmdCircuit(args []string) int {
 		if noGit {
 			return 0
 		}
-		committed, err := (gitpub.Git{}).Commit(cfg.WorkspaceDir, paths, "aeon: circuit reset "+name)
+		committed, err := (gitpub.Git{}).Commit(cfg.WorkspaceDir, paths, "diel: circuit reset "+name)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "commit:", err)
 			return 1
 		}
 		if committed {
-			fmt.Println("committed; run `aeon sync` so an Actions runner sees it")
+			fmt.Println("committed; run `diel sync` so an Actions runner sees it")
 		}
 		return 0
 	})

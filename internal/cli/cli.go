@@ -21,38 +21,38 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/approvals"
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/computeruse"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/configtrust"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/doctor"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/health"
-	"github.com/aeonfun/aeon-next/internal/heartbeat"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/mcpproxy"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/outbound"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/profile"
-	"github.com/aeonfun/aeon-next/internal/registry"
-	"github.com/aeonfun/aeon-next/internal/remedy"
-	"github.com/aeonfun/aeon-next/internal/retrieval"
-	"github.com/aeonfun/aeon-next/internal/rise"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/selfcheck"
-	"github.com/aeonfun/aeon-next/internal/setup"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/tickwatch"
-	"github.com/aeonfun/aeon-next/internal/tui"
-	"github.com/aeonfun/aeon-next/internal/update"
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/approvals"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/computeruse"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/configtrust"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/doctor"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/health"
+	"github.com/aeonfun/diel/internal/heartbeat"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/mcpproxy"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/profile"
+	"github.com/aeonfun/diel/internal/registry"
+	"github.com/aeonfun/diel/internal/remedy"
+	"github.com/aeonfun/diel/internal/retrieval"
+	"github.com/aeonfun/diel/internal/rise"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/selfcheck"
+	"github.com/aeonfun/diel/internal/setup"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/tickwatch"
+	"github.com/aeonfun/diel/internal/tui"
+	"github.com/aeonfun/diel/internal/update"
+	"github.com/aeonfun/diel/internal/version"
 )
 
 // Version is the release number; version.Short() adds the git build stamp so a
@@ -204,7 +204,7 @@ func Main(args []string) int {
 	case "tui":
 		return cmdTUI()
 	case "version", "-v", "--version":
-		fmt.Println("aeon", version.Short())
+		fmt.Println("diel", version.Short())
 		return 0
 	case "help", "-h", "--help":
 		if len(args) > 1 && args[0] == "help" {
@@ -226,7 +226,7 @@ func Main(args []string) int {
 	}
 }
 
-// subcommandHelp answers -h or --help given to a subcommand ("aeon init
+// subcommandHelp answers -h or --help given to a subcommand ("diel init
 // --help") with that command's usage lines, before the command parses its
 // flags: each used to reject the flag as unknown, and some would have acted.
 // Flags after "--" belong to a wrapped command, and a value given to --var or
@@ -276,9 +276,9 @@ func commandHelp(cmd string) bool {
 }
 
 // commandDetails explains the flags of the commands a newcomer types first,
-// printed under their usage lines by `aeon <command> --help`.
+// printed under their usage lines by `diel <command> --help`.
 var commandDetails = map[string]string{
-	"init": `Makes a new agent folder: settings (aeon.toml), STRATEGY.md, soul/, memory/
+	"init": `Makes a new agent folder: settings (diel.toml), STRATEGY.md, soul/, memory/
 and the built-in skills. On a terminal it asks a few questions first.
 
   dir                 the folder to create (asked when not given; . = here)
@@ -320,7 +320,7 @@ its skills turned off; enable turns one skill on (a built-in one too).
 func unknownCommand(cmd string) {
 	fmt.Fprintf(os.Stderr, "unknown command %q", cmd)
 	if s := suggestCommand(cmd); s != "" {
-		fmt.Fprintf(os.Stderr, ". Did you mean: aeon %s?", s)
+		fmt.Fprintf(os.Stderr, ". Did you mean: diel %s?", s)
 	}
 	fmt.Fprint(os.Stderr, "\n\n")
 	usage()
@@ -349,7 +349,7 @@ func suggestCommand(cmd string) string {
 	best := ""
 	for _, l := range strings.Split(usageText(), "\n") {
 		f := strings.Fields(l)
-		if len(f) < 2 || f[0] != "aeon" || seen[f[1]] {
+		if len(f) < 2 || f[0] != "diel" || seen[f[1]] {
 			continue
 		}
 		seen[f[1]] = true
@@ -390,7 +390,7 @@ func editDistance(a, b string) int {
 func commandUsage(cmd string) string {
 	var b strings.Builder
 	for _, l := range strings.Split(usageText(), "\n") {
-		if f := strings.Fields(l); len(f) > 1 && f[0] == "aeon" && f[1] == cmd {
+		if f := strings.Fields(l); len(f) > 1 && f[0] == "diel" && f[1] == cmd {
 			b.WriteString(l + "\n")
 		}
 	}
@@ -454,139 +454,139 @@ func noArgs(cmd string, args []string) bool {
 	return ok
 }
 
-// usageText is every command, grouped: `aeon help all`. commandUsage
+// usageText is every command, grouped: `diel help all`. commandUsage
 // reads a command's lines from it.
 func usageText() string {
-	return fmt.Sprintf(`aeon %s - every command
+	return fmt.Sprintf(`diel %s - every command
 
 Everyday:
-  aeon init [--force] [--provider name] [--heartbeat] [--interactive|--no-interactive] [dir]
-  aeon run <skill> [--model provider/model] [--var value] [--timeout 90m] [--confirm] [--no-git] [--no-score] [--no-notify] [--json]
-  aeon status [run-id]
-  aeon logs [run-id] [-f|--follow] [--full] [--json]   # record, result and omp.jsonl tail; --full keeps long lines, --json prints the record, --follow streams the trace until the run ends
-  aeon skills
-  aeon auth login [provider] [--profile name]
-  aeon auth list|status
-  aeon doctor
-  aeon tui
-  aeon secrets push [NAMES...|--missing|--all] [--repo owner/name] [--from env,daemon,pass] [--pass-prefix P] [--stdin] [--channels] [--force] [--yes]   # copy values from here to repo secrets (gh, on stdin); a source token must read source_repo
-  aeon update [--to <version>] [--pr|--here] [--dry-run] [--yes] [--no-packs]   # engine, engine-owned files, aeon.toml and packs to the newest on the [update] channel
+  diel init [--force] [--provider name] [--heartbeat] [--interactive|--no-interactive] [dir]
+  diel run <skill> [--model provider/model] [--var value] [--timeout 90m] [--confirm] [--no-git] [--no-score] [--no-notify] [--json]
+  diel status [run-id]
+  diel logs [run-id] [-f|--follow] [--full] [--json]   # record, result and omp.jsonl tail; --full keeps long lines, --json prints the record, --follow streams the trace until the run ends
+  diel skills
+  diel auth login [provider] [--profile name]
+  diel auth list|status
+  diel doctor
+  diel tui
+  diel secrets push [NAMES...|--missing|--all] [--repo owner/name] [--from env,daemon,pass] [--pass-prefix P] [--stdin] [--channels] [--force] [--yes]   # copy values from here to repo secrets (gh, on stdin); a source token must read source_repo
+  diel update [--to <version>] [--pr|--here] [--dry-run] [--yes] [--no-packs]   # engine, engine-owned files, diel.toml and packs to the newest on the [update] channel
 
 Skills, packs and memory:
-  aeon pack install <name|path|git-url[#dir]> [--ref tag] [--allow-wide-scope]   # a name comes from examples/ here, else the engine source ([actions] source_repo@source_ref)
-  aeon pack list
-  aeon pack catalog
-  aeon pack enable <skill>
-  aeon pack disable <skill>
-  aeon pack verify <name>
-  aeon pack update [name] [--dry-run]              # bring installed packs up to their source (three-way merge, never widens grants)
-  aeon pack remove <name>
-  aeon delegate <skill> [--parent <run-id>] [--action run] [--var value] [--handoff json]
-  aeon resume <run-id> [--force] [--timeout 90m] [--confirm] [--no-git] [--no-score] [--no-notify] [--json]   # local only: checkpoints live in the gitignored .aeon/
-  aeon trace <run-id> [--report]
-  aeon recall [--k N] <query>                      # search memory/skills for the notes most relevant to a query
-  aeon history [--days N] [--project SUBSTR] [--headless] [--json]   # preview the scrubbed Claude Code / Codex history digest a local_history_read skill gets
-  aeon intentions list|add|tend|done|drop [id-or-note]
+  diel pack install <name|path|git-url[#dir]> [--ref tag] [--allow-wide-scope]   # a name comes from examples/ here, else the engine source ([actions] source_repo@source_ref)
+  diel pack list
+  diel pack catalog
+  diel pack enable <skill>
+  diel pack disable <skill>
+  diel pack verify <name>
+  diel pack update [name] [--dry-run]              # bring installed packs up to their source (three-way merge, never widens grants)
+  diel pack remove <name>
+  diel delegate <skill> [--parent <run-id>] [--action run] [--var value] [--handoff json]
+  diel resume <run-id> [--force] [--timeout 90m] [--confirm] [--no-git] [--no-score] [--no-notify] [--json]   # local only: checkpoints live in the gitignored .diel/
+  diel trace <run-id> [--report]
+  diel recall [--k N] <query>                      # search memory/skills for the notes most relevant to a query
+  diel history [--days N] [--project SUBSTR] [--headless] [--json]   # preview the scrubbed Claude Code / Codex history digest a local_history_read skill gets
+  diel intentions list|add|tend|done|drop [id-or-note]
 
 Scheduling:
-  aeon run-due [--no-git]
-  aeon due [--names]
-  aeon wake [now|set <duration|HH:MM> [reason]]     # show, clear, or set the next heartbeat wake
-  aeon heartbeat [tick]                            # run one self-directed loop iteration if due
-  aeon watchdog
-  aeon daemon install [--no-load] [--force] | uninstall [--legacy|--orphans] | status | trust-config [--held|--drop-held]   # this workspace's scheduler LaunchAgent (macOS)
-  aeon reconcile [--no-git]                        # settle stuck runs, retry the outbox, commit and push (--no-git: neither)
-  aeon circuit [status] | reset <skill> [--no-git]   # skills with a failure streak or paused by the circuit breaker; end a streak once fixed
-  aeon sync                                        # pull (settling any conflict), push, then mark published the runs that push carried
-  aeon pull                                        # pull only: bring this workspace up to origin, never push
-  aeon fetch <run-id>                              # download a GitHub Actions run's dir (trace, transcript) so logs, trace and tui show it
-  aeon fetch --unpublished                         # apply and push the commits Actions ticks could not push (unpublished-* artifacts)
+  diel run-due [--no-git]
+  diel due [--names]
+  diel wake [now|set <duration|HH:MM> [reason]]     # show, clear, or set the next heartbeat wake
+  diel heartbeat [tick]                            # run one self-directed loop iteration if due
+  diel watchdog
+  diel daemon install [--no-load] [--force] | uninstall [--legacy|--orphans] | status | trust-config [--held|--drop-held]   # this workspace's scheduler LaunchAgent (macOS)
+  diel reconcile [--no-git]                        # settle stuck runs, retry the outbox, commit and push (--no-git: neither)
+  diel circuit [status] | reset <skill> [--no-git]   # skills with a failure streak or paused by the circuit breaker; end a streak once fixed
+  diel sync                                        # pull (settling any conflict), push, then mark published the runs that push carried
+  diel pull                                        # pull only: bring this workspace up to origin, never push
+  diel fetch <run-id>                              # download a GitHub Actions run's dir (trace, transcript) so logs, trace and tui show it
+  diel fetch --unpublished                         # apply and push the commits Actions ticks could not push (unpublished-* artifacts)
 
 Review and approvals:
-  aeon choose <run-id> a|b|neither [--no-git]
-  aeon react <run-id> up|down [--pick a|b|neither] [--by <operator>] [--no-git]
-  aeon approve <run-id> [--reject] [--by <operator>] [--no-git]   # go/no-go on a held PR: approve merges it, --reject closes it
-  aeon approvals [poll]                            # list runs awaiting approval; "poll" ingests Telegram Approve/Reject taps
-  aeon rank [--top N]                              # rank pending candidate work by RISE (impact points, then total)
-  aeon profile [--json] [--limit N]                # operator reaction/approval history, the signal preference-profile learns from
-  aeon evidence claim|add|list|show   # claims and the evidence for and against them; a claim's status is derived from its entries
-  aeon campaign create|list|show|next|link|retry|reconcile|pause|resume|cancel   # durable objectives: dependent tasks linked to the runs that executed them
-  aeon selfcheck [--json]                          # check the success criteria (pass/fail/needs-live/no-data) against this workspace
+  diel choose <run-id> a|b|neither [--no-git]
+  diel react <run-id> up|down [--pick a|b|neither] [--by <operator>] [--no-git]
+  diel approve <run-id> [--reject] [--by <operator>] [--no-git]   # go/no-go on a held PR: approve merges it, --reject closes it
+  diel approvals [poll]                            # list runs awaiting approval; "poll" ingests Telegram Approve/Reject taps
+  diel rank [--top N]                              # rank pending candidate work by RISE (impact points, then total)
+  diel profile [--json] [--limit N]                # operator reaction/approval history, the signal preference-profile learns from
+  diel evidence claim|add|list|show   # claims and the evidence for and against them; a claim's status is derived from its entries
+  diel campaign create|list|show|next|link|retry|reconcile|pause|resume|cancel   # durable objectives: dependent tasks linked to the runs that executed them
+  diel selfcheck [--json]                          # check the success criteria (pass/fail/needs-live/no-data) against this workspace
 
 Providers and auth:
-  aeon auth logout [provider] [--profile name]
-  aeon auth providers
-  aeon auth token [provider] [--repo owner/name] [--profile name]   # mint (claude setup-token) or pipe a durable token; push as CI secret
-  aeon auth export [provider] [--profile name]     # print the profile OAuth credential as base64 (for a CI secret)
-  aeon auth seed [provider] [--profile name]       # restore AEON_OAUTH_<PROVIDER> into the vault (CI)
-  aeon auth push-secret [provider] [--repo owner/name] [--profile name]   # export the credential and store it as a CI secret via gh
-  aeon provider [status] | unpause <provider> [--no-git]   # paused providers and what to do; lift a pause once fixed
-  aeon usage [--since 7d|24h|30d|2w] [--by skill|provider|model|day] [--json]   # tokens, cost and subscription used, from the ledger
-  aeon resources
-  aeon health
-  aeon omp status|setup                            # show or install the pinned omp build
+  diel auth logout [provider] [--profile name]
+  diel auth providers
+  diel auth token [provider] [--repo owner/name] [--profile name]   # mint (claude setup-token) or pipe a durable token; push as CI secret
+  diel auth export [provider] [--profile name]     # print the profile OAuth credential as base64 (for a CI secret)
+  diel auth seed [provider] [--profile name]       # restore DIEL_OAUTH_<PROVIDER> into the vault (CI)
+  diel auth push-secret [provider] [--repo owner/name] [--profile name]   # export the credential and store it as a CI secret via gh
+  diel provider [status] | unpause <provider> [--no-git]   # paused providers and what to do; lift a pause once fixed
+  diel usage [--since 7d|24h|30d|2w] [--by skill|provider|model|day] [--json]   # tokens, cost and subscription used, from the ledger
+  diel resources
+  diel health
+  diel omp status|setup                            # show or install the pinned omp build
 
 Security and grants:
-  aeon grants
-  aeon secrets [status] [--repo owner/name] [--json]   # what enabled skills, channels and the login need: set here, on the repo, mapped by the workflow
-  aeon secrets init [--prefix P] [--yes] [--no-hook] [--no-sync]   # make pass the secret store: install pass/gpg, set [secrets] pass_prefix, hook pass so each change reaches the repo
-  aeon secrets set NAME [--from pass] [--pass-prefix P] [--repo owner/name] [--no-push] [--store daemon]   # store a value (stdin) in pass, then daemon.env and the repo secret
-  aeon secrets sync [NAMES...] [--repo owner/name] [--no-push]   # send this instance's pass entries to daemon.env and the repo
-  aeon secrets verify [NAMES...] [--repo owner/name] [--fix] [--json]   # compare values here with the repo's by one-time fingerprint (a workflow run); --fix pushes over differences
-  aeon secrets workflow [--check]                  # map the enabled skills' secrets in the Run skill step and write the engine pin
-  aeon outbound [list]                             # staged disclosure drafts and their state under [security] outbound = "approve"
-  aeon outbound show <id>                          # a draft's current card: the full text and the version an approval names
-  aeon outbound approve <id> --version <hash8> [--retry] [--dry-run] [--by <operator>] [--key-from pass] [--no-git]   # record a signed approval of the carded version; only the schedule owner sends it
-  aeon outbound reject <id> [--by <operator>] [--key-from pass] [--no-git]   # decline a draft: marked operator-declined, nothing sent
-  aeon outbound dispatch [--dry-run] [--no-git]    # on the schedule owner: send approved drafts and card new ones (run-due and the Actions workflow call it)
+  diel grants
+  diel secrets [status] [--repo owner/name] [--json]   # what enabled skills, channels and the login need: set here, on the repo, mapped by the workflow
+  diel secrets init [--prefix P] [--yes] [--no-hook] [--no-sync]   # make pass the secret store: install pass/gpg, set [secrets] pass_prefix, hook pass so each change reaches the repo
+  diel secrets set NAME [--from pass] [--pass-prefix P] [--repo owner/name] [--no-push] [--store daemon]   # store a value (stdin) in pass, then daemon.env and the repo secret
+  diel secrets sync [NAMES...] [--repo owner/name] [--no-push]   # send this instance's pass entries to daemon.env and the repo
+  diel secrets verify [NAMES...] [--repo owner/name] [--fix] [--json]   # compare values here with the repo's by one-time fingerprint (a workflow run); --fix pushes over differences
+  diel secrets workflow [--check]                  # map the enabled skills' secrets in the Run skill step and write the engine pin
+  diel outbound [list]                             # staged disclosure drafts and their state under [security] outbound = "approve"
+  diel outbound show <id>                          # a draft's current card: the full text and the version an approval names
+  diel outbound approve <id> --version <hash8> [--retry] [--dry-run] [--by <operator>] [--key-from pass] [--no-git]   # record a signed approval of the carded version; only the schedule owner sends it
+  diel outbound reject <id> [--by <operator>] [--key-from pass] [--no-git]   # decline a draft: marked operator-declined, nothing sent
+  diel outbound dispatch [--dry-run] [--no-git]    # on the schedule owner: send approved drafts and card new ones (run-due and the Actions workflow call it)
 
 Operator and CI plumbing:
-  aeon run-event [--no-git] [--no-score] [--no-notify] # Actions: run the skills whose on = [...] matches $GITHUB_EVENT_NAME
-  aeon toolchain key|stage                         # Actions: the toolchain cache key, and staging it before any skill runs
-  aeon source [show]                               # show the repo Actions builds aeon from
-  aeon source set <owner/repo> [--ref <ref>]       # build aeon from a separate source repo (state-only workspace)
-  aeon source clear                                # build from this repo (source co-located)
-  aeon secrets pass-hook [--store DIR]             # the pass store's post-commit hook runs this (secrets init installs it): apply changed entries to registered workspaces
-  aeon computer-use status|stop|resume|log
-  aeon computer-use proxy --workspace DIR [--run ID] [--log FILE] [--interactive] [--catalog FILE] [--server NAME] [--allow-tool NAME]... [--confirm-dir DIR] [--confirm-timeout 10m] [--config-dir DIR] [--key-file FILE] -- <cmd> [args...]   # omp launches this, not you
-  aeon mcp proxy [--catalog FILE] [--server NAME] [--allow-tool NAME]... -- <cmd> [args...]   # omp launches this, not you
-  aeon tool <name> [args...]                       # helpers skills call from a run's shell; bare "aeon tool" lists them
-  aeon format --channel telegram|slack [--title T] [--severity info|warn|error] [--json] [--rich] [--footer TEXT] <file|->   # preview a result as Telegram HTML parts (--rich: rich message blocks) or the Slack payload
-  aeon langfuse [status] | check | send <run-id> [--force] | sync   # trace export to Langfuse: on/off, test the keys, send one run, send recent unsent runs
-  aeon update check [--json] [--quiet] [--auto]    # what the channel offers; --auto is the workflow's scheduled check (off when [update] check = false)
-  aeon update continue|abort|rollback              # finish an update stopped on conflicts, drop it, or undo the last one
-  aeon outbox list|retry [run-id]
-  aeon version
+  diel run-event [--no-git] [--no-score] [--no-notify] # Actions: run the skills whose on = [...] matches $GITHUB_EVENT_NAME
+  diel toolchain key|stage                         # Actions: the toolchain cache key, and staging it before any skill runs
+  diel source [show]                               # show the repo Actions builds diel from
+  diel source set <owner/repo> [--ref <ref>]       # build diel from a separate source repo (state-only workspace)
+  diel source clear                                # build from this repo (source co-located)
+  diel secrets pass-hook [--store DIR]             # the pass store's post-commit hook runs this (secrets init installs it): apply changed entries to registered workspaces
+  diel computer-use status|stop|resume|log
+  diel computer-use proxy --workspace DIR [--run ID] [--log FILE] [--interactive] [--catalog FILE] [--server NAME] [--allow-tool NAME]... [--confirm-dir DIR] [--confirm-timeout 10m] [--config-dir DIR] [--key-file FILE] -- <cmd> [args...]   # omp launches this, not you
+  diel mcp proxy [--catalog FILE] [--server NAME] [--allow-tool NAME]... -- <cmd> [args...]   # omp launches this, not you
+  diel tool <name> [args...]                       # helpers skills call from a run's shell; bare "diel tool" lists them
+  diel format --channel telegram|slack [--title T] [--severity info|warn|error] [--json] [--rich] [--footer TEXT] <file|->   # preview a result as Telegram HTML parts (--rich: rich message blocks) or the Slack payload
+  diel langfuse [status] | check | send <run-id> [--force] | sync   # trace export to Langfuse: on/off, test the keys, send one run, send recent unsent runs
+  diel update check [--json] [--quiet] [--auto]    # what the channel offers; --auto is the workflow's scheduled check (off when [update] check = false)
+  diel update continue|abort|rollback              # finish an update stopped on conflicts, drop it, or undo the last one
+  diel outbox list|retry [run-id]
+  diel version
 
-Sign-ins live in Aeon Next's own omp profile (default: aeon), apart from
+Sign-ins live in Diel's own omp profile (default: diel), apart from
 your interactive ~/.omp/agent.
 `, Version)
 }
 
-// shortUsageText is `aeon --help`: the commands a first run and a normal
+// shortUsageText is `diel --help`: the commands a first run and a normal
 // day need, in plain words.
 func shortUsageText() string {
-	return fmt.Sprintf(`aeon %s - your own AI agent that runs skills on a schedule
+	return fmt.Sprintf(`diel %s - your own AI agent that runs skills on a schedule
 
 Getting started:
-  aeon init [dir]            make a new agent folder (asks a few questions)
-  aeon auth login            sign in to your AI subscription (Claude, ChatGPT, Grok...)
-  aeon auth status           show which AI accounts are signed in
-  aeon doctor                check the setup and say what to fix
-  aeon run <skill>           run one skill now, e.g. aeon run heartbeat
+  diel init [dir]            make a new agent folder (asks a few questions)
+  diel auth login            sign in to your AI subscription (Claude, ChatGPT, Grok...)
+  diel auth status           show which AI accounts are signed in
+  diel doctor                check the setup and say what to fix
+  diel run <skill>           run one skill now, e.g. diel run heartbeat
 
 Every day:
-  aeon status [run-id]       the latest runs, or one run in detail
-  aeon logs [run-id]         what a run did (--follow watches it live)
-  aeon skills                every skill, whether it is on and when it runs
-  aeon pack enable <skill>   turn a skill on (pack disable turns it off)
-  aeon tui                   the full-screen dashboard
-  aeon secrets push          copy your keys to the GitHub repo for Actions runs
-  aeon update                move to the newest Aeon Next release
+  diel status [run-id]       the latest runs, or one run in detail
+  diel logs [run-id]         what a run did (--follow watches it live)
+  diel skills                every skill, whether it is on and when it runs
+  diel pack enable <skill>   turn a skill on (pack disable turns it off)
+  diel tui                   the full-screen dashboard
+  diel secrets push          copy your keys to the GitHub repo for Actions runs
+  diel update                move to the newest Diel release
 
 Everything else (scheduling, providers and auth, security and grants, CI
-plumbing): aeon help all
-One command in detail: aeon help <command>, or aeon <command> --help
+plumbing): diel help all
+One command in detail: diel help <command>, or diel <command> --help
 `, Version)
 }
 
@@ -645,24 +645,24 @@ func cmdInit(args []string) int {
 	// A typo here used to scaffold a workspace whose first heartbeat failed
 	// with "no model for requested tier".
 	if provider != "" && !auth.KnownProvider(provider) {
-		// aeon auth providers lists omp's sign-in catalog, which differs:
+		// diel auth providers lists omp's sign-in catalog, which differs:
 		// a login there without a default model table here would fail the
 		// first heartbeat the same way, so say how the two lists relate.
-		fmt.Fprintf(os.Stderr, "unknown provider %q; init takes the ids Aeon Next can run on: %s\n(aeon auth providers lists every login omp offers; for one not here, init without --provider, then set [omp] provider and the tier models in aeon.toml)\n", provider, strings.Join(auth.KnownProviders(), ", "))
+		fmt.Fprintf(os.Stderr, "unknown provider %q; init takes the ids Diel can run on: %s\n(diel auth providers lists every login omp offers; for one not here, init without --provider, then set [omp] provider and the tier models in diel.toml)\n", provider, strings.Join(auth.KnownProviders(), ", "))
 		return 2
 	}
 	if provider != "" {
-		// aeon.toml takes the id: "claude" is written as "anthropic".
+		// diel.toml takes the id: "claude" is written as "anthropic".
 		provider = auth.CanonicalProvider(provider)
 	}
-	_, statErr := os.Stat(filepath.Join(dir, "aeon.toml"))
+	_, statErr := os.Stat(filepath.Join(dir, "diel.toml"))
 	existed := statErr == nil && !force
 	if err := scaffold.MustInit(dir, force); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	if provider != "" {
-		path := filepath.Join(dir, "aeon.toml")
+		path := filepath.Join(dir, "diel.toml")
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -678,21 +678,21 @@ func cmdInit(args []string) int {
 		}
 	}
 	if err := initUpdateLock(dir, force); err != nil {
-		fmt.Fprintf(os.Stderr, "warning: %s not written (%v); the first `aeon update` merges without a base\n", update.LockFile, err)
+		fmt.Fprintf(os.Stderr, "warning: %s not written (%v); the first `diel update` merges without a base\n", update.LockFile, err)
 	}
 	if existed {
 		// Init never overwrites without --force: say so instead of the
 		// banner of a fresh workspace.
-		fmt.Printf("Aeon Next is already in %s: kept your files, only added missing ones (--force rewrites them)\n", dir)
+		fmt.Printf("Diel is already in %s: kept your files, only added missing ones (--force rewrites them)\n", dir)
 	} else {
-		fmt.Printf("initialized Aeon Next in %s\n", dir)
+		fmt.Printf("initialized Diel in %s\n", dir)
 	}
 
 	if interactive {
 		return interactiveInit(dir, in)
 	}
 
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err == nil {
 		printInitNext(os.Stdout, dir, cfg, initHasAuth(cfg))
 		fmt.Print(doctor.Print(doctor.Run(cfg)))
@@ -725,7 +725,7 @@ var (
 	}
 )
 
-// bareInitRefusal is why a non-interactive `aeon init` with no directory
+// bareInitRefusal is why a non-interactive `diel init` with no directory
 // will not scaffold into the current one, or "" when it may.
 func bareInitRefusal() string {
 	wd, err := os.Getwd()
@@ -735,7 +735,7 @@ func bareInitRefusal() string {
 	wd = filepath.Clean(wd)
 	home, _ := os.UserHomeDir()
 	if wd == filepath.Dir(wd) || (home != "" && wd == filepath.Clean(home)) {
-		return fmt.Sprintf("init: refusing to scaffold a workspace into %s; name a directory: aeon init my-agent (or `aeon init .` to really use this one)", wd)
+		return fmt.Sprintf("init: refusing to scaffold a workspace into %s; name a directory: diel init my-agent (or `diel init .` to really use this one)", wd)
 	}
 	return ""
 }
@@ -751,7 +751,7 @@ func printFirstRunSteps(w io.Writer, dir, provider string, loggedIn bool) {
 		cmd, why := remedy.SignInStep(provider)
 		steps = append(steps, [2]string{cmd, why})
 	}
-	steps = append(steps, [2]string{"aeon run heartbeat", "a small first run that checks it all works"})
+	steps = append(steps, [2]string{"diel run heartbeat", "a small first run that checks it all works"})
 	width := 24
 	for _, s := range steps {
 		width = max(width, len(s[0])+1)
@@ -770,8 +770,8 @@ func printFirstRunSteps(w io.Writer, dir, provider string, loggedIn bool) {
 func printInitNext(w io.Writer, dir string, cfg *config.File, loggedIn bool) {
 	fmt.Fprintln(w, "Next, to a first run:")
 	printFirstRunSteps(w, dir, cfg.OMP.Provider, loggedIn)
-	fmt.Fprintln(w, "Then: write what it should work on in STRATEGY.md, turn on more skills with aeon pack enable <skill> (aeon skills lists them), and run aeon doctor if something looks wrong.")
-	fmt.Fprintln(w, "Optional: aeon secrets init keeps your keys in pass (an encrypted store) and in step with GitHub.")
+	fmt.Fprintln(w, "Then: write what it should work on in STRATEGY.md, turn on more skills with diel pack enable <skill> (diel skills lists them), and run diel doctor if something looks wrong.")
+	fmt.Fprintln(w, "Optional: diel secrets init keeps your keys in pass (an encrypted store) and in step with GitHub.")
 	engine := "this repo's own source"
 	repo := strings.TrimSpace(cfg.Actions.SourceRepo)
 	if repo != "" {
@@ -780,9 +780,9 @@ func printInitNext(w io.Writer, dir string, cfg *config.File, loggedIn bool) {
 			engine += "@" + ref
 		}
 	}
-	fmt.Fprintf(w, "To run on GitHub Actions: push this folder to a repo, then %s. Actions builds engine %s (change it with aeon source set).\n", actionsLoginStep(cfg.OMP.Provider), engine)
+	fmt.Fprintf(w, "To run on GitHub Actions: push this folder to a repo, then %s. Actions builds engine %s (change it with diel source set).\n", actionsLoginStep(cfg.OMP.Provider), engine)
 	if repo != "" {
-		fmt.Fprintf(w, "Any private source repo needs %s (%s is private for now): store a token that can READ %s with aeon secrets push %s.\n", secrets.SourceToken, update.DefaultRepo, repo, secrets.SourceToken)
+		fmt.Fprintf(w, "Any private source repo needs %s (%s is private for now): store a token that can READ %s with diel secrets push %s.\n", secrets.SourceToken, update.DefaultRepo, repo, secrets.SourceToken)
 	}
 }
 
@@ -795,14 +795,14 @@ func actionsLoginStep(provider string) string {
 		if p == "" || p == "auto" {
 			p = "anthropic"
 		}
-		return "aeon auth token " + p + " --repo owner/name"
+		return "diel auth token " + p + " --repo owner/name"
 	}
 	for _, k := range omp.ProviderEnvKeys(p) {
 		if strings.HasSuffix(k, "_API_KEY") {
-			return "gh secret set " + k + " --repo owner/name (or aeon secrets push " + k + ")"
+			return "gh secret set " + k + " --repo owner/name (or diel secrets push " + k + ")"
 		}
 	}
-	return "aeon auth token " + p + " --repo owner/name"
+	return "diel auth token " + p + " --repo owner/name"
 }
 
 // interactiveInit runs the onboarding interview against the freshly
@@ -810,7 +810,7 @@ func actionsLoginStep(provider string) string {
 // the closing review, and runs the first heartbeat only once a login exists:
 // without one it can only fail.
 func interactiveInit(dir string, in *bufio.Reader) int {
-	path := filepath.Join(dir, "aeon.toml")
+	path := filepath.Join(dir, "diel.toml")
 	cfg, err := config.Load(path)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -858,7 +858,7 @@ func interactiveInit(dir string, in *bufio.Reader) int {
 				cfg = fresh
 			}
 		} else {
-			fmt.Println("  skipped; set it up any time with: aeon secrets init")
+			fmt.Println("  skipped; set it up any time with: diel secrets init")
 		}
 	}
 	loggedIn := initLoginStep(in, os.Stdout, cfg, a.Provider)
@@ -887,11 +887,11 @@ func initLoginStep(in *bufio.Reader, w io.Writer, cfg *config.File, provider str
 		return true
 	}
 	if !askYes(in, w, "  not signed in to an AI yet; sign in now?", true, false) {
-		fmt.Fprintln(w, "  later: aeon auth login")
+		fmt.Fprintln(w, "  later: diel auth login")
 		return false
 	}
 	if p := auth.CanonicalProvider(provider); p == "auto" {
-		provider = askValid(in, w, "  which one (claude, chatgpt, grok, openrouter; aeon auth providers lists all)", "anthropic", checkProvider)
+		provider = askValid(in, w, "  which one (claude, chatgpt, grok, openrouter; diel auth providers lists all)", "anthropic", checkProvider)
 	}
 	fmt.Fprintln(w, "  A browser opens to sign in. To stop, press Ctrl-C: setup goes on without it.")
 	// Ctrl-C reaches omp and this process alike: only the login should end.
@@ -900,7 +900,7 @@ func initLoginStep(in *bufio.Reader, w io.Writer, cfg *config.File, provider str
 	err := initLogin(cfg, provider)
 	signal.Stop(stop)
 	if err != nil {
-		fmt.Fprintf(w, "\n  sign-in did not finish (%v)\n  sign in later with: aeon auth login %s\n", err, provider)
+		fmt.Fprintf(w, "\n  sign-in did not finish (%v)\n  sign in later with: diel auth login %s\n", err, provider)
 		return false
 	}
 	return initHasAuth(cfg)
@@ -923,7 +923,7 @@ var runOne = runner.Run
 
 func cmdRun(args []string) int {
 	if len(args) < 1 || strings.HasPrefix(args[0], "-") {
-		fmt.Fprintln(os.Stderr, "usage: aeon run <skill>")
+		fmt.Fprintln(os.Stderr, "usage: diel run <skill>")
 		return 2
 	}
 	name := args[0]
@@ -1156,7 +1156,7 @@ func warnBadTriggers(w io.Writer, cfg *config.File, cmd string) {
 			continue
 		}
 		if err := due.ScheduleError(s); err != nil {
-			fmt.Fprintf(w, "%s: skill %s never runs: %v (a schedule is a 5-field cron, e.g. \"0 8 * * *\"; see aeon doctor)\n", cmd, s.Name, err)
+			fmt.Fprintf(w, "%s: skill %s never runs: %v (a schedule is a 5-field cron, e.g. \"0 8 * * *\"; see diel doctor)\n", cmd, s.Name, err)
 		}
 	}
 }
@@ -1169,7 +1169,7 @@ func cmdRunDue(args []string) int {
 			opts.NoGit = true
 		default:
 			fmt.Fprintf(os.Stderr, "unknown flag %s\n", a)
-			fmt.Fprintln(os.Stderr, "usage: aeon run-due [--no-git]")
+			fmt.Fprintln(os.Stderr, "usage: diel run-due [--no-git]")
 			return 2
 		}
 	}
@@ -1181,7 +1181,7 @@ func cmdRunDue(args []string) int {
 	if p, pending := update.LoadPending(cfg.WorkspaceDir); pending {
 		// The workspace holds an update's uncommitted files with conflict
 		// markers: a pull would stash them and a run would read them.
-		fmt.Printf("run-due: the update to %s is waiting on conflicts in %s; finish it with `aeon update continue` (or `update abort`), skipping tick\n", update.Display(p.To), strings.Join(p.Conflicts, ", "))
+		fmt.Printf("run-due: the update to %s is waiting on conflicts in %s; finish it with `diel update continue` (or `update abort`), skipping tick\n", update.Display(p.To), strings.Join(p.Conflicts, ", "))
 		return 0
 	}
 	// The LaunchAgent appends every tick to the operator workspace's
@@ -1199,7 +1199,7 @@ func cmdRunDue(args []string) int {
 		// made such a workspace look healthy while every tick did nothing, so on
 		// Actions the skip fails the job instead.
 		if os.Getenv("GITHUB_ACTIONS") == "true" {
-			fmt.Fprintln(os.Stderr, "run-due: the workspace run lock is held in a fresh Actions checkout; no tick can run until .aeon/run.lock is removed from the repository or its recorded lease goes stale")
+			fmt.Fprintln(os.Stderr, "run-due: the workspace run lock is held in a fresh Actions checkout; no tick can run until .diel/run.lock is removed from the repository or its recorded lease goes stale")
 			return 1
 		}
 		// The daemon only ever runs run-due, so the watchdog runs here: a holder
@@ -1313,7 +1313,7 @@ func outboundTick(ctx context.Context, cfg *config.File, deps runner.Deps, noGit
 		fmt.Fprintf(os.Stderr, "outbound: sent %d, carded %d\n", sent, carded)
 	}
 	if !noGit {
-		if err := outbound.Commit(cfg, deps.Git, "aeon: outbound dispatch"); err != nil {
+		if err := outbound.Commit(cfg, deps.Git, "diel: outbound dispatch"); err != nil {
 			fmt.Fprintf(os.Stderr, "outbound: commit: %v\n", err)
 		}
 	}
@@ -1381,7 +1381,7 @@ func cmdIntentions(args []string) int {
 		return 0
 	case "add":
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "usage: aeon intentions add <note>")
+			fmt.Fprintln(os.Stderr, "usage: diel intentions add <note>")
 			return 2
 		}
 		note := strings.Join(args[1:], " ")
@@ -1398,14 +1398,14 @@ func cmdIntentions(args []string) int {
 		})
 	case "tend", "done", "drop":
 		if len(args) < 2 {
-			fmt.Fprintf(os.Stderr, "usage: aeon intentions %s <id>\n", sub)
+			fmt.Fprintf(os.Stderr, "usage: diel intentions %s <id>\n", sub)
 			return 2
 		}
 		status := map[string]heartbeat.Status{"tend": heartbeat.Tending, "done": heartbeat.Done, "drop": heartbeat.Dropped}[sub]
 		return underRunLock(cfg.WorkspaceDir, "intentions", 1, func() int {
 			in, err := heartbeat.SetStatus(cfg.WorkspaceDir, args[1], status, time.Now())
 			if os.IsNotExist(err) {
-				fmt.Fprintf(os.Stderr, "no intention %q (list them: aeon intentions list)\n", args[1])
+				fmt.Fprintf(os.Stderr, "no intention %q (list them: diel intentions list)\n", args[1])
 				return 1
 			}
 			if err != nil {
@@ -1416,7 +1416,7 @@ func cmdIntentions(args []string) int {
 			return 0
 		})
 	default:
-		fmt.Fprintln(os.Stderr, "usage: aeon intentions list|add|tend|done|drop")
+		fmt.Fprintln(os.Stderr, "usage: diel intentions list|add|tend|done|drop")
 		return 2
 	}
 }
@@ -1427,9 +1427,9 @@ func cmdIntentions(args []string) int {
 // per-tool allowlist (--allow-tool) and nothing else: a server whose capability
 // needs a gate runs behind `computer-use proxy` instead.
 //
-//	aeon mcp proxy [--catalog FILE] [--server NAME] [--allow-tool MOUNTED_NAME]... -- <cmd> [args...]
+//	diel mcp proxy [--catalog FILE] [--server NAME] [--allow-tool MOUNTED_NAME]... -- <cmd> [args...]
 func cmdMCP(args []string) int {
-	usage := "usage: aeon mcp proxy [--catalog FILE] [--server NAME] [--allow-tool MOUNTED_NAME]... -- <cmd> [args...]"
+	usage := "usage: diel mcp proxy [--catalog FILE] [--server NAME] [--allow-tool MOUNTED_NAME]... -- <cmd> [args...]"
 	if len(args) == 0 || args[0] != "proxy" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
@@ -1549,7 +1549,7 @@ func cmdComputerUse(args []string) int {
 		fmt.Print(string(raw))
 		return 0
 	default:
-		fmt.Fprintln(os.Stderr, "usage: aeon computer-use status|stop|resume|log")
+		fmt.Fprintln(os.Stderr, "usage: diel computer-use status|stop|resume|log")
 		return 2
 	}
 }
@@ -1567,7 +1567,7 @@ func confirmChannelLabel(cu config.ComputerUse) string {
 // --workspace (omp launches MCP servers from its own working directory, so the
 // cwd is not the run workspace). Usage:
 //
-//	aeon computer-use proxy --workspace DIR [--run ID] [--log FILE] [--interactive]
+//	diel computer-use proxy --workspace DIR [--run ID] [--log FILE] [--interactive]
 //	    [--catalog FILE] [--server NAME] [--allow-tool MOUNTED_NAME]...
 //	    [--confirm-dir DIR] [--confirm-timeout DURATION] [--config-dir DIR] [--key-file FILE] -- <cmd> [args...]
 //
@@ -1622,7 +1622,7 @@ func cmdComputerUseProxy(rest []string) int {
 		}
 	}
 	if realCmd == "" || workspace == "" || (len(allowTools) > 0 && server == "") {
-		fmt.Fprintln(os.Stderr, "usage: aeon computer-use proxy --workspace DIR [--run ID] [--log FILE] [--interactive] [--catalog FILE] [--server NAME] [--allow-tool MOUNTED_NAME]... [--confirm-dir DIR] [--confirm-timeout DURATION] [--config-dir DIR] [--key-file FILE] -- <cmd> [args...]")
+		fmt.Fprintln(os.Stderr, "usage: diel computer-use proxy --workspace DIR [--run ID] [--log FILE] [--interactive] [--catalog FILE] [--server NAME] [--allow-tool MOUNTED_NAME]... [--confirm-dir DIR] [--confirm-timeout DURATION] [--config-dir DIR] [--key-file FILE] -- <cmd> [args...]")
 		return 2
 	}
 	var key []byte
@@ -1645,7 +1645,7 @@ func cmdComputerUseProxy(rest []string) int {
 		}
 		catalog = c
 	}
-	cfg, err := config.Load(filepath.Join(workspace, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(workspace, "diel.toml"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -1677,7 +1677,7 @@ func cmdComputerUseProxy(rest []string) int {
 // cmdWake shows the self-scheduled next wake (Phase B groundwork). `wake now`
 // clears it, so the next `heartbeat tick` (by hand or the daemon's) runs.
 func cmdWake(args []string) int {
-	usage := "usage: aeon wake [now|set <duration|HH:MM> [reason]]"
+	usage := "usage: diel wake [now|set <duration|HH:MM> [reason]]"
 	if len(args) > 0 && args[0] != "now" && args[0] != "set" || len(args) > 1 && args[0] == "now" || len(args) == 1 && args[0] == "set" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
@@ -1722,7 +1722,7 @@ func cmdWake(args []string) int {
 				fmt.Printf("wake cleared, but no tick runs: %s\n", off)
 				return 0
 			}
-			fmt.Println("wake cleared; the next heartbeat tick runs (aeon heartbeat tick, or the daemon's next run-due)")
+			fmt.Println("wake cleared; the next heartbeat tick runs (diel heartbeat tick, or the daemon's next run-due)")
 			return 0
 		})
 	}
@@ -1810,7 +1810,7 @@ func cmdHeartbeat(args []string) int {
 		sub = args[0]
 	}
 	if sub != "tick" {
-		fmt.Fprintln(os.Stderr, "usage: aeon heartbeat tick")
+		fmt.Fprintln(os.Stderr, "usage: diel heartbeat tick")
 		return 2
 	}
 	cfg, err := loadCfg()
@@ -1899,7 +1899,7 @@ func cmdReconcile(args []string) int {
 	opts := runner.Options{}
 	for _, a := range args {
 		if a != "--no-git" {
-			fmt.Fprintf(os.Stderr, "unknown flag %s\nusage: aeon reconcile [--no-git]\n", a)
+			fmt.Fprintf(os.Stderr, "unknown flag %s\nusage: diel reconcile [--no-git]\n", a)
 			return 2
 		}
 		opts.NoGit = true
@@ -1932,7 +1932,7 @@ func cmdReconcile(args []string) int {
 		// is a warning: the commit stays local until the next sync or tick.
 		if !opts.NoGit {
 			if n, err := runner.PushCommitted(ctx, cfg, runner.Defaults(), before); err != nil {
-				fmt.Fprintf(os.Stderr, "reconcile: committed, not pushed (aeon sync pushes it): %v\n", err)
+				fmt.Fprintf(os.Stderr, "reconcile: committed, not pushed (diel sync pushes it): %v\n", err)
 			} else if n > 0 {
 				fmt.Fprintf(os.Stderr, "reconcile: pushed %s to origin\n", aheadNote(n))
 			}
@@ -1943,8 +1943,8 @@ func cmdReconcile(args []string) int {
 
 func cmdResume(args []string) int {
 	if len(args) < 1 || strings.HasPrefix(args[0], "-") {
-		fmt.Fprintln(os.Stderr, "usage: aeon resume <run-id> [--force] [--timeout 90m] [--confirm] [--no-git] [--no-score] [--no-notify] [--json]")
-		fmt.Fprintln(os.Stderr, "resume works only where the run ran: checkpoints live in the gitignored .aeon/, so an Actions runner starts without them")
+		fmt.Fprintln(os.Stderr, "usage: diel resume <run-id> [--force] [--timeout 90m] [--confirm] [--no-git] [--no-score] [--no-notify] [--json]")
+		fmt.Fprintln(os.Stderr, "resume works only where the run ran: checkpoints live in the gitignored .diel/, so an Actions runner starts without them")
 		fmt.Fprintln(os.Stderr, "--confirm is needed when the run had a var, a parent or a handoff, since the run could have rewritten them; the resume shows what it would restore")
 		fmt.Fprintln(os.Stderr, "a resumed run that fails can itself be resumed only if it recorded its own checkpoint")
 		return 2
@@ -2021,7 +2021,7 @@ func cmdResume(args []string) int {
 // underRunLock runs body under the workspace run lock, renewed while it runs,
 // the way run and run-due hold it. A run in flight snapshots the whole
 // workspace and at its end reverts every change outside its skill's scope
-// (runner.Run's scope revert), so a ledger, memory, aeon.toml or pack write
+// (runner.Run's scope revert), so a ledger, memory, diel.toml or pack write
 // made meanwhile would be silently undone. When another run holds the lock,
 // body does not run: busyCode 0 reports a skip on stdout (maintenance the
 // next tick redoes, as run-due skips a tick), anything else reports on stderr
@@ -2102,7 +2102,7 @@ func cmdOutbox(args []string) int {
 			before, _ := gitpub.Git{}.HeadSHA(cfg.WorkspaceDir)
 			if len(args) > 1 {
 				if err := channels.RetryDead(cfg.WorkspaceDir, args[1]); os.IsNotExist(err) {
-					fmt.Fprintf(os.Stderr, "no dead-lettered item for run %s (list them: aeon outbox list)\n", args[1])
+					fmt.Fprintf(os.Stderr, "no dead-lettered item for run %s (list them: diel outbox list)\n", args[1])
 					return 1
 				} else if err != nil {
 					fmt.Fprintln(os.Stderr, err)
@@ -2134,7 +2134,7 @@ func cmdOutbox(args []string) int {
 			return publishRequeue(cfg, before)
 		})
 	default:
-		fmt.Fprintln(os.Stderr, "usage: aeon outbox list|retry [run-id]")
+		fmt.Fprintln(os.Stderr, "usage: diel outbox list|retry [run-id]")
 		return 2
 	}
 }
@@ -2188,7 +2188,7 @@ func cmdDue(args []string) int {
 	namesOnly := false
 	for _, arg := range args {
 		if arg != "--names" {
-			fmt.Fprintln(os.Stderr, "usage: aeon due [--names]")
+			fmt.Fprintln(os.Stderr, "usage: diel due [--names]")
 			return 2
 		}
 		namesOnly = true
@@ -2466,7 +2466,7 @@ func cmdTrace(args []string) int {
 		}
 	}
 	if id == "" {
-		fmt.Fprintln(os.Stderr, "usage: aeon trace <run-id> [--report]")
+		fmt.Fprintln(os.Stderr, "usage: diel trace <run-id> [--report]")
 		return 2
 	}
 	cfg, err := loadCfg()
@@ -2499,7 +2499,7 @@ func cmdTrace(args []string) int {
 
 func cmdDelegate(args []string) int {
 	if len(args) < 1 || strings.HasPrefix(args[0], "-") {
-		fmt.Fprintln(os.Stderr, "usage: aeon delegate <skill> [--parent <run-id>] [--action run] [--var value] [--handoff json]")
+		fmt.Fprintln(os.Stderr, "usage: diel delegate <skill> [--parent <run-id>] [--action run] [--var value] [--handoff json]")
 		return 2
 	}
 	child := args[0]
@@ -2637,7 +2637,7 @@ func cmdLogs(args []string) int {
 			fmt.Print(string(b))
 		}
 	}
-	raw := filepath.Join(cfg.WorkspaceDir, ".aeon", rec.ID, "omp.jsonl")
+	raw := filepath.Join(cfg.WorkspaceDir, ".diel", rec.ID, "omp.jsonl")
 	b, err := os.ReadFile(raw)
 	if err == nil {
 		fmt.Println("--- omp jsonl (tail) ---")
@@ -2749,7 +2749,7 @@ func cmdSkills(args []string) int {
 	// later column on its row.
 	// A skill that does not load (a bad skill.toml, an [skills.<name>] entry
 	// with no folder) used to be left out without a word; doctor named it,
-	// but `aeon skills` is where an operator looks for it.
+	// but `diel skills` is where an operator looks for it.
 	problems := skill.LoadProblems(cfg.WorkspaceDir, cfg)
 	paused := circuitPaused(cfg, time.Now().UTC())
 	nameW, scopeW := 16, 12
@@ -2779,8 +2779,8 @@ func cmdSkills(args []string) int {
 }
 
 // circuitPaused maps each enabled skill the circuit breaker has paused to the
-// time the pause ends. Only `aeon circuit status` used to show it, so a
-// paused skill read as ON in `aeon skills` and simply never came due.
+// time the pause ends. Only `diel circuit status` used to show it, so a
+// paused skill read as ON in `diel skills` and simply never came due.
 func circuitPaused(cfg *config.File, now time.Time) map[string]time.Time {
 	cron, err := ledger.New(cfg.WorkspaceDir).PeekCron()
 	if err != nil {
@@ -2807,7 +2807,7 @@ func printCircuitPaused(w io.Writer, paused map[string]time.Time) {
 	}
 	slices.Sort(names)
 	for _, name := range names {
-		fmt.Fprintf(w, "%s: paused by the circuit breaker until %s (failed too many times in a row); `aeon circuit reset %s` resumes it now\n", name, paused[name].Local().Format("2006-01-02 15:04 MST"), name)
+		fmt.Fprintf(w, "%s: paused by the circuit breaker until %s (failed too many times in a row); `diel circuit reset %s` resumes it now\n", name, paused[name].Local().Format("2006-01-02 15:04 MST"), name)
 	}
 }
 
@@ -2886,14 +2886,14 @@ func cmdPull() int {
 			fmt.Println("pulled")
 		}
 		if ahead, _, err := gitpub.AheadBehind(cfg.WorkspaceDir); err == nil && ahead > 0 {
-			fmt.Printf("%d local commit(s) not on origin yet; aeon sync pushes them\n", ahead)
+			fmt.Printf("%d local commit(s) not on origin yet; diel sync pushes them\n", ahead)
 		}
 		return 0
 	})
 }
 
 // cmdSource shows or changes the repo the generated Actions workflow builds
-// aeon from. With no args (or "show") it reports the current source; "set"
+// diel from. With no args (or "show") it reports the current source; "set"
 // points it at a separate "owner/repo" (so a state-only workspace can build on
 // Actions); "clear" reverts to building from this repo.
 func cmdSource(args []string) int {
@@ -2905,7 +2905,7 @@ func cmdSource(args []string) int {
 	if len(args) == 0 || args[0] == "show" {
 		repo := strings.TrimSpace(cfg.Actions.SourceRepo)
 		if repo == "" {
-			fmt.Println("source: this repo (aeon source co-located with the workspace)")
+			fmt.Println("source: this repo (diel source co-located with the workspace)")
 		} else {
 			ref := strings.TrimSpace(cfg.Actions.SourceRef)
 			if ref == "" {
@@ -2921,7 +2921,7 @@ func cmdSource(args []string) int {
 	switch args[0] {
 	case "set":
 		if len(args) < 2 || strings.HasPrefix(args[1], "-") {
-			fmt.Fprintln(os.Stderr, "usage: aeon source set <owner/repo> [--ref <ref>]")
+			fmt.Fprintln(os.Stderr, "usage: diel source set <owner/repo> [--ref <ref>]")
 			return 2
 		}
 		repo := args[1]
@@ -2938,7 +2938,7 @@ func cmdSource(args []string) int {
 			i++
 			ref = args[i]
 		}
-		// aeon.toml is outside an ordinary skill's scope, so a live run would
+		// diel.toml is outside an ordinary skill's scope, so a live run would
 		// revert the edit: hold the run lock.
 		return underRunLock(cfg.WorkspaceDir, "source", 1, func() int {
 			if err := setup.SetActionsSource(cfg.WorkspaceDir, repo, ref); err != nil {
@@ -2950,7 +2950,7 @@ func cmdSource(args []string) int {
 			} else {
 				fmt.Printf("source set to %s\n", repo)
 			}
-			fmt.Printf("note: if %s is private, the instance repo needs a %s secret: %s. Store it in pass, then run aeon secrets push %s --from pass\n", repo, secrets.SourceToken, secrets.SourceHint(repo), secrets.SourceToken)
+			fmt.Printf("note: if %s is private, the instance repo needs a %s secret: %s. Store it in pass, then run diel secrets push %s --from pass\n", repo, secrets.SourceToken, secrets.SourceHint(repo), secrets.SourceToken)
 			printPinNote(cfg.WorkspaceDir)
 			return 0
 		})
@@ -2965,21 +2965,21 @@ func cmdSource(args []string) int {
 			return 0
 		})
 	default:
-		fmt.Fprintln(os.Stderr, "usage: aeon source [show|set <owner/repo> [--ref <ref>]|clear]")
+		fmt.Fprintln(os.Stderr, "usage: diel source [show|set <owner/repo> [--ref <ref>]|clear]")
 		return 2
 	}
 }
 
 // printPinNote tells the operator to publish the workflow `source set` just
-// re-pinned: Actions builds the workflow's pin, not aeon.toml.
+// re-pinned: Actions builds the workflow's pin, not diel.toml.
 func printPinNote(ws string) {
 	pin, exists, pinned := setup.WorkflowEnginePin(ws)
 	switch {
 	case !exists:
 	case !pinned:
-		fmt.Println("note: this workflow predates the engine pin and still reads aeon.toml; run aeon update to get the pinned workflow")
+		fmt.Println("note: this workflow predates the engine pin and still reads diel.toml; run diel update to get the pinned workflow")
 	default:
-		fmt.Printf("the workflow now builds %s: commit and push aeon.toml and %s together\n", pin, scaffold.WorkflowPath(ws))
+		fmt.Printf("the workflow now builds %s: commit and push diel.toml and %s together\n", pin, scaffold.WorkflowPath(ws))
 	}
 }
 
@@ -3097,7 +3097,7 @@ func cmdRecall(args []string) int {
 	}
 	query := strings.TrimSpace(strings.Join(terms, " "))
 	if query == "" {
-		fmt.Fprintln(os.Stderr, "usage: aeon recall [--k N] <query>")
+		fmt.Fprintln(os.Stderr, "usage: diel recall [--k N] <query>")
 		return 2
 	}
 	ws := "."
@@ -3145,7 +3145,7 @@ func cmdRank(args []string) int {
 			n = v
 			continue
 		}
-		fmt.Fprintf(os.Stderr, "unknown flag %s\nusage: aeon rank [--top N]\n", args[i])
+		fmt.Fprintf(os.Stderr, "unknown flag %s\nusage: diel rank [--top N]\n", args[i])
 		return 2
 	}
 	cfg, err := loadCfg()
@@ -3192,13 +3192,13 @@ func cmdProfile(args []string) int {
 				v, err = strconv.Atoi(args[i+1])
 			}
 			if i+1 >= len(args) || err != nil || v < 1 {
-				fmt.Fprintln(os.Stderr, "--limit needs a whole number of 1 or more\nusage: aeon profile [--json] [--limit N]")
+				fmt.Fprintln(os.Stderr, "--limit needs a whole number of 1 or more\nusage: diel profile [--json] [--limit N]")
 				return 2
 			}
 			limit = v
 			i++
 		default:
-			fmt.Fprintf(os.Stderr, "unknown flag %s\nusage: aeon profile [--json] [--limit N]\n", args[i])
+			fmt.Fprintf(os.Stderr, "unknown flag %s\nusage: diel profile [--json] [--limit N]\n", args[i])
 			return 2
 		}
 	}
@@ -3267,13 +3267,13 @@ func cmdGrants() int {
 
 func cmdChoose(args []string) int {
 	if len(args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: aeon choose <run-id> a|b|neither [--no-git]")
+		fmt.Fprintln(os.Stderr, "usage: diel choose <run-id> a|b|neither [--no-git]")
 		return 2
 	}
 	noGit := false
 	for _, a := range args[2:] {
 		if a != "--no-git" {
-			fmt.Fprintf(os.Stderr, "unknown flag %s\nusage: aeon choose <run-id> a|b|neither [--no-git]\n", a)
+			fmt.Fprintf(os.Stderr, "unknown flag %s\nusage: diel choose <run-id> a|b|neither [--no-git]\n", a)
 			return 2
 		}
 		noGit = true
@@ -3331,7 +3331,7 @@ func cmdSelfcheck(args []string) int {
 
 func cmdReact(args []string) int {
 	if len(args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: aeon react <run-id> up|down [--pick a|b|neither] [--by <operator>] [--no-git]")
+		fmt.Fprintln(os.Stderr, "usage: diel react <run-id> up|down [--pick a|b|neither] [--by <operator>] [--no-git]")
 		return 2
 	}
 	runID, rank := args[0], args[1]
@@ -3353,7 +3353,7 @@ func cmdReact(args []string) int {
 			}
 			i++
 		default:
-			fmt.Fprintf(os.Stderr, "unknown flag %s\nusage: aeon react <run-id> up|down [--pick a|b|neither] [--by <operator>] [--no-git]\n", args[i])
+			fmt.Fprintf(os.Stderr, "unknown flag %s\nusage: diel react <run-id> up|down [--pick a|b|neither] [--by <operator>] [--no-git]\n", args[i])
 			return 2
 		}
 	}
@@ -3390,11 +3390,11 @@ func cmdReact(args []string) int {
 }
 
 // cmdApprove records an operator's go/no-go on a run awaiting approval. Approving
-// a self-evolution PR merges it; --reject closes it. Aeon Next never auto-merges,
+// a self-evolution PR merges it; --reject closes it. Diel never auto-merges,
 // so this (or a channel button) is the human gate.
 func cmdApprove(args []string) int {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, "usage: aeon approve <run-id> [--reject] [--by <operator>] [--no-git]")
+		fmt.Fprintln(os.Stderr, "usage: diel approve <run-id> [--reject] [--by <operator>] [--no-git]")
 		return 2
 	}
 	runID := args[0]
@@ -3501,7 +3501,7 @@ func cmdRunEvent(args []string) int {
 			opts.NoNotify = true
 		default:
 			fmt.Fprintf(os.Stderr, "unknown flag %s\n", a)
-			fmt.Fprintln(os.Stderr, "usage: aeon run-event [--no-git] [--no-score] [--no-notify]")
+			fmt.Fprintln(os.Stderr, "usage: diel run-event [--no-git] [--no-score] [--no-notify]")
 			return 2
 		}
 	}
@@ -3596,8 +3596,8 @@ func eventAuthorSkills(cfg *config.File, names []string, path string) (run, skip
 // publish step later rebases.
 //
 // Off Actions it returns false, and the caller runs nothing, while a pulled
-// change to aeon.toml's security settings waits for the operator
-// (configtrust): a skill run on Actions can push aeon.toml.
+// change to diel.toml's security settings waits for the operator
+// (configtrust): a skill run on Actions can push diel.toml.
 func pullBeforeRun(cfg *config.File, deps runner.Deps, what string) bool {
 	ctx, stop := interruptible()
 	defer stop()
@@ -3700,7 +3700,7 @@ func releaseEventDedupe(cfg *config.File, deps runner.Deps, store *due.DedupeSto
 		return
 	}
 	path := filepath.Join("memory", "dedupe", key+".json")
-	if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{path}, "aeon: release event dedupe "+key); err != nil {
+	if _, err := deps.Git.Commit(cfg.WorkspaceDir, []string{path}, "diel: release event dedupe "+key); err != nil {
 		fmt.Fprintf(os.Stderr, "run-event: commit dedupe release: %v\n", err)
 		return
 	}
@@ -3710,13 +3710,13 @@ func releaseEventDedupe(cfg *config.File, deps runner.Deps, store *due.DedupeSto
 }
 
 func daemonUsage(w io.Writer) {
-	fmt.Fprintln(w, `usage: aeon daemon install|uninstall|status|trust-config
+	fmt.Fprintln(w, `usage: diel daemon install|uninstall|status|trust-config
 
   install [--no-load] [--force]
                         write this workspace's scheduler LaunchAgent and an
                         isolated checkout, then load it; --no-load writes
                         without starting it. Each workspace gets its own label
-                        (fun.aeon.aeon.<name>-<hash>), so installing for a
+                        (fun.aeon.diel.<name>-<hash>), so installing for a
                         second workspace leaves the first one ticking. A
                         workspace in ~/Desktop, ~/Documents, ~/Downloads or
                         iCloud Drive is refused (macOS keeps launchd out of
@@ -3729,14 +3729,14 @@ func daemonUsage(w io.Writer) {
                         (one on an unmounted /Volumes disk is kept)
   status                report whether it is installed and loaded, and any
                         orphaned agent whose workspace is gone
-  trust-config          accept a pulled change to aeon.toml's security
+  trust-config          accept a pulled change to diel.toml's security
                         settings (outbound, sandbox, grants, secrets, runtime,
                         maintenance, tools, owner); until then no local run
-                        starts, since a skill run on Actions can push aeon.toml
-  trust-config --held   apply the newest aeon.toml edit held from a run: any
-                        change to aeon.toml made while a local run was in
+                        starts, since a skill run on Actions can push diel.toml
+  trust-config --held   apply the newest diel.toml edit held from a run: any
+                        change to diel.toml made while a local run was in
                         flight is reverted and held, never applied silently
-                        (aeon status and doctor list it); --drop-held discards
+                        (diel status and doctor list it); --drop-held discards
                         every held edit`)
 }
 
@@ -3778,7 +3778,7 @@ func cmdDaemon(args []string) int {
 				fmt.Fprintln(os.Stderr, err)
 				return 1
 			}
-			fmt.Printf("dropped %d held aeon.toml edit(s); aeon.toml is unchanged\n", len(list))
+			fmt.Printf("dropped %d held diel.toml edit(s); diel.toml is unchanged\n", len(list))
 			return 0
 		}
 		if slices.Contains(args[1:], "--held") {
@@ -3788,10 +3788,10 @@ func cmdDaemon(args []string) int {
 				return 1
 			}
 			if h.RunID == "" {
-				fmt.Println("no aeon.toml edit is held")
+				fmt.Println("no diel.toml edit is held")
 				return 0
 			}
-			fmt.Println("applied the aeon.toml edit held from run", h.RunID)
+			fmt.Println("applied the diel.toml edit held from run", h.RunID)
 			// A held edit can change security settings too: those are the
 			// operator's own now, so no pull hold should block them.
 			if _, err := configtrust.Trust(ws); err != nil {
@@ -3806,10 +3806,10 @@ func cmdDaemon(args []string) int {
 			return 1
 		}
 		if len(changed) == 0 {
-			fmt.Println("no pulled aeon.toml security change is held")
+			fmt.Println("no pulled diel.toml security change is held")
 			return 0
 		}
-		fmt.Println("accepted the pulled aeon.toml security settings:", strings.Join(changed, ", "))
+		fmt.Println("accepted the pulled diel.toml security settings:", strings.Join(changed, ", "))
 		return 0
 	case "uninstall":
 		ws := daemonWorkspace()
@@ -3898,7 +3898,7 @@ func cmdDaemon(args []string) int {
 		if pin == scaffold.PinSelf {
 			fmt.Println("engine: this binary,", bin)
 		} else {
-			fmt.Println("engine:", pin, "(a pulled change to aeon.toml or the workflow does not move it; run aeon daemon install again to take a new one)")
+			fmt.Println("engine:", pin, "(a pulled change to diel.toml or the workflow does not move it; run diel daemon install again to take a new one)")
 		}
 		// An install before v0.2.3 used one shared label. When it ticks this
 		// workspace, the new per-workspace agent replaces it; otherwise it
@@ -3927,9 +3927,9 @@ func cmdDaemon(args []string) int {
 }
 
 // daemonEnginePin is the engine `daemon install` pins the LaunchAgent to: the
-// workflow's engine pin, or [actions] in aeon.toml when the workflow has
+// workflow's engine pin, or [actions] in diel.toml when the workflow has
 // none. Running install is the operator accepting it; it is refused while the
-// two disagree, since aeon.toml is what a skill run can push.
+// two disagree, since diel.toml is what a skill run can push.
 func daemonEnginePin(cfg *config.File) (string, error) {
 	want := setup.EnginePin(cfg.Actions.SourceRepo, cfg.Actions.SourceRef)
 	pin, _, pinned := setup.WorkflowEnginePin(cfg.WorkspaceDir)
@@ -3939,7 +3939,7 @@ func daemonEnginePin(cfg *config.File) (string, error) {
 	case pinned && pin != "":
 		return pin, nil
 	case want == "":
-		return "", fmt.Errorf("[actions] source_repo %q / source_ref %q in aeon.toml is not a valid engine source", cfg.Actions.SourceRepo, cfg.Actions.SourceRef)
+		return "", fmt.Errorf("[actions] source_repo %q / source_ref %q in diel.toml is not a valid engine source", cfg.Actions.SourceRepo, cfg.Actions.SourceRef)
 	}
 	return want, nil
 }
@@ -3959,7 +3959,7 @@ func cmdTUI() int {
 	cfg, err := loadCfg()
 	firstRun := false
 	if err != nil {
-		// No aeon.toml anywhere up the tree: on a terminal, offer to scaffold a
+		// No diel.toml anywhere up the tree: on a terminal, offer to scaffold a
 		// fresh workspace in the cwd and open straight into the dashboard,
 		// where the TUI runs its first-run setup wizard. It used to do so
 		// unasked, $HOME included, which made every folder under it look like
@@ -3969,14 +3969,14 @@ func cmdTUI() int {
 		wd, _ := os.Getwd()
 		if _, findErr := config.Find(wd); findErr != nil {
 			if !tuiScaffoldHere(bufio.NewReader(initStdin), os.Stdout, wd) {
-				fmt.Fprintln(os.Stderr, "aeon tui: no Aeon Next workspace here (no aeon.toml in this folder or above). Make one with: aeon init my-agent, then cd my-agent && aeon tui")
+				fmt.Fprintln(os.Stderr, "diel tui: no Diel workspace here (no diel.toml in this folder or above). Make one with: diel init my-agent, then cd my-agent && diel tui")
 				return 2
 			}
 			if scErr := scaffold.MustInit(".", false); scErr != nil {
 				fmt.Fprintln(os.Stderr, scErr)
 				return 1
 			}
-			fmt.Println("scaffolded a new Aeon Next workspace here; opening the dashboard")
+			fmt.Println("scaffolded a new Diel workspace here; opening the dashboard")
 			firstRun = true
 			cfg, err = loadCfg()
 		}
@@ -3998,12 +3998,12 @@ func tuiScaffoldHere(in *bufio.Reader, w io.Writer, wd string) bool {
 	if !stdinIsTTY() || bareInitRefusal() != "" {
 		return false
 	}
-	return askYN(in, w, fmt.Sprintf("No Aeon Next workspace here. Create one in %s?", wd), false)
+	return askYN(in, w, fmt.Sprintf("No Diel workspace here. Create one in %s?", wd), false)
 }
 
 func cmdPack(args []string) int {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, "usage: aeon pack install|list|catalog|enable|disable|verify|update|remove")
+		fmt.Fprintln(os.Stderr, "usage: diel pack install|list|catalog|enable|disable|verify|update|remove")
 		return 2
 	}
 	// The most words each takes, the subcommand included.
@@ -4021,7 +4021,7 @@ func cmdPack(args []string) int {
 	case "update":
 		return underRunLock(cfg.WorkspaceDir, "pack update", 1, func() int { return packUpdate(cfg, args[1:]) })
 	case "enable", "disable", "install", "verify", "remove":
-		// These write skills/, packs/ and aeon.toml, outside an ordinary
+		// These write skills/, packs/ and diel.toml, outside an ordinary
 		// skill's scope, so a live run would revert them: hold the run lock.
 		// A missing argument still gets its usage line without it.
 		if len(args) >= 2 {
@@ -4037,7 +4037,7 @@ func packCmd(cfg *config.File, args []string) int {
 	switch args[0] {
 	case "enable", "disable":
 		if len(args) < 2 {
-			fmt.Fprintf(os.Stderr, "usage: aeon pack %s <skill>\n", args[0])
+			fmt.Fprintf(os.Stderr, "usage: diel pack %s <skill>\n", args[0])
 			return 2
 		}
 		if err := pack.SetSkillEnabled(cfg.WorkspaceDir, args[1], args[0]); err != nil {
@@ -4059,7 +4059,7 @@ func packCmd(cfg *config.File, args []string) int {
 			fmt.Printf("%-16s %-28s %s\n", n.Name, n.Path, empty(n.Summary))
 		}
 		repo, ref := pack.EnginePin(cfg.WorkspaceDir)
-		fmt.Printf("install by name (research, integrations, security, crypto, growth): from examples/ in the workspace or current directory, else from the engine source %s@%s ([actions] source_repo and source_ref); or by path, or git URL (url#dir for a pack in a subdirectory). Then aeon pack enable <skill> and give it a schedule in aeon.toml\n", repo, ref)
+		fmt.Printf("install by name (research, integrations, security, crypto, growth): from examples/ in the workspace or current directory, else from the engine source %s@%s ([actions] source_repo and source_ref); or by path, or git URL (url#dir for a pack in a subdirectory). Then diel pack enable <skill> and give it a schedule in diel.toml\n", repo, ref)
 		return 0
 	case "list":
 		lock, err := pack.LoadLock(cfg.WorkspaceDir)
@@ -4079,11 +4079,11 @@ func packCmd(cfg *config.File, args []string) int {
 			}
 			fmt.Printf("%-16s %-10s %-10s %-16s %s\n", p.Name, empty(p.Version), verified, empty(p.Commit), strings.Join(p.Skills, ","))
 		}
-		fmt.Println("VERIFIED: whether aeon pack verify <pack> passed (an optional test run; a pack works without it)")
+		fmt.Println("VERIFIED: whether diel pack verify <pack> passed (an optional test run; a pack works without it)")
 		return 0
 	case "install":
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "usage: aeon pack install <name|path|git-url[#dir]> [--ref tag] [--allow-wide-scope]")
+			fmt.Fprintln(os.Stderr, "usage: diel pack install <name|path|git-url[#dir]> [--ref tag] [--allow-wide-scope]")
 			return 2
 		}
 		src := pack.ResolveSource(args[1], cfg.WorkspaceDir)
@@ -4101,7 +4101,7 @@ func packCmd(cfg *config.File, args []string) int {
 			case "--allow-wide-scope":
 				opts.AllowWideScope = true
 			default:
-				fmt.Fprintf(os.Stderr, "unexpected argument %s\nusage: aeon pack install <name|path|git-url[#dir]> [--ref tag] [--allow-wide-scope]\n", args[i])
+				fmt.Fprintf(os.Stderr, "unexpected argument %s\nusage: diel pack install <name|path|git-url[#dir]> [--ref tag] [--allow-wide-scope]\n", args[i])
 				return 2
 			}
 		}
@@ -4124,7 +4124,7 @@ func packCmd(cfg *config.File, args []string) int {
 				fmt.Println(" -", s)
 			}
 		}
-		fmt.Println("installed settings (aeon.toml):")
+		fmt.Println("installed settings (diel.toml):")
 		for _, sk := range ent.Installed {
 			if sk.Kept {
 				fmt.Printf("  %s: [skills.%s] already existed and was kept as is; a reinstall does not refresh settings or grants, edit them by hand\n", sk.Name, sk.Name)
@@ -4146,13 +4146,13 @@ func packCmd(cfg *config.File, args []string) int {
 		if len(off) > 0 {
 			fmt.Println("turn a skill on with:")
 			for _, n := range off {
-				fmt.Printf("  aeon pack enable %s\n", n)
+				fmt.Printf("  diel pack enable %s\n", n)
 			}
 		}
 		return 0
 	case "verify":
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "usage: aeon pack verify <name>")
+			fmt.Fprintln(os.Stderr, "usage: diel pack verify <name>")
 			return 2
 		}
 		rep, err := pack.VerifyInstalled(cfg.WorkspaceDir, args[1], time.Now())
@@ -4175,7 +4175,7 @@ func packCmd(cfg *config.File, args []string) int {
 		return 1
 	case "remove":
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "usage: aeon pack remove <name>")
+			fmt.Fprintln(os.Stderr, "usage: diel pack remove <name>")
 			return 2
 		}
 		rm, err := pack.Remove(cfg.WorkspaceDir, args[1])
@@ -4218,7 +4218,7 @@ func printLoginCatalog(w io.Writer, cat []auth.Provider) {
 		}
 	}
 	if len(top) > 0 {
-		fmt.Fprintln(w, "Most used (sign in with aeon auth login <id>):")
+		fmt.Fprintln(w, "Most used (sign in with diel auth login <id>):")
 		for _, p := range top {
 			fmt.Fprintf(w, "  %-22s %s\n", p.ID, p.Name)
 		}
@@ -4229,24 +4229,24 @@ func printLoginCatalog(w io.Writer, cat []auth.Provider) {
 	}
 }
 
-// monolithByHandNote follows aeon run monolith: only the heartbeat loop acts on
+// monolithByHandNote follows diel run monolith: only the heartbeat loop acts on
 // the decision (queues a share, delegates an act), so a run by hand records it
 // and nothing else.
-const monolithByHandNote = "note: aeon run monolith only records its decision in output/monolith/latest.md; nothing acts on it (no share is queued, no worker is delegated). Use aeon heartbeat tick to run one step that acts on it."
+const monolithByHandNote = "note: diel run monolith only records its decision in output/monolith/latest.md; nothing acts on it (no share is queued, no worker is delegated). Use diel heartbeat tick to run one step that acts on it."
 
 // varSkills are the built-in skills that take a var, with what it is.
 var varSkills = map[string]string{
-	"digest":        "It works on the topics in STRATEGY.md, or on a var: aeon run digest --var \"<topic>\" (or var = \"<topic>\" under [skills.digest])",
-	"learning-loop": "Its var is your latest message to the tutor: aeon run learning-loop --var \"<what you want to learn, or your answer>\"",
-	"proof":         "Its var is the claim to audit with its evidence: aeon run proof --var \"<claim, surface, commands and their output>\"",
-	"verify":        "Its var is the claim to check: aeon run verify --var \"<what was done and the command that proves it>\" (or var = \"<claim>\" under [skills.verify])",
+	"digest":        "It works on the topics in STRATEGY.md, or on a var: diel run digest --var \"<topic>\" (or var = \"<topic>\" under [skills.digest])",
+	"learning-loop": "Its var is your latest message to the tutor: diel run learning-loop --var \"<what you want to learn, or your answer>\"",
+	"proof":         "Its var is the claim to audit with its evidence: diel run proof --var \"<claim, surface, commands and their output>\"",
+	"verify":        "Its var is the claim to check: diel run verify --var \"<what was done and the command that proves it>\" (or var = \"<claim>\" under [skills.verify])",
 }
 
 // printSkillToggled says what turning name on or off changed: when it runs
 // now, and what it needs.
 func printSkillToggled(w io.Writer, cfg *config.File, name string, on bool) {
 	if !on {
-		fmt.Fprintf(w, "%s is off: it no longer runs on a schedule (aeon run %s still runs it by hand)\n", name, name)
+		fmt.Fprintf(w, "%s is off: it no longer runs on a schedule (diel run %s still runs it by hand)\n", name, name)
 		return
 	}
 	sc := cfg.Skill(name)
@@ -4255,14 +4255,14 @@ func printSkillToggled(w io.Writer, cfg *config.File, name string, on bool) {
 	switch {
 	case err == nil && sk.Risk == "critical":
 		// The runner never starts a critical skill unattended, so never suggest a schedule.
-		fmt.Fprintf(w, "%s is on. It is a critical-risk skill: it runs only by hand with aeon run %s --confirm, never on a schedule, from a delegate or from an event\n", name, name)
+		fmt.Fprintf(w, "%s is on. It is a critical-risk skill: it runs only by hand with diel run %s --confirm, never on a schedule, from a delegate or from an event\n", name, name)
 		if sched != "" {
-			fmt.Fprintf(w, "Its schedule %q under [skills.%s] is ignored: every scheduled run is skipped. Remove it from aeon.toml\n", sched, name)
+			fmt.Fprintf(w, "Its schedule %q under [skills.%s] is ignored: every scheduled run is skipped. Remove it from diel.toml\n", sched, name)
 		}
 	case sched != "":
-		fmt.Fprintf(w, "%s is on: it runs on the schedule %q (%s time) and by hand with aeon run %s\n", name, sched, cfg.Scheduler.Timezone, name)
+		fmt.Fprintf(w, "%s is on: it runs on the schedule %q (%s time) and by hand with diel run %s\n", name, sched, cfg.Scheduler.Timezone, name)
 	default:
-		fmt.Fprintf(w, "%s is on. It has no schedule, so it runs when you ask: aeon run %s (add schedule = \"0 9 * * *\" under [skills.%s] in aeon.toml to run it daily)\n", name, name, name)
+		fmt.Fprintf(w, "%s is on. It has no schedule, so it runs when you ask: diel run %s (add schedule = \"0 9 * * *\" under [skills.%s] in diel.toml to run it daily)\n", name, name, name)
 	}
 	if err != nil {
 		return
@@ -4273,7 +4273,7 @@ func printSkillToggled(w io.Writer, cfg *config.File, name string, on bool) {
 	// A capability with no grant is not an error (the skill runs without it),
 	// so say it here, with the block that grants it.
 	if _, missing := cfg.GrantStatus(sk.Capabilities, "", cfg.OMP.Provider, gitpub.OriginRepo(cfg.WorkspaceDir), time.Now().UTC()); len(missing) > 0 {
-		fmt.Fprintf(w, "It declares %s, which no grant in aeon.toml gives, so it runs without it. To allow it, add:\n  [grants.%s]\n  capabilities = [%s]\n", strings.Join(missing, ", "), name, quoteList(missing))
+		fmt.Fprintf(w, "It declares %s, which no grant in diel.toml gives, so it runs without it. To allow it, add:\n  [grants.%s]\n  capabilities = [%s]\n", strings.Join(missing, ", "), name, quoteList(missing))
 	}
 	var need []string
 	for _, sec := range sk.Secrets {
@@ -4282,7 +4282,7 @@ func printSkillToggled(w io.Writer, cfg *config.File, name string, on bool) {
 		}
 	}
 	if len(need) > 0 {
-		fmt.Fprintf(w, "It needs %s: aeon secrets shows which are set\n", strings.Join(need, ", "))
+		fmt.Fprintf(w, "It needs %s: diel secrets shows which are set\n", strings.Join(need, ", "))
 	}
 }
 
@@ -4303,7 +4303,7 @@ func cmdAuth(args []string) int {
 	if err != nil {
 		// Most auth subcommands are profile-scoped and need no workspace: they
 		// read and write the profile vault (keyed by --profile or the default),
-		// not aeon.toml, so they run from any directory. Only defaulting a CI
+		// not diel.toml, so they run from any directory. Only defaulting a CI
 		// repo from the git origin needs the workspace, and only when
 		// push-secret/token is run without --repo.
 		needsWorkspace := false
@@ -4325,7 +4325,7 @@ func cmdAuth(args []string) int {
 		// omp's login picker needs a terminal; without one it crashed with a
 		// raw stack trace.
 		if !stdinIsTTY() {
-			fmt.Fprintln(os.Stderr, "auth login needs a terminal (it opens a browser sign-in). On a server, make a Claude setup-token with `claude setup-token` on any machine and set it here as CLAUDE_CODE_OAUTH_TOKEN (`aeon secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon`, value on stdin), or set a provider API key such as OPENROUTER_API_KEY. For GitHub Actions, aeon auth token <provider> --repo owner/name stores the token as a repo secret.")
+			fmt.Fprintln(os.Stderr, "auth login needs a terminal (it opens a browser sign-in). On a server, make a Claude setup-token with `claude setup-token` on any machine and set it here as CLAUDE_CODE_OAUTH_TOKEN (`diel secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon`, value on stdin), or set a provider API key such as OPENROUTER_API_KEY. For GitHub Actions, diel auth token <provider> --repo owner/name stores the token as a repo secret.")
 			return 1
 		}
 		// An unknown id crashed omp with its bundled source and a stack trace.
@@ -4333,7 +4333,7 @@ func cmdAuth(args []string) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 2
 		}
-		fmt.Fprintf(os.Stderr, "signing in for Aeon Next (kept in its own omp profile %q, apart from your ~/.omp/agent)\n", auth.Profile(cfg))
+		fmt.Fprintf(os.Stderr, "signing in for Diel (kept in its own omp profile %q, apart from your ~/.omp/agent)\n", auth.Profile(cfg))
 		if err := auth.Login(cfg, provider); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
@@ -4359,8 +4359,8 @@ func cmdAuth(args []string) int {
 		}
 		subs = withEnvKeys(subs, os.Getenv)
 		if len(subs) == 0 {
-			fmt.Println("Not signed in to an AI yet. Run: aeon auth login (Claude, ChatGPT, Grok, ...), or set a provider API key such as OPENROUTER_API_KEY")
-			fmt.Printf("(Aeon Next keeps its sign-ins apart from your own omp setup, in the omp profile %q.)\n", auth.Profile(cfg))
+			fmt.Println("Not signed in to an AI yet. Run: diel auth login (Claude, ChatGPT, Grok, ...), or set a provider API key such as OPENROUTER_API_KEY")
+			fmt.Printf("(Diel keeps its sign-ins apart from your own omp setup, in the omp profile %q.)\n", auth.Profile(cfg))
 			return 0
 		}
 		fmt.Printf("profile %s\n", auth.Profile(cfg))
@@ -4390,12 +4390,12 @@ func cmdAuth(args []string) int {
 		}
 		key := auth.OAuthEnvKey(firstNonEmpty(provider, "anthropic"))
 		fmt.Fprintf(os.Stderr, "# base64 credential for profile %s. Store it as a CI secret named %s, e.g.:\n", auth.Profile(cfg), key)
-		fmt.Fprintf(os.Stderr, "#   aeon auth export %s | gh secret set %s --repo <owner>/<repo>\n", provider, key)
+		fmt.Fprintf(os.Stderr, "#   diel auth export %s | gh secret set %s --repo <owner>/<repo>\n", provider, key)
 		fmt.Println(base64.StdEncoding.EncodeToString(cred))
 		return 0
 	case "seed":
 		// Restore a credential captured by `auth export` into the vault, reading
-		// the base64 blob from AEON_OAUTH_<PROVIDER>. Used by CI before a run.
+		// the base64 blob from DIEL_OAUTH_<PROVIDER>. Used by CI before a run.
 		provider := firstNonEmpty(authProfileFlag(args[1:], cfg), "anthropic")
 		key := auth.OAuthEnvKey(provider)
 		blob := strings.TrimSpace(os.Getenv(key))
@@ -4433,10 +4433,10 @@ func cmdAuth(args []string) int {
 		// Store a DURABLE, refresh-free provider token as the CI secret, so CI
 		// auth does not rot like the rotating /login vault grant that push-secret
 		// captures. Two ways to supply the token:
-		//   aeon auth token anthropic --repo owner/name            # mint: runs `claude setup-token`
-		//   claude setup-token | aeon auth token anthropic --repo owner/name  # pipe a token
+		//   diel auth token anthropic --repo owner/name            # mint: runs `claude setup-token`
+		//   claude setup-token | diel auth token anthropic --repo owner/name  # pipe a token
 		// For anthropic with no piped token it runs `claude setup-token` itself
-		// (opens the browser, captures the sk-ant-oat), like aeon does. A piped
+		// (opens the browser, captures the sk-ant-oat), like diel does. A piped
 		// token is read from stdin (never argv), validated (rejecting placeholders
 		// and paid API keys), and pushed via gh. One command, mint + store on CI.
 		provider, repo := parseProviderRepoProfile(args[1:], cfg)
@@ -4487,7 +4487,7 @@ func cmdAuth(args []string) int {
 		return 0
 	default:
 		fmt.Fprintf(os.Stderr, "unknown auth command %s\n", args[0])
-		fmt.Fprintln(os.Stderr, "usage: aeon auth login|logout|list|status|providers|export|seed|push-secret|token [provider] [--repo owner/name] [--profile name]")
+		fmt.Fprintln(os.Stderr, "usage: diel auth login|logout|list|status|providers|export|seed|push-secret|token [provider] [--repo owner/name] [--profile name]")
 		return 2
 	}
 }

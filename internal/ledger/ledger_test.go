@@ -61,7 +61,7 @@ func TestSaveLoadList(t *testing.T) {
 	}
 }
 
-// TestLoadSaveRejectPathIDs: `aeon react ../cron-state up` loaded
+// TestLoadSaveRejectPathIDs: `diel react ../cron-state up` loaded
 // memory/cron-state.json as a run and saved the result to memory/events/.json.
 // A run id is one file name in the events dir.
 func TestLoadSaveRejectPathIDs(t *testing.T) {

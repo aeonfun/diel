@@ -1,6 +1,6 @@
 # evolve
 
-Propose one small skill improvement as a GitHub PR. Aeon Next never merges it.
+Propose one small skill improvement as a GitHub PR. Diel never merges it.
 
 ## Do
 
@@ -13,15 +13,15 @@ Propose one small skill improvement as a GitHub PR. Aeon Next never merges it.
 7. Write `output/evolve/latest.md` describing only the file whose content actually changed, in 5 lines: skill, flag or missing Do not, what you changed, why, how to revert.
 8. Your final message is that description.
 
-Aeon Next copies mutation files onto a branch and opens a PR when `allow_prs = true`. Auto-merge is always off.
+Diel copies mutation files onto a branch and opens a PR when `allow_prs = true`. Auto-merge is always off.
 
 ## Do not
 
-- Do not edit `aeon.toml`, `AGENTS.md`, `STRATEGY.md`, `soul/`, `.github/`, `cmd/`, `internal/`, or plugins.
+- Do not edit `diel.toml`, `AGENTS.md`, `STRATEGY.md`, `soul/`, `.github/`, `cmd/`, `internal/`, or plugins.
 - Do not change write_scope, role, risk, grants, schedules, or capabilities.
 - Do not widen tools.
 - Do not add a new skill.
 - Do not edit more than the one selected target file.
 - Do not send Telegram or Slack yourself.
-- Do not merge, push, or run `gh`. Aeon Next opens the PR after you exit.
+- Do not merge, push, or run `gh`. Diel opens the PR after you exit.
 - If the fix is not obvious from evidence, write `EVOLVE_OK - nothing to propose` and stop.

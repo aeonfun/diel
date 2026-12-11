@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 func TestSecretFindings(t *testing.T) {
@@ -103,7 +103,7 @@ func TestPassFinding(t *testing.T) {
 	if f, ok := passFinding(cfg); !ok || !strings.Contains(f.Msg, "not kept in pass") {
 		t.Fatalf("no prefix: %+v %v", f, ok)
 	}
-	cfg.Secrets.PassPrefix = "aeon/inst"
+	cfg.Secrets.PassPrefix = "diel/inst"
 	if f, ok := passFinding(cfg); !ok || !strings.Contains(f.Msg, "has no key yet") {
 		t.Fatalf("no store key: %+v %v", f, ok)
 	}
@@ -119,7 +119,7 @@ func TestPassFinding(t *testing.T) {
 	if out, err := exec.Command("git", "init", "-q", store).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
-	if err := secrets.InstallHook(store, "/x/aeon"); err != nil {
+	if err := secrets.InstallHook(store, "/x/diel"); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := passFinding(cfg); !ok {
@@ -189,21 +189,21 @@ func TestSecretFindingsLoginAndSource(t *testing.T) {
 	}
 
 	private = false
-	if f := secretFindings(cfg, list); has(f, "warn", "AEON_SOURCE_TOKEN") {
+	if f := secretFindings(cfg, list); has(f, "warn", "DIEL_SOURCE_TOKEN") {
 		t.Fatalf("a public source needs no token:\n%s", msgs(f))
 	}
 	private, known = true, false
-	if f := secretFindings(cfg, list); has(f, "warn", "AEON_SOURCE_TOKEN") {
+	if f := secretFindings(cfg, list); has(f, "warn", "DIEL_SOURCE_TOKEN") {
 		t.Fatalf("an unknown visibility stays advisory:\n%s", msgs(f))
 	}
 	private, known = true, true
 	// The fleet PAT is no source fallback: the run job would hand it to a skill.
 	repoNames["GH_GLOBAL"] = true
-	if f := secretFindings(cfg, list); !has(f, "warn", "AEON_SOURCE_TOKEN") {
+	if f := secretFindings(cfg, list); !has(f, "warn", "DIEL_SOURCE_TOKEN") {
 		t.Fatalf("GH_GLOBAL alone must not cover the source checkout:\n%s", msgs(f))
 	}
 	repoNames["GH_OPERATOR_TOKEN"] = true
-	if f := secretFindings(cfg, list); has(f, "warn", "AEON_SOURCE_TOKEN") {
+	if f := secretFindings(cfg, list); has(f, "warn", "DIEL_SOURCE_TOKEN") {
 		t.Fatalf("the GH_OPERATOR_TOKEN fallback covers the source checkout:\n%s", msgs(f))
 	}
 }

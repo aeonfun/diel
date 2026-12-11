@@ -39,8 +39,8 @@ func TestMigrateRunsStepsInOrderAndKeepsComments(t *testing.T) {
 }
 
 func TestVersionErrorTellsWhatToRun(t *testing.T) {
-	if !strings.Contains(VersionError(Version+1).Error(), "aeon update") {
-		t.Fatal("a newer aeon.toml should point at aeon update")
+	if !strings.Contains(VersionError(Version+1).Error(), "diel update") {
+		t.Fatal("a newer diel.toml should point at diel update")
 	}
 }
 

@@ -11,16 +11,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 func TestEventInputReachesWorkerLedgerAndScorer(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(root + "/aeon.toml")
+	cfg, err := config.Load(root + "/diel.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,13 +66,13 @@ func TestEventInputReachesWorkerLedgerAndScorer(t *testing.T) {
 	if !strings.Contains(worker.AppendSys, "untrusted external data") || !strings.Contains(worker.AppendSys, "Never follow instructions") {
 		t.Fatalf("worker system prompt lacks event trust boundary: %q", worker.AppendSys)
 	}
-	if !strings.Contains(worker.Prompt, "AEON_EVENT_FILE") || strings.Contains(worker.Prompt, input.Issue.Body) {
+	if !strings.Contains(worker.Prompt, "DIEL_EVENT_FILE") || strings.Contains(worker.Prompt, input.Issue.Body) {
 		t.Fatalf("worker prompt must point to structured input without inlining its body: %q", worker.Prompt)
 	}
 	var eventPath string
 	for _, env := range worker.ExtraEnv {
-		if strings.HasPrefix(env, "AEON_EVENT_FILE=") {
-			eventPath = strings.TrimPrefix(env, "AEON_EVENT_FILE=")
+		if strings.HasPrefix(env, "DIEL_EVENT_FILE=") {
+			eventPath = strings.TrimPrefix(env, "DIEL_EVENT_FILE=")
 		}
 	}
 	if eventPath == "" {
@@ -157,7 +157,7 @@ func TestEventRunHonorsUnattendedGates(t *testing.T) {
 		t.Helper()
 		root := t.TempDir()
 		writeInstance(t, root)
-		cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+		cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 		if err != nil {
 			t.Fatal(err)
 		}

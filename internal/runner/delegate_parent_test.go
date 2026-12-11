@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/sandbox"
 )
 
 // delegateFixture is an instance where monolith may delegate a run to heartbeat.
@@ -19,7 +19,7 @@ func delegateFixture(t *testing.T) (*config.File, *ledger.Store, *fakeOMP, Deps,
 	t.Helper()
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestDelegateRefusesParentPastDeadline(t *testing.T) {
 }
 
 // TestRunExportsRunIDToChild: the omp child gets its own run id, which is what
-// `aeon delegate` inside the run checks the parent against.
+// `diel delegate` inside the run checks the parent against.
 func TestRunExportsRunIDToChild(t *testing.T) {
 	t.Parallel()
 	cfg, _, fake, deps, _ := delegateFixture(t)

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // TestInitRejectsUnknownProvider: `init --provider bogusprov` scaffolded a
@@ -17,7 +17,7 @@ func TestInitRejectsUnknownProvider(t *testing.T) {
 	code, stderr := captureStderr(t, func() int {
 		return cmdInit([]string{"--no-interactive", "--provider", "bogusprov", dir})
 	})
-	if code != 2 || !strings.Contains(stderr, `unknown provider "bogusprov"`) || !strings.Contains(stderr, "anthropic") || !strings.Contains(stderr, "aeon auth providers") {
+	if code != 2 || !strings.Contains(stderr, `unknown provider "bogusprov"`) || !strings.Contains(stderr, "anthropic") || !strings.Contains(stderr, "diel auth providers") {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
@@ -38,16 +38,16 @@ func TestInitExistingSaysKept(t *testing.T) {
 	isolateHome(t)
 	noTerminal(t)
 	dir := filepath.Join(t.TempDir(), "ws")
-	if code, out := captureStdout(t, func() int { return cmdInit([]string{"--no-interactive", dir}) }); code != 0 || !strings.Contains(out, "initialized Aeon Next") {
+	if code, out := captureStdout(t, func() int { return cmdInit([]string{"--no-interactive", dir}) }); code != 0 || !strings.Contains(out, "initialized Diel") {
 		t.Fatalf("first init: exit %d\n%s", code, out)
 	}
 	code, out := captureStdout(t, func() int { return cmdInit([]string{"--no-interactive", dir}) })
-	if code != 0 || strings.Contains(out, "initialized Aeon Next") || !strings.Contains(out, "already in "+dir+": kept your files") {
+	if code != 0 || strings.Contains(out, "initialized Diel") || !strings.Contains(out, "already in "+dir+": kept your files") {
 		t.Fatalf("second init: exit %d\n%s", code, out)
 	}
 }
 
-// init --provider claude used to write provider = "claude" into aeon.toml, a
+// init --provider claude used to write provider = "claude" into diel.toml, a
 // name the rest of the config does not use; it writes the id now.
 func TestInitProviderAliasWritesID(t *testing.T) {
 	isolateHome(t)
@@ -56,7 +56,7 @@ func TestInitProviderAliasWritesID(t *testing.T) {
 	if code, out := captureStdout(t, func() int { return cmdInit([]string{"--provider", "claude", dir}) }); code != 0 {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

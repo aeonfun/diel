@@ -11,9 +11,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // ErrNotInPass is PassShow's error for an entry the store does not have.
@@ -24,7 +24,7 @@ var errNoPass = errors.New("pass not found on PATH")
 
 // HookEnv turns the store's post-commit hook off for one pass call: set when
 // the engine writes an entry it pushes itself.
-const HookEnv = "AEON_PASS_HOOK"
+const HookEnv = "DIEL_PASS_HOOK"
 
 // PassStoreDir is the operator's pass store: PASSWORD_STORE_DIR, else
 // ~/.password-store.
@@ -66,7 +66,7 @@ func Prefix(cfg *config.File) string {
 	return strings.Trim(strings.TrimSpace(cfg.Secrets.PassPrefix), "/")
 }
 
-// DefaultPrefix is the folder `secrets init` proposes: aeon/<name>, the
+// DefaultPrefix is the folder `secrets init` proposes: diel/<name>, the
 // origin repo's name, else the workspace directory's.
 func DefaultPrefix(workspace string) string {
 	name := ""
@@ -91,7 +91,7 @@ func DefaultPrefix(workspace string) string {
 	if name == "" {
 		name = "instance"
 	}
-	return "aeon/" + name
+	return "diel/" + name
 }
 
 // PassHas reports whether the store has an entry at path, from the file

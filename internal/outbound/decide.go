@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // VersionError refuses a terminal approval that does not name the carded
@@ -57,7 +57,7 @@ func DecideToken(cfg *config.File, s *Signer, used func(id, tag string) (bool, e
 		}
 		return decide(cfg, s, r, decision, operator, "telegram", tag, now)
 	}
-	return nil, errors.New("this card is out of date; use the newest card or `aeon outbound list`")
+	return nil, errors.New("this card is out of date; use the newest card or `diel outbound list`")
 }
 
 // DecideID applies a decision from the terminal, signed with the key on this

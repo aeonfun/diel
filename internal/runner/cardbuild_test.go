@@ -125,7 +125,7 @@ func TestStructuredCardShortItemsUnchanged(t *testing.T) {
 // A message whose items are bold numbered paragraphs (engagement-act: no card,
 // a 1,344-char result) was cut inside its first item, on an empty "draft:"
 // line. The paragraphs are list items now: whole or trimmed items, then
-// "+N more" (traces-improv aeon:uncapped-message-without-card).
+// "+N more" (traces-improv diel:uncapped-message-without-card).
 func TestStructuredCardBoldNumberedParagraphs(t *testing.T) {
 	t.Parallel()
 	var b strings.Builder

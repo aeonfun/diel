@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/resumable"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/resumable"
 )
 
 // GitHub is the slice of the GitHub API an update needs: releases, the head
@@ -25,10 +25,10 @@ type GitHub struct {
 	HTTP  *http.Client
 }
 
-// NewGitHub reads the API base (AEON_API_BASE, the same override
+// NewGitHub reads the API base (DIEL_API_BASE, the same override
 // install.sh takes) and a token that can read the source repo.
 func NewGitHub() GitHub {
-	api := strings.TrimRight(strings.TrimSpace(os.Getenv("AEON_API_BASE")), "/")
+	api := strings.TrimRight(strings.TrimSpace(os.Getenv("DIEL_API_BASE")), "/")
 	if api == "" {
 		api = "https://api.github.com"
 	}
@@ -36,10 +36,10 @@ func NewGitHub() GitHub {
 }
 
 // Token is the first token that can read a private source repo, in the order
-// the launcher and the workflow use: AEON_SOURCE_TOKEN, then (off Actions)
+// the launcher and the workflow use: DIEL_SOURCE_TOKEN, then (off Actions)
 // the gh login, then GH_TOKEN, GITHUB_TOKEN and GH_GLOBAL.
 func Token() string {
-	if t := strings.TrimSpace(os.Getenv("AEON_SOURCE_TOKEN")); t != "" {
+	if t := strings.TrimSpace(os.Getenv("DIEL_SOURCE_TOKEN")); t != "" {
 		return t
 	}
 	if os.Getenv("GITHUB_ACTIONS") != "true" {
@@ -113,7 +113,7 @@ func (g GitHub) send(req *http.Request, accept string) (*http.Response, error) {
 		}
 		hint := ""
 		if resp.StatusCode == http.StatusNotFound && g.Token == "" {
-			hint = " (a private source repo needs AEON_SOURCE_TOKEN or a gh login)"
+			hint = " (a private source repo needs DIEL_SOURCE_TOKEN or a gh login)"
 		}
 		return nil, fmt.Errorf("GET %s: %s%s: %s", req.URL.Path, resp.Status, hint, strings.TrimSpace(string(msg)))
 	}
@@ -213,14 +213,14 @@ func (g GitHub) DownloadFile(ctx context.Context, a Asset, part string, opts res
 	err := resumable.Download(ctx, opts, newReq, part, progress)
 	var perm resumable.PermanentError
 	if errors.As(err, &perm) && strings.HasPrefix(perm.Status, "404") && g.Token == "" {
-		return fmt.Errorf("GET %s: %s (a private source repo needs AEON_SOURCE_TOKEN or a gh login)", a.URL, perm.Status)
+		return fmt.Errorf("GET %s: %s (a private source repo needs DIEL_SOURCE_TOKEN or a gh login)", a.URL, perm.Status)
 	}
 	return err
 }
 
 // webURL is the github.com page for a repo path.
 func webURL(repo, path string) string {
-	base := strings.TrimRight(strings.TrimSpace(os.Getenv("AEON_GIT_BASE")), "/")
+	base := strings.TrimRight(strings.TrimSpace(os.Getenv("DIEL_GIT_BASE")), "/")
 	if base == "" || !strings.HasPrefix(base, "http") {
 		base = "https://github.com"
 	}

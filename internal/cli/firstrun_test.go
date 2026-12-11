@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/update"
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/update"
+	"github.com/aeonfun/diel/internal/version"
 )
 
 // fakeTerminal makes init and auth login see a terminal on stdin.
@@ -126,11 +126,11 @@ func TestBareInitDirectory(t *testing.T) {
 		noTerminal(t)
 		t.Chdir(home)
 		code, stderr := captureStderr(t, func() int { return cmdInit([]string{"--no-interactive"}) })
-		if code != 2 || !strings.Contains(stderr, "aeon init my-agent") {
+		if code != 2 || !strings.Contains(stderr, "diel init my-agent") {
 			t.Fatalf("exit %d, stderr %q", code, stderr)
 		}
-		if _, err := os.Stat(filepath.Join(home, "aeon.toml")); !os.IsNotExist(err) {
-			t.Fatalf("a refused init wrote aeon.toml into home: %v", err)
+		if _, err := os.Stat(filepath.Join(home, "diel.toml")); !os.IsNotExist(err) {
+			t.Fatalf("a refused init wrote diel.toml into home: %v", err)
 		}
 	})
 	t.Run("explicit dot is honoured", func(t *testing.T) {
@@ -149,10 +149,10 @@ func TestBareInitDirectory(t *testing.T) {
 		if code, out := captureStdout(t, func() int { return cmdInit(nil) }); code != 0 {
 			t.Fatalf("exit %d\n%s", code, out)
 		}
-		if _, err := os.Stat(filepath.Join(cwd, "agent1", "aeon.toml")); err != nil {
+		if _, err := os.Stat(filepath.Join(cwd, "agent1", "diel.toml")); err != nil {
 			t.Fatalf("answered directory not used: %v", err)
 		}
-		if _, err := os.Stat(filepath.Join(cwd, "aeon.toml")); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(cwd, "diel.toml")); !os.IsNotExist(err) {
 			t.Fatal("init also wrote into the current directory")
 		}
 	})
@@ -160,7 +160,7 @@ func TestBareInitDirectory(t *testing.T) {
 
 // A source build used to leave the engine pin "self", so a pushed workspace
 // ran `go build` on a repo with no Go source every tick (UX-06). Init also
-// printed a placeholder `source set <owner/aeon>` (UX-05).
+// printed a placeholder `source set <owner/diel>` (UX-05).
 func TestInitPinsEngineAndPrintsIt(t *testing.T) {
 	isolateHome(t)
 	noTerminal(t)
@@ -174,20 +174,20 @@ func TestInitPinsEngineAndPrintsIt(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Actions.SourceRepo != update.DefaultRepo || cfg.Actions.SourceRef != version.Tag() {
 		t.Fatalf("[actions] = %q@%q, want %s@%s", cfg.Actions.SourceRepo, cfg.Actions.SourceRef, update.DefaultRepo, version.Tag())
 	}
-	if strings.Contains(out, "<owner/aeon>") || !strings.Contains(out, update.DefaultRepo+"@"+version.Tag()) {
+	if strings.Contains(out, "<owner/diel>") || !strings.Contains(out, update.DefaultRepo+"@"+version.Tag()) {
 		t.Fatalf("next steps do not name the real engine:\n%s", out)
 	}
-	if !strings.Contains(out, "Next, to a first run:\n  1. cd "+dir+"\n  2. aeon auth login") {
+	if !strings.Contains(out, "Next, to a first run:\n  1. cd "+dir+"\n  2. diel auth login") {
 		t.Fatalf("next steps do not start with the login:\n%s", out)
 	}
-	if !strings.Contains(out, "aeon auth token anthropic --repo owner/name") || !strings.Contains(out, "aeon secrets push AEON_SOURCE_TOKEN") {
+	if !strings.Contains(out, "diel auth token anthropic --repo owner/name") || !strings.Contains(out, "diel secrets push DIEL_SOURCE_TOKEN") {
 		t.Fatalf("next steps miss the Actions login or the source token:\n%s", out)
 	}
 }
@@ -196,11 +196,11 @@ func TestInitPinsEngineAndPrintsIt(t *testing.T) {
 // the Claude setup-token.
 func TestActionsLoginStep(t *testing.T) {
 	for provider, want := range map[string]string{
-		"":             "aeon auth token anthropic --repo owner/name",
-		"auto":         "aeon auth token anthropic --repo owner/name",
-		"claude":       "aeon auth token anthropic --repo owner/name",
-		"openai-codex": "aeon auth token openai-codex --repo owner/name",
-		"openrouter":   "gh secret set OPENROUTER_API_KEY --repo owner/name (or aeon secrets push OPENROUTER_API_KEY)",
+		"":             "diel auth token anthropic --repo owner/name",
+		"auto":         "diel auth token anthropic --repo owner/name",
+		"claude":       "diel auth token anthropic --repo owner/name",
+		"openai-codex": "diel auth token openai-codex --repo owner/name",
+		"openrouter":   "gh secret set OPENROUTER_API_KEY --repo owner/name (or diel secrets push OPENROUTER_API_KEY)",
 	} {
 		if got := actionsLoginStep(provider); got != want {
 			t.Errorf("actionsLoginStep(%q) = %q, want %q", provider, got, want)
@@ -221,7 +221,7 @@ func TestAuthLoginNeedsTerminal(t *testing.T) {
 	}
 	t.Setenv(omp.PathEnv, fake)
 	code, stderr := captureStderr(t, func() int { return cmdAuth([]string{"login", "anthropic"}) })
-	if code != 1 || !strings.Contains(stderr, "needs a terminal") || !strings.Contains(stderr, "aeon auth token") {
+	if code != 1 || !strings.Contains(stderr, "needs a terminal") || !strings.Contains(stderr, "diel auth token") {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
 	if got, _ := os.ReadFile(argv); strings.Contains(string(got), "auth-broker") {
@@ -233,7 +233,7 @@ func TestAuthLoginNeedsTerminal(t *testing.T) {
 // stdout and exited 1 with an empty stderr (UX-12).
 func TestFailedRunLine(t *testing.T) {
 	no := false
-	rec := &ledger.Record{Status: ledger.StatusCompleted, SkillSuccess: &no, Error: "not signed in to any model provider: run `aeon auth login` to sign in"}
+	rec := &ledger.Record{Status: ledger.StatusCompleted, SkillSuccess: &no, Error: "not signed in to any model provider: run `diel auth login` to sign in"}
 	if got := failedRunLine("heartbeat", rec, 1, false); !strings.Contains(got, "run heartbeat failed: not signed in") {
 		t.Fatalf("piped run: %q", got)
 	}

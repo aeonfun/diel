@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 // TestPullAbortsConflictedRebase: Pull has no resolver, so a pull --rebase that

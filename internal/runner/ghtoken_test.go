@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // nonFakeOMP is deliberately not a fakeMarker, so the runner's real-credential
@@ -31,7 +31,7 @@ func TestRepoGrantWithoutTokenSkipsBeforeOMP(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "github-monitor", "skill.toml"),
 		"name = \"github-monitor\"\ncapabilities = [\"repository_read\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "github-monitor", "SKILL.md"), "# github-monitor\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

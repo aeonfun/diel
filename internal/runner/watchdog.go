@@ -32,7 +32,7 @@ type WatchdogResult struct {
 }
 
 // Watchdog is the out-of-process reliability backstop (E11). It runs from a
-// separate process (a second launchd job or a manual `aeon watchdog`), NOT
+// separate process (a second launchd job or a manual `diel watchdog`), NOT
 // inside a run, precisely so it can act when a run process itself is wedged and
 // the in-process reconcile loop cannot fire. It inspects the workspace run lock:
 // if the lock has been held past the hard ceiling, it kills the wedged executor
@@ -49,7 +49,7 @@ func watchdog(workspace string, now time.Time, hardMax time.Duration, kill func(
 	if hardMax <= 0 {
 		hardMax = watchdogHardMax
 	}
-	lockPath := filepath.Join(workspace, ".aeon", "run.lock")
+	lockPath := filepath.Join(workspace, ".diel", "run.lock")
 	st, err := os.Lstat(lockPath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -298,7 +298,7 @@ func openLockDir(lockPath string) (*os.File, error) {
 }
 
 // readLockFile reads a lock info file. A run can write anywhere under
-// .aeon, so the file is untrusted: a named pipe there would block a plain
+// .diel, so the file is untrusted: a named pipe there would block a plain
 // read forever (the holder before each step, the next tick and the watchdog
 // all read it), and a symlink would be followed. Only a regular file in a real
 // run.lock directory, opened without blocking or following links and read up

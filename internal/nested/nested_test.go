@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 func runDir(t *testing.T) (ws, runID, file string) {
 	t.Helper()
 	ws = t.TempDir()
 	runID = "run_20261016T120000Z_scanner-recall_abc123"
-	if err := os.MkdirAll(filepath.Join(ws, ".aeon", runID), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(ws, ".diel", runID), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return ws, runID, filepath.Join(ws, Rel(runID))

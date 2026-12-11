@@ -7,14 +7,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/gitsafe"
 )
 
 func CheckoutDir(workspace string) string {
-	return filepath.Join(workspace, ".aeon", "checkout")
+	return filepath.Join(workspace, ".diel", "checkout")
 }
 
-// PrepareCheckout clones origin into .aeon/checkout so the LaunchAgent
+// PrepareCheckout clones origin into .diel/checkout so the LaunchAgent
 // does not run inside the operator's dirty working tree. No origin means
 // the workspace itself is the checkout.
 func PrepareCheckout(workspace string) (string, error) {
@@ -40,7 +40,7 @@ func PrepareCheckout(workspace string) (string, error) {
 		return "", fmt.Errorf("daemon checkout: %s", msg)
 	}
 	if !checkoutReady(dst) {
-		return "", fmt.Errorf("daemon checkout: clone of %s left no checked-out tree (missing HEAD commit or aeon.toml) at %s", origin, dst)
+		return "", fmt.Errorf("daemon checkout: clone of %s left no checked-out tree (missing HEAD commit or diel.toml) at %s", origin, dst)
 	}
 	copyGitIdentity(workspace, dst)
 	return dst, nil
@@ -48,14 +48,14 @@ func PrepareCheckout(workspace string) (string, error) {
 
 // checkoutReady reports whether dst is a usable instance checkout: it has a
 // checked-out commit (rev-parse HEAD, as gitpub.HeadSHA uses) and the
-// aeon.toml workspace marker that config.Find keys on. A bare or empty remote
+// diel.toml workspace marker that config.Find keys on. A bare or empty remote
 // clones exit-0 leaving only .git, which would otherwise let config.Find walk
 // up to the operator's parent workspace and break isolation.
 func checkoutReady(dst string) bool {
 	if !gitOK(dst, "rev-parse", "HEAD") {
 		return false
 	}
-	_, err := os.Stat(filepath.Join(dst, "aeon.toml"))
+	_, err := os.Stat(filepath.Join(dst, "diel.toml"))
 	return err == nil
 }
 

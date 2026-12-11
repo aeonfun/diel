@@ -30,7 +30,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/score"
+	"github.com/aeonfun/diel/internal/score"
 )
 
 // Band is an inclusive expected range for a 1-5 dimension. A zero Band (both

@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 const (
@@ -139,7 +139,7 @@ func TestCheckEdgeAndUnpinned(t *testing.T) {
 
 func TestCheckSelfSource(t *testing.T) {
 	ws := t.TempDir()
-	write(t, filepath.Join(ws, "go.mod"), "module github.com/aeonfun/aeon-next\n\ngo 1.24\n")
+	write(t, filepath.Join(ws, "go.mod"), "module github.com/aeonfun/diel\n\ngo 1.24\n")
 	st := Check(context.Background(), ws, cfgWith(t, ws, ""), GitHub{API: "http://127.0.0.1:1"}, time.Now())
 	if !st.SelfSource || st.Error != "" {
 		t.Fatalf("%+v", st)
@@ -185,7 +185,7 @@ func tarball(t *testing.T, bin []byte) []byte {
 	for _, f := range []struct {
 		name string
 		body []byte
-	}{{"README.md", []byte("hi")}, {"aeon", bin}} {
+	}{{"README.md", []byte("hi")}, {"diel", bin}} {
 		if err := tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o755, Size: int64(len(f.body)), Typeflag: tar.TypeReg}); err != nil {
 			t.Fatal(err)
 		}
@@ -200,7 +200,7 @@ func tarball(t *testing.T, bin []byte) []byte {
 
 func TestObtainDownloadsAndVerifiesRelease(t *testing.T) {
 	bin := []byte("#!/bin/sh\necho fake\n")
-	name := fmt.Sprintf("aeon_0.2.0_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
+	name := fmt.Sprintf("diel_0.2.0_%s_%s.tar.gz", runtime.GOOS, runtime.GOARCH)
 	arc := tarball(t, bin)
 	sum := sha256.Sum256(arc)
 	good := hex.EncodeToString(sum[:])
@@ -234,7 +234,7 @@ func TestObtainDownloadsAndVerifiesRelease(t *testing.T) {
 			}))
 			defer srv.Close()
 			gh := GitHub{API: srv.URL, HTTP: srv.Client()}
-			dst := filepath.Join(t.TempDir(), "aeon")
+			dst := filepath.Join(t.TempDir(), "diel")
 			err := downloadRelease(context.Background(), gh, "o/r", "v0.2.0", dst, io.Discard)
 			if tc.ok != (err == nil) {
 				t.Fatalf("err = %v", err)

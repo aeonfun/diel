@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 func writeSkill(t *testing.T, ws, name, manifest string) {
@@ -136,8 +136,8 @@ func TestLoadRejectsCodeToolsInComputerUse(t *testing.T) {
 	}
 }
 
-// aeon.toml can raise a skill's risk, never lower it below skill.toml's: a
-// pack update that makes a skill critical reaches workspaces whose aeon.toml
+// diel.toml can raise a skill's risk, never lower it below skill.toml's: a
+// pack update that makes a skill critical reaches workspaces whose diel.toml
 // still carries the old value.
 func TestRiskIsTheStricterOfConfigAndManifest(t *testing.T) {
 	ws := t.TempDir()
@@ -154,7 +154,7 @@ func TestRiskIsTheStricterOfConfigAndManifest(t *testing.T) {
 			t.Fatal(err)
 		}
 		if s.Risk != c.want {
-			t.Errorf("%s with aeon.toml risk %q: %q, want %q", c.name, c.cfg, s.Risk, c.want)
+			t.Errorf("%s with diel.toml risk %q: %q, want %q", c.name, c.cfg, s.Risk, c.want)
 		}
 	}
 }

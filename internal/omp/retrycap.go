@@ -21,7 +21,7 @@ import (
 
 // retryCapPrefix starts the error of an attempt ended by RetryCap. It holds
 // "retry cancelled", which Classify reads with the retried error.
-const retryCapPrefix = "retry cancelled by aeon"
+const retryCapPrefix = "retry cancelled by diel"
 
 // sustainedRetryDelay is a provider-requested retry wait long enough to mean
 // a real rate limit (a Retry-After), not a blip: one such retry is a

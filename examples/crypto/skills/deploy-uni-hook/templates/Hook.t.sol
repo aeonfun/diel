@@ -2,7 +2,7 @@
 pragma solidity 0.8.26;
 
 // FREEFORM behavioral test. In freeform mode the deploy-uni-hook skill rewrites the
-// AEON:ASSERT region with `test_*` functions that assert the hook's SPECIFIC
+// DIEL:ASSERT region with `test_*` functions that assert the hook's SPECIFIC
 // intended behavior (a swap that should revert reverts; a state getter returns the
 // right value; a fee is skimmed; etc.). The skill runs
 //   forge test --fork-url <chain> --match-contract HookBehaviorTest
@@ -12,7 +12,7 @@ pragma solidity 0.8.26;
 //
 // setUp() below is fixed scaffolding: it forks the target chain, mines + deploys the
 // generated Hook with its auto-derived flags, opens a fresh pool AT 1:1, and adds deep
-// liquidity. The generator MUST NOT edit setUp() or the helpers, only AEON:ASSERT.
+// liquidity. The generator MUST NOT edit setUp() or the helpers, only DIEL:ASSERT.
 // For any gate whose decision depends on price or reserve balance, DO NOT rely on the
 // 1:1 pool alone: call _freshPoolAt(<non-1:1 sqrtPriceX96>) inside a test to repoint
 // the pool off parity, then assert both legs. A price/balance/skew gate looks correct
@@ -213,7 +213,7 @@ contract HookBehaviorTest is Test {
         }
     }
 
-    // --- AEON:ASSERT START (freeform: replace with behavioral tests for the prompt) ---
+    // --- DIEL:ASSERT START (freeform: replace with behavioral tests for the prompt) ---
     // Default scaffold matches the default Hook body (an _afterSwapExtra swap counter).
     // The generator MUST replace this with assertions specific to the generated hook:
     //   - a swap the hook is meant to REJECT -> _expectSwapRevert(zeroForOne, amount, Hook.SomeError.selector)
@@ -254,5 +254,5 @@ contract HookBehaviorTest is Test {
         _swap(false, 1e15); // exact-out
         assertGt(_aeonFeeBalance(), b1, "AeonFee not taken on exact-out");
     }
-    // --- AEON:ASSERT END ---
+    // --- DIEL:ASSERT END ---
 }

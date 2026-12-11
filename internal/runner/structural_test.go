@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 func TestStructuralFlags(t *testing.T) {
@@ -44,12 +44,12 @@ func TestStructuralFlags(t *testing.T) {
 		t.Fatalf("bad skill: want broken_skill_manifest, got %v", f)
 	}
 
-	write("aeon.toml", "version = 1\n[skills.x.vars]\nq = \"z\"\n")
-	if f := structuralFlags(cfg, base, ch("aeon.toml", "modified"), nil); len(f) != 1 || !strings.Contains(f[0], "invalid_config") {
+	write("diel.toml", "version = 1\n[skills.x.vars]\nq = \"z\"\n")
+	if f := structuralFlags(cfg, base, ch("diel.toml", "modified"), nil); len(f) != 1 || !strings.Contains(f[0], "invalid_config") {
 		t.Fatalf("invalid config: want invalid_config, got %v", f)
 	}
-	write("aeon.toml", "version = 1\n[skills.digest]\nvar = \"x\"\n")
-	if f := structuralFlags(cfg, base, ch("aeon.toml", "modified"), nil); len(f) != 0 {
+	write("diel.toml", "version = 1\n[skills.digest]\nvar = \"x\"\n")
+	if f := structuralFlags(cfg, base, ch("diel.toml", "modified"), nil); len(f) != 0 {
 		t.Fatalf("valid config flagged: %v", f)
 	}
 

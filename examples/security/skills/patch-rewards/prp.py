@@ -29,7 +29,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-UA = "Aeon Next patch-rewards/1.0 (+local security research)"
+UA = "Diel patch-rewards/1.0 (+local security research)"
 RAW = "https://raw.githubusercontent.com/google/bughunters/main/"
 RULES_PATH = "bughunters/articles/about/rules/open-source/patch-rewards-program-rules.md"
 SCOPE_PATH = "patch-rewards-program/scope.md"
@@ -90,7 +90,7 @@ def graphql(query: str) -> dict[str, Any]:
     """One GitHub GraphQL call; GraphQL has no keyless mode, so this needs GH_TOKEN."""
     token = os.environ.get("GH_TOKEN")
     if not token:
-        raise RuntimeError("GH_TOKEN is not set (a local run with outbound off gets it only from AEON_GH_READ_TOKEN, a read-only PAT)")
+        raise RuntimeError("GH_TOKEN is not set (a local run with outbound off gets it only from DIEL_GH_READ_TOKEN, a read-only PAT)")
     request = urllib.request.Request("https://api.github.com/graphql", data=json.dumps({"query": query}).encode(),
                                      headers={"User-Agent": UA, "Authorization": f"Bearer {token}",
                                               "Content-Type": "application/json"})
@@ -802,7 +802,7 @@ def mark(path: Path, sub_id: str, status: str, amount: str | None) -> dict[str, 
 
 # Operator commands act on GitHub as a person would; a skill run must never call
 # them (the skill makes no third-party writes), so they refuse inside a run.
-RUN_ENV = "AEON_RUN_ID"
+RUN_ENV = "DIEL_RUN_ID"
 LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 ENV_NAME = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 GIT_HOST = "https://github.com/"
@@ -1440,7 +1440,7 @@ def main() -> int:
     p.add_argument("targets", nargs="+", metavar="name=owner/repo", help="or a bare owner/repo or scope name")
     p.add_argument("--repo", help="instance repo owner/name (default: this clone's origin)")
     p.add_argument("--base", default="main", help="branch each hunt starts from")
-    p.add_argument("--workflow", default="aeon.yml")
+    p.add_argument("--workflow", default="diel.yml")
     p.add_argument("--skill", default="patch-rewards")
     p.add_argument("--dry-run", action="store_true", help="print the branches and dispatches, change nothing")
     p = sub.add_parser("merge-hunts", help="operator: fold hunt branches into the checked-out branch (3-way JSON merge)")

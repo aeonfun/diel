@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 const newSkillBody = `# Inventory report
@@ -96,7 +96,7 @@ func TestNewSkillProposalLifecycle(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -266,7 +266,7 @@ func TestWorkspaceSourceEditsBecomeProposals(t *testing.T) {
 			mustWrite(t, filepath.Join(root, "internal/keep.go"), "package x\n")
 			mustWrite(t, filepath.Join(root, "skills/coder/skill.toml"), "name = \"coder\"\nwrite_scope = \"workspace\"\nrole = \"worker\"\n")
 			mustWrite(t, filepath.Join(root, "skills/coder/SKILL.md"), "Improve the engine source.\n")
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -385,7 +385,7 @@ func sourceEditInstance(t *testing.T, allowPRs bool) *config.File {
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills/coder/skill.toml"), "name = \"coder\"\nwrite_scope = \"workspace\"\nrole = \"worker\"\nsecrets = [\"LEAKKEY\"]\n")
 	mustWrite(t, filepath.Join(root, "skills/coder/SKILL.md"), "Improve the engine source.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

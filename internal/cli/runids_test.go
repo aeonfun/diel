@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // TestStatusPrintsIDsTheOtherCommandsTake (issue #471): status cut ids to 28
@@ -18,7 +18,7 @@ import (
 func TestStatusPrintsIDsTheOtherCommandsTake(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	chdir(t, ws)
@@ -64,7 +64,7 @@ func TestStatusPrintsIDsTheOtherCommandsTake(t *testing.T) {
 	// A missing id reads the same from every command, with no raw open error.
 	for name, fn := range map[string]func([]string) int{"status": cmdStatus, "trace": cmdTrace, "logs": cmdLogs} {
 		code, stderr := captureStderr(t, func() int { return fn([]string{"run_nosuch"}) })
-		if code != 1 || !strings.Contains(stderr, `no run "run_nosuch" (list runs: aeon status)`) || strings.Contains(stderr, "no such file") {
+		if code != 1 || !strings.Contains(stderr, `no run "run_nosuch" (list runs: diel status)`) || strings.Contains(stderr, "no such file") {
 			t.Errorf("%s run_nosuch: exit %d, stderr %q", name, code, stderr)
 		}
 	}

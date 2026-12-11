@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/checkpoint"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/checkpoint"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 func TestRecordCheckpointRequiresRunningRunAndInScopeArtifact(t *testing.T) {
@@ -66,7 +66,7 @@ func mustWriteCheckpointFixture(t *testing.T, ws string) {
 func mustWriteCheckpointFixtureScope(t *testing.T, ws, writeScope string) {
 	t.Helper()
 	files := map[string]string{
-		"aeon.toml": `version = 1
+		"diel.toml": `version = 1
 [skills.probe]
 enabled = true
 `,
@@ -134,7 +134,7 @@ func TestRecordCheckpointNotBlockedByRunningChild(t *testing.T) {
 	}
 }
 
-// AEON_RUN_ID is model-controlled. It is validated before it builds a
+// DIEL_RUN_ID is model-controlled. It is validated before it builds a
 // ledger path, so a traversal never reads a file outside memory/events.
 func TestRecordCheckpointValidatesRunIDFirst(t *testing.T) {
 	ws := t.TempDir()
@@ -151,16 +151,16 @@ func TestRecordCheckpointValidatesRunIDFirst(t *testing.T) {
 func TestRecordCheckpointRefusesReservedArtifactsUnderBroadScope(t *testing.T) {
 	ws := t.TempDir()
 	runID := startCheckpointRun(t, ws, "workspace")
-	writeCheckpointFile(t, ws, ".aeon/daemon.env", "TELEGRAM_BOT_TOKEN=x\n")
+	writeCheckpointFile(t, ws, ".diel/daemon.env", "TELEGRAM_BOT_TOKEN=x\n")
 	writeCheckpointFile(t, ws, "notes/ok.md", "fine\n")
-	if err := os.Symlink(filepath.Join(ws, ".aeon", "daemon.env"), filepath.Join(ws, "notes", "env-link")); err != nil {
+	if err := os.Symlink(filepath.Join(ws, ".diel", "daemon.env"), filepath.Join(ws, "notes", "env-link")); err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{
-		".aeon/daemon.env",
+		".diel/daemon.env",
 		"notes/env-link",
 		"skills/probe/SKILL.md",
-		"aeon.toml",
+		"diel.toml",
 		"memory/events/" + runID + ".json",
 	} {
 		if _, err := recordCheckpoint(ws, runID, "scan.complete", []string{rel}, time.Now()); err == nil {
@@ -260,9 +260,9 @@ func TestRunCheckpointToolEnvAndFlags(t *testing.T) {
 		return code, out.String(), errb.String()
 	}
 
-	t.Setenv("AEON_WORKSPACE", "")
-	t.Setenv("AEON_RUN_ID", "")
-	if code, _, errOut := run("--stage", "scan.complete", "--artifact", "output/probe/progress.json"); code != 1 || !strings.Contains(errOut, "only inside a running Aeon Next skill") {
+	t.Setenv("DIEL_WORKSPACE", "")
+	t.Setenv("DIEL_RUN_ID", "")
+	if code, _, errOut := run("--stage", "scan.complete", "--artifact", "output/probe/progress.json"); code != 1 || !strings.Contains(errOut, "only inside a running Diel skill") {
 		t.Fatalf("outside a run: code=%d stderr=%q", code, errOut)
 	}
 	for _, args := range [][]string{{"--stage"}, {"--artifact"}, {"--bogus"}} {
@@ -271,8 +271,8 @@ func TestRunCheckpointToolEnvAndFlags(t *testing.T) {
 		}
 	}
 
-	t.Setenv("AEON_WORKSPACE", ws)
-	t.Setenv("AEON_RUN_ID", runID)
+	t.Setenv("DIEL_WORKSPACE", ws)
+	t.Setenv("DIEL_RUN_ID", runID)
 	code, out, errOut := run("--stage", "scan.complete", "--artifact", "output/probe/progress.json")
 	if code != 0 || !strings.Contains(out, "checkpoint 1 saved: scan.complete") {
 		t.Fatalf("inside a run: code=%d stdout=%q stderr=%q", code, out, errOut)

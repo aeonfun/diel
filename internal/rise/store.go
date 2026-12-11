@@ -9,7 +9,7 @@ import (
 
 // Candidates live as one JSON file per id under memory/candidates/, git-committed
 // like the rest of memory. A discovery skill (the propose-work template) writes
-// them; `aeon rank` reads and orders them.
+// them; `diel rank` reads and orders them.
 
 // CandidatesDir is where candidate work items are stored.
 func CandidatesDir(workspace string) string {

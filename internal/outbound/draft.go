@@ -19,8 +19,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/aeonfun/aeon-next/internal/repotarget"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/repotarget"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // DraftDir is where skills stage disclosure drafts (top level only; resolved/

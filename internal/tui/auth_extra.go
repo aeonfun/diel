@@ -9,18 +9,18 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/setup"
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/setup"
+	"github.com/aeonfun/diel/internal/version"
 )
 
 // This file carries the TUI side of the CLI's auth / omp / version surface that
-// the dashboard did not reach yet: `aeon omp [status|setup]`, `aeon
-// version`, the `--repo` flag of `aeon auth token`, and the loginable
-// provider catalog of `aeon auth providers`. Commands that print a secret or
+// the dashboard did not reach yet: `diel omp [status|setup]`, `diel
+// version`, the `--repo` flag of `diel auth token`, and the loginable
+// provider catalog of `diel auth providers`. Commands that print a secret or
 // write the operator's profile out-of-band (auth export/seed/push-secret) are
 // deliberately not wrapped here.
 
@@ -54,7 +54,7 @@ func loadOMP(cfg *config.File) string {
 	return renderOMP(ompInspect(ompBinary(cfg)))
 }
 
-// renderOMP is the pure half of loadOMP, mirroring `aeon omp status`: the
+// renderOMP is the pure half of loadOMP, mirroring `diel omp status`: the
 // pin, what resolved and from where, its real version, and whether it matches.
 // A mismatch or a missing omp names the fix (/omp setup) and the override env.
 // When the override env chose the binary, /omp setup would change nothing, so
@@ -100,7 +100,7 @@ func ompPathHint() string {
 	return "\n" + dimStyle.Render("set "+omp.PathEnv+" to use a specific omp binary and skip resolution")
 }
 
-// execOMP handles `/omp [status|setup]`: no argument (or status, as in aeon omp
+// execOMP handles `/omp [status|setup]`: no argument (or status, as in diel omp
 // status) opens the read-only status overlay, `setup` asks before fetching the
 // pinned build (it downloads from GitHub).
 func (m model) execOMP(fields []string) (tea.Model, tea.Cmd) {
@@ -129,7 +129,7 @@ func (m model) askOMPSetup() (tea.Model, tea.Cmd) {
 	return m.askConfirm("omp-setup", "", "Download the pinned omp "+omp.PinnedVersion+" into the cache?")
 }
 
-// ompSetupCmd runs omp.Ensure with fetching allowed, the same as `aeon omp
+// ompSetupCmd runs omp.Ensure with fetching allowed, the same as `diel omp
 // setup`. An omp that already matches the pin resolves without a download. It
 // then inspects again and reports the omp that actually resolves and its real
 // version, so the status never claims a pinned build it did not deliver. The
@@ -183,7 +183,7 @@ func versionLine() string {
 	}
 	// version.Short() already carries the revision ("0.7.3 (a1b2c3d)"), so no
 	// separate "rev" field repeats it.
-	return inkStyle.Render(fmt.Sprintf("  aeon %s  built %s  omp pin %s",
+	return inkStyle.Render(fmt.Sprintf("  diel %s  built %s  omp pin %s",
 		version.Short(), built, omp.PinnedVersion))
 }
 
@@ -275,7 +275,7 @@ var (
 	tuiCheckToken = auth.CheckTokenProvider
 )
 
-// authArgs is the argv for a re-exec of `aeon auth <action> [provider]`, with
+// authArgs is the argv for a re-exec of `diel auth <action> [provider]`, with
 // `--repo owner/name` appended when a repo is given (token only takes one).
 func authArgs(action, provider, repo string) []string {
 	args := []string{"auth", action}
@@ -293,7 +293,7 @@ func authArgs(action, provider, repo string) []string {
 func (m model) authProcessRepo(action, provider, repo string) (tea.Cmd, error) {
 	self, err := os.Executable()
 	if err != nil {
-		return nil, fmt.Errorf("cannot locate the aeon binary: %v", err)
+		return nil, fmt.Errorf("cannot locate the diel binary: %v", err)
 	}
 	c := exec.Command(self, authArgs(action, provider, repo)...)
 	if m.cfg != nil {

@@ -101,20 +101,20 @@ func TestIsolatedHomeRebuildsStaleLinks(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 	realHome := filepath.Join(tmp, "realhome")
-	realProfile := filepath.Join(realHome, ".omp", "profiles", "aeon")
+	realProfile := filepath.Join(realHome, ".omp", "profiles", "diel")
 	if err := os.MkdirAll(realProfile, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", realHome)
-	iso := isoHome(t, "aeon", "")
+	iso := isoHome(t, "diel", "")
 	if iso == "" {
 		t.Fatal("no isolated home")
 	}
 	view := filepath.Join(iso, ".omp")
 	gone := filepath.Join(tmp, "deleted-test-home", ".omp")
-	link := filepath.Join(view, "profiles", "aeon")
+	link := filepath.Join(view, "profiles", "diel")
 	for p, target := range map[string]string{
-		link:                                    filepath.Join(gone, "profiles", "aeon"),
+		link:                                    filepath.Join(gone, "profiles", "diel"),
 		filepath.Join(view, "natives"):          filepath.Join(gone, "natives"),
 		filepath.Join(view, "profiles", "test"): filepath.Join(gone, "profiles", "test"),
 	} {
@@ -126,7 +126,7 @@ func TestIsolatedHomeRebuildsStaleLinks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(view, "install-id"), []byte("omp state"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := isoHome(t, "aeon", ""); got != iso {
+	if got := isoHome(t, "diel", ""); got != iso {
 		t.Fatalf("isolatedHome = %q, want %q", got, iso)
 	}
 	if got, err := os.Readlink(link); err != nil || got != realProfile {

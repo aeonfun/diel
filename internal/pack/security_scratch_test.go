@@ -26,7 +26,7 @@ func TestSecurityPacksKeepScratchOutOfWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Aeon Next provisioned in `$AEON_SCAN_DIR`", "literal directory named `AEON_SCAN_DIR`"} {
+	for _, want := range []string{"Diel provisioned in `$DIEL_SCAN_DIR`", "literal directory named `DIEL_SCAN_DIR`"} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("sc-audit contract is missing %q", want)
 		}

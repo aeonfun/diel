@@ -25,7 +25,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/procgroup"
+	"github.com/aeonfun/diel/internal/procgroup"
 )
 
 // emptyTree is git's empty tree, which every repository resolves.

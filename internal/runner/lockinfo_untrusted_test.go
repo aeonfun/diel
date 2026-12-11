@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// A run can write anything under .aeon, including run.lock/info and
+// A run can write anything under .diel, including run.lock/info and
 // run.lock itself, so what the engine reads back from there is untrusted.
 
 func returnsWithin(t *testing.T, d time.Duration, what string, f func()) {
@@ -117,7 +117,7 @@ func TestLockInfoThatIsNotARegularFileDoesNotBlockReaders(t *testing.T) {
 func TestWatchdogDoesNotBlockOnAFIFOInfo(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	dir := filepath.Join(root, ".aeon", "run.lock")
+	dir := filepath.Join(root, ".diel", "run.lock")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestKillProcessRefusesPidsAtOrBelowOne(t *testing.T) {
 func TestRenewingALockWithAFIFOInfoDoesNotBlock(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	dir := filepath.Join(root, ".aeon", "run.lock")
+	dir := filepath.Join(root, ".diel", "run.lock")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestRenewingALockWithAFIFOInfoDoesNotBlock(t *testing.T) {
 func TestRenewingALockWithASymlinkInfoDoesNotWriteThrough(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	dir := filepath.Join(root, ".aeon", "run.lock")
+	dir := filepath.Join(root, ".diel", "run.lock")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -234,10 +234,10 @@ func linkRunLock(t *testing.T, root string, info string) string {
 	if err := os.Chtimes(victim, old, old); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, ".aeon"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, ".diel"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(victim, filepath.Join(root, ".aeon", "run.lock")); err != nil {
+	if err := os.Symlink(victim, filepath.Join(root, ".diel", "run.lock")); err != nil {
 		t.Fatal(err)
 	}
 	return victim
@@ -279,7 +279,7 @@ func TestALinkedRunLockIsNeverWrittenThrough(t *testing.T) {
 	}
 	_ = SetRunLockDeadline(root, now.Add(time.Hour))
 	assertVictimUntouched(t, victim, info)
-	if pid, _, _, _ := readLockInfo(filepath.Join(root, ".aeon", "run.lock", "info")); pid != 0 {
+	if pid, _, _, _ := readLockInfo(filepath.Join(root, ".diel", "run.lock", "info")); pid != 0 {
 		t.Errorf("readLockInfo read pid %d through a linked run.lock", pid)
 	}
 }
@@ -301,7 +301,7 @@ func TestWatchdogIgnoresALinkedRunLock(t *testing.T) {
 	if len(killed) != 0 || res.Action != "none" {
 		t.Fatalf("killed %v, res %+v; want no kill and action none", killed, res)
 	}
-	if _, err := os.Lstat(filepath.Join(root, ".aeon", "run.lock")); err != nil {
+	if _, err := os.Lstat(filepath.Join(root, ".diel", "run.lock")); err != nil {
 		t.Errorf("the watchdog removed the linked run.lock: %v", err)
 	}
 	assertVictimUntouched(t, victim, info)
@@ -312,10 +312,10 @@ func TestWatchdogIgnoresALinkedRunLock(t *testing.T) {
 func TestWritingLockInfoNeverRecreatesARemovedLock(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, ".aeon"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, ".diel"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	lockPath := filepath.Join(root, ".aeon", "run.lock")
+	lockPath := filepath.Join(root, ".diel", "run.lock")
 	now := time.Now()
 	err := storeLockInfo(filepath.Join(lockPath, "info"), lockInfo{pid: os.Getpid(), acquired: now, renewed: now})
 	if !errors.Is(err, fs.ErrNotExist) {
@@ -344,7 +344,7 @@ func TestRunLockRecordsTheHolderStartTime(t *testing.T) {
 	if err != nil || want == "" {
 		t.Fatalf("processStartToken(self) = %q, %v", want, err)
 	}
-	infoPath := filepath.Join(ws, ".aeon", "run.lock", "info")
+	infoPath := filepath.Join(ws, ".diel", "run.lock", "info")
 	if got := parseLockInfo(infoPath).started; got != want {
 		t.Fatalf("started after acquire = %q, want %q", got, want)
 	}
@@ -367,7 +367,7 @@ func TestRunLockRecordsTheHolderStartTime(t *testing.T) {
 // start time.
 func writeHolderLock(t *testing.T, root string, pid int, started string, now time.Time) {
 	t.Helper()
-	dir := filepath.Join(root, ".aeon", "run.lock")
+	dir := filepath.Join(root, ".diel", "run.lock")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -417,7 +417,7 @@ func TestWatchdogDoesNotKillAPidItCannotVerify(t *testing.T) {
 			if !strings.Contains(res.Detail, "not a verified run") {
 				t.Errorf("detail = %q", res.Detail)
 			}
-			if _, err := os.Lstat(filepath.Join(root, ".aeon", "run.lock")); err != nil {
+			if _, err := os.Lstat(filepath.Join(root, ".diel", "run.lock")); err != nil {
 				t.Errorf("an unverified lock was cleared: %v", err)
 			}
 		})
@@ -427,7 +427,7 @@ func TestWatchdogDoesNotKillAPidItCannotVerify(t *testing.T) {
 // TestLockHolderHelperProcess is not a test: it is the stand-in lock holder the
 // next test starts from this same binary. It waits for stdin to close.
 func TestLockHolderHelperProcess(t *testing.T) {
-	if os.Getenv("AEON_LOCK_HOLDER_HELPER") != "1" {
+	if os.Getenv("DIEL_LOCK_HOLDER_HELPER") != "1" {
 		t.Skip("helper process only")
 	}
 	done := make(chan struct{})
@@ -448,7 +448,7 @@ func TestWatchdogKillsOnlyAVerifiedHolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(exe, "-test.run=^TestLockHolderHelperProcess$")
-	cmd.Env = append(os.Environ(), "AEON_LOCK_HOLDER_HELPER=1", "AEON_OMP_PATH="+filepath.Join(t.TempDir(), "no-omp"))
+	cmd.Env = append(os.Environ(), "DIEL_LOCK_HOLDER_HELPER=1", "DIEL_OMP_PATH="+filepath.Join(t.TempDir(), "no-omp"))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)

@@ -319,8 +319,8 @@ func TestNormCmd(t *testing.T) {
 }
 
 func TestParseVar(t *testing.T) {
-	o := ParseVar("focus on releases days=14 project=aeon headless=true", Options{})
-	if o.Days != 14 || o.Project != "aeon" || !o.IncludeHeadless {
+	o := ParseVar("focus on releases days=14 project=diel headless=true", Options{})
+	if o.Days != 14 || o.Project != "diel" || !o.IncludeHeadless {
 		t.Fatalf("ParseVar = %+v", o)
 	}
 	if o := ParseVar("days=abc days=99999", Options{}); o.Days != maxDays {

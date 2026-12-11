@@ -3,8 +3,8 @@ package tui
 import (
 	"context"
 	"fmt"
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
-	"github.com/aeonfun/aeon-next/internal/update"
+	"github.com/aeonfun/diel/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/update"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,19 +14,19 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/chat"
-	"github.com/aeonfun/aeon-next/internal/computeruse"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/health"
-	"github.com/aeonfun/aeon-next/internal/heartbeat"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/chat"
+	"github.com/aeonfun/diel/internal/computeruse"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/health"
+	"github.com/aeonfun/diel/internal/heartbeat"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // snapshot is one read of everything the dashboard shows. It is assembled off
@@ -56,7 +56,7 @@ type snapshot struct {
 	// pendingApprovals counts runs awaiting a go/no-go, from the loaded runs.
 	pendingApprovals int
 
-	// cfg is aeon.toml re-read because it changed on disk since the last
+	// cfg is diel.toml re-read because it changed on disk since the last
 	// snapshot (an edit outside the TUI), or nil when it did not. Update adopts
 	// it, so a hand edit shows up without a restart.
 	cfg *config.File
@@ -70,7 +70,7 @@ type tickMsg time.Time
 
 // actionMsg reports the outcome of a palette action (run, reconcile, sync,
 // react, outbox retry, skill toggle) as a one-line status. reloadCfg asks Update
-// to re-read aeon.toml from disk before refreshing, for actions that edit it.
+// to re-read diel.toml from disk before refreshing, for actions that edit it.
 // settlesRun marks the message that ends the tracked run-like op (a skill run, a
 // heartbeat tick, a reconcile), so Update clears runCancel on exactly that
 // message even while another async op is still in flight. Update copies every
@@ -89,7 +89,7 @@ const BusyStatus = "workspace busy - a run holds the lock; try again when it set
 // LockedAction runs body under the workspace run lock and returns its message.
 // runner.Run snapshots the whole workspace and reverts every out-of-scope change
 // when it finishes, so a TUI write that lands mid-run (a reaction, an approval,
-// an aeon.toml toggle) would be silently undone. The lock is a file lock, so it
+// a diel.toml toggle) would be silently undone. The lock is a file lock, so it
 // also excludes the daemon and a scheduled tick. It never waits: a held lock
 // returns an actionMsg with BusyStatus and body does not run. The lease is
 // renewed while body runs, so a slow action (a push, a PR merge, a reconcile
@@ -158,7 +158,7 @@ func load(cfg *config.File) (s snapshot) {
 		// s is the named result, so this lands on every return path below.
 		defer func() {
 			if s.err == nil {
-				s.err = fmt.Errorf("aeon.toml changed but does not load (%v); keeping the loaded config", err)
+				s.err = fmt.Errorf("diel.toml changed but does not load (%v); keeping the loaded config", err)
 			}
 		}()
 	} else if fresh != nil {
@@ -216,13 +216,13 @@ func load(cfg *config.File) (s snapshot) {
 	return s
 }
 
-// cfgStamp identifies one on-disk version of aeon.toml by mtime and size.
+// cfgStamp identifies one on-disk version of diel.toml by mtime and size.
 type cfgStamp struct {
 	mod  time.Time
 	size int64
 }
 
-// cfgSeen records, per aeon.toml path, the version the snapshot last handed to
+// cfgSeen records, per diel.toml path, the version the snapshot last handed to
 // Update, so the 2s poll re-parses the file only when it changed. It is memory
 // only: load stays free of file and repo writes.
 var cfgSeen = struct {
@@ -230,7 +230,7 @@ var cfgSeen = struct {
 	stamps map[string]cfgStamp
 }{stamps: map[string]cfgStamp{}}
 
-// reloadChangedConfig stats cfg's aeon.toml and, when its mtime or size moved
+// reloadChangedConfig stats cfg's diel.toml and, when its mtime or size moved
 // since the last snapshot, loads it (a pure read) and returns the fresh config.
 // The first sighting of a path only records its stamp: the model's config was
 // just loaded from it. nil, nil means nothing changed (or there is no file to
@@ -264,7 +264,7 @@ func reloadChangedConfig(cfg *config.File) (*config.File, error) {
 }
 
 // lockedConfirmKinds are the confirm kinds whose action runs under the run
-// lock and edits aeon.toml, packs/ or skills/. askConfirm refuses them up front
+// lock and edits diel.toml, packs/ or skills/. askConfirm refuses them up front
 // while a run holds the lock, so the operator is not asked y/n only to hear
 // "busy" after saying yes.
 var lockedConfirmKinds = map[string]bool{
@@ -315,11 +315,11 @@ func runSkillCmd(ctx context.Context, cfg *config.File, req runReq) tea.Cmd {
 		var rec *ledger.Record
 		pullErr := ""
 		if req.resume != "" {
-			// Its checkpoint lives in this checkout's .aeon/, so a resume runs on
-			// the local state, as aeon resume does.
+			// Its checkpoint lives in this checkout's .diel/, so a resume runs on
+			// the local state, as diel resume does.
 			rec, err = runner.Resume(ctx, cfg, req.resume, req.force, opts, deps)
 		} else {
-			// Run on what the daemon and Actions published, as aeon run does. A
+			// Run on what the daemon and Actions published, as diel run does. A
 			// failed pull runs on the local state, which the publish step rebases.
 			if !opts.NoGit {
 				if perr := runner.PullWorkspace(ctx, cfg, deps); perr != nil {
@@ -424,7 +424,7 @@ func reactCmd(cfg *config.File, runID, rank string) tea.Cmd {
 		return func() tea.Msg { return actionMsg{status: "react: no run selected", isErr: true} }
 	}
 	return lockedCfg(cfg, func() tea.Msg {
-		// An empty operator lets React fall back to $AEON_OPERATOR, then
+		// An empty operator lets React fall back to $DIEL_OPERATOR, then
 		// "operator", the same attribution the CLI's `react` records.
 		rec, err := runner.React(cfg, runID, rank, "", "", time.Now(), gitpub.Git{}, false)
 		if err != nil {
@@ -434,19 +434,19 @@ func reactCmd(cfg *config.File, runID, rank string) tea.Cmd {
 	})
 }
 
-// toggleSkillCmd flips a skill's enabled flag in aeon.toml, re-renders the
+// toggleSkillCmd flips a skill's enabled flag in diel.toml, re-renders the
 // Actions workflow's skill secret list the way `pack enable` does (the workflow
 // maps exactly the secrets the enabled skills get), and commits those files
 // alone (anything else the operator staged stays staged and out of the commit).
 // want is "enable" or "disable". reloadCfg is set so the roster reflects the new
 // state immediately. It holds the run lock: a run in flight would revert the
-// aeon.toml edit.
+// diel.toml edit.
 func toggleSkillCmd(cfg *config.File, name, want string) tea.Cmd {
 	return lockedCfg(cfg, func() tea.Msg {
 		if err := pack.SetSkillEnabled(cfg.WorkspaceDir, name, want); err != nil {
 			return actionMsg{status: fmt.Sprintf("toggle %s: %v", name, err), isErr: true}
 		}
-		paths := []string{"aeon.toml"}
+		paths := []string{"diel.toml"}
 		note, wrote := syncWorkflowSecrets(cfg)
 		if wrote {
 			paths = append(paths, secrets.WorkflowPath(cfg.WorkspaceDir))
@@ -463,7 +463,7 @@ func toggleSkillCmd(cfg *config.File, name, want string) tea.Cmd {
 }
 
 // syncWorkflowSecrets re-renders the workflow's skill secret block from the
-// aeon.toml on disk. wrote reports that it rewrote the workflow; note says what
+// diel.toml on disk. wrote reports that it rewrote the workflow; note says what
 // the block now maps, or why it could not be updated, and is "" when nothing
 // changed (or there is no workflow).
 func syncWorkflowSecrets(cfg *config.File) (note string, wrote bool) {
@@ -504,7 +504,7 @@ func watchdogCmd(cfg *config.File) tea.Cmd {
 	}
 }
 
-// commitDiff shells `git show` for one commit and returns the styled aeon.toml
+// commitDiff shells `git show` for one commit and returns the styled diel.toml
 // diff lines, or nil on any error (best effort - a missing repo or bad sha never
 // breaks the transcript).
 func commitDiff(workspace, sha string) []string {
@@ -513,7 +513,7 @@ func commitDiff(workspace, sha string) []string {
 	}
 	// Full-file context (-U) so formatCommitDiff can always see the [section]
 	// header above each change; it prints only the changed lines and headers.
-	out, err := exec.Command("git", gitsafe.With("-C", workspace, "show", "--format=", "-U100000", sha, "--", "aeon.toml")...).Output()
+	out, err := exec.Command("git", gitsafe.With("-C", workspace, "show", "--format=", "-U100000", sha, "--", "diel.toml")...).Output()
 	if err != nil {
 		return nil
 	}
@@ -521,10 +521,10 @@ func commitDiff(workspace, sha string) []string {
 }
 
 // pendingDiff renders a held settings-assistant edit like commitDiff renders a
-// committed one, diffing the two versions of aeon.toml with git diff
+// committed one, diffing the two versions of diel.toml with git diff
 // --no-index in a temp dir.
 func pendingDiff(p *chat.Pending) []string {
-	dir, err := os.MkdirTemp("", "aeon-chat-diff-")
+	dir, err := os.MkdirTemp("", "diel-chat-diff-")
 	if err != nil {
 		return nil
 	}

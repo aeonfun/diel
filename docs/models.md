@@ -5,7 +5,7 @@
 Pin models provider-qualified (`anthropic/claude-sonnet-5-5`), not bare: a bare
 id is matched against omp's catalog and can silently fall back to a retired
 default. A tier left empty in `[models]` runs on its provider's default. The
-interactive `aeon init` offers these for the provider you pick and pins
+interactive `diel init` offers these for the provider you pick and pins
 the ones you accept; `init --provider` sets only `[omp] provider` and leaves
 `[models]` empty (source of truth:
 `internal/config/defaultmodels.go`, checked against the pinned omp catalog):
@@ -26,8 +26,8 @@ the ones you accept; `init --provider` sets only `[omp] provider` and leaves
 
 Each id is `<provider>/<id>`. An id the pinned omp does not list is not an
 error: omp runs a near match instead (the older omp v18.6.3 ran Haiku 4.5 for
-`claude-haiku-5-5`; `aeon omp status` shows the current pin, v18.8.3), and
-the run records it as `model_swap`. `aeon doctor` checks every `[models]`
+`claude-haiku-5-5`; `diel omp status` shows the current pin, v18.8.3), and
+the run records it as `model_swap`. `diel doctor` checks every `[models]`
 and per-skill pin against the catalog of the omp a run uses and prints the line
 to fix a stale one.
 
@@ -50,7 +50,7 @@ On OpenRouter, omp sends no output-token ceiling, so OpenRouter reserves the
 model's whole completion window against the key's credit and a long run can
 fail late with `402 ... fewer max_tokens`. `[models] max_output_tokens` (or
 `[skills.<name>] max_output_tokens`) caps `openrouter/` runs; the value is
-clamped to the model's omp catalog ceiling. Aeon Next applies it through a
+clamped to the model's omp catalog ceiling. Diel applies it through a
 per-run `models.yml` override; if your omp profile already has a `models.yml`,
 it is left alone and the run logs the override to add there.
 
@@ -104,33 +104,33 @@ kinds of credential never move auto off what the instance already runs on:
   `provider = "anthropic"` (or `claude`), a model pinned as `anthropic/...`,
   or auto when it is the only credential. With any other login or key present,
   auto keeps that one. Set `ANTHROPIC_OAUTH_TOKEN` yourself to rank the token
-  like any Claude login. `aeon auth status` names the var and where it came
+  like any Claude login. `diel auth status` names the var and where it came
   from (`CLAUDE_CODE_OAUTH_TOKEN (daemon.env)` or `(environment)`).
 
 ## When a provider fails
 
 Every failed attempt is classified, and the run record (`remedy`), the
-`aeon run` summary, `aeon doctor` and an Error alert on the configured
+`diel run` summary, `diel doctor` and an Error alert on the configured
 channel say what to do. The alert goes out once per provider and class, until
 that provider works again.
 
 | Class | Typical cause | What happens | What to do |
 |---|---|---|---|
 | `subscription_exhausted` | Claude or Codex window used up | paused until the reset the error names (max 24h) | nothing; or add another subscription provider to `[cascade].order` |
-| `auth_invalid` | expired or revoked token, `invalid_grant`, bad key | paused 6h | Actions: `aeon auth token anthropic --repo <owner/name>`; local: `aeon auth login <p>`; a key provider: rotate its key |
+| `auth_invalid` | expired or revoked token, `invalid_grant`, bad key | paused 6h | Actions: `diel auth token anthropic --repo <owner/name>`; local: `diel auth login <p>`; a key provider: rotate its key |
 | `auth_missing` | no key or login for a cascade provider | not paused when there is no key or login at all (the next run uses a key as soon as it is set); paused 6h when one is there but omp cannot use it | set the key or sign in, or remove it from `[cascade].order` |
 | `credits_exhausted` | OpenRouter 402 or key limit, prepaid credit gone | paused 6h | top up at https://openrouter.ai/settings/credits (or the provider's console) |
-| `model_not_found` | retired or mistyped model id | falls back, no pause | repin `[models]`; for `aeon run --model`, fix the flag (doctor does not list it) |
+| `model_not_found` | retired or mistyped model id | falls back, no pause | repin `[models]`; for `diel run --model`, fix the flag (doctor does not list it) |
 | `rate_limited`, `quota_exceeded`, `unavailable`, `timeout` | transient | paused 10 to 30 min or retried | nothing |
 | `refusal` | the model declined the work under its usage policy (`Refusal (cyber): ...`) | the run fails, no pause; with `refusal` in `[cascade] on` it falls back to the next provider, and if every provider also refuses the run is a policy skip (not a skill failure, no circuit move, no page) | narrow the target or brief, or add another provider to `[cascade].order` and `refusal` to `[cascade] on` |
 
 A paused provider is skipped by scheduled runs (a policy skip, not a skill
-failure) and moved past by the cascade; a manual `aeon run` still tries it,
-and a success lifts the pause. `aeon provider` lists pauses with their fix;
-`aeon provider unpause <p>` lifts one after the fix. `[cascade] on` takes
+failure) and moved past by the cascade; a manual `diel run` still tries it,
+and a success lifts the pause. `diel provider` lists pauses with their fix;
+`diel provider unpause <p>` lifts one after the fix. `[cascade] on` takes
 the family names above (`quota_exceeded`, `auth`, `unavailable`), which cover
 the finer classes, or a finer name to narrow it. `refusal` is in no default
-family and off by default; `aeon doctor` lists recent refusals.
+family and off by default; `diel doctor` lists recent refusals.
 A run whose time ran out while omp was still retrying a 429 or a 5xx (its
 retry saga never recovered) is recorded as that `rate_limited` or
 `unavailable`, not as a `timeout`, and is no longer told to raise
@@ -145,7 +145,7 @@ run leaves no trace in omp's stream and still reads as a `timeout`.
 ### Switch subscriptions before they fill up
 
 Opt in to a quota check before every skill run, including manual runs and
-verifiers. A run with `aeon run --model provider/model` is the exception: it
+verifiers. A run with `diel run --model provider/model` is the exception: it
 goes to the model you named with no quota check or switch (and records no
 reading). The engine checks each provider's highest reported usage window,
 chooses the first provider below the threshold, and records the readings and
@@ -180,7 +180,7 @@ compare models in trials, so every run has the same judge. The run record keeps
 the judge as `score_model`.
 
 Claude setup-tokens cannot read the OAuth profile usage endpoint. When omp has
-no reading for the environment token, Aeon Next sends a zero-output request to the configured Anthropic standard model and
+no reading for the environment token, Diel sends a zero-output request to the configured Anthropic standard model and
 reads its subscription quota headers. This uses a small input prompt (34 input
 tokens and zero output tokens in a live Sonnet 5.5 check), counted against the
 subscription. It does not need a new login or an API key. The probe also accepts
@@ -190,6 +190,6 @@ without it the legacy gate asks the profile endpoint first and probes only when
 that gives no reading.
 
 On Actions, push a stored Codex login with
-`aeon auth push-secret openai-codex --repo owner/name`; the workflow restores
+`diel auth push-secret openai-codex --repo owner/name`; the workflow restores
 it before running skills. Failed probes remain unknown, and expired login
 credentials still require renewal.

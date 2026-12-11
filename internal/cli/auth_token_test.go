@@ -7,32 +7,32 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
-// `aeon auth token <provider> --repo owner/name` only pushes a secret to
+// `diel auth token <provider> --repo owner/name` only pushes a secret to
 // the named repo, so it must work outside a workspace instead of failing on a
-// missing aeon.toml. Without --repo it still needs the workspace's origin.
+// missing diel.toml. Without --repo it still needs the workspace's origin.
 func TestAuthTokenWithRepoRunsOutsideWorkspace(t *testing.T) {
 	t.Chdir(t.TempDir())
 	code, stderr := captureStderr(t, func() int { return cmdAuth([]string{"token", "zai", "--repo", "o/n"}) })
-	if strings.Contains(stderr, "aeon.toml not found") {
+	if strings.Contains(stderr, "diel.toml not found") {
 		t.Fatalf("auth token --repo asked for a workspace: %q", stderr)
 	}
 	if code != 1 || !strings.Contains(stderr, "no token on stdin") {
 		t.Fatalf("code %d, stderr %q", code, stderr)
 	}
 	code, stderr = captureStderr(t, func() int { return cmdAuth([]string{"token", "zai"}) })
-	if code != 1 || !strings.Contains(stderr, "aeon.toml not found") {
+	if code != 1 || !strings.Contains(stderr, "diel.toml not found") {
 		t.Fatalf("without --repo: code %d, stderr %q", code, stderr)
 	}
 }
 
 // auth login/logout/push-secret are profile-scoped and must run outside a
-// workspace: they touch the profile vault, not aeon.toml. Only push-secret
+// workspace: they touch the profile vault, not diel.toml. Only push-secret
 // without --repo (which defaults the repo from the git origin) needs one.
 func TestAuthProfileCommandsRunOutsideWorkspace(t *testing.T) {
 	fakeTerminal(t)
@@ -47,21 +47,21 @@ func TestAuthProfileCommandsRunOutsideWorkspace(t *testing.T) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for _, sub := range []string{"login", "logout"} {
 		_, stderr := captureStderr(t, func() int {
-			return cmdAuth([]string{sub, "--profile", "aeon", "openai-codex"})
+			return cmdAuth([]string{sub, "--profile", "diel", "openai-codex"})
 		})
-		if strings.Contains(stderr, "aeon.toml not found") {
+		if strings.Contains(stderr, "diel.toml not found") {
 			t.Fatalf("auth %s asked for a workspace outside one: %q", sub, stderr)
 		}
 	}
 	// push-secret with --repo needs no workspace; without --repo it still does.
 	_, stderr := captureStderr(t, func() int {
-		return cmdAuth([]string{"push-secret", "openai-codex", "--repo", "o/n", "--profile", "aeon"})
+		return cmdAuth([]string{"push-secret", "openai-codex", "--repo", "o/n", "--profile", "diel"})
 	})
-	if strings.Contains(stderr, "aeon.toml not found") {
+	if strings.Contains(stderr, "diel.toml not found") {
 		t.Fatalf("auth push-secret --repo asked for a workspace: %q", stderr)
 	}
 	code, stderr := captureStderr(t, func() int { return cmdAuth([]string{"push-secret", "openai-codex"}) })
-	if code != 1 || !strings.Contains(stderr, "aeon.toml not found") {
+	if code != 1 || !strings.Contains(stderr, "diel.toml not found") {
 		t.Fatalf("push-secret without --repo: code %d, stderr %q", code, stderr)
 	}
 }
@@ -125,7 +125,7 @@ func TestAuthRejectsUnknownAndEmptyLogout(t *testing.T) {
 	t.Setenv(omp.PathEnv, fake)
 	for _, sub := range []string{"login", "logout"} {
 		code, stderr := captureStderr(t, func() int { return cmdAuth([]string{sub, "nosuchprov"}) })
-		if code != 2 || !strings.Contains(stderr, `unknown provider "nosuchprov"`) || !strings.Contains(stderr, "aeon auth providers") {
+		if code != 2 || !strings.Contains(stderr, `unknown provider "nosuchprov"`) || !strings.Contains(stderr, "diel auth providers") {
 			t.Fatalf("auth %s nosuchprov: exit %d, stderr %q", sub, code, stderr)
 		}
 	}

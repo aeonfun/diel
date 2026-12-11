@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 // TraceNode is one run in a causal tree. Children are delegated runs (which
@@ -232,7 +232,7 @@ func runLine(r *Record, ws string) string {
 }
 
 // notifySummary renders the per-channel delivery outcome for a run's report
-// line. The runner writes the full channels.Result to .aeon/<run-id>/
+// line. The runner writes the full channels.Result to .diel/<run-id>/
 // notify.json but only an aggregate status ever reached the ledger, so a
 // Telegram-ok + Slack-fail run read as a flat "delivered" and the per-channel
 // failure was invisible from any command. This reads that side file back and
@@ -242,7 +242,7 @@ func runLine(r *Record, ws string) string {
 // and falls back to the aggregate the ledger recorded (r.Notify).
 func notifySummary(ws, runID, aggregate string) string {
 	if ws != "" && runID != "" {
-		if data, err := os.ReadFile(filepath.Join(ws, ".aeon", runID, "notify.json")); err == nil {
+		if data, err := os.ReadFile(filepath.Join(ws, ".diel", runID, "notify.json")); err == nil {
 			var nr struct {
 				Status   string            `json:"status"`
 				Receipts map[string]string `json:"receipts"`
@@ -278,7 +278,7 @@ func channelSummary(receipts, errors map[string]string) string {
 	return strings.Join(append(ok, fail...), ",")
 }
 
-// turnLines renders the per-turn usage the runner kept in .aeon/<run-id>/
+// turnLines renders the per-turn usage the runner kept in .diel/<run-id>/
 // turns.json, one line per turn, so context growth across a run is visible:
 // "turn 3: ctx 48.2k (in 1.1k, cache 46.0k/1.1k) out 412 $0.0150 ttft 1.7s
 // gen 4.0s tools=bash*2". ctx is every prompt token the turn read. A turn of a
@@ -290,7 +290,7 @@ func turnLines(ws, runID string) []string {
 	if ws == "" || runID == "" {
 		return nil
 	}
-	data, err := os.ReadFile(filepath.Join(ws, ".aeon", runID, "turns.json"))
+	data, err := os.ReadFile(filepath.Join(ws, ".diel", runID, "turns.json"))
 	if err != nil {
 		return nil
 	}

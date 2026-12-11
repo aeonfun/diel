@@ -9,21 +9,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // offScheduleSetup is an instance whose heartbeat skill had one scheduled run
 // succeed at 08:00, folded into cron-state the way the live path does. extra
 // is appended to the skill's manifest. omp is never the real binary: the run
-// gets a fake invoker and AEON_OMP_PATH points at nothing.
+// gets a fake invoker and DIEL_OMP_PATH points at nothing.
 func offScheduleSetup(t *testing.T, extra string) (*config.File, *ledger.Store, map[string]ledger.CronEntry) {
 	t.Helper()
-	t.Setenv("AEON_OMP_PATH", filepath.Join(t.TempDir(), "no-omp"))
+	t.Setenv("DIEL_OMP_PATH", filepath.Join(t.TempDir(), "no-omp"))
 	t.Setenv("GITHUB_ACTIONS", "")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestRunRebuildsUnparseableCronState(t *testing.T) {
 	if after["heartbeat"].TotalRuns != before["heartbeat"].TotalRuns+1 || after["heartbeat"].LastRunID != rec.ID {
 		t.Fatalf("rebuilt state lost history: before %+v after %+v", before["heartbeat"], after["heartbeat"])
 	}
-	kept, _ := filepath.Glob(filepath.Join(cfg.WorkspaceDir, ".aeon", "cron-state.corrupt-*.json"))
+	kept, _ := filepath.Glob(filepath.Join(cfg.WorkspaceDir, ".diel", "cron-state.corrupt-*.json"))
 	if len(kept) != 1 {
 		t.Fatalf("want one kept copy, got %v", kept)
 	}

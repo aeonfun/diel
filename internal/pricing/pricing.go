@@ -17,7 +17,7 @@ package pricing
 import (
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 // rate is USD per one million tokens for each token class.
@@ -124,7 +124,7 @@ const (
 const FallbackRunUSD = 1.00
 
 // Apply returns u with the cost to record for one run filled in, marked
-// Estimated when that figure is Aeon Next's estimate rather than a cost omp
+// Estimated when that figure is Diel's estimate rather than a cost omp
 // reported, and PricedAs naming the rate used (empty for a cost omp reported or
 // a run that spent nothing). A reported cost is authoritative and kept as is.
 // Otherwise token counts are priced at the model's rate, or, for a model with

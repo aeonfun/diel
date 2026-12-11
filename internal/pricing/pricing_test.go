@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 func approx(a, b float64) bool { return math.Abs(a-b) < 1e-9 }

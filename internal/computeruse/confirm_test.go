@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // fakeTelegram records sendMessage calls and serves a callback tap for each
@@ -77,10 +77,10 @@ func startBroker(t *testing.T, f *fakeTelegram, timeout time.Duration) (string, 
 	t.Cleanup(srv.Close)
 	dir := t.TempDir()
 	ws := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(ws, ".aeon"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(ws, ".diel"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(ws, ".aeon", "telegram-offset"), []byte("7"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, ".diel", "telegram-offset"), []byte("7"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -122,7 +122,7 @@ func TestConfirmBrokerRelaysTap(t *testing.T) {
 				t.Fatalf("broker must read from the poller's watermark 7, got %q", o)
 			}
 		}
-		if b, _ := os.ReadFile(filepath.Join(ws, ".aeon", "telegram-offset")); string(b) != "7" {
+		if b, _ := os.ReadFile(filepath.Join(ws, ".diel", "telegram-offset")); string(b) != "7" {
 			t.Fatalf("broker advanced the approvals watermark: %q", b)
 		}
 	}
@@ -195,8 +195,8 @@ func TestRunProxyRoutesConfirmToBroker(t *testing.T) {
 			time.Sleep(50 * time.Millisecond)
 		}
 	}()
-	t.Setenv("AEON_FAKE_MCP", "ok")
-	t.Setenv("AEON_FAKE_MCP_DELAY", "")
+	t.Setenv("DIEL_FAKE_MCP", "ok")
+	t.Setenv("DIEL_FAKE_MCP_DELAY", "")
 	clientIn, toProxy := io.Pipe()
 	fromProxy, clientOut := io.Pipe()
 	logFile := filepath.Join(t.TempDir(), "spool.log")

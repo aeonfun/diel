@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/setup"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/setup"
 )
 
-// PinMismatch says why the engine source or outbound mode in aeon.toml is not
-// trusted: the workflow pins one engine (or mode) and aeon.toml names another.
-// A skill run can push aeon.toml but not the workflow, and an update builds
-// and runs the engine aeon.toml names and writes the mode into the workflow,
+// PinMismatch says why the engine source or outbound mode in diel.toml is not
+// trusted: the workflow pins one engine (or mode) and diel.toml names another.
+// A skill run can push diel.toml but not the workflow, and an update builds
+// and runs the engine diel.toml names and writes the mode into the workflow,
 // so nothing is looked up, fetched or built until the operator settles it.
 // "" when they agree, or when there is no pinned workflow (or no pin written
 // yet) to compare with.
@@ -31,7 +31,7 @@ func PinMismatch(ws string, cfg *config.File) string {
 		return ""
 	}
 	if mode := secrets.ParseWorkflow(raw).Mode; mode != "" && mode != cfg.Outbound() {
-		return fmt.Sprintf("update refused: the workflow pins outbound %q but [security] in aeon.toml says %q. A skill run can push aeon.toml, so this may be its edit, and an update would write it into the workflow. If you made the change, run `aeon secrets workflow` and push the workflow; if you did not, put [security] outbound back to %q", mode, cfg.Outbound(), mode)
+		return fmt.Sprintf("update refused: the workflow pins outbound %q but [security] in diel.toml says %q. A skill run can push diel.toml, so this may be its edit, and an update would write it into the workflow. If you made the change, run `diel secrets workflow` and push the workflow; if you did not, put [security] outbound back to %q", mode, cfg.Outbound(), mode)
 	}
 	return ""
 }

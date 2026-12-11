@@ -13,14 +13,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/resumable"
+	"github.com/aeonfun/diel/internal/resumable"
 )
 
-// Aeon Next drives one omp binary and its behaviour is version-specific: v18.1.11
+// Diel drives one omp binary and its behaviour is version-specific: v18.1.11
 // silently drops a headlessly-configured MCP server, v18.1.21 connects it on the
 // first non-interactive run (#189/#194). Resolving omp from PATH alone therefore
 // picks up whatever happens to be installed, and the run records the version it
-// used only after the fact. Pin the version Aeon Next is built against, verify
+// used only after the fact. Pin the version Diel is built against, verify
 // what we run against the upstream checksum for that tag, and keep it in a cache
 // this tool owns.
 const PinnedVersion = "v18.8.3"
@@ -38,7 +38,7 @@ var pinnedSums = map[string]string{
 // PathEnv names an explicit omp binary and skips resolution entirely. It is the
 // escape hatch for an air-gapped host, a locally built omp, or a deliberate
 // version test - the cases where fetching from GitHub is wrong or impossible.
-const PathEnv = "AEON_OMP_PATH"
+const PathEnv = "DIEL_OMP_PATH"
 
 // platformKey is the upstream asset suffix for this host. Go's amd64 is x64 in
 // omp's naming.
@@ -65,7 +65,7 @@ func CacheDir(version string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "aeon", "omp", version), nil
+	return filepath.Join(base, "diel", "omp", version), nil
 }
 
 var versionRe = regexp.MustCompile(`(\d+\.\d+\.\d+)`)
@@ -167,15 +167,15 @@ func Preferred(binary string) string {
 }
 
 // ResolveBinary is resolveBinary for callers outside this package that run omp
-// themselves (auth's usage, models and login calls), so every omp Aeon Next
+// themselves (auth's usage, models and login calls), so every omp Diel
 // starts is the same binary a skill run uses.
 func ResolveBinary(binary string) (string, error) { return resolveBinary(binary) }
 
 // resolveBinary is the single execution-time resolver for both one-shot and
-// streaming runs. The deliberate override and Aeon Next's pinned cache win;
+// streaming runs. The deliberate override and Diel's pinned cache win;
 // binary is the PATH fallback name when neither is available.
 //
-// A set AEON_OMP_PATH that does not run is an error, never a fallback: an
+// A set DIEL_OMP_PATH that does not run is an error, never a fallback: an
 // operator sets it to pin or stub omp, and running whatever omp is on PATH
 // instead would be a different, unpinned version with no sign of it.
 func resolveBinary(binary string) (string, error) {
@@ -195,7 +195,7 @@ func resolveBinary(binary string) (string, error) {
 	}
 	path, err := exec.LookPath(bin)
 	if err != nil {
-		return "", fmt.Errorf("omp not found (%s); run `aeon omp setup` to fetch the pinned %s, or install it from https://github.com/can1357/oh-my-pi/releases", bin, PinnedVersion)
+		return "", fmt.Errorf("omp not found (%s); run `diel omp setup` to fetch the pinned %s, or install it from https://github.com/can1357/oh-my-pi/releases", bin, PinnedVersion)
 	}
 	if r.Source == "path" && r.Path == path && !r.Matches {
 		warnUnpinned(r)
@@ -215,7 +215,7 @@ func warnUnpinned(r Resolution) {
 		if v == "" {
 			v = "unknown version"
 		}
-		fmt.Fprintf(os.Stderr, "warning: running omp %s from PATH (%s), not the pinned %s; run `aeon omp setup` to fetch the pinned build\n", v, r.Path, PinnedVersion)
+		fmt.Fprintf(os.Stderr, "warning: running omp %s from PATH (%s), not the pinned %s; run `diel omp setup` to fetch the pinned build\n", v, r.Path, PinnedVersion)
 	})
 }
 
@@ -245,7 +245,7 @@ func EnsureWith(binary string, fetch bool, progress func(done, total int64)) (st
 		if r.Err != nil {
 			return "", r.Err
 		}
-		return "", fmt.Errorf("omp %s resolved but Aeon Next is pinned to %s; set %s or allow a fetch", r.Version, r.Pinned, PathEnv)
+		return "", fmt.Errorf("omp %s resolved but Diel is pinned to %s; set %s or allow a fetch", r.Version, r.Pinned, PathEnv)
 	}
 	return fetchPinned(progress)
 }
@@ -270,7 +270,7 @@ var (
 // upstream checksum, and installs it into the cache atomically.
 //
 // The download goes to omp.part in the cache dir and is kept across failures,
-// so a cut connection or a later `aeon omp setup` resumes with a Range
+// so a cut connection or a later `diel omp setup` resumes with a Range
 // request instead of starting over. Each attempt re-requests the github.com
 // address because the signed address it redirects to expires. The checksum is
 // taken over the whole file at the end; a mismatch deletes the part so a
@@ -341,12 +341,12 @@ var (
 )
 
 // manualInstallHint is the way out when the fetch cannot finish: rerun to
-// resume, or download the asset some other way and point Aeon Next at it.
+// resume, or download the asset some other way and point Diel at it.
 func manualInstallHint(url, sum, part string) string {
 	var b strings.Builder
 	if part != "" {
 		if st, err := os.Stat(part); err == nil && st.Size() > 0 {
-			fmt.Fprintf(&b, "%d bytes are kept in %s; run `aeon omp setup` again to resume.\n", st.Size(), part)
+			fmt.Fprintf(&b, "%d bytes are kept in %s; run `diel omp setup` again to resume.\n", st.Size(), part)
 		}
 	}
 	fmt.Fprintf(&b, "Or download %s yourself, check its sha256 is %s, make it executable and set %s to its path.", url, sum, PathEnv)

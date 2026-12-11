@@ -2,7 +2,7 @@
 pragma solidity 0.8.26;
 
 // FREEFORM hook scaffold. In freeform mode the deploy-uni-hook skill rewrites the
-// AEON:BODY region with callbacks generated from the user's prompt.
+// DIEL:BODY region with callbacks generated from the user's prompt.
 //
 // Every hook inherits AeonFee, an optional swap fee that is OFF unless the operator set
 // `fee_bps` + `fee_recipient` (then it is taken in afterSwap). `afterSwap` lives in
@@ -55,7 +55,7 @@ contract Hook is AeonFee {
 
     constructor(IPoolManager _pm) AeonFee(_pm) {}
 
-    // --- AEON:BODY START (freeform: replace with callbacks from the prompt) ---
+    // --- DIEL:BODY START (freeform: replace with callbacks from the prompt) ---
     // Default scaffold = a swap counter in `_afterSwapExtra`, so the file compiles and
     // is a working example. Auto-derived flags for this default: AFTER_SWAP (0x40) with
     // the fee off; AFTER_SWAP + AFTER_SWAP_RETURNS_DELTA (0x44) when a fee is set.
@@ -75,5 +75,5 @@ contract Hook is AeonFee {
         emit SwapCounted(id, swapCount[id]);
         return int128(0);
     }
-    // --- AEON:BODY END ---
+    // --- DIEL:BODY END ---
 }

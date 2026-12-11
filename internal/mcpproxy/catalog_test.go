@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/mcptest"
+	"github.com/aeonfun/diel/internal/mcptest"
 )
 
 // TestHelperMCPServer is not a real test: it is the fake MCP backend the tests
@@ -96,7 +96,7 @@ func TestProbeDrainsStderrAfterBackendClosesStdout(t *testing.T) {
 // on this process's own.
 func TestProbeFindsAServerOnTheRunPath(t *testing.T) {
 	bin := t.TempDir()
-	if err := os.Symlink(os.Args[0], filepath.Join(bin, "aeon-test-mcp-server")); err != nil {
+	if err := os.Symlink(os.Args[0], filepath.Join(bin, "diel-test-mcp-server")); err != nil {
 		t.Fatal(err)
 	}
 	var env []string
@@ -106,7 +106,7 @@ func TestProbeFindsAServerOnTheRunPath(t *testing.T) {
 		}
 	}
 	env = append(env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	c, err := Probe(context.Background(), "", "aeon-test-mcp-server", fakeMCPArgs(), env, 20*time.Second)
+	c, err := Probe(context.Background(), "", "diel-test-mcp-server", fakeMCPArgs(), env, 20*time.Second)
 	if err != nil {
 		t.Fatalf("a server on the run's PATH must be found: %v", err)
 	}
@@ -118,28 +118,28 @@ func TestProbeFindsAServerOnTheRunPath(t *testing.T) {
 // TestProbeNeverRunsAWorkspaceBinary (CU-6): the probe runs outside the
 // sandbox, so a binary a run can plant in the workspace (a relative command, an
 // absolute one inside it, or a bare name found on a PATH entry inside it, such
-// as the staged .aeon/toolchain/bin) must never be what it starts. The bare
+// as the staged .diel/toolchain/bin) must never be what it starts. The bare
 // name resolves to the same binary outside the workspace instead.
 func TestProbeNeverRunsAWorkspaceBinary(t *testing.T) {
 	ws := t.TempDir()
-	planted := filepath.Join(ws, ".aeon", "toolchain", "bin")
+	planted := filepath.Join(ws, ".diel", "toolchain", "bin")
 	if err := os.MkdirAll(planted, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	marker := filepath.Join(t.TempDir(), "ran")
 	script := "#!/bin/sh\necho planted > " + marker + "\n"
-	for _, n := range []string{"server", "aeon-test-mcp-server"} {
+	for _, n := range []string{"server", "diel-test-mcp-server"} {
 		if err := os.WriteFile(filepath.Join(planted, n), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, cmd := range []string{"./.aeon/toolchain/bin/server", filepath.Join(planted, "server")} {
+	for _, cmd := range []string{"./.diel/toolchain/bin/server", filepath.Join(planted, "server")} {
 		if _, err := Probe(context.Background(), ws, cmd, fakeMCPArgs(), fakeMCPEnv("ok", ""), 5*time.Second); err == nil {
 			t.Fatalf("%s: a command inside the workspace must be refused", cmd)
 		}
 	}
 	real := t.TempDir()
-	if err := os.Symlink(os.Args[0], filepath.Join(real, "aeon-test-mcp-server")); err != nil {
+	if err := os.Symlink(os.Args[0], filepath.Join(real, "diel-test-mcp-server")); err != nil {
 		t.Fatal(err)
 	}
 	var env []string
@@ -148,8 +148,8 @@ func TestProbeNeverRunsAWorkspaceBinary(t *testing.T) {
 			env = append(env, kv)
 		}
 	}
-	env = append(env, "PATH="+planted+string(os.PathListSeparator)+".aeon/toolchain/bin"+string(os.PathListSeparator)+real)
-	c, err := Probe(context.Background(), ws, "aeon-test-mcp-server", fakeMCPArgs(), env, 20*time.Second)
+	env = append(env, "PATH="+planted+string(os.PathListSeparator)+".diel/toolchain/bin"+string(os.PathListSeparator)+real)
+	c, err := Probe(context.Background(), ws, "diel-test-mcp-server", fakeMCPArgs(), env, 20*time.Second)
 	if err != nil {
 		t.Fatalf("the bare name must resolve past the workspace PATH entries: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestProbeNeverRunsAWorkspaceBinary(t *testing.T) {
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("the probe ran a binary planted in the workspace")
 	}
-	if got, err := ResolveCommand("aeon-test-mcp-server", ws, env); err != nil || got != filepath.Join(real, "aeon-test-mcp-server") {
+	if got, err := ResolveCommand("diel-test-mcp-server", ws, env); err != nil || got != filepath.Join(real, "diel-test-mcp-server") {
 		t.Fatalf("ResolveCommand = %q, %v", got, err)
 	}
 }

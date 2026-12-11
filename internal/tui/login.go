@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // The login picker is an in-TUI overlay for choosing which provider to log in or
@@ -18,7 +18,7 @@ import (
 // its own interactive terminal UI (a spinner, a provider selector, an auto-opened
 // browser + localhost callback), and two full-screen TUIs cannot share one
 // terminal. So the picker collects the choice, then hands the terminal to the real
-// interactive `aeon auth login <provider>` via tea.ExecProcess (authProcess in
+// interactive `diel auth login <provider>` via tea.ExecProcess (authProcess in
 // chat.go) and resumes here, refreshing the auth view on return. This is the
 // "wrap": the flow is launched from and returns into the dashboard, with the
 // picker and the result inline, rather than a bare slash command.

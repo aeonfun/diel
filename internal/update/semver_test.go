@@ -3,7 +3,7 @@ package update
 import (
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/version"
+	"github.com/aeonfun/diel/internal/version"
 )
 
 func TestCompare(t *testing.T) {

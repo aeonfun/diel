@@ -10,11 +10,11 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/chat"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/chat"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // fakeStreamer stands in for omp so a chat turn settles instantly and launches no
@@ -33,7 +33,7 @@ func newChatModel(t *testing.T) model {
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestChatPersistRoundTrip(t *testing.T) {
 	if err := scaffold.MustInit(dir, false); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,10 +165,10 @@ func TestChatPersistRoundTrip(t *testing.T) {
 // trailing marker.
 func TestFormatCommitDiff(t *testing.T) {
 	raw := strings.Join([]string{
-		"diff --git a/aeon.toml b/aeon.toml",
+		"diff --git a/diel.toml b/diel.toml",
 		"index 1234567..89abcde 100644",
-		"--- a/aeon.toml",
-		"+++ b/aeon.toml",
+		"--- a/diel.toml",
+		"+++ b/diel.toml",
 		"@@ -1,4 +1,4 @@",
 		" [omp]",
 		`-model = "old"`,
@@ -190,7 +190,7 @@ func TestFormatCommitDiff(t *testing.T) {
 	}
 
 	var b strings.Builder
-	b.WriteString("diff --git a/aeon.toml b/aeon.toml\n@@ -1,1 +1,30 @@\n")
+	b.WriteString("diff --git a/diel.toml b/diel.toml\n@@ -1,1 +1,30 @@\n")
 	for i := 0; i < 25; i++ {
 		b.WriteString(fmt.Sprintf("+line%d\n", i))
 	}

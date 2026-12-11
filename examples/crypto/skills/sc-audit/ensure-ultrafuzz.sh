@@ -14,8 +14,8 @@
 set -euo pipefail
 
 ref="${ULTRAFUZZ_REF:-v0.1.5}"
-cache="${ULTRAFUZZ_CACHE:-$HOME/.cache/aeon-tools/ultrafuzz}"
-bindir="${TOOLCHAIN_BIN:-$HOME/.cache/aeon-tools/bin}"
+cache="${ULTRAFUZZ_CACHE:-$HOME/.cache/diel-tools/ultrafuzz}"
+bindir="${TOOLCHAIN_BIN:-$HOME/.cache/diel-tools/bin}"
 src="$cache/$ref"
 cli="$src/packages/cli/dist/index.js"
 

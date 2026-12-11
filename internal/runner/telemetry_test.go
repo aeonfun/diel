@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/langfuse"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/score"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/langfuse"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/score"
 )
 
 // fakeLangfuse records the span names and scores posted to it.
@@ -75,7 +75,7 @@ func withFakeLangfuse(t *testing.T) *fakeLangfuse {
 	f := &fakeLangfuse{spans: map[string]map[string]any{}, traces: map[string]bool{}}
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
-	t.Setenv("AEON_LANGFUSE_IN_TESTS", "1")
+	t.Setenv("DIEL_LANGFUSE_IN_TESTS", "1")
 	t.Setenv(langfuse.EnvPublicKey, "pk-lf-test")
 	t.Setenv(langfuse.EnvSecretKey, "sk-lf-test")
 	t.Setenv(langfuse.EnvHost, srv.URL)
@@ -89,12 +89,12 @@ func TestRunExportsTraceToLangfuse(t *testing.T) {
 	lf := withFakeLangfuse(t)
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw := []byte(`{"type":"turn_start"}
-{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"Run this Aeon Next skill."}],"timestamp":1791417851373}}
+{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"Run this Diel skill."}],"timestamp":1791417851373}}
 {"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-haiku-5-5","stopReason":"toolUse","timestamp":1791417851415,"completedAt":1791417852400,"ttft":700,"content":[{"type":"toolCall","id":"c1","name":"bash","arguments":{"command":"date"}}],"usage":{"input":10,"output":5,"cacheRead":0,"cacheWrite":100,"cost":{"total":0.001}}}}
 {"type":"tool_execution_start","toolCallId":"c1","toolName":"bash","args":{"command":"date"}}
 {"type":"tool_execution_end","toolCallId":"c1","toolName":"bash","result":{"content":[{"type":"text","text":"Thu"}]},"isError":false}
@@ -120,7 +120,7 @@ func TestRunExportsTraceToLangfuse(t *testing.T) {
 	if got := lf.spans["heartbeat"]["langfuse.observation.output"]; got != sentResult {
 		t.Fatalf("root output = %v", got)
 	}
-	if got, _ := lf.spans["heartbeat"]["langfuse.observation.input"].(string); !strings.Contains(got, "Run this Aeon Next skill") {
+	if got, _ := lf.spans["heartbeat"]["langfuse.observation.input"].(string); !strings.Contains(got, "Run this Diel skill") {
 		t.Fatalf("root input = %v, want the run's prompt", got)
 	}
 	names := map[string]bool{}
@@ -140,7 +140,7 @@ func TestSkippedRunIsExported(t *testing.T) {
 	lf := withFakeLangfuse(t)
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestSyncSendsASkippedRun(t *testing.T) {
 	t.Setenv(langfuse.EnvSecretKey, "")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestRunWithoutKeysExportsNothing(t *testing.T) {
 	t.Setenv(langfuse.EnvSecretKey, "")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestReactSendsOperatorScore(t *testing.T) {
 	lf := withFakeLangfuse(t)
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

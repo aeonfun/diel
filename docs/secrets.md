@@ -1,51 +1,51 @@
 # Secrets
 
-`aeon secrets` works out what this instance needs: every secret an enabled
+`diel secrets` works out what this instance needs: every secret an enabled
 skill lists in `skill.toml` `secrets = []`, the keys of each enabled channel,
 the model login an Actions run uses, `GH_GLOBAL` when a skill with a repository
 grant asks for a GitHub token (on Actions `github.token` reaches only this
-repo), and the engine's keys (`AEON_SOURCE_TOKEN`, required when
-`source_repo` is a private repo other than this one, as `aeonfun/aeon-next`
-is for now, see [Actions](actions.md#secrets-the-workflow-reads), `AEON_UPDATE_TOKEN`,
-`AEON_LANGFUSE_*`). A skill cannot claim a reserved env name in `secrets`
+repo), and the engine's keys (`DIEL_SOURCE_TOKEN`, required when
+`source_repo` is a private repo other than this one, as `aeonfun/diel`
+is for now, see [Actions](actions.md#secrets-the-workflow-reads), `DIEL_UPDATE_TOKEN`,
+`DIEL_LANGFUSE_*`). A skill cannot claim a reserved env name in `secrets`
 (`PATH`, `HOME`, `BASH_ENV`, `NODE_OPTIONS`, `GITHUB_*`, `RUNNER_*`,
-`ACTIONS_*`, `AEON_*`, `GIT_*`, `INPUT_*`, `LD_*`, `DYLD_*`, ...): the
-engine never maps one into a run or the workflow, and `aeon doctor` names
+`ACTIONS_*`, `DIEL_*`, `GIT_*`, `INPUT_*`, `LD_*`, `DYLD_*`, ...): the
+engine never maps one into a run or the workflow, and `diel doctor` names
 the skill. `GH_TOKEN`, `GITHUB_TOKEN` and the other credentials a grant decides
 on are unaffected.
 
-`pass` is the secret store. `aeon secrets init` sets it up once per
+`pass` is the secret store. `diel secrets init` sets it up once per
 workspace, and from then on every change you make in `pass` reaches the repo
 and `daemon.env` on its own:
 
 ```bash
-aeon secrets init                      # install pass/gnupg if needed, pick the folder, hook pass, send what is there
-aeon secrets set RESEND_API_KEY        # value on stdin: into pass, daemon.env and the repo secret
-pass insert aeon/myinst/RESEND_API_KEY # the same, through pass: the hook sends it
-aeon secrets verify                    # does the repo hold the same values? (fingerprints, never values)
-aeon secrets status                    # NAME | NEEDED BY | LOCAL | REPO | WORKFLOW
+diel secrets init                      # install pass/gnupg if needed, pick the folder, hook pass, send what is there
+diel secrets set RESEND_API_KEY        # value on stdin: into pass, daemon.env and the repo secret
+pass insert diel/myinst/RESEND_API_KEY # the same, through pass: the hook sends it
+diel secrets verify                    # does the repo hold the same values? (fingerprints, never values)
+diel secrets status                    # NAME | NEEDED BY | LOCAL | REPO | WORKFLOW
 ```
 
 - `init` installs `pass`, `gnupg` and `pinentry-mac` with Homebrew when they
   are missing (it asks first; elsewhere it says which package to install),
   gives an empty store a gpg key (the first one you have, or a new one; gpg
   asks for its passphrase), makes the store a git repo (`pass git init`) so
-  pass records each change, and sets `[secrets] pass_prefix` in `aeon.toml`
-  (default `aeon/<repo name>`). It then adds a block to the store's
+  pass records each change, and sets `[secrets] pass_prefix` in `diel.toml`
+  (default `diel/<repo name>`). It then adds a block to the store's
   `post-commit` hook and lists the workspace in
-  `<user config dir>/aeon/pass-workspaces`, copies keys already in
+  `<user config dir>/diel/pass-workspaces`, copies keys already in
   `daemon.env` into pass, and sends every entry once. `--prefix P` picks the
   folder, `--no-hook` skips the hook, `--no-sync` the first send, `--yes`
   answers every question.
 - The hook: pass commits every `insert`, `edit`, `generate`, `mv` and `rm`;
-  the block runs `aeon secrets pass-hook`, which reads what the commit
+  the block runs `diel secrets pass-hook`, which reads what the commit
   changed and, for each registered workspace holding that entry (directly
   under its `pass_prefix`, or mapped in `[secrets.pass]`), decrypts it, merges
   it into `daemon.env` and pipes it to `gh secret set` on the repo. It prints
-  one `aeon: NAME -> daemon.env and owner/repo` line per entry. A removed
+  one `diel: NAME -> daemon.env and owner/repo` line per entry. A removed
   entry is reported, never deleted from the repo. An existing shell
   `post-commit` hook keeps its lines; the block sits between
-  `# aeon:pass-hook begin` and `end`. `AEON_PASS_HOOK=off` skips it.
+  `# diel:pass-hook begin` and `end`. `DIEL_PASS_HOOK=off` skips it.
 - `set NAME` reads the value on stdin (hidden on a terminal), stores it in
   pass, then sends it (`--no-push` keeps it off the repo). `--from pass`
   sends an entry already in pass (`--pass-prefix P` reads `P/<NAME>`).
@@ -53,7 +53,7 @@ aeon secrets status                    # NAME | NEEDED BY | LOCAL | REPO | WORKF
 - `sync [NAMES...]` sends this instance's pass entries again, all of them or
   the ones named.
 - `verify [NAMES...]` checks every secret Actions needs plus every pass entry
-  of the instance. It dispatches `.github/workflows/aeon-secrets.yml` with
+  of the instance. It dispatches `.github/workflows/diel-secrets.yml` with
   a one-time key; that job (no checkout, no permissions, no skill) prints
   HMAC-SHA256(key, value) cut to 16 hex characters for each secret, 4 for a
   value under 16 bytes so a short one cannot be guessed from it. The CLI
@@ -61,30 +61,30 @@ aeon secrets status                    # NAME | NEEDED BY | LOCAL | REPO | WORKF
   `daemon.env`) and prints `match`, `DIFFERENT`, `missing on GitHub` or
   `missing here`; it exits 1 on a difference. When none of the names has a
   value here there is nothing to compare: it exits 1 before dispatching a
-  run. `--fix` pushes this machine's value over each difference. The workflow ships with `init` and `aeon
+  run. `--fix` pushes this machine's value over each difference. The workflow ships with `init` and `diel
   update`; commit and push it before the first `verify`.
 
 The commands below still work with values outside pass:
 
 ```bash
-aeon secrets push GH_GLOBAL ETHERSCAN_API_KEY --from pass   # [secrets.pass] entries to repo secrets
-aeon secrets push --missing --from pass --pass-prefix api/myinstance
+diel secrets push GH_GLOBAL ETHERSCAN_API_KEY --from pass   # [secrets.pass] entries to repo secrets
+diel secrets push --missing --from pass --pass-prefix api/myinstance
 ```
 
 - `status` never shows a value. LOCAL is the environment or `daemon.env`
   (`gh auth` when it is only your gh login; for the model login, `omp login`
-  when the omp profile vault is signed in to that provider, see `aeon auth
+  when the omp profile vault is signed in to that provider, see `diel auth
   list`), REPO comes from `gh secret list` (names only, plus the organization's
   secrets the repo can use), WORKFLOW is whether the workflow hands it to the
   run. A name ending in `?` is optional. It exits 1 when a required secret is
   missing where a skill runs. Each `[cascade].order` provider is listed as an
   optional login with the command that stores it; for `openai-codex` either
-  `AEON_TOKEN_OPENAI_CODEX` (`aeon auth token`) or the vault login
-  `AEON_OAUTH_OPENAI_CODEX` (`aeon auth push-secret`) counts. Repo secrets
-  left from MiniAeon (`MINIAEON_*`, which Aeon Next never reads) are listed as
-  `leftover:` lines with the `AEON_*` name to store the value under and the
+  `DIEL_TOKEN_OPENAI_CODEX` (`diel auth token`) or the vault login
+  `DIEL_OAUTH_OPENAI_CODEX` (`diel auth push-secret`) counts. Repo secrets
+  left from MiniAeon (`MINIAEON_*`, which Diel never reads) are listed as
+  `leftover:` lines with the `DIEL_*` name to store the value under and the
   `gh secret delete` that removes them; they do not change the exit code.
-- `AEON_SOURCE_TOKEN` must be able to READ the engine source repo
+- `DIEL_SOURCE_TOKEN` must be able to READ the engine source repo
   (`source_repo`), not the instance repo: a fine-grained token must select that
   engine repo with Contents: Read. `status` asks `gh` whether `source_repo` is
   private: public needs no token, private makes it required, unknown leaves it
@@ -100,7 +100,7 @@ aeon secrets push --missing --from pass --pass-prefix api/myinstance
   `--channels`; naming a channel key pushes it. It never pushes your own gh
   login as `GH_GLOBAL`: store a scoped PAT first. The target is origin unless
   `--repo owner/name`.
-- Before it stores `AEON_SOURCE_TOKEN` (or `GH_OPERATOR_TOKEN` when the
+- Before it stores `DIEL_SOURCE_TOKEN` (or `GH_OPERATOR_TOKEN` when the
   repo has nothing ahead of it, so the build would fall back on it), `push` asks GitHub with that token for the engine source repo and
   refuses a token that cannot read it, naming the repo. `--force` pushes it
   anyway.
@@ -111,12 +111,12 @@ aeon secrets push --missing --from pass --pass-prefix api/myinstance
 
   ```toml
   [secrets]
-  pass_prefix = "aeon/myinstance"
+  pass_prefix = "diel/myinstance"
 
   [secrets.pass]
   RESEND_API_KEY = "api/resend"
   GH_GLOBAL = "api/github-pat-myinstance"
-  AEON_SOURCE_TOKEN = "api/aeon-source-read"
+  DIEL_SOURCE_TOKEN = "api/diel-source-read"
   ```
 
 - `daemon.env` (0600, outside the workspace) is what local runs read; `set`,
@@ -127,15 +127,15 @@ GitHub never returns a secret's value, so values go one way, from pass to the
 repo; `verify` is how you check the two still agree.
 
 How Actions gets them: the workflow maps named secrets only, never the whole
-store. The Run skill step has a block between `# aeon:skill-secrets begin`
-and `end` that `aeon secrets workflow` fills with one `NAME: ${{
+store. The Run skill step has a block between `# diel:skill-secrets begin`
+and `end` that `diel secrets workflow` fills with one `NAME: ${{
 secrets.NAME }}` line per skill secret an enabled skill gets on Actions (its
 runtime is `actions` or `any`, and its grant lets the secret through). `secrets
 push` and `pack enable`/`disable` refresh it; commit the workflow afterwards
 (`github.token` cannot push workflow changes). `secrets workflow` also fills an
 empty engine pin (it never moves one; see [Actions](actions.md)). `secrets
 workflow --check` exits 1 when the block is stale or the pin is empty or
-disagrees with aeon.toml, and `doctor` warns about a missing or unmapped
+disagrees with diel.toml, and `doctor` warns about a missing or unmapped
 secret. A secret a skill lists but the workflow does not map is dropped
 silently on Actions when it is optional, so keep the block current. Every
 value a skill lists is masked from what a run writes or sends from 4 bytes

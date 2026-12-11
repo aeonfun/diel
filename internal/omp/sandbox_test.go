@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/sandbox"
 )
 
 // TestExecRunsUnderTheSandboxProfile: a request with a SandboxProfile launches

@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
-// TestDelegateParentDefaultsToCallingRun: the system prompt names `aeon
+// TestDelegateParentDefaultsToCallingRun: the system prompt names `diel
 // delegate <skill>` without a run id so it stays cacheable, so inside a run the
 // parent comes from RunIDEnv and then goes through the same parent checks as a
 // named one. Outside a run it is still required.

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // snapshotGit commits and pushes cleanly and reports a fixed HEAD, so a run's
@@ -24,7 +24,7 @@ func TestRunRecordsCommitSnapshot(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

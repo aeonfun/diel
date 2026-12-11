@@ -11,7 +11,7 @@ import (
 func TestPruneRevertedQuarantinesKeepsNewest(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	base := filepath.Join(root, ".aeon")
+	base := filepath.Join(root, ".diel")
 	start := time.Date(2026, 9, 26, 10, 0, 0, 0, time.UTC)
 	for i := 0; i < 4; i++ {
 		dir := filepath.Join(base, fmt.Sprintf("run_%d", i), "reverted")
@@ -45,6 +45,6 @@ func TestPruneRevertedQuarantinesKeepsNewest(t *testing.T) {
 		}
 	}
 	if _, err := os.Stat(unrelated); err != nil {
-		t.Fatalf("prune touched unrelated .aeon state: %v", err)
+		t.Fatalf("prune touched unrelated .diel state: %v", err)
 	}
 }

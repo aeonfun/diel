@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/sandbox"
 )
 
 // isolateDaemonEnv points the user config dir (and so daemon.env) at a temp
@@ -43,10 +43,10 @@ func TestRunRedactsDaemonEnvValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A legacy in-workspace file an older binary left is masked too.
-	legacy := filepath.Join(root, ".aeon", "daemon.env")
+	legacy := filepath.Join(root, ".diel", "daemon.env")
 	mustWrite(t, legacy, "SLACK_WEBHOOK_URL="+hook+"\n")
 
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestSandboxOptionsDenyDaemonEnv(t *testing.T) {
 	}
 	for _, dir := range []string{ws, daemon.CheckoutDir(ws)} {
 		o := sandboxOptions(t.TempDir(), dir, []string{"PATH=/usr/bin"})
-		for _, want := range []string{root, filepath.Join(ws, ".aeon", "daemon.env")} {
+		for _, want := range []string{root, filepath.Join(ws, ".diel", "daemon.env")} {
 			if !slices.Contains(o.ReadDeny, want) {
 				t.Errorf("run in %s: ReadDeny lacks %s: %v", dir, want, o.ReadDeny)
 			}
@@ -116,14 +116,14 @@ func TestSandboxOptionsDenyDaemonEnv(t *testing.T) {
 	}
 }
 
-// A `aeon delegate` child runs with omp's isolated $HOME (under the temp
+// A `diel delegate` child runs with omp's isolated $HOME (under the temp
 // dir) as its home, so its own profile must not deny that home's top-level
 // dotfiles: the tools it runs keep their state there. The parent's profile
 // still covers the operator's real home.
 func TestSandboxOptionsDelegateChildHome(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
-	iso := filepath.Join(os.TempDir(), "aeon-omp-501", "0123abcd")
+	iso := filepath.Join(os.TempDir(), "diel-omp-501", "0123abcd")
 	if o := sandboxOptions(iso, ws, []string{"PATH=/usr/bin"}); len(o.WriteDenyRegex) != 0 {
 		t.Fatalf("an isolated home keeps its dotfiles writable: %v", o.WriteDenyRegex)
 	}

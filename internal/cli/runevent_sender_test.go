@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // LD-4: an issue from a stranger starts no reactive skill unless the skill

@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/mcpproxy"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/mcpproxy"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/sandbox"
 )
 
 // wireBrowser gives cfg a computer-use browser server and an unscoped
@@ -42,7 +42,7 @@ func setupBrowseSkill(t *testing.T) (string, *config.File) {
 	mustWrite(t, filepath.Join(root, "skills", "browse", "skill.toml"),
 		"name = \"browse\"\nruntime = \"local\"\nwrite_scope = \"own-memory\"\ncapabilities = [\"computer_use\"]\napproval = \"per_action\"\ntools = [\"read\", \"write\", \"browser.browser_navigate\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "browse", "SKILL.md"), "# browse\nResearch a topic in the browser.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestComputerUseRemoteBackendOnActions(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "browse", "skill.toml"),
 		"name = \"browse\"\nruntime = \"any\"\nwrite_scope = \"own-memory\"\ncapabilities = [\"computer_use\"]\napproval = \"per_action\"\ntools = [\"browser.browser_navigate\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "browse", "SKILL.md"), "# browse\nResearch a topic in the browser.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestWrapComputerUseServers(t *testing.T) {
 		}
 	}
 	if bb.Command != self {
-		t.Fatalf("computer-use server command should be the aeon binary %q, got %q", self, bb.Command)
+		t.Fatalf("computer-use server command should be the diel binary %q, got %q", self, bb.Command)
 	}
 	want := []string{"computer-use", "proxy", "--workspace", "/ws", "--server", "bb", "--run", "run-1", "--log", "/tmp/spool.log",
 		"--catalog", "/tmp/bb.catalog.json", "--allow-tool", "mcp__bb_start", "--allow-tool", "mcp__bb_navigate", "--", "mcp-bb", "--flag"}
@@ -214,7 +214,7 @@ func TestBrowserToolNeedsComputerUseManifest(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "peek", "skill.toml"),
 		"name = \"peek\"\nruntime = \"local\"\nwrite_scope = \"own-memory\"\ntools = [\"read\", \"browser.browser_navigate\"]\n")
 	mustWrite(t, filepath.Join(root, "skills", "peek", "SKILL.md"), "# peek\nLook at a page.\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +347,7 @@ func TestComputerUseKeepsStrictToolsAllowlist(t *testing.T) {
 }
 
 // TestComputerUsePinsBrowserUseConfigDir: a local computer-use run points
-// browser-use at the config Aeon Next wrote, so an operator or runner
+// browser-use at the config Diel wrote, so an operator or runner
 // XDG_CONFIG_HOME cannot make it read an unrestricted one. It holds with no
 // ~/.omp (a fresh Actions runner, where omp has no isolated HOME): the config
 // lives in a per-run dir outside the workspace, removed when the run ends.
@@ -440,7 +440,7 @@ func TestComputerUseActionLogIsStaged(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "true")
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,11 +465,11 @@ func TestComputerUseActionLogIsStaged(t *testing.T) {
 func TestWriteMCPMasksProfileServers(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	mustWrite(t, filepath.Join(home, ".omp", "profiles", "aeon", "agent", "mcp.json"),
+	mustWrite(t, filepath.Join(home, ".omp", "profiles", "diel", "agent", "mcp.json"),
 		`{"mcpServers":{"browser":{"command":"browser-use","args":["--mcp"]},"own":{"command":"x"}}}`)
 	mustWrite(t, filepath.Join(home, ".omp", "agent", "mcp.json"), `{"mcpServers":{"exa":{"command":"exa"}}}`)
 	own := []config.ToolServer{{Name: "own", Command: "mcp-own"}}
-	masked := maskedProfileServers("aeon", own)
+	masked := maskedProfileServers("diel", own)
 	if strings.Join(masked, ",") != "browser,exa" {
 		t.Fatalf("masked = %v, want [browser exa]", masked)
 	}

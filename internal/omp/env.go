@@ -10,7 +10,7 @@ import (
 
 // EnvSpec selects what the omp child may inherit. The parent environment is
 // never copied wholesale. Telegram and Slack secrets never go to the child;
-// Aeon Next delivers those channels itself. The filter holds only while the
+// Diel delivers those channels itself. The filter holds only while the
 // child cannot read the engine's own environment: on Linux the engine hides
 // it from /proc (secrets.HideEngineProcess), which root, such as a
 // GitHub-hosted runner's sudo, still gets past.
@@ -129,7 +129,7 @@ var providerEnv = map[string][]string{
 	"ai-gateway":            {"AI_GATEWAY_API_KEY"},
 }
 
-// selectorEnv holds omp providers whose id Aeon Next's alias table maps to
+// selectorEnv holds omp providers whose id Diel's alias table maps to
 // another provider (openai -> openai-codex, google -> google-gemini-cli,
 // minimax -> minimax-code), with the key omp reads for each. They are never
 // signed in by an env key (auth status and auto read providerEnv only), but a
@@ -142,7 +142,7 @@ var selectorEnv = map[string][]string{
 }
 
 // SelectorOnlyProvider reports whether id is an omp provider a model selector
-// can name whose id Aeon Next's aliases map elsewhere (selectorEnv).
+// can name whose id Diel's aliases map elsewhere (selectorEnv).
 func SelectorOnlyProvider(id string) bool {
 	_, ok := selectorEnv[strings.ToLower(strings.TrimSpace(id))]
 	return ok
@@ -235,12 +235,12 @@ var blockedExtra = map[string]bool{
 	"SLACK_WEBHOOK_URL":        true,
 	"BROWSER_USE_CONFIG_PATH":  true,
 	"BROWSER_USE_CONFIG_DIR":   true,
-	"AEON_LANGFUSE_PUBLIC_KEY": true,
-	"AEON_LANGFUSE_SECRET_KEY": true,
-	"AEON_LANGFUSE_HOST":       true,
+	"DIEL_LANGFUSE_PUBLIC_KEY": true,
+	"DIEL_LANGFUSE_SECRET_KEY": true,
+	"DIEL_LANGFUSE_HOST":       true,
 	ReadTokenEnv:               true,
 	// The outbound decision signing key: no skill run ever holds it.
-	"AEON_OUTBOUND_KEY": true,
+	"DIEL_OUTBOUND_KEY": true,
 }
 
 // extraBlocked reports whether a skill's secrets list may not forward k. The
@@ -255,8 +255,8 @@ func extraBlocked(k string) bool {
 
 // reservedEnvNames are env names the shell, an interpreter or a channel reads
 // for itself. reservedEnvPrefixes are the families GitHub and the runner set
-// (GITHUB_*, RUNNER_*, ACTIONS_*, INPUT_*), the engine's own (AEON_*, such
-// as AEON_JOB_DEADLINE and AEON_WORKSPACE), git's (GIT_DIR,
+// (GITHUB_*, RUNNER_*, ACTIONS_*, INPUT_*), the engine's own (DIEL_*, such
+// as DIEL_JOB_DEADLINE and DIEL_WORKSPACE), git's (GIT_DIR,
 // GIT_CONFIG_*) and the dynamic loader's (LD_*, DYLD_*).
 var reservedEnvNames = map[string]bool{
 	"PATH": true, "HOME": true, "USER": true, "SHELL": true, "TMPDIR": true,
@@ -267,18 +267,18 @@ var reservedEnvNames = map[string]bool{
 	"TELEGRAM_APPROVER_IDS": true, "SLACK_WEBHOOK_URL": true,
 }
 
-var reservedEnvPrefixes = []string{"GITHUB_", "RUNNER_", "ACTIONS_", "AEON_", "GIT_", "INPUT_", "LD_", "DYLD_"}
+var reservedEnvPrefixes = []string{"GITHUB_", "RUNNER_", "ACTIONS_", "DIEL_", "GIT_", "INPUT_", "LD_", "DYLD_"}
 
 // ReservedEnvName reports whether name is an env name a skill's secrets list
 // may not claim (#516). Mapped into a run or into the workflow's Run skill
 // step it would override what the shell, the runner, git or the engine reads,
 // and a repo secret that is not set maps as an empty value: an empty PATH
-// breaks the step, an empty AEON_JOB_DEADLINE turns off the tick budget.
+// breaks the step, an empty DIEL_JOB_DEADLINE turns off the tick budget.
 // A credential a grant already decides on stays a skill secret: GH_TOKEN,
 // GITHUB_TOKEN, GITHUB_ENTERPRISE_TOKEN and git's askpass and ssh helpers
-// (GrantGated), and the AEON_OAUTH_* and AEON_TOKEN_* model logins
+// (GrantGated), and the DIEL_OAUTH_* and DIEL_TOKEN_* model logins
 // (ModelCredential). It is not a name rule: the operator still stores and
-// pushes the engine's own secrets, such as AEON_UPDATE_TOKEN, by name.
+// pushes the engine's own secrets, such as DIEL_UPDATE_TOKEN, by name.
 func ReservedEnvName(name string) bool {
 	name = strings.TrimSpace(name)
 	if GrantGated(name) || ModelCredential(name) {
@@ -346,7 +346,7 @@ func GrantGated(k string) bool {
 // engine. Without it a local run with a repository grant gets no GitHub token
 // and reads public data keyless. A skill cannot list it in secrets; the
 // engine maps it.
-const ReadTokenEnv = "AEON_GH_READ_TOKEN"
+const ReadTokenEnv = "DIEL_GH_READ_TOKEN"
 
 // outboundKeys reach a third party on the run's behalf wherever it runs: the
 // cross-repo GitHub PAT, enterprise and GitLab tokens that can file issues or
@@ -433,10 +433,10 @@ func OutboundWithheld(parent []string, spec EnvSpec) []string {
 const ModelCredentialCap = "model_credentials"
 
 // modelCredentialPrefixes name whole families of model-provider credentials:
-// the API keys and OAuth tokens of Anthropic, OpenAI and xAI, and Aeon Next's
-// own CI seeds (AEON_OAUTH_<PROVIDER> holds a whole vault login,
-// AEON_TOKEN_<PROVIDER> a durable token).
-var modelCredentialPrefixes = []string{"ANTHROPIC_", "OPENAI_", "XAI_", "AEON_OAUTH_", "AEON_TOKEN_"}
+// the API keys and OAuth tokens of Anthropic, OpenAI and xAI, and Diel's
+// own CI seeds (DIEL_OAUTH_<PROVIDER> holds a whole vault login,
+// DIEL_TOKEN_<PROVIDER> a durable token).
+var modelCredentialPrefixes = []string{"ANTHROPIC_", "OPENAI_", "XAI_", "DIEL_OAUTH_", "DIEL_TOKEN_"}
 
 // modelCredentialFamily maps a prefix family or a fixed key to the provider ids
 // a model_credentials grant names for it. CLAUDE_CODE_OAUTH_TOKEN is the
@@ -468,7 +468,7 @@ var modelCredentialFamily = map[string][]string{
 var notModelCredential = map[string]bool{"GITLAB_TOKEN": true}
 
 // ModelCredential reports whether k is a model-provider credential: an
-// ANTHROPIC_*, OPENAI_*, XAI_*, AEON_OAUTH_* or AEON_TOKEN_* key,
+// ANTHROPIC_*, OPENAI_*, XAI_*, DIEL_OAUTH_* or DIEL_TOKEN_* key,
 // CLAUDE_CODE_OAUTH_TOKEN, or any key in the provider table. A skill's
 // secrets list forwards one only with a model_credentials grant; the run's own
 // provider keys reach omp regardless, as the engine's credential.
@@ -497,7 +497,7 @@ func ModelCredential(k string) bool {
 
 // ModelCredentialProviders returns the provider ids a model_credentials grant
 // may name to let k through, sorted, or nil when k is not a model credential.
-// AEON_OAUTH_OPENAI_CODEX and AEON_TOKEN_OPENAI_CODEX map to
+// DIEL_OAUTH_OPENAI_CODEX and DIEL_TOKEN_OPENAI_CODEX map to
 // openai-codex.
 func ModelCredentialProviders(k string) []string {
 	k = strings.TrimSpace(k)
@@ -520,7 +520,7 @@ func ModelCredentialProviders(k string) []string {
 			addID(ids...)
 		}
 	}
-	for _, prefix := range []string{"AEON_OAUTH_", "AEON_TOKEN_"} {
+	for _, prefix := range []string{"DIEL_OAUTH_", "DIEL_TOKEN_"} {
 		if rest, ok := strings.CutPrefix(k, prefix); ok {
 			addID(strings.ToLower(strings.ReplaceAll(rest, "_", "-")))
 		}

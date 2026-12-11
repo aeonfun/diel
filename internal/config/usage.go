@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // GrantUsageFile is the workspace-relative path of the per-grant daily action

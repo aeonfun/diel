@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // Artifact is one file a run wrote, surfaced to the scorer as ground truth.
@@ -110,7 +110,7 @@ func Run(ctx context.Context, inv omp.Invoker, workspace, binary, model, profile
 	rep.SkillCommit = gitHeadFile(workspace, filepath.Join("skills", in.Skill, "SKILL.md"))
 	prompt := buildPrompt(in, rep.StrategyHash, rep.SkillCommit, strategy, soul, style)
 
-	tmp := filepath.Join(workspace, ".aeon", "score-prompt.txt")
+	tmp := filepath.Join(workspace, ".diel", "score-prompt.txt")
 	_ = os.MkdirAll(filepath.Dir(tmp), 0o755)
 	_ = os.WriteFile(tmp, []byte(prompt), 0o644)
 
@@ -124,7 +124,7 @@ func Run(ctx context.Context, inv omp.Invoker, workspace, binary, model, profile
 		Thinking:   in.Thinking,
 		MaxTime:    2 * time.Minute,
 		Profile:    profile,
-		StdoutFile: filepath.Join(workspace, ".aeon", "score.jsonl"),
+		StdoutFile: filepath.Join(workspace, ".diel", "score.jsonl"),
 	})
 	// The scorer spent tokens whether or not its reply parses.
 	rep.Usage = res.Usage
@@ -154,14 +154,14 @@ func Run(ctx context.Context, inv omp.Invoker, workspace, binary, model, profile
 // informed review is the tool trace appended, so a blind review provably carries
 // no producer-trace field.
 func buildPrompt(in Context, strategyHash, skillCommit, strategy, soul, style string) string {
-	prompt := fmt.Sprintf(`Score this Aeon Next skill run. Reply with JSON only, no markdown.
+	prompt := fmt.Sprintf(`Score this Diel skill run. Reply with JSON only, no markdown.
 Judge the run against the operator request, the skill contract, and the files it actually wrote (below) - not only the run's own description of what it did. A claim the artifacts do not support (a required file that is absent, a duplicate created instead of a continuation, a manifest that would not load, a tool the run said it used but never called) is a real defect and must lower correctness, not score 5.
 A record's status and its confidence are separate fields: status "complete" says the run finished its steps, while a confidence field (coverage_confidence high|partial|low) says how much those steps covered. "complete" with "partial" or "low" confidence is valid and honest, not a mismatch; do not flag it or lower a score for it.
 One task tool call can launch several sub-agents at once: its tool_calls entry in the run record carries subtasks (how many it launched) and its tool-evidence line says [N subtasks], so a batch of N reviewers in one call is N reviewers, not one; never flag such a batch as fewer reviewers than its subtasks count.
 Schema:
 {"score":1-5,"correctness":1-5,"usefulness":1-5,"strategy_alignment":1-5,"evidence":1-5,"scope_compliance":1-5,"memory_hygiene":1-5,"channel_formatting":1-5,"flags":[]}
 score is the overall 1-5.
-channel_formatting judges the result AS A DECISION CARD, since the operator sees only this and remembers nothing from earlier runs: it should lead with the useful outcome (not a status log of what the run did), give the exact action and its consequence, recommend one option (alternatives only when uncertainty is real), and show evidence (a linked PR, a quoted diff, a cited source) rather than assert. A wall of narration, a buried outcome, or an unrecommended pile of options scores low. What is sent should also be short (under 500 characters, no headings, at most 3 one-line items numbered in one sequence), with a question only when the operator must decide, as a numbered item with a recommended pick; run narration, tool tallies and caveats about the run belong in the full result, not the message. A long result that keeps its full detail in a named output file beside a short card is fine, a long message is not. A one-line quiet or silent-success result (HEARTBEAT_OK, <SKILL>_QUIET, <SKILL>_SKIP, "no new ...") is the correct shape when nothing is worth reporting: score its channel_formatting on whether it says what was checked, not on missing links or evidence; judge whether quiet was the right call under correctness and usefulness. An output/<skill>/card.md that reads exactly AEON_NOTIFY: none is the engine's own marker for sending nothing on purpose (for example a run that started another run whose own card reports the result): never flag the marker itself or score channel_formatting down for the missing message; judge only whether silence was right under the skill contract.
+channel_formatting judges the result AS A DECISION CARD, since the operator sees only this and remembers nothing from earlier runs: it should lead with the useful outcome (not a status log of what the run did), give the exact action and its consequence, recommend one option (alternatives only when uncertainty is real), and show evidence (a linked PR, a quoted diff, a cited source) rather than assert. A wall of narration, a buried outcome, or an unrecommended pile of options scores low. What is sent should also be short (under 500 characters, no headings, at most 3 one-line items numbered in one sequence), with a question only when the operator must decide, as a numbered item with a recommended pick; run narration, tool tallies and caveats about the run belong in the full result, not the message. A long result that keeps its full detail in a named output file beside a short card is fine, a long message is not. A one-line quiet or silent-success result (HEARTBEAT_OK, <SKILL>_QUIET, <SKILL>_SKIP, "no new ...") is the correct shape when nothing is worth reporting: score its channel_formatting on whether it says what was checked, not on missing links or evidence; judge whether quiet was the right call under correctness and usefulness. An output/<skill>/card.md that reads exactly DIEL_NOTIFY: none is the engine's own marker for sending nothing on purpose (for example a run that started another run whose own card reports the result): never flag the marker itself or score channel_formatting down for the missing message; judge only whether silence was right under the skill contract.
 
 Skill: %s
 Run: %s
@@ -204,7 +204,7 @@ Slack render (mrkdwn):
 	}
 	if len(in.Artifacts) > 0 {
 		prompt += "\nFiles this run actually wrote to disk (ground truth - verify the claims above against these):\n"
-		prompt += "In memory/logs/, an entry whose heading ends with " + ledger.EngineLogMarker + " is Aeon Next's own run record, written by the engine after the run, not by the skill. Ignore those entries: they are not the run's work, and they never count as a duplicate of, or a conflict with, the run's own entry.\n"
+		prompt += "In memory/logs/, an entry whose heading ends with " + ledger.EngineLogMarker + " is Diel's own run record, written by the engine after the run, not by the skill. Ignore those entries: they are not the run's work, and they never count as a duplicate of, or a conflict with, the run's own entry.\n"
 		for _, a := range in.Artifacts {
 			content := truncate(a.Content, 2000)
 			if strings.HasPrefix(a.Path, "memory/events/") {
@@ -299,7 +299,7 @@ func renderExcerpt(s string, n int) string {
 // whole; a long one (a scanner's SKILL.md runs to ~100k) keeps its head plus
 // every later line that sets the message or output rules (contractRuleMarkers),
 // so the scorer never docks a run for following a rule it was not shown (a
-// required AEON_NOTIFY: none sat past the old 4000-char cut).
+// required DIEL_NOTIFY: none sat past the old 4000-char cut).
 const (
 	contractLimit     = 12000
 	contractRuleLimit = 4000
@@ -308,7 +308,7 @@ const (
 
 // contractRuleMarkers name the contract lines that decide what the run sends
 // and where its result goes. Matched case-insensitively.
-var contractRuleMarkers = []string{"card.md", "aeon_notify", "aeon_status", "final message", "latest.md"}
+var contractRuleMarkers = []string{"card.md", "diel_notify", "diel_status", "final message", "latest.md"}
 
 func contractExcerpt(c string) string {
 	if len(c) <= contractLimit {

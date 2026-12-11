@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/capability"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/capability"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/sandbox"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -44,7 +44,7 @@ type File struct {
 }
 
 // Secrets is [secrets]. PassPrefix is the `pass` folder that holds this
-// instance's secrets, one entry per name (<prefix>/<NAME>); `aeon secrets
+// instance's secrets, one entry per name (<prefix>/<NAME>); `diel secrets
 // init` sets it. Pass maps a secret name to an entry elsewhere in the store
 // and wins over the prefix. Both hold paths only, never values, so they are
 // safe to commit.
@@ -53,12 +53,12 @@ type Secrets struct {
 	Pass       map[string]string `toml:"pass"`
 }
 
-// Update is [update]: which releases `aeon update` follows and whether
+// Update is [update]: which releases `diel update` follows and whether
 // scheduled ticks look for one. Channel "stable" (the default) follows tagged
 // releases; "edge" follows the newest commit on the source repo's default
 // branch. Check (default on) has run-due look once in a while and tell the
 // operator on Telegram/Slack, doctor and the TUI; nothing is applied until the
-// operator runs `aeon update`.
+// operator runs `diel update`.
 type Update struct {
 	Channel string `toml:"channel"`
 	Check   *bool  `toml:"check"`
@@ -171,7 +171,7 @@ const (
 // Outbound is the outbound mode in force: [security] outbound, else off.
 //
 // On Actions the workflow pins the mode too (OUTBOUND_MODE, which a run cannot
-// change, unlike aeon.toml), and the stricter of the two holds: a run that
+// change, unlike diel.toml), and the stricter of the two holds: a run that
 // pushed outbound = "on" never turns off the withholding and the outbound
 // scan for later runs.
 func (f *File) Outbound() string {
@@ -232,8 +232,8 @@ type Telemetry struct {
 }
 
 // Langfuse is [telemetry.langfuse]. Export is on when the engine's env holds
-// AEON_LANGFUSE_PUBLIC_KEY and AEON_LANGFUSE_SECRET_KEY, unless Enabled
-// is false. Host overrides AEON_LANGFUSE_HOST and the US cloud default.
+// DIEL_LANGFUSE_PUBLIC_KEY and DIEL_LANGFUSE_SECRET_KEY, unless Enabled
+// is false. Host overrides DIEL_LANGFUSE_HOST and the US cloud default.
 // Content is how much text a trace carries: "full" (the default: prompts,
 // model replies, tool input and output, the result), "output" (the result
 // only) or "metadata" (no text at all). [skills.<name>] telemetry_content
@@ -272,13 +272,13 @@ func sandboxModeError(m string) string {
 }
 
 // Actions configures the generated GitHub Actions workflow. SourceRepo, when set
-// to an "owner/name" slug, makes the scheduled workflow build the aeon binary
+// to an "owner/name" slug, makes the scheduled workflow build the diel binary
 // from that repository instead of the workspace repo itself, so a state-only
 // workspace (which carries no Go source and no state-ignoring .gitignore) can
 // still run on Actions. SourceRef pins a branch or tag; empty uses the source
 // repo's default branch. An empty SourceRepo keeps the default behavior: build
-// from the workspace repo, which must then carry the aeon source (source and
-// state co-located). Change it with `aeon source set`.
+// from the workspace repo, which must then carry the diel source (source and
+// state co-located). Change it with `diel source set`.
 type Actions struct {
 	SourceRepo string `toml:"source_repo"`
 	SourceRef  string `toml:"source_ref"`
@@ -316,7 +316,7 @@ type ComputerUse struct {
 	// workflow installs browser-use when this is true). Off by default.
 	// On Actions set profile_dir to an absolute path on the runner (for example
 	// under $RUNNER_TEMP) so the profile never lands in the checked-out
-	// workspace. The file emergency stop (`aeon computer-use stop`) is
+	// workspace. The file emergency stop (`diel computer-use stop`) is
 	// gitignored and so never present on a fresh runner; there the emergency stop
 	// is disabling the workflow.
 	LocalOnActions bool `toml:"local_on_actions"`
@@ -379,14 +379,14 @@ type Scheduler struct {
 	// threshold is raised to four times the instance's typical tick interval
 	// when that is longer, so a cron-only instance is not flagged. The tick
 	// history is the workflow's run list on Actions and a gitignored record in
-	// .aeon/ locally; nothing is committed. Zero means 120; a negative value
+	// .diel/ locally; nothing is committed. Zero means 120; a negative value
 	// turns the alert off and stops recording ticks.
 	TickSilenceMinutes int `toml:"tick_silence_minutes"`
 	// LockSkipAlertTicks is how many run-due ticks in a row may skip because
 	// another run holds the workspace lock before one Error alert names the
 	// holder. Each skipped tick first runs the watchdog, which reaps a holder
 	// past its step deadline; a streak this long means it found nothing to reap.
-	// The count is local (.aeon/lock-skips.json) and resets on the next tick
+	// The count is local (.diel/lock-skips.json) and resets on the next tick
 	// that gets the lock. Zero means 30 (2.5 hours at the default 5-minute tick);
 	// a negative value turns the alert off.
 	LockSkipAlertTicks int `toml:"lock_skip_alert_ticks"`
@@ -608,7 +608,7 @@ type SkillConfig struct {
 	Approval     string           `toml:"approval"`
 	// MergeMethod is how an approved self-evolution/maintenance PR from this skill
 	// is merged: "squash" (default), "merge", or "rebase". It rides on the pending
-	// approval so `aeon approve` (or a channel button) applies the skill's
+	// approval so `diel approve` (or a channel button) applies the skill's
 	// chosen method.
 	MergeMethod string `toml:"merge_method"`
 	// TimeoutMinutes overrides the skill manifest's timeout_minutes for this
@@ -683,7 +683,7 @@ var toolScopes = map[string]bool{"": true, "any": true, "local": true, "actions"
 var EventAuthorModes = map[string]bool{"": true, "trusted": true, "any": true}
 
 // skillEnums maps each closed-set per-skill key to its allowed values, shared by
-// aeon.toml [skills.<name>] validation and skill.toml manifest validation.
+// diel.toml [skills.<name>] validation and skill.toml manifest validation.
 var skillEnums = map[string]map[string]bool{
 	"write_scope":   writeScopes,
 	"role":          roles,
@@ -725,13 +725,13 @@ func Find(start string) (string, error) {
 		return "", err
 	}
 	for {
-		p := filepath.Join(dir, "aeon.toml")
+		p := filepath.Join(dir, "diel.toml")
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p, nil
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("aeon.toml not found from %s (run aeon init)", start)
+			return "", fmt.Errorf("diel.toml not found from %s (run diel init)", start)
 		}
 		dir = parent
 	}
@@ -765,7 +765,7 @@ func (f *File) Validate() error {
 		f.OMP.Binary = "omp"
 	}
 	if f.OMP.Profile == "" {
-		f.OMP.Profile = "aeon"
+		f.OMP.Profile = "diel"
 	}
 	if f.OMP.Provider == "" {
 		f.OMP.Provider = "auto"
@@ -1477,7 +1477,7 @@ func (c Cascade) Allows(reason string) bool {
 	return false
 }
 
-// ParseBytes parses and validates raw aeon.toml content without touching disk.
+// ParseBytes parses and validates raw diel.toml content without touching disk.
 // It is used to verify a proposed config change before it is opened as a PR.
 func ParseBytes(raw []byte, workspace string) (*File, error) {
 	var f File
@@ -1491,7 +1491,7 @@ func ParseBytes(raw []byte, workspace string) (*File, error) {
 	return &f, nil
 }
 
-// CheckStrict parses raw aeon.toml with unknown-field rejection on, then runs
+// CheckStrict parses raw diel.toml with unknown-field rejection on, then runs
 // the same Validate() as Load. The normal load path is lenient - toml.Unmarshal
 // silently ignores a key or table the config model does not define - so an edit
 // that invents a plausible-looking table (e.g. [skills.x.vars] instead of the
@@ -1500,7 +1500,7 @@ func ParseBytes(raw []byte, workspace string) (*File, error) {
 // commits) use this to reject such a no-op edit instead of trusting that the
 // file merely parsed. Every field the config model defines is accepted; only an
 // unmodeled key or table is an error.
-// UnknownKeys lists the aeon.toml keys no config field reads. Load is lenient
+// UnknownKeys lists the diel.toml keys no config field reads. Load is lenient
 // and drops them silently, so a typo (say, `schedul`) just loses the setting;
 // doctor reports these so the operator sees it without making every run fail.
 func UnknownKeys(raw []byte) ([]string, error) {
@@ -1567,11 +1567,11 @@ func (f *File) CanDelegate(parent, child, action string) (bool, string) {
 
 // CanDelegateFrom is CanDelegate for a hand-off from a run whose origin is
 // known. attended is true when the operator started the parent's chain by hand
-// (`aeon run`, a resume). Otherwise the hand-off is unattended (the
+// (`diel run`, a resume). Otherwise the hand-off is unattended (the
 // heartbeat loop, a schedule, an event, or a chain one of them started) and a
 // disabled child refuses it, as the scheduler and events skip a disabled
 // skill: a skill left off for review does not run until it is enabled. A
-// hand-started chain may still hand off to it, as `aeon run` may run it.
+// hand-started chain may still hand off to it, as `diel run` may run it.
 func (f *File) CanDelegateFrom(parent, child, action string, attended bool) (bool, string) {
 	if ok, reason := f.CanDelegate(parent, child, action); !ok {
 		return false, reason

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/tickwatch"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/tickwatch"
 )
 
 // captureStdout is captureStderr for stdout.
@@ -36,7 +36,7 @@ func lockWorkspace(t *testing.T) (ws, stuckPath string) {
 	t.Helper()
 	t.Setenv("GITHUB_ACTIONS", "")
 	ws = t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	stuckPath = filepath.Join(ws, "memory", "events", "run_20260923T060000Z_heartbeat_abc123.json")
@@ -76,7 +76,7 @@ func TestReconcileSkipsWhileARunHoldsTheLock(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "partial=1") {
 		t.Fatalf("free reconcile: exit %d, stdout %q; want the stuck run marked partial", code, out)
 	}
-	if _, err := os.Stat(filepath.Join(ws, ".aeon", "run.lock")); err == nil {
+	if _, err := os.Stat(filepath.Join(ws, ".diel", "run.lock")); err == nil {
 		t.Fatal("reconcile left the run lock held")
 	}
 }
@@ -115,8 +115,8 @@ func TestOperatorWritesRefuseWhileARunHoldsTheLock(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(ws, "memory", "intentions")); err == nil {
 		t.Fatal("a refused intentions add still wrote the store")
 	}
-	if b, _ := os.ReadFile(filepath.Join(ws, "aeon.toml")); strings.Contains(string(b), "owner/repo") {
-		t.Fatal("a refused source set still edited aeon.toml")
+	if b, _ := os.ReadFile(filepath.Join(ws, "diel.toml")); strings.Contains(string(b), "owner/repo") {
+		t.Fatal("a refused source set still edited diel.toml")
 	}
 }
 
@@ -136,7 +136,7 @@ func TestSyncAndRunEventRefuseWhileARunHoldsTheLock(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sk, "skill.toml"), []byte("name = \"watcher\"\non = [\"issues\"]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f, err := os.OpenFile(filepath.Join(ws, "aeon.toml"), os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(filepath.Join(ws, "diel.toml"), os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestRunDueSkipFailsOnActionsOnly(t *testing.T) {
 	}
 	t.Setenv("GITHUB_ACTIONS", "true")
 	code, stderr := captureStderr(t, func() int { return cmdRunDue([]string{"--no-git"}) })
-	if code != 1 || !strings.Contains(stderr, ".aeon/run.lock") {
+	if code != 1 || !strings.Contains(stderr, ".diel/run.lock") {
 		t.Fatalf("actions with a held lock: exit %d stderr %q, want 1 naming the lock", code, stderr)
 	}
 }
@@ -218,7 +218,7 @@ func TestRunDueCountsLockSkipsLocally(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("hold lock: ok=%v err=%v", ok, err)
 	}
-	skips := filepath.Join(ws, ".aeon", "lock-skips.json")
+	skips := filepath.Join(ws, ".diel", "lock-skips.json")
 	for i := 0; i < 2; i++ {
 		if code, _ := captureStdout(t, func() int { return cmdRunDue([]string{"--no-git"}) }); code != 0 {
 			t.Fatalf("overlapping tick: exit %d", code)
@@ -242,7 +242,7 @@ func TestRunDueCountsLockSkipsLocally(t *testing.T) {
 // and the tick runs instead of skipping (#472).
 func TestRunDueReapsALockPastItsStepDeadline(t *testing.T) {
 	ws, _ := lockWorkspace(t)
-	dir := filepath.Join(ws, ".aeon", "run.lock")
+	dir := filepath.Join(ws, ".diel", "run.lock")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -257,12 +257,12 @@ func TestRunDueReapsALockPastItsStepDeadline(t *testing.T) {
 	if code != 0 || !strings.Contains(stderr, "watchdog: reclaimed-foreign") {
 		t.Fatalf("exit %d stderr %q, want the watchdog to clear the lock", code, stderr)
 	}
-	if _, err := os.Stat(filepath.Join(ws, ".aeon", "lock-skips.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(ws, ".diel", "lock-skips.json")); !os.IsNotExist(err) {
 		t.Fatalf("the tick ran, so no skip is counted: %v", err)
 	}
 }
 
-// TestHealthDoesNotWriteUnderALiveRun: `aeon health` rewrote
+// TestHealthDoesNotWriteUnderALiveRun: `diel health` rewrote
 // memory/skill-health/ranking.* with no lock, so a run in flight failed its
 // scope check for files it never wrote. While a run holds the workspace the
 // ranking is shown, not saved; once the lock is free it is saved.

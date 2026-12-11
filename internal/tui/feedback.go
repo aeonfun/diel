@@ -9,13 +9,13 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/profile"
-	"github.com/aeonfun/aeon-next/internal/retrieval"
-	"github.com/aeonfun/aeon-next/internal/rise"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/profile"
+	"github.com/aeonfun/diel/internal/retrieval"
+	"github.com/aeonfun/diel/internal/rise"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 // This file is the TUI face of the operator feedback loop, at parity with the

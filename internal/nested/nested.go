@@ -1,7 +1,7 @@
 // Package nested carries a nested engine run's spend and trace back to the
 // run that started it.
 //
-// A skill can start `aeon run` from its own shell in a throwaway
+// A skill can start `diel run` from its own shell in a throwaway
 // sub-workspace: scanner-recall and injection-drill drive a scanner skill
 // that way, because a nested run in the same workspace would deadlock on the run
 // lock the skill already holds. That child's ledger is deleted with the
@@ -29,17 +29,17 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 const (
 	// EnvFile names the file a nested run reports to: the parent's
-	// .aeon/<run-id>/nested.jsonl, as an absolute path.
-	EnvFile = "AEON_PARENT_USAGE_FILE"
+	// .diel/<run-id>/nested.jsonl, as an absolute path.
+	EnvFile = "DIEL_PARENT_USAGE_FILE"
 	// EnvMaxCost is the parent's max_run_cost_usd, when it has one. A nested
 	// run never gets a larger budget than the run that started it.
-	EnvMaxCost = "AEON_PARENT_MAX_RUN_COST_USD"
+	EnvMaxCost = "DIEL_PARENT_MAX_RUN_COST_USD"
 	// FileName is the report file in the parent's run dir.
 	FileName = "nested.jsonl"
 	// StreamDir holds the nested runs' omp streams, under the parent's run dir.
@@ -81,7 +81,7 @@ type Row struct {
 
 // Rel is the report file of run runID, relative to its workspace.
 func Rel(runID string) string {
-	return filepath.Join(".aeon", runID, FileName)
+	return filepath.Join(".diel", runID, FileName)
 }
 
 var streamName = regexp.MustCompile(`^[A-Za-z0-9_.-]+\.a[0-9]+\.jsonl$`)
@@ -195,7 +195,7 @@ func Stream(workspace, runID, name string) []byte {
 	if !streamName.MatchString(name) {
 		return nil
 	}
-	raw, info, err := scope.ReadFileNoFollow(workspace, filepath.Join(".aeon", runID, StreamDir, name))
+	raw, info, err := scope.ReadFileNoFollow(workspace, filepath.Join(".diel", runID, StreamDir, name))
 	if err != nil || info.Size() > maxStream {
 		return nil
 	}

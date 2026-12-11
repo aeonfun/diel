@@ -29,7 +29,7 @@ import (
 	"testing"
 )
 
-// runSkill runs `aeon run <skill>` in a checkout with the inline push forced
+// runSkill runs `diel run <skill>` in a checkout with the inline push forced
 // on (GITHUB_ACTIONS=false), so a manual run publishes to the remote like the
 // local scheduler does. Returns combined output + exit code.
 func runSkill(t *testing.T, bin, fakebin, ws string, args ...string) (string, int) {
@@ -42,7 +42,7 @@ func runSkill(t *testing.T, bin, fakebin, ws string, args ...string) (string, in
 	if ee, ok := err.(*exec.ExitError); ok {
 		code = ee.ExitCode()
 	} else if err != nil {
-		t.Fatalf("exec aeon run: %v", err)
+		t.Fatalf("exec diel run: %v", err)
 	}
 	return string(out), code
 }

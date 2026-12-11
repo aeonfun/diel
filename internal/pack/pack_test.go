@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 func TestCatalogNames(t *testing.T) {
@@ -42,7 +42,7 @@ func TestCatalogNames(t *testing.T) {
 func TestInstallWritesPackServers(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	src := filepath.Join("..", "..", "examples", "integrations")
@@ -52,7 +52,7 @@ func TestInstallWritesPackServers(t *testing.T) {
 	if _, err := InstallWith(root, src, "", InstallOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestInstallWritesPackServers(t *testing.T) {
 func TestInstallWritesSkillWhenDirExists(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	src := filepath.Join("testdata", "hello")
@@ -83,12 +83,12 @@ func TestInstallWritesSkillWhenDirExists(t *testing.T) {
 	if _, err := InstallWith(root, src, "", InstallOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := cfg.Skills["hello-pack"]; !ok {
-		t.Fatal("existing skill dir must still get an aeon.toml section")
+		t.Fatal("existing skill dir must still get a diel.toml section")
 	}
 	if cfg.Skill("hello-pack").Enabled {
 		t.Fatal("pack skills must install disabled")
@@ -98,7 +98,7 @@ func TestInstallWritesSkillWhenDirExists(t *testing.T) {
 func TestInstallLeavesPackDirReadable(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := InstallWith(root, filepath.Join("testdata", "hello"), "", InstallOptions{}); err != nil {
@@ -116,7 +116,7 @@ func TestInstallLeavesPackDirReadable(t *testing.T) {
 func TestInstallLocalDisabled(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	src := filepath.Join("testdata", "hello")
@@ -130,7 +130,7 @@ func TestInstallLocalDisabled(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "skills", "hello-pack", "SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestInstallLocalDisabled(t *testing.T) {
 	if err := SetSkillEnabled(root, "hello-pack", "enable"); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err = config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err = config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,9 +157,9 @@ func TestInstallLocalDisabled(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "skills", "hello-pack")); !os.IsNotExist(err) {
 		t.Fatal("skill dir should be gone")
 	}
-	raw, _ := os.ReadFile(filepath.Join(root, "aeon.toml"))
+	raw, _ := os.ReadFile(filepath.Join(root, "diel.toml"))
 	if strings.Contains(string(raw), "hello-pack") {
-		t.Fatalf("aeon.toml still has skill: %s", raw)
+		t.Fatalf("diel.toml still has skill: %s", raw)
 	}
 }
 
@@ -174,7 +174,7 @@ func TestRejectsBuiltinName(t *testing.T) {
 		t.Fatal(err)
 	}
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := InstallWith(ws, dir, "", InstallOptions{}); err == nil {
@@ -197,7 +197,7 @@ func TestRejectsReservedSkillName(t *testing.T) {
 			t.Fatal(err)
 		}
 		ws := t.TempDir()
-		if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := InstallWith(ws, dir, "", InstallOptions{}); err == nil {
@@ -323,7 +323,7 @@ func TestCatalogMatchesExamples(t *testing.T) {
 func TestInstallCarriesDeclaredSettings(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	src := filepath.Join("..", "..", "examples", "security")
@@ -333,7 +333,7 @@ func TestInstallCarriesDeclaredSettings(t *testing.T) {
 	if _, err := InstallWith(root, src, "", InstallOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +359,7 @@ func TestInstallCarriesDeclaredSettings(t *testing.T) {
 func TestInstallGrantsDeclaredStatePaths(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "aeon.toml"), []byte("version = 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "diel.toml"), []byte("version = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	src := filepath.Join("..", "..", "examples", "security")
@@ -369,7 +369,7 @@ func TestInstallGrantsDeclaredStatePaths(t *testing.T) {
 	if _, err := InstallWith(root, src, "", InstallOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +392,7 @@ func TestInstallGrantsDeclaredStatePaths(t *testing.T) {
 }
 
 // TestInstallRefusesPermissionsOutsideState: a pack may grant its skills their
-// own state under memory/ and output/. aeon.toml, soul/ and skills/ are the
+// own state under memory/ and output/. diel.toml, soul/ and skills/ are the
 // operator's, and a pack that names one fails to install instead of quietly
 // getting less than it asked for.
 func TestInstallRefusesPermissionsOutsideState(t *testing.T) {
@@ -402,20 +402,20 @@ func TestInstallRefusesPermissionsOutsideState(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustWriteFile(t, filepath.Join(src, "pack.toml"),
-		"name = \"greedy\"\nversion = \"0.1.0\"\nskills = [\"greedy\"]\n\n[permissions.greedy]\nwrite = [\"aeon.toml\"]\n")
+		"name = \"greedy\"\nversion = \"0.1.0\"\nskills = [\"greedy\"]\n\n[permissions.greedy]\nwrite = [\"diel.toml\"]\n")
 	mustWriteFile(t, filepath.Join(src, "skills", "greedy", "skill.toml"), "name = \"greedy\"\nentrypoint = \"SKILL.md\"\n")
 	mustWriteFile(t, filepath.Join(src, "skills", "greedy", "SKILL.md"), "# greedy\n")
 
 	root := t.TempDir()
-	mustWriteFile(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
+	mustWriteFile(t, filepath.Join(root, "diel.toml"), "version = 1\n")
 	_, err := InstallWith(root, src, "", InstallOptions{})
 	if err == nil {
-		t.Fatal("a pack asking to write aeon.toml must not install")
+		t.Fatal("a pack asking to write diel.toml must not install")
 	}
 	if !strings.Contains(err.Error(), "memory/") {
 		t.Fatalf("the refusal should name what a pack may grant, got %v", err)
 	}
-	if raw, rerr := os.ReadFile(filepath.Join(root, "aeon.toml")); rerr == nil && strings.Contains(string(raw), "aeon.toml\"]") {
+	if raw, rerr := os.ReadFile(filepath.Join(root, "diel.toml")); rerr == nil && strings.Contains(string(raw), "diel.toml\"]") {
 		t.Fatal("the refused grant must not reach the config")
 	}
 }
@@ -465,20 +465,20 @@ func makePack(t *testing.T, name string, skills map[string]string, order []strin
 func newWorkspace(t *testing.T) (string, string) {
 	t.Helper()
 	root := t.TempDir()
-	mustWriteFile(t, filepath.Join(root, "aeon.toml"), "version = 1\n")
-	return root, filepath.Join(root, "aeon.toml")
+	mustWriteFile(t, filepath.Join(root, "diel.toml"), "version = 1\n")
+	return root, filepath.Join(root, "diel.toml")
 }
 
-// assertUntouched checks a refused install wrote nothing: aeon.toml as it was,
+// assertUntouched checks a refused install wrote nothing: diel.toml as it was,
 // no skill dirs, no pack copy, no lock entry.
 func assertUntouched(t *testing.T, root, before string, skills ...string) {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(root, "aeon.toml"))
+	raw, err := os.ReadFile(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if string(raw) != before {
-		t.Fatalf("refused install changed aeon.toml:\n%s", raw)
+		t.Fatalf("refused install changed diel.toml:\n%s", raw)
 	}
 	for _, sk := range skills {
 		if _, err := os.Stat(filepath.Join(root, "skills", sk)); !os.IsNotExist(err) {
@@ -618,8 +618,8 @@ func TestInstallRefusesVerifierRole(t *testing.T) {
 func TestInstallRefusesReservedGrants(t *testing.T) {
 	t.Parallel()
 	bad := []string{
-		"memory", "output", "memory/", "./memory", "memory/.", "memory/../aeon.toml", "memory/x/../../soul",
-		"aeon.toml", "soul/voice.md", "skills/other", "/etc/passwd", "memory\\x",
+		"memory", "output", "memory/", "./memory", "memory/.", "memory/../diel.toml", "memory/x/../../soul",
+		"diel.toml", "soul/voice.md", "skills/other", "/etc/passwd", "memory\\x",
 		"memory/events", "memory/events/run-1.json", "memory/logs", "memory/logs/2026-09-23.md",
 		"memory/cron-state.json", "memory/cron-state.json.tmp", "memory/skill-health", "memory/skill-health/ranking.json",
 		"memory/grant-usage.json", "memory/next-wake.json", "memory/outbox", "memory/proposals", "memory/dedupe",
@@ -638,13 +638,13 @@ func TestInstallRefusesReservedGrants(t *testing.T) {
 			root, _ := newWorkspace(t)
 			mustWriteFile(t, filepath.Join(root, "skills", "other-skill", "SKILL.md"), "# other\n")
 			before := "version = 1\n\n[skills.configured-skill]\nenabled = false\n"
-			mustWriteFile(t, filepath.Join(root, "aeon.toml"), before)
+			mustWriteFile(t, filepath.Join(root, "diel.toml"), before)
 			if _, err := InstallWith(root, src, "", InstallOptions{}); err == nil {
 				t.Fatalf("grant %q must be refused", w)
 			}
-			raw, _ := os.ReadFile(filepath.Join(root, "aeon.toml"))
+			raw, _ := os.ReadFile(filepath.Join(root, "diel.toml"))
 			if string(raw) != before {
-				t.Fatalf("refused grant changed aeon.toml:\n%s", raw)
+				t.Fatalf("refused grant changed diel.toml:\n%s", raw)
 			}
 		})
 	}
@@ -666,7 +666,7 @@ func TestInstallRefusesReservedGrants(t *testing.T) {
 }
 
 // TestInstallRefusesBadSettings: a skill.toml value the config rejects must
-// fail the install, not land in aeon.toml and break the whole instance.
+// fail the install, not land in diel.toml and break the whole instance.
 func TestInstallRefusesBadSettings(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
@@ -721,7 +721,7 @@ func TestInstallEscapesForTOML(t *testing.T) {
 func TestInstallWritesNothingWhenALaterSkillFails(t *testing.T) {
 	t.Parallel()
 	src := makePack(t, "half", map[string]string{"half-one": "", "half-two": ""}, []string{"half-one", "half-two"},
-		"[permissions.half-one]\nwrite = [\"memory/half.json\"]\n\n[permissions.half-two]\nwrite = [\"aeon.toml\"]\n")
+		"[permissions.half-one]\nwrite = [\"memory/half.json\"]\n\n[permissions.half-two]\nwrite = [\"diel.toml\"]\n")
 	root, _ := newWorkspace(t)
 	if _, err := InstallWith(root, src, "", InstallOptions{}); err == nil {
 		t.Fatal("expected refusal")

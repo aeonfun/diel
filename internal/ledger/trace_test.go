@@ -124,7 +124,7 @@ func TestFormatShowsToolsAndStripped(t *testing.T) {
 func TestFormatSurfacesPerChannelReceipts(t *testing.T) {
 	ws := t.TempDir()
 	rec := &Record{ID: "run_n", Skill: "digest", Status: StatusCompleted, TriggerKind: "manual", Notify: NotifyDelivered}
-	dir := filepath.Join(ws, ".aeon", rec.ID)
+	dir := filepath.Join(ws, ".diel", rec.ID)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

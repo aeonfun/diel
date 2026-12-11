@@ -20,14 +20,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
-// Aeon Next stores credentials in an isolated omp profile. It never reads the
+// Diel stores credentials in an isolated omp profile. It never reads the
 // default ~/.omp/agent vault used by interactive omp.
 
-const DefaultProfile = "aeon"
+const DefaultProfile = "diel"
 
 type Provider struct {
 	ID   string `json:"id"`
@@ -82,11 +82,11 @@ type ProviderChoice struct {
 // ProviderChoices is the curated, ordered list of omp providers offered during
 // setup: "auto" first (let omp pick from whatever credentials exist), then the
 // canonical subscription/API providers. IDs are the canonical values from the
-// alias table, so a chosen ID is a valid aeon.toml [omp] provider.
+// alias table, so a chosen ID is a valid diel.toml [omp] provider.
 func ProviderChoices() []ProviderChoice {
 	return []ProviderChoice{
 		{"auto", "let omp pick from available credentials"},
-		// Subscription / OAuth logins (aeon auth login <id>).
+		// Subscription / OAuth logins (diel auth login <id>).
 		{"anthropic", "Claude - Pro/Max subscription or API key"},
 		{"openai-codex", "OpenAI / ChatGPT - Codex subscription"},
 		{"openai-codex-device", "OpenAI / ChatGPT - Codex, headless device flow"},
@@ -122,7 +122,7 @@ func ProviderChoices() []ProviderChoice {
 	}
 }
 
-// KnownProviders is every canonical provider id Aeon Next can configure: the
+// KnownProviders is every canonical provider id Diel can configure: the
 // setup choices, the alias targets, the per-provider default models and omp's
 // provider env table, sorted, with "auto" first.
 func KnownProviders() []string {
@@ -494,7 +494,7 @@ func profileCredentials(cfg *config.File) ([]Subscription, error) {
 	}
 	sq, err := exec.LookPath("sqlite3")
 	if err != nil {
-		return nil, fmt.Errorf("sqlite3 is not installed, and Aeon Next needs it to read the omp login vault; install it: %s (%w)", omp.SQLiteInstall(), err)
+		return nil, fmt.Errorf("sqlite3 is not installed, and Diel needs it to read the omp login vault; install it: %s (%w)", omp.SQLiteInstall(), err)
 	}
 	const query = `SELECT provider, credential_type FROM auth_credentials WHERE trim(data) <> '' AND (disabled_cause IS NULL OR disabled_cause = '') GROUP BY provider, credential_type ORDER BY provider;`
 	raw, err := exec.Command(sq, "-json", db, query).Output()
@@ -683,7 +683,7 @@ func foldDurableAuthed(subs []Subscription, durable map[string]bool) []Subscript
 }
 
 // Models lists the omp model catalog. It asks the omp a run executes (the
-// AEON_OMP_PATH override or the pinned cache, else PATH), because catalogs
+// DIEL_OMP_PATH override or the pinned cache, else PATH), because catalogs
 // differ between omp versions and a model one lists the other may not.
 func Models(cfg *config.File) ([]Model, error) {
 	if p := omp.Preferred(Binary(cfg)); p != "" {
@@ -744,7 +744,7 @@ func CyberPrograms(cfg *config.File) (map[string][]string, error) {
 	}
 	sq, err := exec.LookPath("sqlite3")
 	if err != nil {
-		return nil, fmt.Errorf("sqlite3 is not installed, and Aeon Next needs it to read the omp model cache; install it: %s", omp.SQLiteInstall())
+		return nil, fmt.Errorf("sqlite3 is not installed, and Diel needs it to read the omp model cache; install it: %s", omp.SQLiteInstall())
 	}
 	const query = `SELECT models FROM model_cache WHERE provider_id = 'openai-codex' OR provider_id LIKE 'openai-codex:%' ORDER BY updated_at;`
 	raw, err := exec.Command(sq, "-json", db, query).Output()
@@ -848,8 +848,8 @@ func Logout(cfg *config.File, provider string) error {
 var loginCatalog = LoginCatalog
 
 // CheckLoginProvider returns an error for a provider omp cannot sign in to:
-// not in omp's login catalog (`aeon auth providers`), or, when the catalog
-// cannot be read, not a provider Aeon Next knows. Empty and auto pass (omp
+// not in omp's login catalog (`diel auth providers`), or, when the catalog
+// cannot be read, not a provider Diel knows. Empty and auto pass (omp
 // opens its own picker). The CLI and the TUI (/login, /logout) both call it.
 func CheckLoginProvider(cfg *config.File, provider string) error {
 	p := CanonicalProvider(provider)
@@ -865,11 +865,11 @@ func CheckLoginProvider(cfg *config.File, provider string) error {
 	} else if KnownProvider(p) {
 		return nil
 	}
-	return fmt.Errorf("unknown provider %q; see aeon auth providers for the ids", strings.TrimSpace(provider))
+	return fmt.Errorf("unknown provider %q; see diel auth providers for the ids", strings.TrimSpace(provider))
 }
 
 // CheckTokenProvider returns an error for a provider a durable CI token makes
-// no sense for: one Aeon Next does not know and omp's login catalog does not
+// no sense for: one Diel does not know and omp's login catalog does not
 // list. The CLI (auth token) and the TUI (/token) both call it.
 func CheckTokenProvider(cfg *config.File, provider string) error {
 	p := CanonicalProvider(provider)
@@ -928,7 +928,7 @@ func vaultDB(cfg *config.File) (string, error) {
 	}
 	db := filepath.Join(home, ".omp", "profiles", Profile(cfg), "agent", "agent.db")
 	if _, err := os.Stat(db); err != nil {
-		return "", fmt.Errorf("no omp credential vault for profile %q at %s (run `aeon auth login` first): %w", Profile(cfg), db, err)
+		return "", fmt.Errorf("no omp credential vault for profile %q at %s (run `diel auth login` first): %w", Profile(cfg), db, err)
 	}
 	return db, nil
 }
@@ -979,7 +979,7 @@ func ExportCredential(cfg *config.File, provider string) ([]byte, error) {
 	}
 	sq, err := exec.LookPath("sqlite3")
 	if err != nil {
-		return nil, fmt.Errorf("sqlite3 is not installed, and Aeon Next needs it to read the omp login vault; install it: %s", omp.SQLiteInstall())
+		return nil, fmt.Errorf("sqlite3 is not installed, and Diel needs it to read the omp login vault; install it: %s", omp.SQLiteInstall())
 	}
 	// p comes from CanonicalProvider's fixed id set, so it is a safe literal.
 	q := "SELECT provider, credential_type, data, identity_key, disabled_cause FROM auth_credentials WHERE provider = '" + p + "' ORDER BY updated_at DESC;"
@@ -989,7 +989,7 @@ func ExportCredential(cfg *config.File, provider string) ([]byte, error) {
 	}
 	rows := bytes.TrimSpace(out)
 	if len(rows) == 0 || string(rows) == "[]" {
-		return nil, fmt.Errorf("no %s credential in the vault for profile %q (run `aeon auth login` first)", p, Profile(cfg))
+		return nil, fmt.Errorf("no %s credential in the vault for profile %q (run `diel auth login` first)", p, Profile(cfg))
 	}
 	if !json.Valid(rows) {
 		return nil, fmt.Errorf("vault export for %s is not valid JSON", p)
@@ -1016,7 +1016,7 @@ func SeedCredential(cfg *config.File, provider string, blob []byte) error {
 	}
 	sq, err := exec.LookPath("sqlite3")
 	if err != nil {
-		return fmt.Errorf("sqlite3 is not installed, and Aeon Next needs it to write the omp login vault; install it: %s", omp.SQLiteInstall())
+		return fmt.Errorf("sqlite3 is not installed, and Diel needs it to write the omp login vault; install it: %s", omp.SQLiteInstall())
 	}
 	// Force omp to create the profile vault with its full schema before we write.
 	_, _ = runOMP(cfg, "usage", "--json")
@@ -1192,7 +1192,7 @@ func ValidateToken(provider, token string) error {
 // runs the Claude Code OAuth flow (same OAuth client omp's anthropic login uses)
 // and issues a long-lived (~1yr), refresh-free token - the credential omp login
 // does NOT produce (omp stores the short access+refresh grant instead). This is
-// the same approach aeon uses (apps/dashboard/lib/auth.ts): shell out to
+// the same approach diel uses (apps/dashboard/lib/auth.ts): shell out to
 // `claude setup-token`, not extract from an OAuth login. The browser opens for
 // sign-in; the token is read from stdout, provider prompts pass through stderr.
 func MintSetupToken() (string, error) {
@@ -1240,7 +1240,7 @@ func MintSetupToken() (string, error) {
 // scanSetupToken reads `claude setup-token` output as it streams and returns the
 // sk-ant-oat token as soon as it is complete, without waiting for the process to
 // exit. It reassembles a token Claude Code prints wrapped across multiple lines
-// (mirrors aeon's dashboard/lib/auth.ts): from the first "sk-ant-oat", join the
+// (mirrors diel's dashboard/lib/auth.ts): from the first "sk-ant-oat", join the
 // leading [A-Za-z0-9_-] run of each line until a line has none.
 func scanSetupToken(r io.Reader) (string, error) {
 	sc := bufio.NewScanner(r)
@@ -1285,12 +1285,12 @@ func tokenSegment(s string) string {
 
 // TokenSecretName is the CI secret a durable token is stored under. anthropic
 // uses CLAUDE_CODE_OAUTH_TOKEN (the established name the workflows map into
-// ANTHROPIC_OAUTH_TOKEN); other providers use AEON_TOKEN_<PROVIDER>.
+// ANTHROPIC_OAUTH_TOKEN); other providers use DIEL_TOKEN_<PROVIDER>.
 func TokenSecretName(provider string) string {
 	if CanonicalProvider(provider) == "anthropic" {
 		return "CLAUDE_CODE_OAUTH_TOKEN"
 	}
-	return "AEON_TOKEN_" + strings.ToUpper(strings.ReplaceAll(CanonicalProvider(provider), "-", "_"))
+	return "DIEL_TOKEN_" + strings.ToUpper(strings.ReplaceAll(CanonicalProvider(provider), "-", "_"))
 }
 
 // PushToken validates a durable provider token and stores it as the CI secret
@@ -1331,17 +1331,17 @@ func GHSecretSet(name, repo, value string) error {
 }
 
 // OAuthEnvKey is the environment variable a CI seed reads the base64 credential
-// blob from, e.g. AEON_OAUTH_ANTHROPIC.
+// blob from, e.g. DIEL_OAUTH_ANTHROPIC.
 func OAuthEnvKey(provider string) string {
 	p := CanonicalProvider(provider)
 	if p == "" {
 		p = provider
 	}
-	return "AEON_OAUTH_" + strings.ToUpper(strings.ReplaceAll(p, "-", "_"))
+	return "DIEL_OAUTH_" + strings.ToUpper(strings.ReplaceAll(p, "-", "_"))
 }
 
 // PushSecret exports the provider credential and stores it as a GitHub Actions
-// secret named AEON_OAUTH_<PROVIDER> on repo (owner/name) via `gh secret
+// secret named DIEL_OAUTH_<PROVIDER> on repo (owner/name) via `gh secret
 // set`. The base64 credential is passed on the child's stdin, so the live token
 // never appears in argv, stdout, or logs. Requires an authenticated `gh` CLI.
 // Returns the secret name that was set.
@@ -1595,7 +1595,7 @@ func FilledFromGH(k string) bool {
 }
 
 // runOMP and inheritOMP resolve omp the way a skill run does (the
-// AEON_OMP_PATH override, then the pinned cache, then PATH). Looking it up
+// DIEL_OMP_PATH override, then the pinned cache, then PATH). Looking it up
 // on PATH alone read usage, models and logins from whatever omp was installed
 // while runs used the pinned one.
 func runOMP(cfg *config.File, args ...string) ([]byte, error) {

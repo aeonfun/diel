@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // treeRecordMax bounds what is read from a tree record, and treeRecordRows how
@@ -261,5 +261,5 @@ func orphanReapNote(n int) string {
 	if n == 0 {
 		return ""
 	}
-	return fmt.Sprintf("aeon: ended %d orphaned omp group(s) left by the previous run\n", n)
+	return fmt.Sprintf("diel: ended %d orphaned omp group(s) left by the previous run\n", n)
 }

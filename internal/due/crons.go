@@ -7,14 +7,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // Actions workflow schedule. GitHub bills every tick of the instance
 // workflow (at least two jobs, a whole minute each) even when nothing is
 // due, so the workflow ticks only near the slots the enabled skills use
-// rather than every few minutes. ActionsCrons is what `aeon secrets
+// rather than every few minutes. ActionsCrons is what `diel secrets
 // workflow` writes between the workflow's schedule markers.
 const (
 	// TickDelayMinutes puts each skill tick a few minutes after the slot, so

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
 func finishedRun(t *testing.T, ok bool, output string) (string, *ledger.Record) {
@@ -64,13 +64,13 @@ func TestRunShowsResultAtTerminal(t *testing.T) {
 // as far as writing is named so the work is not lost.
 func TestRunShowsFailureAtTerminal(t *testing.T) {
 	ws, rec := finishedRun(t, false, "half an answer\n")
-	rec.Error = "not signed in to any model provider: run `aeon auth login` to sign in"
+	rec.Error = "not signed in to any model provider: run `diel auth login` to sign in"
 	got := render(ws, rec, false, true)
 	for _, want := range []string{
 		"heartbeat: failed · in 12s",
-		"  not signed in to any model provider: run `aeon auth login` to sign in",
+		"  not signed in to any model provider: run `diel auth login` to sign in",
 		"  partial output: output/heartbeat/" + rec.ID + ".md",
-		"  details: aeon trace " + rec.ID,
+		"  details: diel trace " + rec.ID,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
@@ -96,7 +96,7 @@ func TestRunShowsTheRemedy(t *testing.T) {
 // A failed run that wrote no output names no partial-output file.
 func TestRunFailureWithoutOutputNamesNoFile(t *testing.T) {
 	ws, rec := finishedRun(t, false, "")
-	rec.Error = "not signed in to any model provider: run `aeon auth login` to sign in"
+	rec.Error = "not signed in to any model provider: run `diel auth login` to sign in"
 	got := render(ws, rec, false, true)
 	if strings.Contains(got, "partial output:") {
 		t.Errorf("named a partial-output file for a run that produced none:\n%s", got)
@@ -104,7 +104,7 @@ func TestRunFailureWithoutOutputNamesNoFile(t *testing.T) {
 }
 
 // Anything that is not a person at a terminal, and --json, still gets exactly
-// the record `aeon run` has always printed.
+// the record `diel run` has always printed.
 func TestRunPrintsRecordForScriptsAndJSON(t *testing.T) {
 	ws, rec := finishedRun(t, true, "HEARTBEAT_OK\n")
 	want, err := json.MarshalIndent(rec, "", "  ")
@@ -130,7 +130,7 @@ func TestRunShowsNextCommandWhenWaiting(t *testing.T) {
 	ws, rec := finishedRun(t, true, "opened a pull request\n")
 	rec.Approval = &ledger.Approval{State: ledger.ApprovalPending, Kind: ledger.ApprovalProposal, Ref: "https://github.com/o/r/pull/7"}
 	got := render(ws, rec, false, true)
-	for _, want := range []string{"approval needed: https://github.com/o/r/pull/7", "aeon approve " + rec.ID} {
+	for _, want := range []string{"approval needed: https://github.com/o/r/pull/7", "diel approve " + rec.ID} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
@@ -139,7 +139,7 @@ func TestRunShowsNextCommandWhenWaiting(t *testing.T) {
 	ws, rec = finishedRun(t, true, "")
 	rec.Choice = "pending"
 	got = render(ws, rec, false, true)
-	for _, want := range []string{"heartbeat: waiting for your pick", "aeon choose " + rec.ID + " a|b|neither"} {
+	for _, want := range []string{"heartbeat: waiting for your pick", "diel choose " + rec.ID + " a|b|neither"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}

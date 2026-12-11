@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // TestSystemPromptIsIdenticalAcrossRuns pins the prompt-cache contract (see
@@ -22,15 +22,15 @@ func TestSystemPromptIsIdenticalAcrossRuns(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	root := t.TempDir()
 	writeInstance(t, root)
-	aeon := filepath.Join(root, "aeon.toml")
-	b, err := os.ReadFile(aeon)
+	diel := filepath.Join(root, "diel.toml")
+	b, err := os.ReadFile(diel)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Cover the parts of the system prompt that used to carry the run id: the
 	// delegate hint and the delegated write paths next to the allow-list.
 	b = append(b, []byte("[skills.heartbeat.delegate]\nskills = [\"digest\"]\nactions = [\"run\"]\n[skills.heartbeat.permissions]\nwrite = [\"memory/shared\"]\n")...)
-	if err := os.WriteFile(aeon, b, 0o644); err != nil {
+	if err := os.WriteFile(diel, b, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	manifest := filepath.Join(root, "skills", "heartbeat", "skill.toml")
@@ -41,7 +41,7 @@ func TestSystemPromptIsIdenticalAcrossRuns(t *testing.T) {
 	if err := os.WriteFile(manifest, append(m, []byte("external_scratch = true\n")...), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.Load(aeon)
+	cfg, err := config.Load(diel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestSystemPromptIsIdenticalAcrossRuns(t *testing.T) {
 			inspect: func(req omp.Request) error {
 				s.sys, s.prompt, s.runID = req.AppendSys, req.Prompt, fakeRunID(t, req)
 				for _, entry := range req.ExtraEnv {
-					if dir, ok := strings.CutPrefix(entry, "AEON_SCAN_DIR="); ok {
+					if dir, ok := strings.CutPrefix(entry, "DIEL_SCAN_DIR="); ok {
 						s.scratch = dir
 					}
 				}
@@ -105,7 +105,7 @@ func TestSystemPromptIsIdenticalAcrossRuns(t *testing.T) {
 	if strings.Contains(first.sys, "2026-09-2") {
 		t.Errorf("system prompt carries the date:\n%s", first.sys)
 	}
-	if !strings.Contains(first.sys, "aeon delegate <skill> [--var ...]") || !strings.Contains(first.sys, "- memory/shared\n") {
+	if !strings.Contains(first.sys, "diel delegate <skill> [--var ...]") || !strings.Contains(first.sys, "- memory/shared\n") {
 		t.Fatalf("system prompt lost the delegate hint or the delegated write path:\n%s", first.sys)
 	}
 }

@@ -18,7 +18,7 @@ import (
 // isoKeyFile, inside an isolated home, records the full key (real ~/.omp,
 // workspace, profile) its short dir name was hashed from, so a hash collision
 // is refused instead of sharing a home between two workspaces.
-const isoKeyFile = ".aeon-iso-key"
+const isoKeyFile = ".diel-iso-key"
 
 // isoKeyLen is the hex length of an isolated home's dir name. Short on
 // purpose: omp binds unix sockets under $HOME/.omp/run/daemon, and macOS caps
@@ -52,7 +52,7 @@ func isolatedHome(profile, workspace string) (home string, scrub func(), err err
 	}
 	realHome, realOmp, base, iso, key := p.realHome, p.realOmp, p.base, p.iso, p.key
 	profile = p.profile
-	// A delegated child's aeon process is spawned by the parent's omp, which
+	// A delegated child's diel process is spawned by the parent's omp, which
 	// already runs with HOME=iso. Rebuilding the view here would relink it
 	// under the parent's running omp; a nested run in the same workspace and
 	// profile reuses it untouched, and leaves its daemon state to the parent.
@@ -215,7 +215,7 @@ func scrubSiblings(base string) {
 // isolatedHomeBase returns the per-user parent of every isolated home,
 // creating it 0700. On Linux it prefers $XDG_RUNTIME_DIR (per-user, 0700, on
 // tmpfs), so another local user cannot squat the name in a shared /tmp; else
-// it is <temp dir>/aeon-omp-<uid>. Either way the dir must be this user's own
+// it is <temp dir>/diel-omp-<uid>. Either way the dir must be this user's own
 // and closed to group and others, or it is refused: an existing dir someone
 // else created (or opened up) could plant ~/.curlrc, a python usercustomize
 // or a .netrc that every tool in the run reads through $HOME.
@@ -223,7 +223,7 @@ func isolatedHomeBase() (string, error) {
 	uid := os.Getuid()
 	if runtime.GOOS != "darwin" {
 		if x := os.Getenv("XDG_RUNTIME_DIR"); x != "" && filepath.IsAbs(x) && checkPrivateDir(x) == nil {
-			base := filepath.Join(x, "aeon-omp")
+			base := filepath.Join(x, "diel-omp")
 			if err := ensurePrivateDir(base); err != nil {
 				return "", err
 			}
@@ -231,7 +231,7 @@ func isolatedHomeBase() (string, error) {
 			return base, nil
 		}
 	}
-	base := filepath.Join(os.TempDir(), "aeon-omp-"+strconv.Itoa(uid))
+	base := filepath.Join(os.TempDir(), "diel-omp-"+strconv.Itoa(uid))
 	if err := ensurePrivateDir(base); err != nil {
 		return "", err
 	}
@@ -320,11 +320,11 @@ func daemonAlive(dir string) bool {
 }
 
 // removeLegacyIsolatedHome removes the old shared home
-// (<temp dir>/aeon-omp-home/<profile>), whose omp daemon database kept run
+// (<temp dir>/diel-omp-home/<profile>), whose omp daemon database kept run
 // envs with provider keys, once no daemon runs there. Only a dir this user
 // owns is touched; RemoveAll removes the view's links, never their targets.
 func removeLegacyIsolatedHome() {
-	legacy := filepath.Join(os.TempDir(), "aeon-omp-home")
+	legacy := filepath.Join(os.TempDir(), "diel-omp-home")
 	fi, err := os.Lstat(legacy)
 	if err != nil || !fi.IsDir() {
 		return

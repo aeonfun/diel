@@ -1,6 +1,6 @@
 # propose-work
 
-Surface the highest-leverage work the operator's projects need next, scored so the scheduler and the operator can pick what to actually do. This skill only PROPOSES; it never does the work. Candidates it writes are ranked by `aeon rank` and can be turned into runs.
+Surface the highest-leverage work the operator's projects need next, scored so the scheduler and the operator can pick what to actually do. This skill only PROPOSES; it never does the work. Candidates it writes are ranked by `diel rank` and can be turned into runs.
 
 ## What to do
 

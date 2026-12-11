@@ -54,9 +54,9 @@ func TestConstructGolden(t *testing.T) {
 // TestWideTableFlattens: a table wider than TableMaxWidth is not laid out in a
 // code block, where it would wrap into an unreadable grid on a phone.
 func TestWideTableFlattens(t *testing.T) {
-	md := "| Repository | Description |\n|---|---|\n| aeonfun/aeon-next | " + strings.Repeat("long ", 10) + "|"
+	md := "| Repository | Description |\n|---|---|\n| aeonfun/diel | " + strings.Repeat("long ", 10) + "|"
 	got := MarkdownToTelegramHTML(md)
-	if strings.Contains(got, "<pre>") || !strings.HasPrefix(got, "<b>Repository</b> | <b>Description</b>\naeonfun/aeon-next | long") {
+	if strings.Contains(got, "<pre>") || !strings.HasPrefix(got, "<b>Repository</b> | <b>Description</b>\naeonfun/diel | long") {
 		t.Fatalf("wide table should flatten to rows: %q", got)
 	}
 }

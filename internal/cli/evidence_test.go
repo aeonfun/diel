@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/evidence"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/evidence"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 func evWorkspace(t *testing.T) string {
 	t.Helper()
 	t.Setenv("GITHUB_ACTIONS", "")
 	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	chdir(t, ws)
@@ -174,7 +174,7 @@ func TestEvidenceRefusesWhatIsNotEvidence(t *testing.T) {
 	}
 	cases := map[string]string{
 		"run with no record":    `{"kind":"assertion","run":"run_20261105T120000Z_hunt_zzzzzz","summary":"s"}`,
-		"path as a run":         `{"kind":"assertion","run":"../../aeon.toml","summary":"s"}`,
+		"path as a run":         `{"kind":"assertion","run":"../../diel.toml","summary":"s"}`,
 		"reproduction no ref":   `{"kind":"reproduction","run":"` + done + `","summary":"s"}`,
 		"missing ref file":      `{"kind":"reproduction","run":"` + done + `","summary":"s","refs":["output/nope.md"]}`,
 		"ref outside workspace": `{"kind":"reproduction","run":"` + done + `","summary":"s","refs":["../etc/passwd"]}`,

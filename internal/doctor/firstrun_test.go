@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // No login fails doctor, first, and says how to sign in in plain words.
@@ -18,7 +18,7 @@ func TestRunFailsFirstWithoutALogin(t *testing.T) {
 	t.Cleanup(func() { hasAuth = prev })
 	hasAuth = func(*config.File) bool { return false }
 	f := Run(cfg)
-	if len(f) == 0 || f[0].Level != "error" || !has(f[:1], "error", "not signed in to any model provider") || !has(f[:1], "error", "aeon auth login") || !has(f[:1], "error", "ANTHROPIC_API_KEY") {
+	if len(f) == 0 || f[0].Level != "error" || !has(f[:1], "error", "not signed in to any model provider") || !has(f[:1], "error", "diel auth login") || !has(f[:1], "error", "ANTHROPIC_API_KEY") {
 		t.Fatalf("want the login failure first:\n%s", msgs(f))
 	}
 	hasAuth = func(*config.File) bool { return true }
@@ -68,7 +68,7 @@ func TestProviderFindings(t *testing.T) {
 		}
 	}
 	f := providerFindings("antropic")
-	if !has(f, "warn", `[omp] provider "antropic" is not a provider Aeon Next knows`) || !has(f, "warn", `Did you mean "anthropic"?`) || !has(f, "warn", "openai-codex") {
+	if !has(f, "warn", `[omp] provider "antropic" is not a provider Diel knows`) || !has(f, "warn", `Did you mean "anthropic"?`) || !has(f, "warn", "openai-codex") {
 		t.Fatalf("typo: %v", f)
 	}
 }

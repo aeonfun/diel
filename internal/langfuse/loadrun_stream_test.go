@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // LoadRun parses the stored stream as it reads it and keeps no copy of the
@@ -15,7 +15,7 @@ func TestLoadRunStreamsTheStoredStream(t *testing.T) {
 	ws := t.TempDir()
 	rec := outcomeRecord("vuln-scanner")
 	raw := fixture(t)
-	writeWS(t, ws, ".aeon/"+rec.ID+"/omp.jsonl", string(raw))
+	writeWS(t, ws, ".diel/"+rec.ID+"/omp.jsonl", string(raw))
 
 	r := LoadRun(&config.File{WorkspaceDir: ws}, rec)
 	if len(r.Attempts) != 1 {

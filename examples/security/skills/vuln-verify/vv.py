@@ -191,9 +191,9 @@ def cmd_leads(args):
     else:
         missing = not picked
     if missing and args.mark_empty:
-        run_id = str(args.run_id or os.environ.get("AEON_RUN_ID", "")).strip()
+        run_id = str(args.run_id or os.environ.get("DIEL_RUN_ID", "")).strip()
         if not RUN_ID.match(run_id):
-            out({"ok": False, "problems": ["no run id for the skip: pass --run-id or set AEON_RUN_ID"]}, 2)
+            out({"ok": False, "problems": ["no run id for the skip: pass --run-id or set DIEL_RUN_ID"]}, 2)
         if want:
             reason = f"requested lead {want} is not open"
         else:
@@ -212,11 +212,11 @@ def cmd_leads(args):
 def cmd_claim(args):
     root = args.state_root
     key = str(args.key or "").strip().lower()
-    run_id = str(args.run_id or os.environ.get("AEON_RUN_ID", "")).strip()
+    run_id = str(args.run_id or os.environ.get("DIEL_RUN_ID", "")).strip()
     if not key or key.count("|") != 3:
         out({"ok": False, "problems": ["--key must be a lead key: repo|file|symbol|attack_class"]}, 2)
     if not RUN_ID.match(run_id):
-        out({"ok": False, "problems": ["no run id: pass --run-id or set AEON_RUN_ID"]}, 2)
+        out({"ok": False, "problems": ["no run id: pass --run-id or set DIEL_RUN_ID"]}, 2)
     rows = [r for r in load_attempts(root) if r.get("run_id") != run_id]
     prior = refusals(rows).get(key, [])
     if len(prior) >= args.park_after and not args.force:
@@ -476,7 +476,7 @@ def main():
     s.add_argument("--park-after", type=int, default=PARK_AFTER)
     s.add_argument("--mark-empty", action="store_true",
                    help="record a clean skip in skipped.json when there is no lead to settle")
-    s.add_argument("--run-id", help="run id for --mark-empty; defaults to AEON_RUN_ID")
+    s.add_argument("--run-id", help="run id for --mark-empty; defaults to DIEL_RUN_ID")
     s = sub.add_parser("claim")
     s.add_argument("--state-root", required=True)
     s.add_argument("--key", required=True)

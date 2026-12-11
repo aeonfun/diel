@@ -81,7 +81,7 @@ var typeNames = map[string]string{
 }
 
 // decodeError makes a TOML decode error readable: the file and line, the
-// aeon.toml key (not the Go field), what the key wants and the line itself.
+// diel.toml key (not the Go field), what the key wants and the line itself.
 func decodeError(path string, err error) error {
 	var de *toml.DecodeError
 	if !errors.As(err, &de) {

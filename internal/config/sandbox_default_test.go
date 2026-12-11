@@ -3,7 +3,7 @@ package config
 import (
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/sandbox"
+	"github.com/aeonfun/diel/internal/sandbox"
 )
 
 // An unset sandbox mode follows outbound: on for a local macOS run with

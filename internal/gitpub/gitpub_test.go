@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/gitsafe"
 )
 
 func TestCommitAndProposeLocalBranch(t *testing.T) {
@@ -18,15 +18,15 @@ func TestCommitAndProposeLocalBranch(t *testing.T) {
 	}
 	root := t.TempDir()
 	runOr(t, root, "git", "init", "-b", "main")
-	runOr(t, root, "git", "config", "user.email", "aeon@users.noreply.github.com")
-	runOr(t, root, "git", "config", "user.name", "aeon")
+	runOr(t, root, "git", "config", "user.email", "diel@users.noreply.github.com")
+	runOr(t, root, "git", "config", "user.name", "diel")
 	if err := os.MkdirAll(filepath.Join(root, "memory"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "memory", "a.md"), []byte("a\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	ok, err := Git{}.Commit(root, []string{"memory"}, "aeon: seed")
+	ok, err := Git{}.Commit(root, []string{"memory"}, "diel: seed")
 	if err != nil || !ok {
 		t.Fatalf("seed commit %v %v", ok, err)
 	}
@@ -37,22 +37,22 @@ func TestCommitAndProposeLocalBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 	url, err := Git{}.Propose(root, Proposal{
-		Branch: "aeon/evolve-test",
-		Title:  "aeon: test proposal",
+		Branch: "diel/evolve-test",
+		Title:  "diel: test proposal",
 		Body:   "fixture",
 		Paths:  []string{"skills/heartbeat/SKILL.md"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if url != "local:aeon/evolve-test" {
+	if url != "local:diel/evolve-test" {
 		t.Fatalf("url %s", url)
 	}
 	branch, err := out(root, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil || branch != "main" {
 		t.Fatalf("HEAD %s %v", branch, err)
 	}
-	if _, err := out(root, "rev-parse", "aeon/evolve-test"); err != nil {
+	if _, err := out(root, "rev-parse", "diel/evolve-test"); err != nil {
 		t.Fatal("proposal branch missing")
 	}
 }
@@ -69,8 +69,8 @@ func TestHeadSHA(t *testing.T) {
 		t.Fatalf("non-repo HeadSHA = %q %v, want empty", sha, err)
 	}
 	runOr(t, root, "git", "init", "-b", "main")
-	runOr(t, root, "git", "config", "user.email", "aeon@users.noreply.github.com")
-	runOr(t, root, "git", "config", "user.name", "aeon")
+	runOr(t, root, "git", "config", "user.email", "diel@users.noreply.github.com")
+	runOr(t, root, "git", "config", "user.name", "diel")
 	if err := os.WriteFile(filepath.Join(root, "a.md"), []byte("a\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -96,8 +96,8 @@ func TestBranchSHAReadsProposalHead(t *testing.T) {
 	}
 	root := t.TempDir()
 	runOr(t, root, "git", "init", "-b", "main")
-	runOr(t, root, "git", "config", "user.email", "aeon@users.noreply.github.com")
-	runOr(t, root, "git", "config", "user.name", "aeon")
+	runOr(t, root, "git", "config", "user.email", "diel@users.noreply.github.com")
+	runOr(t, root, "git", "config", "user.name", "diel")
 	if err := os.WriteFile(filepath.Join(root, "a.md"), []byte("a\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -107,19 +107,19 @@ func TestBranchSHAReadsProposalHead(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "b.md"), []byte("b\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (Git{}).Propose(root, Proposal{Branch: "aeon/evolve-run_x", Title: "t", Paths: []string{"b.md"}}); err != nil {
+	if _, err := (Git{}).Propose(root, Proposal{Branch: "diel/evolve-run_x", Title: "t", Paths: []string{"b.md"}}); err != nil {
 		t.Fatal(err)
 	}
-	sha, err := (Git{}).BranchSHA(root, "aeon/evolve-run_x")
+	sha, err := (Git{}).BranchSHA(root, "diel/evolve-run_x")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, _ := out(root, "rev-parse", "aeon/evolve-run_x")
+	want, _ := out(root, "rev-parse", "diel/evolve-run_x")
 	head, _ := out(root, "rev-parse", "HEAD")
 	if sha != want || len(sha) != 40 || sha == head {
 		t.Fatalf("BranchSHA = %q, want the proposal commit %q (HEAD %q)", sha, want, head)
 	}
-	if _, err := (Git{}).BranchSHA(root, "aeon/evolve-missing"); err == nil {
+	if _, err := (Git{}).BranchSHA(root, "diel/evolve-missing"); err == nil {
 		t.Fatal("a missing branch must error")
 	}
 }
@@ -151,8 +151,8 @@ func TestCommitDisablesDetachedAutoMaintenance(t *testing.T) {
 	}
 	root := t.TempDir()
 	runOr(t, root, "git", "init", "-b", "main")
-	runOr(t, root, "git", "config", "user.email", "aeon@users.noreply.github.com")
-	runOr(t, root, "git", "config", "user.name", "aeon")
+	runOr(t, root, "git", "config", "user.email", "diel@users.noreply.github.com")
+	runOr(t, root, "git", "config", "user.name", "diel")
 	runOr(t, root, "git", "config", "gc.auto", "1")
 	if err := os.WriteFile(filepath.Join(root, "a.md"), []byte("seed\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -264,8 +264,8 @@ func TestOriginRepo(t *testing.T) {
 	}
 	root := t.TempDir()
 	runOr(t, root, "git", "init", "-b", "main")
-	runOr(t, root, "git", "remote", "add", "origin", "git@github.com:aeonfun/aeon-next.git")
-	if got := OriginRepo(root); got != "aeonfun/aeon-next" {
+	runOr(t, root, "git", "remote", "add", "origin", "git@github.com:aeonfun/diel.git")
+	if got := OriginRepo(root); got != "aeonfun/diel" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -277,8 +277,8 @@ func TestProposeRefusesUnrelatedDirty(t *testing.T) {
 	}
 	root := t.TempDir()
 	runOr(t, root, "git", "init", "-b", "main")
-	runOr(t, root, "git", "config", "user.email", "aeon@users.noreply.github.com")
-	runOr(t, root, "git", "config", "user.name", "aeon")
+	runOr(t, root, "git", "config", "user.email", "diel@users.noreply.github.com")
+	runOr(t, root, "git", "config", "user.name", "diel")
 	if err := os.WriteFile(filepath.Join(root, "seed.md"), []byte("s\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -296,8 +296,8 @@ func TestProposeRefusesUnrelatedDirty(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = Git{}.Propose(root, Proposal{
-		Branch: "aeon/evolve-dirty",
-		Title:  "aeon: dirty",
+		Branch: "diel/evolve-dirty",
+		Title:  "diel: dirty",
 		Paths:  []string{"skills/heartbeat/SKILL.md"},
 	})
 	if err == nil || !strings.Contains(err.Error(), "README.md") {

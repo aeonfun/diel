@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 func TestDecideToolCall(t *testing.T) {
@@ -88,7 +88,7 @@ func TestRunProxyForwardsAndBlocks(t *testing.T) {
 		t.Fatalf("allowed call was not forwarded to the backend:\n%s", got)
 	}
 	// The blocked call was answered with a tool error and never reached the backend.
-	if !strings.Contains(got, `"isError":true`) || !strings.Contains(got, "Aeon Next blocked") {
+	if !strings.Contains(got, `"isError":true`) || !strings.Contains(got, "Diel blocked") {
 		t.Fatalf("blocked call missing tool error:\n%s", got)
 	}
 	if strings.Contains(got, "url=https://en.wikipedia.org") {
@@ -128,7 +128,7 @@ func TestRunProxyConfirmFailsClosedUnattended(t *testing.T) {
 		t.Fatalf("RunProxy: %v", err)
 	}
 	got := out.String()
-	if !strings.Contains(got, `"isError":true`) || !strings.Contains(got, "Aeon Next blocked") {
+	if !strings.Contains(got, `"isError":true`) || !strings.Contains(got, "Diel blocked") {
 		t.Fatalf("confirm-gated call should be denied unattended:\n%s", got)
 	}
 	if strings.Contains(got, "CALLED browser_navigate") {

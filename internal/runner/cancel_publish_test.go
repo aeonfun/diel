@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // countNotify delivers every message and counts the sends.
@@ -183,7 +183,7 @@ func TestInterruptDoesNotMaskAScopeViolation(t *testing.T) {
 	cfg := notifyCfg(t, root)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	o := &writeThenCancel{path: filepath.Join(cfg.WorkspaceDir, "aeon.toml"), cancel: cancel}
+	o := &writeThenCancel{path: filepath.Join(cfg.WorkspaceDir, "diel.toml"), cancel: cancel}
 	rec, _ := Run(ctx, cfg, Options{Skill: "heartbeat", TriggerKind: "schedule", NoGit: true, NoScore: true, NoNotify: true}, Deps{
 		OMP: o, Git: &commitPushGit{}, Notify: &countNotify{},
 		Now: func() time.Time { return time.Date(2026, 10, 9, 20, 1, 0, 0, time.UTC) },

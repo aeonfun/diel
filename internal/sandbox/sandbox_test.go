@@ -197,12 +197,12 @@ func TestMacOSProfileDeniesPersistenceWrites(t *testing.T) {
 			t.Errorf("a sandboxed write to %s went through", denied)
 		}
 	}
-	for _, allowed := range []string{filepath.Join(ws, "memory.md"), filepath.Join(home, ".omp", "agent", "session.jsonl"), filepath.Join(os.TempDir(), "aeon-sandbox-probe")} {
+	for _, allowed := range []string{filepath.Join(ws, "memory.md"), filepath.Join(home, ".omp", "agent", "session.jsonl"), filepath.Join(os.TempDir(), "diel-sandbox-probe")} {
 		if err := write(allowed); err != nil {
 			t.Errorf("a sandboxed write to %s was refused: %v", allowed, err)
 		}
 	}
-	_ = os.Remove(filepath.Join(os.TempDir(), "aeon-sandbox-probe"))
+	_ = os.Remove(filepath.Join(os.TempDir(), "diel-sandbox-probe"))
 }
 
 // The profile covers the deliberate ways a skill's shell reaches the
@@ -339,7 +339,7 @@ func TestSandboxDeniesDeliberateCredentialAccess(t *testing.T) {
 	}
 	// A service name no keychain holds, so nothing is revealed even if the
 	// deny failed; exit 126 is the shell's "cannot execute".
-	if out, err := run(true, `/usr/bin/security find-generic-password -s aeon-sandbox-test-none -w`); err == nil || !strings.Contains(out, "not permitted") {
+	if out, err := run(true, `/usr/bin/security find-generic-password -s diel-sandbox-test-none -w`); err == nil || !strings.Contains(out, "not permitted") {
 		t.Errorf("security ran inside the sandbox: %v %q", err, out)
 	}
 	if out, err := run(true, `/usr/bin/ssh -V`); err == nil || !strings.Contains(out, "not permitted") {
@@ -358,7 +358,7 @@ func TestSandboxDeniesDeliberateCredentialAccess(t *testing.T) {
 		t.Errorf("the ssh agent socket was reachable inside the sandbox: %q", out)
 	}
 
-	iso := filepath.Join(os.TempDir(), "aeon-sandbox-test-home")
+	iso := filepath.Join(os.TempDir(), "diel-sandbox-test-home")
 	if err := os.MkdirAll(iso, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -407,7 +407,7 @@ func TestMacOSProfileWriteAllowOrder(t *testing.T) {
 	home := t.TempDir()
 	ws := filepath.Join(home, ".config", "ws")
 	o := DefaultOptions(home, []string{"PATH=/usr/bin:/bin"})
-	o.ReadDeny = append(o.ReadDeny, filepath.Join(ws, ".aeon", "daemon.env"))
+	o.ReadDeny = append(o.ReadDeny, filepath.Join(ws, ".diel", "daemon.env"))
 	o.WriteAllow = []string{ws}
 	p := MacOSProfile(o)
 	writeDeny := strings.Index(p, "(deny file-write*\n")
@@ -447,14 +447,14 @@ func TestWorkspaceInsideReadDenyIsReopened(t *testing.T) {
 	ws := filepath.Join(home, ".config", "ws")
 	o := DefaultOptions(home, nil)
 	o.WriteAllow = []string{ws}
-	o.ReadDeny = append(o.ReadDeny, filepath.Join(ws, ".aeon", "daemon.env"))
+	o.ReadDeny = append(o.ReadDeny, filepath.Join(ws, ".diel", "daemon.env"))
 	p := MacOSProfile(o)
 	deny := strings.Index(p, ";; The operator's credential stores.")
 	reopen := strings.Index(p, ";; The run's own workspace, inside a denied dir.\n(allow file-read* file-write*")
 	redeny := strings.Index(p, ";; Credential stores inside the workspace.\n(deny file-read* file-write*")
 	if deny < 0 || reopen < deny || redeny < reopen ||
 		!strings.Contains(p[reopen:redeny], `(subpath "`+ws+`")`) ||
-		!strings.Contains(p[redeny:], `(subpath "`+filepath.Join(ws, ".aeon", "daemon.env")+`")`) {
+		!strings.Contains(p[redeny:], `(subpath "`+filepath.Join(ws, ".diel", "daemon.env")+`")`) {
 		t.Fatalf("want deny, then reopen of the workspace, then the in-workspace store denied again:\n%s", p)
 	}
 }

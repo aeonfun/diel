@@ -15,15 +15,15 @@ queue_top    = 3          # how many top leads to queue to vuln-verify this run
 
 `${var}`, when set, is the exact seed: resolve exactly it or abort - never substitute another bug. Today is `${today}`.
 
-**Outbound gate (engine-enforced).** Read `$AEON_OUTBOUND`: this skill makes no third-party writes regardless. It reads public code and advisories (always fine), writes candidate leads to the workspace, and at most QUEUES a child `vuln-verify` run. It never POSTs, opens an issue or PR, forks, pushes, or discloses. The engine withholds write credentials and fails the run if a tool call tries anyway.
+**Outbound gate (engine-enforced).** Read `$DIEL_OUTBOUND`: this skill makes no third-party writes regardless. It reads public code and advisories (always fine), writes candidate leads to the workspace, and at most QUEUES a child `vuln-verify` run. It never POSTs, opens an issue or PR, forks, pushes, or discloses. The engine withholds write credentials and fails the run if a tool call tries anyway.
 
 ## Target identity
 
-Canonicalize every repository before any fetch or clone with Aeon Next's helper, `aeon tool repo-target <target>` (the engine running this skill is first on your shell PATH). It prints JSON with `provider`, `path`, `key`, `slug`, `web_url`, `clone_url`, `api`, and exits 2 on any host that is not github.com or gitlab.com. `key` is the ledger identity used everywhere below (bare `owner/repo` on GitHub). A seed or reuse site the helper rejects is skipped; an explicit `${var}` seed it rejects aborts the run with a one-line error card.
+Canonicalize every repository before any fetch or clone with Diel's helper, `diel tool repo-target <target>` (the engine running this skill is first on your shell PATH). It prints JSON with `provider`, `path`, `key`, `slug`, `web_url`, `clone_url`, `api`, and exits 2 on any host that is not github.com or gitlab.com. `key` is the ledger identity used everywhere below (bare `owner/repo` on GitHub). A seed or reuse site the helper rejects is skipped; an explicit `${var}` seed it rejects aborts the run with a one-line error card.
 
 ## Do
 
-1. Read `memory/MEMORY.md` and the last 2 days of `memory/logs/`. Capture the workspace root as `STATE_ROOT="$PWD"` and require `$STATE_ROOT/aeon.toml` to exist or abort. Resolve `seed` and config. Check the deadline: read `$AEON_RUN_TIMEOUT_MINUTES` and keep the last 5 minutes for writing state and the card.
+1. Read `memory/MEMORY.md` and the last 2 days of `memory/logs/`. Capture the workspace root as `STATE_ROOT="$PWD"` and require `$STATE_ROOT/diel.toml` to exist or abort. Resolve `seed` and config. Check the deadline: read `$DIEL_RUN_TIMEOUT_MINUTES` and keep the last 5 minutes for writing state and the card.
 
 2. **Resolve the seed to a precise root cause.** Produce `{key, attack_class, file, symbol, root_cause, vulnerable_ref}` and a short STRUCTURAL description of the faulty shape (what untrusted value reaches which sink past which missing or broken check), in code terms, not prose about impact.
    - `report_key` / ledger row: load the matching `verdict: confirmed` row from `memory/findings-ledger.json` (fields `fingerprint, repo, attack_class, file, symbol, root_cause, report_key`). Use its `head_sha` or `file_blob` as the vulnerable reference.
@@ -42,7 +42,7 @@ Canonicalize every repository before any fetch or clone with Aeon Next's helper,
 
 6. **Write leads and dedup.** For every site that passes the signature AND the confirm rule, append a row to `$STATE_ROOT/memory/variant-candidates.json` (create if absent): `{repo, file, symbol, attack_class, pattern_id, seed_report_key, confidence, matched_at}` where `repo` is the helper `key`, `confidence` is `low|medium` (a read-confirmed structural match is at most `medium`; only `vuln-verify` promotes it). Dedup before writing: skip a site already present for this `pattern_id`, already a `confirmed`/`rejected` row for the same file and symbol in `memory/findings-ledger.json`, or scanned within 30 days in `memory/vuln-scanned.json`.
 
-7. **Hand off to vuln-verify.** For the top `queue_top` leads by confidence, queue a child check: `aeon delegate vuln-verify --var <owner/repo>`. `delegate` only ENQUEUES a child run for the scheduler to pick up; it does not run it inline and returns no finding here. When this instance has no scheduler or `$AEON_OUTBOUND` is off, skip the delegate calls and leave the candidate rows for the operator or the next `vuln-verify` run to consume (it reads `memory/variant-candidates.json` as leads). Never treat a queued or written lead as a confirmed bug.
+7. **Hand off to vuln-verify.** For the top `queue_top` leads by confidence, queue a child check: `diel delegate vuln-verify --var <owner/repo>`. `delegate` only ENQUEUES a child run for the scheduler to pick up; it does not run it inline and returns no finding here. When this instance has no scheduler or `$DIEL_OUTBOUND` is off, skip the delegate calls and leave the candidate rows for the operator or the next `vuln-verify` run to consume (it reads `memory/variant-candidates.json` as leads). Never treat a queued or written lead as a confirmed bug.
 
 8. **Record state.** Finish `memory/variant-candidates.json` and the progress file. Mark the seed as variant-hunted in `memory/skills/variant-hunt/scratch/seen.json` only when every eligible site was inspected or explicitly excluded with a reason. Until then the same seed remains available for continuation. Append a `### variant-hunt` entry to `memory/logs/${today}.md` naming the seed, `pattern_id`, sites checked versus eligible, remaining, and leads written.
 
@@ -53,4 +53,4 @@ Canonicalize every repository before any fetch or clone with Aeon Next's helper,
 - Do not call a variant a vulnerability. Leads carry at most `medium` confidence and no severity; only `vuln-verify` verifying at HEAD makes a finding.
 - Do not emit candidates from a signature that failed the precision gate, and do not loosen the confirm rule just to produce hits.
 - Do not clone or scan whole repositories here (a scanner's job): fetch only the files the signature needs.
-- Do not take any external write action or disclose anything, whatever `$AEON_OUTBOUND` says.
+- Do not take any external write action or disclose anything, whatever `$DIEL_OUTBOUND` says.

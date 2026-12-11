@@ -72,7 +72,7 @@ func processIsZombie(pid int) bool {
 }
 
 // startedFrom is the symlink-free path in pid's argv[0]. A bare name (a
-// `aeon run` typed in a shell) is looked up on this process's PATH, which
+// `diel run` typed in a shell) is looked up on this process's PATH, which
 // the operator's engine processes share; any other relative path is refused.
 func startedFrom(pid int) (string, error) {
 	raw, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")

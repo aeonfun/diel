@@ -52,7 +52,7 @@ func (l Limits) Remaining(m Metered) (Limits, bool) {
 // LimitError is returned when a run was stopped for crossing one of its Limits.
 // It is terminal: retrying on another provider would restart the same work.
 type LimitError struct {
-	Bound string // the aeon.toml key: max_tool_calls, max_turns, max_run_cost_usd
+	Bound string // the diel.toml key: max_tool_calls, max_turns, max_run_cost_usd
 	Limit float64
 	Used  float64
 }

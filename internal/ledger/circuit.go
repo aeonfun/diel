@@ -35,7 +35,7 @@ func StartedByHand(rec *Record) bool {
 	return false
 }
 
-// CircuitReset is an operator's `aeon circuit reset`: from At on, the
+// CircuitReset is an operator's `diel circuit reset`: from At on, the
 // skill's failure streak starts again from zero. Each is its own file beside
 // the run records, so RebuildCron replays it in order (a reset survives a
 // rebuild) and two writers never conflict on it.

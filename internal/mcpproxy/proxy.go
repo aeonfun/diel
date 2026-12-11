@@ -184,18 +184,18 @@ func clientLoop(opts Options, writeOut func([]byte), toBackend func([]byte, json
 			case !ok:
 				// A batch or a line that is not one JSON object is never forwarded:
 				// the backend could read a tools/call in it the allowlist never saw.
-				writeOut(RPCError(nil, -32600, "Aeon Next accepts one JSON-RPC message per line; batches and unparseable messages are refused"))
+				writeOut(RPCError(nil, -32600, "Diel accepts one JSON-RPC message per line; batches and unparseable messages are refused"))
 			case env.Method == "tools/call":
 				if len(env.ID) == 0 {
 					break // a tools/call notification is dropped, never run unanswered
 				}
 				name, _, ok := DecodeCallParams(env.Params)
 				if !ok {
-					writeOut(ToolError(env.ID, "Aeon Next blocked this call: its params could not be read"))
+					writeOut(ToolError(env.ID, "Diel blocked this call: its params could not be read"))
 					break
 				}
 				if !opts.allows(name) {
-					writeOut(ToolError(env.ID, "Aeon Next blocked this call ("+name+"): the tool is not in this skill's declared tools"))
+					writeOut(ToolError(env.ID, "Diel blocked this call ("+name+"): the tool is not in this skill's declared tools"))
 					break
 				}
 				toBackend(line, env.ID)
@@ -262,8 +262,8 @@ func BackendGone(id json.RawMessage) []byte {
 // waiting on for a result that will not come would hold every call forever.
 // The computer-use interceptor warms its backend with it too.
 func WarmBackend(toServer io.Writer, serverReader *bufio.Reader) json.RawMessage {
-	const id = `"aeon-proxy-init"`
-	req := `{"jsonrpc":"2.0","id":` + id + `,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"aeon-proxy","version":"1"}}}` + "\n"
+	const id = `"diel-proxy-init"`
+	req := `{"jsonrpc":"2.0","id":` + id + `,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"diel-proxy","version":"1"}}}` + "\n"
 	if _, err := toServer.Write([]byte(req)); err != nil {
 		return nil
 	}

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
+	"github.com/aeonfun/diel/internal/channels"
 )
 
 // tgServer is a fake Telegram bot API: it serves one batch of updates on
@@ -89,7 +89,7 @@ func TestPollAppliesApprove(t *testing.T) {
 		t.Fatalf("apply args: n=%d run=%q decision=%q op=%q", n, gotRun, gotDecision, gotOp)
 	}
 	// Offset advanced past the update, so a re-poll does nothing.
-	b, _ := os.ReadFile(filepath.Join(ws, ".aeon", "telegram-offset"))
+	b, _ := os.ReadFile(filepath.Join(ws, ".diel", "telegram-offset"))
 	if strings.TrimSpace(string(b)) != "101" {
 		t.Fatalf("offset = %q, want 101", string(b))
 	}
@@ -119,7 +119,7 @@ func TestPollRejectsForeignChat(t *testing.T) {
 		t.Fatal("a callback from a foreign chat must not apply")
 	}
 	// Offset still advances so the foreign update is not reprocessed forever.
-	b, _ := os.ReadFile(filepath.Join(ws, ".aeon", "telegram-offset"))
+	b, _ := os.ReadFile(filepath.Join(ws, ".diel", "telegram-offset"))
 	if strings.TrimSpace(string(b)) != "6" {
 		t.Fatalf("offset = %q, want 6", string(b))
 	}
@@ -305,7 +305,7 @@ func TestDisclosureTapsAreLeftForTheDispatchPath(t *testing.T) {
 	if len(srv.answered) != 2 {
 		t.Fatalf("the run poller answered %d taps, want only its 2", len(srv.answered))
 	}
-	if b, _ := os.ReadFile(filepath.Join(ws, ".aeon", "telegram-offset")); string(b) != "301" {
+	if b, _ := os.ReadFile(filepath.Join(ws, ".diel", "telegram-offset")); string(b) != "301" {
 		t.Fatalf("watermark %q, want 301 (before the held send tap)", b)
 	}
 
@@ -323,7 +323,7 @@ func TestDisclosureTapsAreLeftForTheDispatchPath(t *testing.T) {
 	if n, err := dispatch.PollOnce(context.Background()); err != nil || n != 1 || strings.Join(taps, ",") != "tok1=approve" || len(srv2.answered) != 1 {
 		t.Fatalf("dispatch poller: %d %v answered %d %v", n, taps, len(srv2.answered), err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dispatch.Workspace, ".aeon", "telegram-offset")); string(b) != "" && string(b) != "300" {
+	if b, _ := os.ReadFile(filepath.Join(dispatch.Workspace, ".diel", "telegram-offset")); string(b) != "" && string(b) != "300" {
 		t.Fatalf("dispatch watermark %q passed a run tap", b)
 	}
 }

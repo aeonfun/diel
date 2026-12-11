@@ -113,13 +113,13 @@ func TestDeleteBranchOnlyAtTheReviewedHead(t *testing.T) {
 	var deletes []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/repos/o/r/git/ref/heads/aeon/evolve-run_x":
+		case r.Method == http.MethodGet && r.URL.Path == "/repos/o/r/git/ref/heads/diel/evolve-run_x":
 			if remote == "" {
 				http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
 				return
 			}
-			_, _ = w.Write([]byte(`{"ref":"refs/heads/aeon/evolve-run_x","object":{"sha":"` + remote + `"}}`))
-		case r.Method == http.MethodDelete && r.URL.Path == "/repos/o/r/git/refs/heads/aeon/evolve-run_x":
+			_, _ = w.Write([]byte(`{"ref":"refs/heads/diel/evolve-run_x","object":{"sha":"` + remote + `"}}`))
+		case r.Method == http.MethodDelete && r.URL.Path == "/repos/o/r/git/refs/heads/diel/evolve-run_x":
 			deletes = append(deletes, r.URL.Path)
 			w.WriteHeader(http.StatusNoContent)
 		default:
@@ -132,18 +132,18 @@ func TestDeleteBranchOnlyAtTheReviewedHead(t *testing.T) {
 	pr := "https://github.com/o/r/pull/12"
 
 	remote = head
-	if ok, err := (Git{}).DeleteBranch("/ws", pr, "aeon/evolve-run_x", head); !ok || err != nil || len(deletes) != 1 {
+	if ok, err := (Git{}).DeleteBranch("/ws", pr, "diel/evolve-run_x", head); !ok || err != nil || len(deletes) != 1 {
 		t.Fatalf("at the reviewed head: ok=%v err=%v deletes=%d", ok, err, len(deletes))
 	}
 	remote = "1111111111111111111111111111111111111111"
-	if ok, err := (Git{}).DeleteBranch("/ws", pr, "aeon/evolve-run_x", head); ok || err == nil || !strings.Contains(err.Error(), "moved") || len(deletes) != 1 {
+	if ok, err := (Git{}).DeleteBranch("/ws", pr, "diel/evolve-run_x", head); ok || err == nil || !strings.Contains(err.Error(), "moved") || len(deletes) != 1 {
 		t.Fatalf("a moved branch must be left in place: ok=%v err=%v deletes=%d", ok, err, len(deletes))
 	}
 	remote = ""
-	if ok, err := (Git{}).DeleteBranch("/ws", pr, "aeon/evolve-run_x", head); ok || err != nil {
+	if ok, err := (Git{}).DeleteBranch("/ws", pr, "diel/evolve-run_x", head); ok || err != nil {
 		t.Fatalf("a branch already gone: ok=%v err=%v", ok, err)
 	}
-	if _, err := (Git{}).DeleteBranch("/ws", pr, "aeon/evolve-run_x", ""); err == nil {
+	if _, err := (Git{}).DeleteBranch("/ws", pr, "diel/evolve-run_x", ""); err == nil {
 		t.Fatal("no reviewed head must refuse")
 	}
 }

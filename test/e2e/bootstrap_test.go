@@ -24,7 +24,7 @@ func cliHome(t *testing.T, bin, fakebin, home, workdir string, args ...string) (
 	if ee, ok := err.(*exec.ExitError); ok {
 		code = ee.ExitCode()
 	} else if err != nil {
-		t.Fatalf("exec aeon %s: %v", strings.Join(args, " "), err)
+		t.Fatalf("exec diel %s: %v", strings.Join(args, " "), err)
 	}
 	return string(out), code
 }
@@ -64,8 +64,8 @@ func TestColdBootstrap(t *testing.T) {
 		t.Fatalf("cold init exited %d\n%s", code, out)
 	}
 	for _, rel := range []string{
-		"aeon.toml", "STRATEGY.md",
-		filepath.Join(".github", "workflows", "aeon.yml"),
+		"diel.toml", "STRATEGY.md",
+		filepath.Join(".github", "workflows", "diel.yml"),
 		filepath.Join("skills", "heartbeat"),
 		filepath.Join("memory", "events"),
 		filepath.Join("output", "heartbeat"),
@@ -93,8 +93,8 @@ func TestColdBootstrap(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("daemon install exited %d\n%s", code, out)
 	}
-	// Each workspace gets its own label: fun.aeon.aeon.<name>-<hash>.
-	plists, _ := filepath.Glob(filepath.Join(home, "Library", "LaunchAgents", "fun.aeon.aeon.ws-*.plist"))
+	// Each workspace gets its own label: fun.aeon.diel.<name>-<hash>.
+	plists, _ := filepath.Glob(filepath.Join(home, "Library", "LaunchAgents", "fun.aeon.diel.ws-*.plist"))
 	if len(plists) != 1 {
 		t.Fatalf("want one per-workspace plist, got %v\n%s", plists, out)
 	}
@@ -108,8 +108,8 @@ func TestColdBootstrap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("plist not written: %v", err)
 	}
-	checkout := filepath.Join(ws, ".aeon", "checkout")
-	for _, want := range []string{"run-due", "fun.aeon.aeon", checkout, "<integer>300</integer>"} {
+	checkout := filepath.Join(ws, ".diel", "checkout")
+	for _, want := range []string{"run-due", "fun.aeon.diel", checkout, "<integer>300</integer>"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("plist missing %q:\n%s", want, body)
 		}
@@ -122,12 +122,12 @@ func TestColdBootstrap(t *testing.T) {
 
 	// 3c. daemon.env exists outside the workspace (under the user config dir,
 	//     where a skill run in the checkout cannot read it) and is sealed at 0600.
-	envs, _ := filepath.Glob(filepath.Join(home, "Library", "Application Support", "aeon", "*", "daemon.env"))
+	envs, _ := filepath.Glob(filepath.Join(home, "Library", "Application Support", "diel", "*", "daemon.env"))
 	if len(envs) != 1 {
 		t.Fatalf("want one daemon.env under the user config dir, got %v", envs)
 	}
 	envPath := envs[0]
-	if _, err := os.Stat(filepath.Join(ws, ".aeon", "daemon.env")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(ws, ".diel", "daemon.env")); !os.IsNotExist(err) {
 		t.Errorf("daemon.env must not be written inside the workspace: %v", err)
 	}
 	if !strings.Contains(string(body), envPath) {

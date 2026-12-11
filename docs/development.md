@@ -39,8 +39,8 @@ Four build-tagged suites run on top:
   It asserts bands and ordering, never exact scores, so an LLM judge's variance
   does not flake it. The grading engine itself is unit-tested offline in
   `internal/eval` (no tokens, part of `go test ./...`); only the corpus run spends
-  tokens, behind the tag. Auth mirrors `live` (aeon profile or a provider
-  key); pin `AEON_LIVE_MODEL`. Run it when touching the scorer model,
+  tokens, behind the tag. Auth mirrors `live` (diel profile or a provider
+  key); pin `DIEL_LIVE_MODEL`. Run it when touching the scorer model,
   `buildPrompt`, or `RubricVersion`. CI runs it manually via
   `.github/workflows/eval.yml`.
 - `go test -tags live ./internal/runner/` runs the real omp against a real
@@ -49,7 +49,7 @@ Four build-tagged suites run on top:
   cascade, MCP, Slack and Telegram delivery, provider failure classes, and the
   OpenRouter default model on a fresh home. It spends subscription quota, never
   runs in the required check, and skips a scenario whose credential is unset.
-  Pin `AEON_LIVE_MODEL` (e.g. `anthropic/claude-haiku-5-5`). CI runs it
+  Pin `DIEL_LIVE_MODEL` (e.g. `anthropic/claude-haiku-5-5`). CI runs it
   manually via `.github/workflows/live.yml` on the `CLAUDE_CODE_OAUTH_TOKEN`
   setup-token.
 

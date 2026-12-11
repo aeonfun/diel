@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const hiddenHolderEnv = "AEON_TEST_HIDDEN_HOLDER"
+const hiddenHolderEnv = "DIEL_TEST_HIDDEN_HOLDER"
 
 // TestHiddenHolderHelper is a run holder that made itself non-dumpable, as
 // the engine does at start: it says READY and waits for stdin to close.

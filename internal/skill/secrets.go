@@ -4,7 +4,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 var blockedSecrets = map[string]bool{

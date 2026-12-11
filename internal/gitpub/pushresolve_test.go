@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/statesync"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/statesync"
 )
 
 // TestPushResolvingConvergesDivergedRollup drives the real bidirectional-sync
@@ -285,8 +285,8 @@ func gitClone(t *testing.T, src, dst string) {
 }
 func gitConfig(t *testing.T, ws string) {
 	t.Helper()
-	gitRun(t, ws, "config", "user.name", "aeon")
-	gitRun(t, ws, "config", "user.email", "aeon@users.noreply.github.com")
+	gitRun(t, ws, "config", "user.name", "diel")
+	gitRun(t, ws, "config", "user.email", "diel@users.noreply.github.com")
 }
 func gitPush(t *testing.T, ws string) {
 	t.Helper()

@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/providerpause"
 )
 
 // recordNotify delivers every message and keeps it for the test to read.
@@ -44,7 +44,7 @@ func failCfg(t *testing.T, provider string, order ...string) *config.File {
 	}
 	root := t.TempDir()
 	writeInstance(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestMissingKeyCascadesPausesAndAlertsOnce(t *testing.T) {
 	if e, ok := providerpause.Check(cfg.WorkspaceDir, "anthropic", pauseNow.Add(5*time.Hour)); !ok || e.Reason != "auth_missing" {
 		t.Fatalf("pause = %+v ok=%v, want anthropic paused for hours", e, ok)
 	}
-	wantContains(t, "remedy", rec.Remedy, "no anthropic login here", "aeon auth login anthropic", "remove anthropic from [cascade].order", "aeon provider unpause anthropic")
+	wantContains(t, "remedy", rec.Remedy, "no anthropic login here", "diel auth login anthropic", "remove anthropic from [cascade].order", "diel provider unpause anthropic")
 	alerts := n.alerts()
 	if len(alerts) != 1 || alerts[0].Severity != channels.Error {
 		t.Fatalf("alerts = %+v", alerts)
@@ -217,7 +217,7 @@ func TestInvalidGrantAsksForAFreshLogin(t *testing.T) {
 	if e, ok := providerpause.Check(cfg.WorkspaceDir, "anthropic", pauseNow); !ok || e.Reason != "auth_invalid" {
 		t.Fatalf("pause = %+v ok=%v", e, ok)
 	}
-	wantContains(t, "remedy", rec.Remedy, "anthropic rejected its login", "aeon auth login anthropic")
+	wantContains(t, "remedy", rec.Remedy, "anthropic rejected its login", "diel auth login anthropic")
 	if strings.Contains(rec.Remedy, "API_KEY") {
 		t.Fatalf("a subscription failure must not be fixed with an API key: %q", rec.Remedy)
 	}
@@ -331,7 +331,7 @@ func TestNoKeyAtAllDoesNotPause(t *testing.T) {
 	if e, ok := providerpause.Check(cfg.WorkspaceDir, "anthropic", pauseNow.Add(time.Minute)); ok {
 		t.Fatalf("anthropic paused with no key at all: %+v", e)
 	}
-	wantContains(t, "remedy", rec.Remedy, "no anthropic login here", "aeon auth login anthropic")
+	wantContains(t, "remedy", rec.Remedy, "no anthropic login here", "diel auth login anthropic")
 	if strings.Contains(rec.Remedy, "unpause") {
 		t.Errorf("remedy names an unpause for no pause: %q", rec.Remedy)
 	}

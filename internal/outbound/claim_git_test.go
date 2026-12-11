@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/outbound"
-	"github.com/aeonfun/aeon-next/internal/statesync"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/statesync"
 )
 
 // These tests run the dispatcher against real git: a bare origin and several
@@ -77,7 +77,7 @@ func clone(t *testing.T, origin string) *config.File {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "ws")
 	git(t, filepath.Dir(dir), "clone", "-q", origin, dir)
-	cfg, err := config.Load(filepath.Join(dir, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(dir, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestClaimOnOriginSendsOnce(t *testing.T) {
 	git(t, root, "clone", "-q", origin, seed)
 	toml := "version = 1\n[security]\noutbound = \"approve\"\n[scheduler]\nowner = \"local\"\n[sandbox]\nmode = \"macos\"\n" +
 		"[grants.disclose]\ncapabilities = [\"outbound_send\"]\ntargets = [\"acme/widget\"]\n"
-	if err := os.WriteFile(filepath.Join(seed, "aeon.toml"), []byte(toml), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(seed, "diel.toml"), []byte(toml), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	git(t, seed, "add", "-A")
@@ -269,7 +269,7 @@ func TestRolledBackRecordIsNotResent(t *testing.T) {
 	git(t, root, "clone", "-q", origin, seed)
 	toml := "version = 1\n[security]\noutbound = \"approve\"\n[scheduler]\nowner = \"local\"\n[sandbox]\nmode = \"macos\"\n" +
 		"[grants.disclose]\ncapabilities = [\"outbound_send\"]\ntargets = [\"acme/widget\"]\n"
-	if err := os.WriteFile(filepath.Join(seed, "aeon.toml"), []byte(toml), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(seed, "diel.toml"), []byte(toml), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	git(t, seed, "add", "-A")
@@ -327,7 +327,7 @@ func seedOrigin(t *testing.T) string {
 	git(t, root, "clone", "-q", origin, seed)
 	toml := "version = 1\n[security]\noutbound = \"approve\"\n[scheduler]\nowner = \"local\"\n[sandbox]\nmode = \"macos\"\n" +
 		"[grants.disclose]\ncapabilities = [\"outbound_send\"]\ntargets = [\"acme/widget\"]\n"
-	if err := os.WriteFile(filepath.Join(seed, "aeon.toml"), []byte(toml), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(seed, "diel.toml"), []byte(toml), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	git(t, seed, "add", "-A")

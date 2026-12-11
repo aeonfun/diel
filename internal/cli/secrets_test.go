@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/secrets"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/secrets"
 )
 
 // fakeGH puts a gh on PATH that records each call's argv (one line per call)
@@ -50,7 +50,7 @@ func secretsWorkspace(t *testing.T, extraToml string) *config.File {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("GITHUB_ACTIONS", "")
-	for _, k := range []string{"POSTHOG_KEY", "RESEND_API_KEY", "AEON_UPDATE_TOKEN", "AEON_LANGFUSE_PUBLIC_KEY", "AEON_LANGFUSE_SECRET_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_API_KEY"} {
+	for _, k := range []string{"POSTHOG_KEY", "RESEND_API_KEY", "DIEL_UPDATE_TOKEN", "DIEL_LANGFUSE_PUBLIC_KEY", "DIEL_LANGFUSE_SECRET_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_API_KEY"} {
 		t.Setenv(k, "")
 	}
 	dir := t.TempDir()
@@ -80,7 +80,7 @@ secrets = ["POSTHOG_KEY", "RESEND_API_KEY?", "TELEGRAM_BOT_TOKEN"]
 	if err := os.WriteFile(filepath.Join(sd, "SKILL.md"), []byte("# mailer\n\n## Do not\n\n- send mail\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f, err := os.OpenFile(filepath.Join(dir, "aeon.toml"), os.O_APPEND|os.O_WRONLY, 0)
+	f, err := os.OpenFile(filepath.Join(dir, "diel.toml"), os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestSecretsPushUsesStdinNeverArgv(t *testing.T) {
 			t.Fatalf("workflow does not map %q", want)
 		}
 	}
-	if strings.Contains(wf, "TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}\n          # aeon:skill-secrets end") {
+	if strings.Contains(wf, "TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}\n          # diel:skill-secrets end") {
 		t.Fatal("a channel key landed in the skill block")
 	}
 }
@@ -238,7 +238,7 @@ func TestSecretsStatusJSON(t *testing.T) {
 	}
 	var table bytes.Buffer
 	secretsStatus(cfg, []string{"--repo", "acme/inst"}, &table)
-	if !strings.Contains(table.String(), "NAME") || !strings.Contains(table.String(), "missing: POSTHOG_KEY") || !strings.Contains(table.String(), "fix: aeon secrets push --missing") {
+	if !strings.Contains(table.String(), "NAME") || !strings.Contains(table.String(), "missing: POSTHOG_KEY") || !strings.Contains(table.String(), "fix: diel secrets push --missing") {
 		t.Fatalf("table:\n%s", table.String())
 	}
 }
@@ -274,31 +274,40 @@ func TestSecretsSetMergesDaemonEnv(t *testing.T) {
 	}
 }
 
-// status lists MiniAeon repo secrets as leftovers with their rename, and a
+// status lists MiniAeon repo secrets, and Aeon Next ones already set under
+// their DIEL_* name, as leftovers with their rename, and a
 // [cascade] openai-codex fallback as an optional login that its vault-login
-// secret (AEON_OAUTH_OPENAI_CODEX) satisfies.
+// secret (DIEL_OAUTH_OPENAI_CODEX) satisfies.
 func TestSecretsStatusLeftoversAndCascadeCodex(t *testing.T) {
 	cfg := secretsWorkspace(t, "")
 	cfg.Cascade.Order = []string{"anthropic", "openai-codex"}
-	fakeGH(t, "CLAUDE_CODE_OAUTH_TOKEN", "MINIAEON_TELEGRAM_BOT_TOKEN", "MINIAEON_GH_GLOBAL", "AEON_GH_GLOBAL")
+	fakeGH(t, "CLAUDE_CODE_OAUTH_TOKEN", "MINIAEON_TELEGRAM_BOT_TOKEN", "MINIAEON_GH_GLOBAL", "DIEL_GH_GLOBAL", "AEON_GH_GLOBAL", "AEON_GIT_TOKEN", "AEON_FEE_BPS", "DIEL_FEE_BPS")
 	var table bytes.Buffer
 	captureStderr(t, func() int { return secretsStatus(cfg, []string{"--repo", "acme/inst"}, &table) })
 	got := table.String()
 	for _, want := range []string{
-		"leftover: MINIAEON_GH_GLOBAL is a MiniAeon secret Aeon Next never reads, and AEON_GH_GLOBAL is set: remove it with `gh secret delete MINIAEON_GH_GLOBAL --repo acme/inst`",
-		"leftover: MINIAEON_TELEGRAM_BOT_TOKEN is a MiniAeon secret Aeon Next never reads: store the value as AEON_TELEGRAM_BOT_TOKEN",
-		"OPENAI_CODEX_OAUTH_TOKEN (AEON_TOKEN_OPENAI_CODEX)?",
+		"leftover: MINIAEON_GH_GLOBAL is a MiniAeon secret Diel never reads, and DIEL_GH_GLOBAL is set: remove it with `gh secret delete MINIAEON_GH_GLOBAL --repo acme/inst`",
+		"leftover: MINIAEON_TELEGRAM_BOT_TOKEN is a MiniAeon secret Diel never reads: store the value as DIEL_TELEGRAM_BOT_TOKEN",
+		"leftover: AEON_GH_GLOBAL is an Aeon Next secret Diel never reads, and DIEL_GH_GLOBAL is set: remove it with `gh secret delete AEON_GH_GLOBAL --repo acme/inst`",
+		"OPENAI_CODEX_OAUTH_TOKEN (DIEL_TOKEN_OPENAI_CODEX)?",
 		"cascade fallback openai-codex has no secret on acme/inst",
-		"aeon auth push-secret openai-codex --repo acme/inst` (AEON_OAUTH_OPENAI_CODEX)",
+		"diel auth push-secret openai-codex --repo acme/inst` (DIEL_OAUTH_OPENAI_CODEX)",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("table lacks %q:\n%s", want, got)
 		}
 	}
-	fakeGH(t, "CLAUDE_CODE_OAUTH_TOKEN", "AEON_OAUTH_OPENAI_CODEX")
+	// An AEON_* name with no DIEL_* twin may be the Aeon product's, and
+	// AEON_FEE_* is never Diel's.
+	for _, no := range []string{"leftover: AEON_GIT_TOKEN", "leftover: AEON_FEE_BPS"} {
+		if strings.Contains(got, no) {
+			t.Errorf("table has %q:\n%s", no, got)
+		}
+	}
+	fakeGH(t, "CLAUDE_CODE_OAUTH_TOKEN", "DIEL_OAUTH_OPENAI_CODEX")
 	table.Reset()
 	captureStderr(t, func() int { return secretsStatus(cfg, []string{"--repo", "acme/inst"}, &table) })
-	if got := table.String(); !strings.Contains(got, "set (AEON_OAUTH_OPENAI_CODEX)") || strings.Contains(got, "cascade fallback") || strings.Contains(got, "leftover") {
+	if got := table.String(); !strings.Contains(got, "set (DIEL_OAUTH_OPENAI_CODEX)") || strings.Contains(got, "cascade fallback") || strings.Contains(got, "leftover") {
 		t.Fatalf("seeded codex login not counted:\n%s", got)
 	}
 }

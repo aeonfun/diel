@@ -21,7 +21,7 @@ type Execution struct {
 	// Async is true when the end result marked the job backgrounded/deferred
 	// (details.async.state "running", text "Backgrounded as job ...; result
 	// will be delivered automatically"). omp hands control back immediately and
-	// Aeon Next's run finalizes synchronously, so a backgrounded job is not
+	// Diel's run finalizes synchronously, so a backgrounded job is not
 	// awaited work.
 	Async bool
 	// OverlapsPrior is true when this call started while an earlier call was

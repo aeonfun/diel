@@ -19,12 +19,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/resumable"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/resumable"
 )
 
-// LauncherBin is the engine the ./aeon launcher builds and runs.
-func LauncherBin(ws string) string { return filepath.Join(ws, ".aeon", "bin", "aeon") }
+// LauncherBin is the engine the ./diel launcher builds and runs.
+func LauncherBin(ws string) string { return filepath.Join(ws, ".diel", "bin", "diel") }
 
 // managedByPackageManager reports a binary Homebrew (or another package
 // manager) owns: it is upgraded there, never replaced in place.
@@ -64,7 +64,7 @@ func Obtain(ctx context.Context, gh GitHub, repo, ref, dir string, out io.Writer
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", "", err
 	}
-	bin = filepath.Join(dir, "aeon-"+branchSafe(Display(ref)))
+	bin = filepath.Join(dir, "diel-"+branchSafe(Display(ref)))
 	// dl is set when the release archive download itself failed; its bytes
 	// stay in the part file only as long as nothing else replaces this engine.
 	var dl *archiveDownloadError
@@ -144,7 +144,7 @@ func downloadRelease(ctx context.Context, gh GitHub, repo, tag, dst string, out 
 	if err != nil {
 		return err
 	}
-	name := fmt.Sprintf("aeon_%s_%s_%s.tar.gz", strings.TrimPrefix(tag, "v"), runtime.GOOS, runtime.GOARCH)
+	name := fmt.Sprintf("diel_%s_%s_%s.tar.gz", strings.TrimPrefix(tag, "v"), runtime.GOOS, runtime.GOARCH)
 	var archive, sums *Asset
 	for i := range rel.Assets {
 		switch rel.Assets[i].Name {
@@ -173,7 +173,7 @@ func downloadRelease(ctx context.Context, gh GitHub, repo, tag, dst string, out 
 	}
 
 	// The archive can be tens of MB, so it goes to a .part file that survives a
-	// cut connection: the next attempt, or the next `aeon update`, asks for
+	// cut connection: the next attempt, or the next `diel update`, asks for
 	// the rest with a Range request (#580). Two updates at once share one part
 	// file, so the second waits for the first.
 	part := dst + ".part"
@@ -220,7 +220,7 @@ func downloadProgress(out io.Writer, name string) func(done, total int64) {
 	}
 }
 
-// extractBinary writes the aeon binary from the .tar.gz at archive to dst.
+// extractBinary writes the diel binary from the .tar.gz at archive to dst.
 func extractBinary(archive, name, dst string) error {
 	af, err := os.Open(archive)
 	if err != nil {
@@ -235,12 +235,12 @@ func extractBinary(archive, name, dst string) error {
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {
-			return fmt.Errorf("%s has no aeon binary", name)
+			return fmt.Errorf("%s has no diel binary", name)
 		}
 		if err != nil {
 			return err
 		}
-		if filepath.Base(h.Name) != "aeon" || h.Typeflag != tar.TypeReg {
+		if filepath.Base(h.Name) != "diel" || h.Typeflag != tar.TypeReg {
 			continue
 		}
 		f, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
@@ -262,7 +262,7 @@ func Probe(bin string) error {
 	defer cancel()
 	out, err := exec.CommandContext(ctx, bin, "update", "apply", "--protocol").Output()
 	if err != nil || strings.TrimSpace(string(out)) != Protocol {
-		return fmt.Errorf("%s cannot finish an update (it predates `aeon update`)", filepath.Base(bin))
+		return fmt.Errorf("%s cannot finish an update (it predates `diel update`)", filepath.Base(bin))
 	}
 	return nil
 }
@@ -290,7 +290,7 @@ func fileSum(p string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func stateFile(ws string) string { return filepath.Join(ws, ".aeon", "update-state.json") }
+func stateFile(ws string) string { return filepath.Join(ws, ".diel", "update-state.json") }
 
 // SwapEngines puts newBin in place of the local engines: the launcher's build
 // (when there is one) and self (a release-installed binary, "" for none). The
@@ -332,7 +332,7 @@ func SwapEngines(ws, newBin, from, to, commit, self string, out io.Writer) ([]st
 // writeLauncherStamp tells the launcher which pinned ref its build is, so it
 // does not rebuild what the update just put in place.
 func writeLauncherStamp(ws, ref, commit string) {
-	dir := filepath.Join(ws, ".aeon")
+	dir := filepath.Join(ws, ".diel")
 	_ = os.WriteFile(filepath.Join(dir, "engine.ref"), []byte(ref+"\n"), 0o644)
 	if commit != "" {
 		_ = os.WriteFile(filepath.Join(dir, "engine.sha"), []byte(commit+"\n"), 0o644)
@@ -340,7 +340,7 @@ func writeLauncherStamp(ws, ref, commit string) {
 }
 
 // installBinary copies src over dst keeping dst.prev, then runs the new copy:
-// `version`, and `update verify` in the workspace (it must load aeon.toml).
+// `version`, and `update verify` in the workspace (it must load diel.toml).
 // A copy that fails either is swapped back out.
 func installBinary(src, dst, ws string) error {
 	data, err := os.ReadFile(src)

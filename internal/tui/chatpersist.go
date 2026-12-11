@@ -57,12 +57,12 @@ func withoutQuitEchoes(log []string) []string {
 }
 
 // chatPersistPath is the transcript file for a workspace, under its gitignored
-// .aeon dir. Empty when no workspace is known.
+// .diel dir. Empty when no workspace is known.
 func chatPersistPath(workspace string) string {
 	if workspace == "" {
 		return ""
 	}
-	return filepath.Join(workspace, ".aeon", "tui-transcript.json")
+	return filepath.Join(workspace, ".diel", "tui-transcript.json")
 }
 
 // persistChat writes the current transcript and recall history to disk. It is best

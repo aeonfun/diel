@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // bossCfg adds a "boss" skill that may delegate to heartbeat to a failCfg
@@ -31,7 +31,7 @@ func bossCfg(t *testing.T) *config.File {
 	return cfg
 }
 
-// runBossDelegating runs boss, whose omp call does what `aeon delegate
+// runBossDelegating runs boss, whose omp call does what `diel delegate
 // heartbeat` does from the skill's shell, with child as the child's omp. It
 // fails the test if anything was sent while the parent's omp call was running.
 func runBossDelegating(t *testing.T, cfg *config.File, child omp.Invoker, n *recordNotify, at time.Time) *ledger.Record {

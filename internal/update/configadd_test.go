@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
 // dropTables removes the named tables (with the comments above them) from
-// TOML text, as an aeon.toml from before those tables shipped would read.
+// TOML text, as a diel.toml from before those tables shipped would read.
 func dropTables(text string, names ...string) string {
 	drop := map[string]bool{}
 	for _, n := range names {
@@ -40,12 +40,12 @@ func historyManifest(t *testing.T) map[string][]byte {
 
 // TestAddMissingSkillBlocks: a workspace updated to a version that ships
 // history-miner had its files but no [skills.history-miner] or
-// [grants.history], since aeon.toml only migrates on a config version bump.
+// [grants.history], since diel.toml only migrates on a config version bump.
 // The fresh-init tables are added, the skill disabled; existing tables are
 // left as they are and a grant is never added over one that already carries
 // the capability.
 func TestAddMissingSkillBlocks(t *testing.T) {
-	tmpl, err := fs.ReadFile(scaffold.Templates(), "aeon.toml")
+	tmpl, err := fs.ReadFile(scaffold.Templates(), "diel.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,12 +103,12 @@ func TestAddMissingSkillBlocks(t *testing.T) {
 }
 
 // TestApplyAddsMissingSkillTables: update apply writes the tables into
-// aeon.toml and lists them in the report the update PR body is built from.
+// diel.toml and lists them in the report the update PR body is built from.
 func TestApplyAddsMissingSkillTables(t *testing.T) {
 	f := newFixture(t, false)
-	cfgPath := filepath.Join(f.ws, "aeon.toml")
+	cfgPath := filepath.Join(f.ws, "diel.toml")
 	write(t, cfgPath, dropTables(read(t, cfgPath), "skills.history-miner", "skills.history-miner.delegate", "grants.history"))
-	gitT(t, f.ws, "commit", "-qam", "older aeon.toml")
+	gitT(t, f.ws, "commit", "-qam", "older diel.toml")
 
 	rep, err := Apply(context.Background(), f.opts(ModeHere))
 	if err != nil {
@@ -116,10 +116,10 @@ func TestApplyAddsMissingSkillTables(t *testing.T) {
 	}
 	cfg := read(t, cfgPath)
 	if !strings.Contains(cfg, "[skills.history-miner]\nenabled = false") || !strings.Contains(cfg, "[grants.history]") {
-		t.Fatalf("aeon.toml after update lacks the history tables:\n%s", cfg)
+		t.Fatalf("diel.toml after update lacks the history tables:\n%s", cfg)
 	}
 	sum := Summary(rep)
-	for _, want := range []string{"- aeon.toml added: [skills.history-miner] (disabled)", "- aeon.toml added: [grants.history] (for history-miner)"} {
+	for _, want := range []string{"- diel.toml added: [skills.history-miner] (disabled)", "- diel.toml added: [grants.history] (for history-miner)"} {
 		if !strings.Contains(sum, want) {
 			t.Fatalf("summary lacks %q:\n%s", want, sum)
 		}

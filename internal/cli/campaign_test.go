@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 const campaignSpec = `{
@@ -25,7 +25,7 @@ func campaignWorkspace(t *testing.T) (ws, spec string) {
 	t.Helper()
 	t.Setenv("GITHUB_ACTIONS", "")
 	ws = t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte("version = 1\n[omp]\nbinary = \"omp\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	chdir(t, ws)
@@ -63,7 +63,7 @@ func TestCampaignLifecycleThroughTheCLI(t *testing.T) {
 	}
 
 	code, out := run(t, "next", "sweep")
-	if code != 0 || strings.TrimSpace(out) != "map: aeon run digest" {
+	if code != 0 || strings.TrimSpace(out) != "map: diel run digest" {
 		t.Fatalf("next = %q, want only the dependency-free task", out)
 	}
 	if code, _ := run(t, "link", "sweep", "hunt", "run_x", "--no-git"); code == 0 {
@@ -87,7 +87,7 @@ func TestCampaignLifecycleThroughTheCLI(t *testing.T) {
 		t.Fatalf("reconcile: exit %d\n%s", code, out)
 	}
 	code, out = run(t, "next", "sweep")
-	if code != 0 || strings.TrimSpace(out) != `hunt: aeon run digest --var 'it'\''s A1' --model 'deepseek/deepseek-v4-pro'` {
+	if code != 0 || strings.TrimSpace(out) != `hunt: diel run digest --var 'it'\''s A1' --model 'deepseek/deepseek-v4-pro'` {
 		t.Fatalf("next after map = %q", out)
 	}
 
@@ -163,7 +163,7 @@ func TestCampaignNextKeepsTheModelPin(t *testing.T) {
 func TestCampaignLinkRefusesNonRunsAndOtherSkills(t *testing.T) {
 	ws, spec := campaignWorkspace(t)
 	run(t, "create", spec, "--no-git")
-	if code, _ := run(t, "link", "sweep", "map", "../../aeon.toml", "--no-git"); code == 0 {
+	if code, _ := run(t, "link", "sweep", "map", "../../diel.toml", "--no-git"); code == 0 {
 		t.Fatal("linked a path as a run id")
 	}
 	if code, _ := run(t, "link", "sweep", "map", "run_20261105T120000Z_digest_zzzzzz", "--no-git"); code == 0 {

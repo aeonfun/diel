@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // RunStep is the workflow step that runs skills.
@@ -29,35 +29,35 @@ const (
 	DispatchJob  = "dispatch"
 )
 
-// The managed outbound mode in the workflow's top-level env: `aeon
+// The managed outbound mode in the workflow's top-level env: `diel
 // secrets workflow` writes [security] outbound (ModeEnv) between these
 // markers. The run job gates the dispatch job on it, and on Actions the
-// engine uses the stricter of it and aeon.toml's (config.OutboundPinEnv).
+// engine uses the stricter of it and diel.toml's (config.OutboundPinEnv).
 // The engine pin beside it is scaffold's (scaffold.PinBegin).
 const (
-	ModeBegin = "# aeon:outbound-mode begin"
-	ModeEnd   = "# aeon:outbound-mode end"
+	ModeBegin = "# diel:outbound-mode begin"
+	ModeEnd   = "# diel:outbound-mode end"
 	ModeEnv   = config.OutboundPinEnv
 )
 
-// The managed block in the Run skill step's env: `aeon secrets workflow`
+// The managed block in the Run skill step's env: `diel secrets workflow`
 // owns the lines between these markers and writes one
 // `NAME: ${{ secrets.NAME }}` per skill secret the enabled skills need on
 // Actions. Only named secrets ever reach the runner, never the whole store.
 const (
-	BlockBegin = "# aeon:skill-secrets begin"
-	BlockEnd   = "# aeon:skill-secrets end"
+	BlockBegin = "# diel:skill-secrets begin"
+	BlockEnd   = "# diel:skill-secrets end"
 )
 
-// The managed schedule under the workflow's `on: schedule:`: `aeon
+// The managed schedule under the workflow's `on: schedule:`: `diel
 // secrets workflow` writes one `- cron:` line per due.ActionsCrons entry
 // between these markers, so the workflow ticks near the enabled skills'
 // slots plus a catch-up tick every few hours, instead of every 15 minutes.
 // A workflow without the markers (an older one, or a hand-written schedule
 // the operator wants to keep) is left as it is.
 const (
-	ScheduleBegin = "# aeon:schedule begin"
-	ScheduleEnd   = "# aeon:schedule end"
+	ScheduleBegin = "# diel:schedule begin"
+	ScheduleEnd   = "# diel:schedule end"
 )
 
 // WorkflowPath is the instance workflow, at the repository root (GitHub only
@@ -214,7 +214,7 @@ func (w *Workflow) mapping(it Item) ([]string, bool) {
 		}
 	}
 	// An engine key can feed an env of another name (the update step reads
-	// AEON_UPDATE_TOKEN into GH_TOKEN).
+	// DIEL_UPDATE_TOKEN into GH_TOKEN).
 	for _, s := range steps {
 		for _, refs := range w.Steps[s] {
 			if slices.Contains(refs, it.Secret) {

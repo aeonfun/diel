@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/aeonfun/aeon-next/internal/channels/format"
+	"github.com/aeonfun/diel/internal/channels/format"
 )
 
 type Delivery struct {
@@ -529,7 +529,7 @@ func approvalReplyMarkup(a *ApprovalPrompt) map[string]any {
 // (format.SlackBlocks), plus RenderSlack's text as the notification fallback.
 func SlackPayload(m Message) format.SlackPayload {
 	// An incoming webhook cannot receive button clicks (that needs a Slack app
-	// interactivity endpoint Aeon Next does not run), so the approval card links to
+	// interactivity endpoint Diel does not run), so the approval card links to
 	// the PR and states the exact CLI commands rather than faking interactive
 	// buttons.
 	var tail []map[string]any
@@ -566,13 +566,13 @@ func slackApprovalBlocks(a ApprovalPrompt) []map[string]any {
 			}},
 		})
 	}
-	cmds := fmt.Sprintf("Approve: `aeon approve %s`   Reject: `aeon approve %s --reject`", a.RunID, a.RunID)
+	cmds := fmt.Sprintf("Approve: `diel approve %s`   Reject: `diel approve %s --reject`", a.RunID, a.RunID)
 	if a.Draft != "" {
 		retry := ""
 		if a.Retry {
 			retry = " --retry"
 		}
-		cmds = fmt.Sprintf("Send: `aeon outbound approve %s --version %s%s`   Decline: `aeon outbound reject %s`", a.Draft, a.Version, retry, a.Draft)
+		cmds = fmt.Sprintf("Send: `diel outbound approve %s --version %s%s`   Decline: `diel outbound reject %s`", a.Draft, a.Version, retry, a.Draft)
 	}
 	blocks = append(blocks, map[string]any{
 		"type":     "context",

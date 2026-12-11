@@ -17,29 +17,29 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/capability"
-	"github.com/aeonfun/aeon-next/internal/computeruse"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/configtrust"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/gitsafe"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/outbound"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/remedy"
-	"github.com/aeonfun/aeon-next/internal/retrieval"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/setup"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/tickwatch"
-	"github.com/aeonfun/aeon-next/internal/toolchain"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/capability"
+	"github.com/aeonfun/diel/internal/computeruse"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/configtrust"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitsafe"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/remedy"
+	"github.com/aeonfun/diel/internal/retrieval"
+	"github.com/aeonfun/diel/internal/sandbox"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/setup"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/tickwatch"
+	"github.com/aeonfun/diel/internal/toolchain"
 	"github.com/robfig/cron/v3"
 )
 
@@ -118,19 +118,19 @@ func Run(cfg *config.File) []Finding {
 	// First, since it is the one thing that stops every run.
 	out = append(out, credentialFindings(cfg)...)
 	out = append(out, sqliteFindings(omp.HasSQLite(), omp.SQLiteInstall)...)
-	need := []string{"aeon.toml", "AGENTS.md", "STRATEGY.md", "skills/heartbeat/SKILL.md"}
+	need := []string{"diel.toml", "AGENTS.md", "STRATEGY.md", "skills/heartbeat/SKILL.md"}
 	for _, p := range need {
 		if _, err := os.Stat(filepath.Join(ws, p)); err != nil {
 			out = append(out, Finding{"warn", "missing " + p})
 		}
 	}
 	// GitHub only runs a workflow committed at the repository root, which is not
-	// the workspace when Aeon Next is deployed in a subdirectory. Check it there,
+	// the workspace when Diel is deployed in a subdirectory. Check it there,
 	// not under the workspace, so a subdir deploy is not warned for a file that
 	// is correctly at the root.
-	wf := filepath.Join(scaffold.RepoRoot(ws), ".github", "workflows", "aeon.yml")
+	wf := filepath.Join(scaffold.RepoRoot(ws), ".github", "workflows", "diel.yml")
 	if _, err := os.Stat(wf); err != nil {
-		out = append(out, Finding{"warn", "missing .github/workflows/aeon.yml"})
+		out = append(out, Finding{"warn", "missing .github/workflows/diel.yml"})
 	}
 	out = append(out, actionsInstanceFindings(cfg, wf)...)
 	out = append(out, protectedFolderFindings(ws, runtime.GOOS)...)
@@ -138,22 +138,22 @@ func Run(cfg *config.File) []Finding {
 		out = append(out, Finding{"warn", "STRATEGY.md is still a stub; write priorities before enabling more skills"})
 	}
 	// Report which omp a run resolves and at what version, not merely that one
-	// exists. Aeon Next's behaviour is version-specific (v18.1.11 silently drops
+	// exists. Diel's behaviour is version-specific (v18.1.11 silently drops
 	// a headlessly-configured MCP server, #189/#194) and the run records the
 	// version only after it has already used it, so an unreported mismatch is
 	// invisible until it produces a wrong result.
 	r := omp.Inspect(cfg.OMP.Binary)
 	configuredBinary := strings.TrimSpace(cfg.OMP.Binary)
 	if configuredBinary != "" && r.Path != "" && (filepath.IsAbs(configuredBinary) || strings.ContainsAny(configuredBinary, `/\\`)) && filepath.Clean(configuredBinary) != filepath.Clean(r.Path) {
-		out = append(out, Finding{"warn", fmt.Sprintf("configured omp binary path %s is not used; Aeon Next resolves %s from %s first. Set %s to choose a binary deliberately.", configuredBinary, r.Path, r.Source, omp.PathEnv)})
+		out = append(out, Finding{"warn", fmt.Sprintf("configured omp binary path %s is not used; Diel resolves %s from %s first. Set %s to choose a binary deliberately.", configuredBinary, r.Path, r.Source, omp.PathEnv)})
 	}
 	switch {
 	case r.Path == "":
-		out = append(out, Finding{"error", "omp binary not on PATH; run `aeon omp setup` to fetch the pinned " + omp.PinnedVersion})
+		out = append(out, Finding{"error", "omp binary not on PATH; run `diel omp setup` to fetch the pinned " + omp.PinnedVersion})
 	case r.Err != nil:
-		out = append(out, Finding{"warn", fmt.Sprintf("omp at %s did not report a version (%v); Aeon Next is pinned to %s", r.Path, r.Err, r.Pinned)})
+		out = append(out, Finding{"warn", fmt.Sprintf("omp at %s did not report a version (%v); Diel is pinned to %s", r.Path, r.Err, r.Pinned)})
 	case !r.Matches:
-		out = append(out, Finding{"warn", fmt.Sprintf("omp %s resolved from %s (%s) but Aeon Next is pinned to %s; behaviour differs between omp versions, so a run can fail or silently misbehave in ways this version was never tested against. Run `aeon omp setup` to use the pinned build, or set %s deliberately.", r.Version, r.Source, r.Path, r.Pinned, omp.PathEnv)})
+		out = append(out, Finding{"warn", fmt.Sprintf("omp %s resolved from %s (%s) but Diel is pinned to %s; behaviour differs between omp versions, so a run can fail or silently misbehave in ways this version was never tested against. Run `diel omp setup` to use the pinned build, or set %s deliberately.", r.Version, r.Source, r.Path, r.Pinned, omp.PathEnv)})
 	default:
 		out = append(out, Finding{"ok", fmt.Sprintf("omp %s (%s), matches the pin", r.Version, r.Source)})
 	}
@@ -186,7 +186,7 @@ func Run(cfg *config.File) []Finding {
 	if cfg.Path != "" {
 		if raw, err := os.ReadFile(cfg.Path); err == nil {
 			if keys, err := config.UnknownKeys(raw); err == nil && len(keys) > 0 {
-				out = append(out, Finding{"warn", "aeon.toml has unknown key(s) that no setting reads, so they are ignored: " + strings.Join(keys, ", ") + ". Fix the spelling or remove them."})
+				out = append(out, Finding{"warn", "diel.toml has unknown key(s) that no setting reads, so they are ignored: " + strings.Join(keys, ", ") + ". Fix the spelling or remove them."})
 			}
 		}
 	}
@@ -243,7 +243,7 @@ func Run(cfg *config.File) []Finding {
 			if err := due.ScheduleError(s); err != nil {
 				fix := "fix its when condition"
 				if s.When == "" {
-					fix = fmt.Sprintf("set [skills.%s] schedule in aeon.toml to a 5-field cron, e.g. schedule = \"0 8 * * *\" (08:00 every day) or \"0 */6 * * *\" (every 6 hours)", s.Name)
+					fix = fmt.Sprintf("set [skills.%s] schedule in diel.toml to a 5-field cron, e.g. schedule = \"0 8 * * *\" (08:00 every day) or \"0 */6 * * *\" (every 6 hours)", s.Name)
 				}
 				out = append(out, Finding{"error", fmt.Sprintf("skill %s has an invalid trigger (%v); run-due skips it, so it never runs. To fix, %s", s.Name, err, fix)})
 			}
@@ -251,7 +251,7 @@ func Run(cfg *config.File) []Finding {
 			// schedule or `when` trigger is dead and each slot only records
 			// a skip.
 			if s.Risk == "critical" && (s.When != "" || (s.Schedule != "" && s.Schedule != "workflow_dispatch")) {
-				out = append(out, Finding{"warn", fmt.Sprintf("skill %s is risk = \"critical\" and has a schedule or when trigger, which never starts it (each slot records a skip): remove [skills.%s] schedule and run it with aeon run %s --confirm", s.Name, s.Name, s.Name)})
+				out = append(out, Finding{"warn", fmt.Sprintf("skill %s is risk = \"critical\" and has a schedule or when trigger, which never starts it (each slot records a skip): remove [skills.%s] schedule and run it with diel run %s --confirm", s.Name, s.Name, s.Name)})
 			}
 		}
 	}
@@ -263,12 +263,12 @@ func Run(cfg *config.File) []Finding {
 	out = append(out, Finding{"ok", fmt.Sprintf("%d enabled skills, provider %s", on, provider)})
 	// Retrieval: report how much memory the recall index can search. An empty
 	// index is not an error (a fresh workspace has no memory yet), just a note
-	// that `aeon recall` will return nothing until skills write memory.
+	// that `diel recall` will return nothing until skills write memory.
 	if idx, err := retrieval.Index(retrieval.DefaultRoots(ws)...); err == nil {
 		if n := idx.Len(); n == 0 {
 			out = append(out, Finding{"ok", "retrieval index empty; recall returns nothing until skills write memory"})
 		} else {
-			out = append(out, Finding{"ok", fmt.Sprintf("retrieval index: %d docs searchable via aeon recall", n)})
+			out = append(out, Finding{"ok", fmt.Sprintf("retrieval index: %d docs searchable via diel recall", n)})
 		}
 	}
 	// Only macOS has an install doctor can see; elsewhere cron or a systemd
@@ -285,7 +285,7 @@ func Run(cfg *config.File) []Finding {
 	cronErr := ledger.New(ws).CheckCron()
 	if cronErr != nil {
 		if errors.Is(cronErr, ledger.ErrCronUnparseable) {
-			out = append(out, Finding{"warn", fmt.Sprintf("%v; run-due rebuilds it from the run records and keeps the unparseable copy under .aeon/; the due list is unknown until then", cronErr)})
+			out = append(out, Finding{"warn", fmt.Sprintf("%v; run-due rebuilds it from the run records and keeps the unparseable copy under .diel/; the due list is unknown until then", cronErr)})
 		} else {
 			out = append(out, Finding{"warn", fmt.Sprintf("cannot read cron-state: %v; run-due fails and the due list is unknown until it is readable", cronErr)})
 		}
@@ -312,7 +312,7 @@ func Run(cfg *config.File) []Finding {
 	out = append(out, updateFindings(cfg, time.Now())...)
 	out = append(out, workspaceSyncFindings(ws)...)
 	out = append(out, syncStateFindings(ws, time.Now())...)
-	// An aeon.toml edit made during a run is reverted and held, never applied
+	// A diel.toml edit made during a run is reverted and held, never applied
 	// silently; it waits here until the operator applies or drops it.
 	for _, w := range configtrust.HeldBrief(ws) {
 		out = append(out, Finding{"warn", w})
@@ -433,7 +433,7 @@ func actionsDisabledFinding(ctx context.Context, l gitpub.RunLister, repo string
 	if on, err := r.ActionsEnabled(ctx, repo); err != nil || on {
 		return nil
 	}
-	return []Finding{{"warn", fmt.Sprintf("GitHub Actions is disabled for %s (Settings > Actions > General), so no scheduled tick, update check or dispatched run happens there: enable it, or set [scheduler] owner = \"local\" and run the schedule on this machine (`aeon daemon install`)", repo)}}
+	return []Finding{{"warn", fmt.Sprintf("GitHub Actions is disabled for %s (Settings > Actions > General), so no scheduled tick, update check or dispatched run happens there: enable it, or set [scheduler] owner = \"local\" and run the schedule on this machine (`diel daemon install`)", repo)}}
 }
 
 // ownerTicksTimeout bounds the whole operator-machine run list read (gh auth
@@ -502,7 +502,7 @@ func ownerTickFindings(cfg *config.File, now time.Time, lister func(context.Cont
 			}
 		}
 		if arrived == 0 {
-			return []Finding{{"warn", fmt.Sprintf("no Actions tick arrived in the last %s, though the workflow plans %d (from the Actions run list of %s): GitHub is not firing the schedule; check the workflow is enabled on the default branch, or add a repository_dispatch aeon-ping pinger", hoursText(recentTickWindow), planned, repo)}}
+			return []Finding{{"warn", fmt.Sprintf("no Actions tick arrived in the last %s, though the workflow plans %d (from the Actions run list of %s): GitHub is not firing the schedule; check the workflow is enabled on the default branch, or add a repository_dispatch diel-ping pinger", hoursText(recentTickWindow), planned, repo)}}
 		}
 	}
 	return tickReport(cfg, now, ticks, true, crons)
@@ -547,7 +547,7 @@ func droppedCronFinding(ticks []tickwatch.Tick, crons []string, now time.Time) (
 	if fired*100 >= want*60 {
 		return Finding{}, false
 	}
-	return Finding{"warn", fmt.Sprintf("only %d scheduler ticks arrived for the %d cron ticks the workflow planned over the last %d days (%d%%): GitHub dropped the rest, so skills wait hours past their slot: tick hourly (`4 * * * *`) or add a repository_dispatch aeon-ping pinger", fired, want, days, fired*100/want)}, true
+	return Finding{"warn", fmt.Sprintf("only %d scheduler ticks arrived for the %d cron ticks the workflow planned over the last %d days (%d%%): GitHub dropped the rest, so skills wait hours past their slot: tick hourly (`4 * * * *`) or add a repository_dispatch diel-ping pinger", fired, want, days, fired*100/want)}, true
 }
 
 // actionsInstanceFindings catches the two ways a GitHub instance silently does
@@ -567,7 +567,7 @@ func actionsInstanceFindings(cfg *config.File, workflowPath string) []Finding {
 	if strings.TrimSpace(cfg.Actions.SourceRepo) != "" {
 		return out
 	}
-	if _, err := os.Stat(filepath.Join(cfg.WorkspaceDir, "cmd", "aeon")); err == nil {
+	if _, err := os.Stat(filepath.Join(cfg.WorkspaceDir, "cmd", "diel")); err == nil {
 		return out
 	}
 	// A workspace with no GitHub origin has no Actions tick to break yet; the
@@ -575,7 +575,7 @@ func actionsInstanceFindings(cfg *config.File, workflowPath string) []Finding {
 	if !isGitHubRemote(gitpub.OriginURL(cfg.WorkspaceDir)) {
 		return out
 	}
-	out = append(out, Finding{"warn", "this workspace has no aeon source (cmd/aeon) and [actions].source_repo is empty; a GitHub Actions tick cannot go build. Run: aeon source set <owner/aeon>. Ignore if this instance only runs locally."})
+	out = append(out, Finding{"warn", "this workspace has no diel source (cmd/diel) and [actions].source_repo is empty; a GitHub Actions tick cannot go build. Run: diel source set <owner/diel>. Ignore if this instance only runs locally."})
 	return out
 }
 
@@ -589,7 +589,7 @@ func scheduleFindings(cfg *config.File, raw []byte, now time.Time) []Finding {
 	crons, managed := secrets.ScheduleLines(raw)
 	if !managed {
 		if n := due.TicksPerDay(crons, now); n > 24 {
-			return []Finding{{"warn", fmt.Sprintf("the workflow ticks %d times a day, and GitHub bills each tick (two jobs, a minute each) even when no skill is due. Put the cron lines between `%s` and `%s` and run `aeon secrets workflow` to tick only near the enabled skills' slots", n, secrets.ScheduleBegin, secrets.ScheduleEnd)}}
+			return []Finding{{"warn", fmt.Sprintf("the workflow ticks %d times a day, and GitHub bills each tick (two jobs, a minute each) even when no skill is due. Put the cron lines between `%s` and `%s` and run `diel secrets workflow` to tick only near the enabled skills' slots", n, secrets.ScheduleBegin, secrets.ScheduleEnd)}}
 		}
 		return nil
 	}
@@ -597,12 +597,12 @@ func scheduleFindings(cfg *config.File, raw []byte, now time.Time) []Finding {
 	if err != nil || slices.Equal(crons, want) {
 		return nil
 	}
-	return []Finding{{"warn", fmt.Sprintf("the workflow's schedule (%s) does not match the enabled skills' slots (%s), so a skill can wait for the next catch-up tick: run `aeon secrets workflow` and push the workflow", strings.Join(crons, "; "), strings.Join(want, "; "))}}
+	return []Finding{{"warn", fmt.Sprintf("the workflow's schedule (%s) does not match the enabled skills' slots (%s), so a skill can wait for the next catch-up tick: run `diel secrets workflow` and push the workflow", strings.Join(crons, "; "), strings.Join(want, "; "))}}
 }
 
 // enginePinFindings checks the engine the workflow builds against [actions]
-// in aeon.toml. The workflow's pin wins on Actions; a difference is either an
-// [actions] edit not yet synced, or a skill run that pushed aeon.toml to point
+// in diel.toml. The workflow's pin wins on Actions; a difference is either an
+// [actions] edit not yet synced, or a skill run that pushed diel.toml to point
 // the build (which holds the source and update tokens) at another engine.
 func enginePinFindings(cfg *config.File, raw []byte) []Finding {
 	want := setup.EnginePin(cfg.Actions.SourceRepo, cfg.Actions.SourceRef)
@@ -610,11 +610,11 @@ func enginePinFindings(cfg *config.File, raw []byte) []Finding {
 	switch {
 	case !pinned:
 		if strings.Contains(string(raw), "source_repo") {
-			return []Finding{{"warn", "the workflow builds whatever engine [actions] in aeon.toml names, and a skill run can push aeon.toml; run `aeon update` to get the workflow that pins the engine"}}
+			return []Finding{{"warn", "the workflow builds whatever engine [actions] in diel.toml names, and a skill run can push diel.toml; run `diel update` to get the workflow that pins the engine"}}
 		}
 		return nil
 	case pin == "":
-		return []Finding{{"warn", "the workflow has no engine pin, so an Actions tick builds nothing: run `aeon secrets workflow` and push the workflow"}}
+		return []Finding{{"warn", "the workflow has no engine pin, so an Actions tick builds nothing: run `diel secrets workflow` and push the workflow"}}
 	case pin != want:
 		return []Finding{{"warn", setup.PinAdvice(pin, want)}}
 	}
@@ -642,15 +642,15 @@ func ownerFindings(cfg *config.File, exec, plist string) []Finding {
 			_, wfErr := os.Stat(scaffold.WorkflowPath(cfg.WorkspaceDir))
 			_, plistErr := os.Stat(plist)
 			if host := gitpub.RemoteHost(origin); wfErr == nil && plistErr == nil && host != "" && !isGitHubRemote(origin) {
-				return []Finding{{"warn", fmt.Sprintf("%s. The Actions workflow is present and the daemon is installed, but origin host %s is not recognized as GitHub: if Actions ticks this repo, set [scheduler] owner in aeon.toml (\"actions\", or \"local\" to keep it here), otherwise this machine and Actions both run the schedule", msg, host)}}
+				return []Finding{{"warn", fmt.Sprintf("%s. The Actions workflow is present and the daemon is installed, but origin host %s is not recognized as GitHub: if Actions ticks this repo, set [scheduler] owner in diel.toml (\"actions\", or \"local\" to keep it here), otherwise this machine and Actions both run the schedule", msg, host)}}
 			}
 		}
 		if exec == "local" && cfg.Scheduler.Owner == "local" {
 			if plist == "" {
-				return []Finding{{"ok", msg + "; make sure cron or a systemd timer runs `aeon run-due` here (see `aeon daemon install`)"}}
+				return []Finding{{"ok", msg + "; make sure cron or a systemd timer runs `diel run-due` here (see `diel daemon install`)"}}
 			}
 			if _, err := os.Stat(plist); err != nil {
-				return []Finding{{"warn", "scheduler owner is local (set in aeon.toml) but no daemon is installed here, so no scheduled skill runs: Actions ticks skip them as another machine's. Run `aeon daemon install`, or set [scheduler] owner = \"actions\" and push aeon.toml (docs/actions.md, Moving the schedule)"}}
+				return []Finding{{"warn", "scheduler owner is local (set in diel.toml) but no daemon is installed here, so no scheduled skill runs: Actions ticks skip them as another machine's. Run `diel daemon install`, or set [scheduler] owner = \"actions\" and push diel.toml (docs/actions.md, Moving the schedule)"}}
 			}
 		}
 		return []Finding{{"ok", msg}}
@@ -680,7 +680,7 @@ func unresolvedAliasFinding(cfg *config.File, exec, owner, why string) []Finding
 	if _, known := gitpub.GitHubRemoteKnown(origin); known {
 		return nil
 	}
-	return []Finding{{"warn", fmt.Sprintf("scheduler owner: %s (%s), a guess since ssh could not resolve origin host %s in time: set [scheduler] owner in aeon.toml (\"actions\" if Actions ticks this repo, \"local\" to keep it here) so the owner does not depend on ssh", owner, why, gitpub.RemoteHost(origin))}}
+	return []Finding{{"warn", fmt.Sprintf("scheduler owner: %s (%s), a guess since ssh could not resolve origin host %s in time: set [scheduler] owner in diel.toml (\"actions\" if Actions ticks this repo, \"local\" to keep it here) so the owner does not depend on ssh", owner, why, gitpub.RemoteHost(origin))}}
 }
 
 // toolchainFindings checks each enabled skill's declared external toolchain. An
@@ -738,7 +738,7 @@ var writeVerbRe = regexp.MustCompile(`(?i)\b(write|writes|wrote|writing|rewrite|
 
 // readCueRe matches a read preposition/verb sitting immediately before a path, so
 // a reference like "read config from `memory/security-sync.md`" is treated as a
-// read even when the line also carries a write verb bound to something else ("Aeon Next
+// read even when the line also carries a write verb bound to something else ("Diel
 // appends ... run context ... read config from memory/..."). These cues never
 // precede a write target, so the guard removes read false positives without
 // masking a real write.
@@ -795,7 +795,7 @@ func underOtherRoot(line string, start int) bool {
 		c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
 }
 
-// scopeRefFindings turns the recurring Aeon->Aeon Next port failure (a ported
+// scopeRefFindings turns the recurring Aeon->Diel port failure (a ported
 // skill writes a shared memory/ ledger file its own-memory scope rejects, so the
 // run dies with scope_violations) into a pre-dispatch warning. For each enabled
 // skill it scans the SKILL.md body line by line for concrete memory/ + output/
@@ -1013,7 +1013,7 @@ func protectedFolderFindings(ws, goos string) []Finding {
 	if folder == "" {
 		return nil
 	}
-	return []Finding{{"warn", fmt.Sprintf("workspace is inside %s, a macOS privacy-protected folder that launchd cannot read: a local daemon here hangs on its first tick and never runs again. Move or clone the workspace elsewhere (for example ~/aeon/%s) before aeon daemon install.", folder, filepath.Base(ws))}}
+	return []Finding{{"warn", fmt.Sprintf("workspace is inside %s, a macOS privacy-protected folder that launchd cannot read: a local daemon here hangs on its first tick and never runs again. Move or clone the workspace elsewhere (for example ~/diel/%s) before diel daemon install.", folder, filepath.Base(ws))}}
 }
 
 // skillSandbox is the sandbox mode a run of s on this machine uses, and where
@@ -1091,7 +1091,7 @@ func sandboxStateFindings(cfg *config.File, list []*skill.Skill, goos string) []
 				quiet = append(quiet, name)
 			}
 		}
-		where := "Aeon Next has no local sandbox on " + goos + " yet (the sandbox is macOS only)"
+		where := "Diel has no local sandbox on " + goos + " yet (the sandbox is macOS only)"
 		fix := "Run them in a container, a VM or as a separate user without your logins, or pin them to runtime = \"actions\""
 		access := deliberateAccessLinux
 		if goos == "darwin" {
@@ -1108,7 +1108,7 @@ func sandboxStateFindings(cfg *config.File, list []*skill.Skill, goos string) []
 	}
 	if goos == "darwin" && sandbox.Nested() && len(byDefault)+len(setOn) > 0 {
 		sandboxed := slices.Concat(byDefault, setOn)
-		out = append(out, Finding{"warn", fmt.Sprintf("this shell is already inside a sandbox-exec profile, and macOS will not nest one: %s run without their own sandbox when started from here. Start aeon from a plain terminal to keep them sandboxed.", strings.Join(sandboxed, ", "))})
+		out = append(out, Finding{"warn", fmt.Sprintf("this shell is already inside a sandbox-exec profile, and macOS will not nest one: %s run without their own sandbox when started from here. Start diel from a plain terminal to keep them sandboxed.", strings.Join(sandboxed, ", "))})
 	}
 	return out
 }
@@ -1219,13 +1219,13 @@ func outboundFindings(cfg *config.File, list []*skill.Skill, goos string) []Find
 	}
 	if raw, err := os.ReadFile(secrets.WorkflowPath(cfg.WorkspaceDir)); err == nil && strings.Contains(string(raw), secrets.ModeBegin) {
 		// The workflow gates the dispatch job on its own pinned mode, and on
-		// Actions the stricter of it and aeon.toml's holds.
+		// Actions the stricter of it and diel.toml's holds.
 		if w := secrets.ParseWorkflow(raw); w.Mode != cfg.Outbound() {
-			out = append(out, Finding{"warn", fmt.Sprintf("the workflow pins outbound %q, but aeon.toml says %q; on Actions the stricter of the two holds. Run `aeon secrets workflow` and push it", w.Mode, cfg.Outbound())})
+			out = append(out, Finding{"warn", fmt.Sprintf("the workflow pins outbound %q, but diel.toml says %q; on Actions the stricter of the two holds. Run `diel secrets workflow` and push it", w.Mode, cfg.Outbound())})
 		}
 	}
 	if keys := runJobOutboundKeys(cfg); len(keys) > 0 {
-		out = append(out, Finding{"warn", fmt.Sprintf("the workflow's run job maps outbound keys (%s), which no step there should hold under outbound %q: a skill run in that job can reach a later step. Run `aeon secrets workflow` (or `aeon update`) and push the workflow", strings.Join(keys, ", "), cfg.Outbound())})
+		out = append(out, Finding{"warn", fmt.Sprintf("the workflow's run job maps outbound keys (%s), which no step there should hold under outbound %q: a skill run in that job can reach a later step. Run `diel secrets workflow` (or `diel update`) and push the workflow", strings.Join(keys, ", "), cfg.Outbound())})
 	}
 	if cfg.OutboundApprove() {
 		return append(out, approveFindings(cfg, goos)...)
@@ -1287,7 +1287,7 @@ func orStep(s string) string {
 // owner the dispatch job's repo secrets, on a local owner this machine's
 // keys, behind the macOS sandbox.
 func approveFindings(cfg *config.File, goos string) []Finding {
-	out := []Finding{{"ok", "[security] outbound = \"approve\": skill runs stay stage-only (outbound credentials withheld, a third-party write fails the run); the dispatcher cards each staged draft and sends one only after an approval signed with " + outbound.KeyEnv + " (a card tap it reads itself, or `aeon outbound approve <id>`)."}}
+	out := []Finding{{"ok", "[security] outbound = \"approve\": skill runs stay stage-only (outbound credentials withheld, a third-party write fails the run); the dispatcher cards each staged draft and sends one only after an approval signed with " + outbound.KeyEnv + " (a card tap it reads itself, or `diel outbound approve <id>`)."}}
 	var grants, open []string
 	for name, g := range cfg.Grants {
 		if g.Revoked || !slices.Contains(g.Capabilities, config.OutboundSendCap) {
@@ -1307,7 +1307,7 @@ func approveFindings(cfg *config.File, goos string) []Finding {
 		out = append(out, Finding{"warn", fmt.Sprintf("%s grant %s has no targets, so an approval can send to any repo (still capped per day; %d when max_daily_actions is unset)", config.OutboundSendCap, strings.Join(open, ", "), outbound.DefaultDailyCap)})
 	}
 	if !cfg.Channels.Telegram.Enabled {
-		out = append(out, Finding{"warn", "[channels.telegram] is off, so no approval card is sent; use `aeon outbound list` and `aeon outbound approve <id>`"})
+		out = append(out, Finding{"warn", "[channels.telegram] is off, so no approval card is sent; use `diel outbound list` and `diel outbound approve <id>`"})
 	}
 	if cfg.Security.OutboundDryRun {
 		out = append(out, Finding{"warn", "[security] outbound_dry_run = true: approved drafts are held and reported, never sent"})
@@ -1335,7 +1335,7 @@ func approveFindings(cfg *config.File, goos string) []Finding {
 		list, key := state(here)
 		level, msg := "ok", "this machine (the local owner) cards, signs and sends, a PVR with GH_GLOBAL (or your gh login), email with RESEND_API_KEY + RESEND_FROM, all from daemon.env behind the sandbox. Here: "+list+"."
 		if !key {
-			level, msg = "error", msg+" Without "+outbound.KeyEnv+" nothing is carded or sent: generate one (`openssl rand -hex 32`), keep it in pass, then `aeon secrets set "+outbound.KeyEnv+" --from pass`."
+			level, msg = "error", msg+" Without "+outbound.KeyEnv+" nothing is carded or sent: generate one (`openssl rand -hex 32`), keep it in pass, then `diel secrets set "+outbound.KeyEnv+" --from pass`."
 		}
 		out = append(out, Finding{level, msg})
 	default:
@@ -1345,11 +1345,11 @@ func approveFindings(cfg *config.File, goos string) []Finding {
 		case err != nil:
 			level, msg = "warn", msg+" The Actions workflow is missing, so Actions cannot card or send."
 		case w.Job[secrets.DispatchKey] != secrets.DispatchJob:
-			level, msg = "warn", msg+" The Actions workflow has no dispatch job, so Actions never cards or sends: re-render it (`aeon update`)."
+			level, msg = "warn", msg+" The Actions workflow has no dispatch job, so Actions never cards or sends: re-render it (`diel update`)."
 		case w.Pin == "" || w.Pin == scaffold.PinSelf:
-			level, msg = "warn", msg+fmt.Sprintf(" The workflow's engine pin is %q: the dispatch job builds only a pinned [actions] source_repo, never this repo itself, so it cannot card or send. Set one with `aeon source set`, then push the workflow.", w.Pin)
+			level, msg = "warn", msg+fmt.Sprintf(" The workflow's engine pin is %q: the dispatch job builds only a pinned [actions] source_repo, never this repo itself, so it cannot card or send. Set one with `diel source set`, then push the workflow.", w.Pin)
 		case w.Mode != config.OutboundApprove:
-			level, msg = "warn", msg+fmt.Sprintf(" The workflow pins outbound %q, so the dispatch job never runs: run `aeon secrets workflow` and push the workflow.", w.Mode)
+			level, msg = "warn", msg+fmt.Sprintf(" The workflow pins outbound %q, so the dispatch job never runs: run `diel secrets workflow` and push the workflow.", w.Mode)
 		default:
 			msg += " It builds its own engine (" + w.Pin + ") and is the only job that maps them."
 		}
@@ -1365,7 +1365,7 @@ func approveFindings(cfg *config.File, goos string) []Finding {
 			msg += " Repo " + repo + ": " + list + "."
 			if !key {
 				level = "error"
-				msg += " Without " + outbound.KeyEnv + " the dispatch job cards and sends nothing: `aeon secrets push " + outbound.KeyEnv + " --from pass`."
+				msg += " Without " + outbound.KeyEnv + " the dispatch job cards and sends nothing: `diel secrets push " + outbound.KeyEnv + " --from pass`."
 			}
 		}
 		if !here(outbound.KeyEnv) {
@@ -1404,23 +1404,23 @@ func launchAgentFindings(cfg *config.File) []Finding {
 	if now == have {
 		return nil
 	}
-	return []Finding{{"warn", fmt.Sprintf("the LaunchAgent runs engine %q, accepted at `aeon daemon install`, but the workspace now names %q. If that is your change (a merged update, or source set), run `aeon daemon install` to take it; if not, a pull brought it: check [actions] in aeon.toml and the workflow", have, now)}}
+	return []Finding{{"warn", fmt.Sprintf("the LaunchAgent runs engine %q, accepted at `diel daemon install`, but the workspace now names %q. If that is your change (a merged update, or source set), run `diel daemon install` to take it; if not, a pull brought it: check [actions] in diel.toml and the workflow", have, now)}}
 }
 
 // engineStateFindings flags what a skill run can leave in the workspace for
-// the engine or the daemon to trust: anything git tracks under .aeon/, a
-// .aeon that is a symlink, and a legacy in-workspace daemon.env, which is
+// the engine or the daemon to trust: anything git tracks under .diel/, a
+// .diel that is a symlink, and a legacy in-workspace daemon.env, which is
 // no longer read.
 func engineStateFindings(ws string) []Finding {
 	var out []Finding
 	if files := daemon.CommittedEngineState(ws); len(files) > 0 {
-		out = append(out, Finding{"warn", fmt.Sprintf("git tracks %s under .aeon/, which only a skill run (git add -f) or a mistake puts there; the engine never reads it. Check what it holds, then git rm -r --cached .aeon, commit and push", strings.Join(files, ", "))})
+		out = append(out, Finding{"warn", fmt.Sprintf("git tracks %s under .diel/, which only a skill run (git add -f) or a mistake puts there; the engine never reads it. Check what it holds, then git rm -r --cached .diel, commit and push", strings.Join(files, ", "))})
 	}
-	dir := filepath.Join(daemon.OwnerWorkspace(ws), ".aeon")
+	dir := filepath.Join(daemon.OwnerWorkspace(ws), ".diel")
 	if fi, err := os.Lstat(dir); err == nil && fi.Mode()&os.ModeSymlink != 0 {
 		out = append(out, Finding{"warn", dir + " is a symlink, which the engine never makes (a skill run can commit one to point it into the repo): remove it, and check where it pointed"})
 	} else if _, err := os.Lstat(daemon.LegacyEnvPath(ws)); err == nil {
-		out = append(out, Finding{"warn", daemon.LegacyEnvPath(ws) + " is no longer read: anything in the workspace can come from the repo. If it is yours, move each key with `aeon secrets set NAME`, then delete it; if you did not put it there, a skill run did: check what it sets, then delete it"})
+		out = append(out, Finding{"warn", daemon.LegacyEnvPath(ws) + " is no longer read: anything in the workspace can come from the repo. If it is yours, move each key with `diel secrets set NAME`, then delete it; if you did not put it there, a skill run did: check what it sets, then delete it"})
 	}
 	return out
 }
@@ -1491,8 +1491,8 @@ func gitUpgrade(goos, release string) string {
 }
 
 // preferenceProfileFindings covers the move of the operator profile from
-// memory/me.md into an Operator preferences block of soul/SOUL.md. aeon
-// update refreshes skills/ but never aeon.toml, and an instance's write_scope
+// memory/me.md into an Operator preferences block of soul/SOUL.md. diel
+// update refreshes skills/ but never diel.toml, and an instance's write_scope
 // wins over skill.toml, so an instance scaffolded before the move keeps
 // write_scope = "shared-memory": the skill's soul edit is then reverted and
 // every run is a silent no-op. A leftover memory/me.md is no longer read by any
@@ -1503,7 +1503,7 @@ func preferenceProfileFindings(ws string, list []*skill.Skill) []Finding {
 		if s.Name != "preference-profile" || s.Manifest.WriteScope != "global-instructions" || s.WriteScope == s.Manifest.WriteScope {
 			continue
 		}
-		out = append(out, Finding{"warn", fmt.Sprintf("skill preference-profile now proposes the operator profile into soul/SOUL.md (skill.toml write_scope = \"global-instructions\"), but [skills.preference-profile] in aeon.toml sets write_scope = %q, which wins, so its soul edit is reverted and every run changes nothing. Remove write_scope and risk from that block, or set write_scope = \"global-instructions\" and risk = \"medium\"", s.WriteScope)})
+		out = append(out, Finding{"warn", fmt.Sprintf("skill preference-profile now proposes the operator profile into soul/SOUL.md (skill.toml write_scope = \"global-instructions\"), but [skills.preference-profile] in diel.toml sets write_scope = %q, which wins, so its soul edit is reverted and every run changes nothing. Remove write_scope and risk from that block, or set write_scope = \"global-instructions\" and risk = \"medium\"", s.WriteScope)})
 	}
 	if _, err := os.Stat(filepath.Join(ws, "memory", "me.md")); err == nil {
 		out = append(out, Finding{"warn", "memory/me.md is no longer read or written by any skill: the operator profile now lives in the Operator preferences block of soul/SOUL.md (see skills/preference-profile/SKILL.md). Move any line you want kept into that block, then delete memory/me.md"})
@@ -1549,7 +1549,7 @@ func daemonEnvFindings(cfg *config.File, list []*skill.Skill, goos string) []Fin
 		if len(byHand) == 0 {
 			return nil
 		}
-		return []Finding{{"ok", fmt.Sprintf("%s holds channel tokens and provider keys; no skill is scheduled on this machine ([scheduler] owner = %q), but a hand run (`aeon run <skill>`) of an unsandboxed skill could read it", strings.Join(found, ", "), owner)}}
+		return []Finding{{"ok", fmt.Sprintf("%s holds channel tokens and provider keys; no skill is scheduled on this machine ([scheduler] owner = %q), but a hand run (`diel run <skill>`) of an unsandboxed skill could read it", strings.Join(found, ", "), owner)}}
 	}
 	fix := "Set [sandbox] mode = \"macos\" (or remove the \"off\" setting, with outbound off) so runs cannot read it."
 	if goos != "darwin" {
@@ -1559,7 +1559,7 @@ func daemonEnvFindings(cfg *config.File, list []*skill.Skill, goos string) []Fin
 }
 
 // reservedSecretFindings names each enabled skill that lists a reserved env
-// name (PATH, RUNNER_*, AEON_*, ...; omp.ReservedEnvName) in its secrets.
+// name (PATH, RUNNER_*, DIEL_*, ...; omp.ReservedEnvName) in its secrets.
 // The engine never maps one into a run or the workflow, so the skill does not
 // get it (#516).
 func reservedSecretFindings(list []*skill.Skill) []Finding {
@@ -1653,7 +1653,7 @@ func capabilityGrantFindings(cfg *config.File, list []*skill.Skill) []Finding {
 		for i, c := range report {
 			q[i] = strconv.Quote(c)
 		}
-		out = append(out, Finding{"warn", fmt.Sprintf("skill %s declares %s but no active grant gives it, so it runs without it. To allow it, add [grants.%s] capabilities = [%s] to aeon.toml.", s.Name, strings.Join(report, ", "), s.Name, strings.Join(q, ", "))})
+		out = append(out, Finding{"warn", fmt.Sprintf("skill %s declares %s but no active grant gives it, so it runs without it. To allow it, add [grants.%s] capabilities = [%s] to diel.toml.", s.Name, strings.Join(report, ", "), s.Name, strings.Join(q, ", "))})
 	}
 	return out
 }
@@ -1763,9 +1763,9 @@ func localModelCredentialFindings(cfg *config.File, list []*skill.Skill) []Findi
 		if len(granted) == 0 || set {
 			continue
 		}
-		fix := "set one with `aeon secrets set <NAME>` to run that step here"
+		fix := "set one with `diel secrets set <NAME>` to run that step here"
 		if claude {
-			fix = "for the Claude subscription, run `claude setup-token` and store the sk-ant-oat token with `aeon secrets set CLAUDE_CODE_OAUTH_TOKEN` (the same token Actions uses)"
+			fix = "for the Claude subscription, run `claude setup-token` and store the sk-ant-oat token with `diel secrets set CLAUDE_CODE_OAUTH_TOKEN` (the same token Actions uses)"
 		}
 		out = append(out, Finding{"warn", fmt.Sprintf("skill %s can use %s (a model_credentials grant covers them) but none is set on this machine, so a local run skips the step that needs one; the engine's own omp login is never handed to a skill. To run it locally, %s", s.Name, strings.Join(granted, ", "), fix)})
 	}
@@ -1864,7 +1864,7 @@ func commandAvailable(cmd string) bool {
 
 func Print(findings []Finding) string {
 	var b strings.Builder
-	b.WriteString("Aeon Next doctor\n")
+	b.WriteString("Diel doctor\n")
 	for _, f := range findings {
 		b.WriteString("- [")
 		b.WriteString(f.Level)
@@ -1875,7 +1875,7 @@ func Print(findings []Finding) string {
 	return b.String()
 }
 
-// providerFindings flags an [omp] provider Aeon Next does not know: init
+// providerFindings flags an [omp] provider Diel does not know: init
 // refuses one, and a hand edit like "antropic" fails every run.
 func providerFindings(provider string) []Finding {
 	if auth.KnownProvider(provider) {
@@ -1885,21 +1885,21 @@ func providerFindings(provider string) []Finding {
 	for _, c := range auth.ProviderChoices() {
 		ids = append(ids, c.ID)
 	}
-	msg := fmt.Sprintf("[omp] provider %q is not a provider Aeon Next knows, so a run fails unless omp itself has that id; use one of: %s (all of them: aeon auth providers)", provider, strings.Join(ids, ", "))
+	msg := fmt.Sprintf("[omp] provider %q is not a provider Diel knows, so a run fails unless omp itself has that id; use one of: %s (all of them: diel auth providers)", provider, strings.Join(ids, ", "))
 	if s := config.Suggest(provider, auth.KnownProviders()); s != "" {
 		msg += fmt.Sprintf(". Did you mean %q?", s)
 	}
 	return []Finding{{"warn", msg}}
 }
 
-// sqliteFindings warns when the sqlite3 CLI is missing: Aeon Next reads the omp
+// sqliteFindings warns when the sqlite3 CLI is missing: Diel reads the omp
 // login vault with it, and without it a run fails open on masking the
 // credentials saved there.
 func sqliteFindings(has bool, install func() string) []Finding {
 	if has {
 		return nil
 	}
-	return []Finding{{"warn", "sqlite3 is not installed: `aeon auth status` cannot read your omp logins, and runs cannot mask the logins saved in the omp vault from their output. Install it: " + install()}}
+	return []Finding{{"warn", "sqlite3 is not installed: `diel auth status` cannot read your omp logins, and runs cannot mask the logins saved in the omp vault from their output. Install it: " + install()}}
 }
 
 // disabledDelegateFindings lists the disabled skills in an enabled skill's
@@ -1925,11 +1925,11 @@ func skillLoadFindings(ws string, cfg *config.File) []Finding {
 
 // writableFindings checks that a run can write the folders every run writes
 // (the same list runner.WorkspaceWritable checks before a run): a read-only
-// memory/ or .aeon used to pass doctor and fail each run on a raw permission
+// memory/ or .diel used to pass doctor and fail each run on a raw permission
 // error. A folder not made yet is checked through the nearest one that
 // exists, which is where it would be created. Nothing is left behind.
 func writableFindings(ws string) []Finding {
-	for _, rel := range []string{".aeon", "memory", "memory/events"} {
+	for _, rel := range []string{".diel", "memory", "memory/events"} {
 		dir := filepath.Join(ws, filepath.FromSlash(rel))
 		for {
 			if _, err := os.Stat(dir); err == nil || dir == ws || filepath.Dir(dir) == dir {
@@ -1937,7 +1937,7 @@ func writableFindings(ws string) []Finding {
 			}
 			dir = filepath.Dir(dir)
 		}
-		f, err := os.CreateTemp(dir, ".aeon-write-check-")
+		f, err := os.CreateTemp(dir, ".diel-write-check-")
 		if err != nil {
 			why := err.Error()
 			var pe *os.PathError
@@ -1982,7 +1982,7 @@ func circuitFindings(cfg *config.File, now time.Time) []Finding {
 			continue
 		}
 		if until, open := due.CircuitOpen(cfg, cron[s.Name], now); open {
-			out = append(out, Finding{"warn", fmt.Sprintf("skill %s is paused by the circuit breaker until %s after %d failed runs in a row; fix the cause (aeon status), then `aeon circuit reset %s`", s.Name, until.Local().Format("2006-01-02 15:04 MST"), cron[s.Name].ConsecutiveFails, s.Name)})
+			out = append(out, Finding{"warn", fmt.Sprintf("skill %s is paused by the circuit breaker until %s after %d failed runs in a row; fix the cause (diel status), then `diel circuit reset %s`", s.Name, until.Local().Format("2006-01-02 15:04 MST"), cron[s.Name].ConsecutiveFails, s.Name)})
 		}
 	}
 	return out

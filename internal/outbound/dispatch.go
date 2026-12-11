@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // DefaultDailyCap bounds sends per day on an outbound_send grant that sets no
@@ -411,7 +411,7 @@ func dispatchOne(ctx context.Context, cfg *config.File, d Deps, rec *Record, exe
 		rec.Result = strings.ReplaceAll(err.Error(), cred, "[redacted]")
 		_ = Save(ws, rec, now)
 		publish(cfg, d, rec)
-		d.reply(ctx, cfg, channels.Error, "send failed: "+rec.ID, rec.Result+"\n\nNot retried on its own; it may have landed. Check "+rec.Repo+" for it, then `aeon outbound approve "+rec.ID+" --version "+short(rec.Hash)+" --retry` or `reject`.")
+		d.reply(ctx, cfg, channels.Error, "send failed: "+rec.ID, rec.Result+"\n\nNot retried on its own; it may have landed. Check "+rec.Repo+" for it, then `diel outbound approve "+rec.ID+" --version "+short(rec.Hash)+" --retry` or `reject`.")
 		return false
 	}
 	rec.State, rec.Ref, rec.SentAt, rec.Result = StateSent, ref, now.UTC(), "sent"
@@ -451,7 +451,7 @@ func (d Deps) refuse(ctx context.Context, cfg *config.File, rec *Record, dr *Dra
 // leaves origin at sending, which no process sends again, and the commit for
 // the next push.
 func publish(cfg *config.File, d Deps, rec *Record) {
-	if err := d.Sync.Publish(Paths(), "aeon: outbound "+rec.State+" "+rec.ID); err != nil {
+	if err := d.Sync.Publish(Paths(), "diel: outbound "+rec.State+" "+rec.ID); err != nil {
 		fmt.Fprintf(os.Stderr, "outbound: publish %s: %v; pushed with the next sync\n", rec.ID, err)
 	}
 }
@@ -537,7 +537,7 @@ func recordReceipts(ws string, rec *Record, dr *Draft, now time.Time) error {
 		kv = append(kv, [2]string{"status", "submitted"}, [2]string{"channel", "pvr"}, [2]string{"ghsa", rec.Ref})
 		errs = append(errs, appendLog(ws, PVRLog, map[string]any{
 			"repo": rec.Repo, "ghsa": rec.Ref, "url": "https://github.com/" + rec.Repo + "/security/advisories/" + rec.Ref,
-			"advisory_state": "triage", "slug": rec.ID, "fingerprint": dr.fm["fingerprint"], "submitted_at": at, "via": "aeon outbound",
+			"advisory_state": "triage", "slug": rec.ID, "fingerprint": dr.fm["fingerprint"], "submitted_at": at, "via": "diel outbound",
 		}))
 	case ChannelEmail:
 		kv = append(kv, [2]string{"status", "email-sent"}, [2]string{"provider_id", rec.Ref})

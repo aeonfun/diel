@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/sandbox"
-	"github.com/aeonfun/aeon-next/internal/usage"
+	"github.com/aeonfun/diel/internal/sandbox"
+	"github.com/aeonfun/diel/internal/usage"
 )
 
 type Request struct {
@@ -376,7 +376,7 @@ func finalAnswerError(secrets []string, res Result, perr error, stderr string, m
 
 // ChildEnv returns the environment an omp run executes with, which is also what
 // every MCP server omp spawns inherits: the filtered parent env plus the run's
-// credentials, the staged toolchain PATH, the running engine as `aeon` on
+// credentials, the staged toolchain PATH, the running engine as `diel` on
 // PATH (selfBinDir), the isolated $HOME, and on a local run with outbound off
 // an empty config home for gh and git (emptyConfigEnv). That dir is removed
 // before ChildEnv returns, so it is only for reading the env; a caller that
@@ -426,7 +426,7 @@ func ChildEnvWithCleanup(req Request) ([]string, func(), error) {
 	if req.PathPrepend != "" {
 		env = prependPath(env, req.PathPrepend)
 	}
-	// The running engine goes first, so `aeon` in a skill's shell is always
+	// The running engine goes first, so `diel` in a skill's shell is always
 	// the binary running it, whatever else PATH holds.
 	if dir := selfBinDir(req.Workspace); dir != "" {
 		env = prependPath(env, dir)

@@ -12,10 +12,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/health"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/health"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // runsModel is a chat-ready model with two skills and two runs, enough for the
@@ -122,9 +122,9 @@ func TestSlashReconcileConfirms(t *testing.T) {
 }
 
 // TestReactUsesOperatorFallback: the TUI's reaction leaves the operator empty so
-// the runner records $AEON_OPERATOR, not a hardcoded "operator".
+// the runner records $DIEL_OPERATOR, not a hardcoded "operator".
 func TestReactUsesOperatorFallback(t *testing.T) {
-	t.Setenv("AEON_OPERATOR", "operator")
+	t.Setenv("DIEL_OPERATOR", "operator")
 	m := newReactModel(t)
 	store := ledger.New(m.cfg.WorkspaceDir)
 	rec := &ledger.Record{ID: "run_20260923T080000Z_digest_abc123", Skill: "digest", Status: ledger.StatusCompleted}
@@ -137,7 +137,7 @@ func TestReactUsesOperatorFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Reaction == nil || got.Reaction.Operator != "operator" {
-		t.Fatalf("reaction operator = %+v, want operator from AEON_OPERATOR", got.Reaction)
+		t.Fatalf("reaction operator = %+v, want operator from DIEL_OPERATOR", got.Reaction)
 	}
 }
 
@@ -463,7 +463,7 @@ func TestLogsOverlay(t *testing.T) {
 	if err := ledger.New(ws).Save(rec); err != nil {
 		t.Fatal(err)
 	}
-	jsonl := filepath.Join(ws, ".aeon", id, "omp.jsonl")
+	jsonl := filepath.Join(ws, ".diel", id, "omp.jsonl")
 	if err := os.MkdirAll(filepath.Dir(jsonl), 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 func remoteGit(t *testing.T, dir string, args ...string) {

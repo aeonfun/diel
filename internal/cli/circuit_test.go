@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
-// `aeon circuit` lists failure streaks and which are paused; `circuit
+// `diel circuit` lists failure streaks and which are paused; `circuit
 // reset <skill>` ends one and leaves the marker a rebuild honours.
 func TestCircuitStatusAndReset(t *testing.T) {
 	dir := t.TempDir()
@@ -69,7 +69,7 @@ func TestCircuitStatusAndReset(t *testing.T) {
 	if code == 0 || !strings.Contains(stderr, `unknown skill "nosuch"`) {
 		t.Fatalf("unknown skill: exit %d, %q", code, stderr)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".aeon", "run.lock")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, ".diel", "run.lock")); !os.IsNotExist(err) {
 		t.Fatalf("the run lock was left held: %v", err)
 	}
 }

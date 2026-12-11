@@ -203,7 +203,7 @@ func writeRecord(t *testing.T, ctx *Context, rel string, rec map[string]any) {
 
 // A completed pass runs `patterns.py ingest` into its own run directory (SKILL.md
 // step 6); those candidate records are this run's output, not a stray write, so a
-// clean scan reports no quarantine (traces-improv aeon:pattern-ingest-quarantined).
+// clean scan reports no quarantine (traces-improv diel:pattern-ingest-quarantined).
 func TestPatternOutcomesKeepsIngestCandidatesInTheRunDir(t *testing.T) {
 	ctx := patternFixture(t, retrieved(), outcome("helped", nil))
 	rel := "output/vuln-scanner/security-patterns/run_1/sp-injection-unsanitised.json"

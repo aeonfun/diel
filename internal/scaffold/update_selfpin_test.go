@@ -9,7 +9,7 @@ import (
 )
 
 // LD-6: with ENGINE_PIN = self the engine job builds this repo's own
-// cmd/aeon, which a skill run can push, and the update job runs that
+// cmd/diel, which a skill run can push, and the update job runs that
 // binary with the update token. The update job refuses a self or empty pin
 // before anything else, as the dispatch job does.
 func TestUpdateJobRefusesSelfBuiltEngine(t *testing.T) {
@@ -26,7 +26,7 @@ func TestUpdateJobRefusesSelfBuiltEngine(t *testing.T) {
 	if err := os.WriteFile(script, []byte(runStepScript(t, job, "Refuse a self-built engine")), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for pin, ok := range map[string]bool{"self": false, "": false, "aeonfun/aeon-next@v1.2.3": true} {
+	for pin, ok := range map[string]bool{"self": false, "": false, "aeonfun/diel@v1.2.3": true} {
 		cmd := exec.Command("bash", script)
 		cmd.Env = append(os.Environ(), "ENGINE_PIN="+pin)
 		out, err := cmd.CombinedOutput()

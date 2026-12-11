@@ -36,13 +36,13 @@ import (
 const openRouterProvider = "openrouter"
 
 // capHomeMarker, inside a per-run capped $HOME or an isolated $HOME, records
-// the operator's real ~/.omp. A delegated child's aeon inherits that $HOME
+// the operator's real ~/.omp. A delegated child's diel inherits that $HOME
 // from the parent's omp and must mirror (or link) the real ~/.omp, not the
 // parent's view of it.
-const capHomeMarker = ".aeon-real-omp"
+const capHomeMarker = ".diel-real-omp"
 
 // modelsConfigFiles are the names omp loads (or migrates) its models config
-// from. An operator file under any of them owns the models config: aeon
+// from. An operator file under any of them owns the models config: diel
 // does not merge into it.
 var modelsConfigFiles = []string{"models.yml", "models.yaml", "models.json"}
 
@@ -118,7 +118,7 @@ func agentDirRel(profile string) []string {
 // outputCapHome prepares the per-run $HOME for a capped OpenRouter run or a
 // Bankr run (bankr.go). It returns "" and no error when req is neither. When
 // the operator's agent dir already has a models config, it returns "" and a
-// note instead: that file wins and aeon does not rewrite operator config.
+// note instead: that file wins and diel does not rewrite operator config.
 // cleanup removes the home.
 func outputCapHome(ctx context.Context, bin string, env []string, req Request) (home string, cleanup func(), note string, err error) {
 	cleanup = func() {}
@@ -159,7 +159,7 @@ func outputCapHome(ctx context.Context, bin string, env []string, req Request) (
 	if err != nil {
 		return "", cleanup, "", err
 	}
-	home, err = os.MkdirTemp("", "aeon-omp-home-cap-")
+	home, err = os.MkdirTemp("", "diel-omp-home-cap-")
 	if err != nil {
 		return "", cleanup, "", err
 	}

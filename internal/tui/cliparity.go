@@ -13,19 +13,19 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/aeonfun/aeon-next/internal/approvals"
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/langfuse"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/outbound"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/skill"
-	"github.com/aeonfun/aeon-next/internal/update"
+	"github.com/aeonfun/diel/internal/approvals"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/langfuse"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/skill"
+	"github.com/aeonfun/diel/internal/update"
 )
 
 // This file brings the rest of the operator CLI into the TUI: outbound drafts,
@@ -37,7 +37,7 @@ import (
 // carry one-line hooks into here: execParity, runParityConfirmed,
 // paritySuggestions and parityPaletteItems.
 
-// selfExe locates the aeon binary the CLI views run; a test seam.
+// selfExe locates the diel binary the CLI views run; a test seam.
 var selfExe = os.Executable
 
 // cliTimeout bounds one CLI view (update check and secrets status ask GitHub);
@@ -48,12 +48,12 @@ const (
 	fetchTimeout  = 10 * time.Minute
 )
 
-// runCLI runs this aeon binary with args in the workspace, stdin closed so
+// runCLI runs this diel binary with args in the workspace, stdin closed so
 // nothing can prompt, and returns what it printed. err is the exit error.
 func runCLI(cfg *config.File, timeout time.Duration, args ...string) (string, error) {
 	self, err := selfExe()
 	if err != nil {
-		return "", fmt.Errorf("cannot locate the aeon binary: %v", err)
+		return "", fmt.Errorf("cannot locate the diel binary: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -74,7 +74,7 @@ func runCLI(cfg *config.File, timeout time.Duration, args ...string) (string, er
 func loadCLI(cfg *config.File, args []string) string {
 	out, err := runCLI(cfg, cliTimeout, args...)
 	var b strings.Builder
-	b.WriteString(dimStyle.Render("$ aeon " + strings.Join(args, " ")))
+	b.WriteString(dimStyle.Render("$ diel " + strings.Join(args, " ")))
 	for _, ln := range strings.Split(out, "\n") {
 		b.WriteString("\n" + inkStyle.Render(ln))
 	}
@@ -201,7 +201,7 @@ func (m model) execParity(name string, fields []string) (tea.Model, tea.Cmd) {
 				break
 			}
 			sub := fields[1]
-			return m.askConfirm("update-"+sub, "", "Run aeon update "+sub+"? Review the current update state first.")
+			return m.askConfirm("update-"+sub, "", "Run diel update "+sub+"? Review the current update state first.")
 		}
 		m.logErr("usage: /update [check] | apply | continue | abort | rollback")
 	case "/langfuse":
@@ -251,12 +251,12 @@ func (m model) execParity(name string, fields []string) (tea.Model, tea.Cmd) {
 				break
 			}
 			sub := fields[1]
-			return m.askConfirm("daemon-"+sub, "", "Run aeon daemon "+sub+" for this workspace?")
+			return m.askConfirm("daemon-"+sub, "", "Run diel daemon "+sub+" for this workspace?")
 		}
 		m.logErr("usage: /daemon [status|install|uninstall]")
 	case "/secrets":
 		if sub := subcommand(fields, "status"); sub != "status" || len(fields) > 2 {
-			m.logErr("usage: /secrets [status] (set, init, push and the rest stay in the terminal: aeon secrets " + sub + ")")
+			m.logErr("usage: /secrets [status] (set, init, push and the rest stay in the terminal: diel secrets " + sub + ")")
 			break
 		}
 		return m.openCLI("secrets - status", "secrets", "status")
@@ -291,7 +291,7 @@ func historyArgs(args []string) ([]string, error) {
 }
 
 // updateApplyPrompt is the confirm before /update apply.
-const updateApplyPrompt = "Apply the engine update? It runs aeon update --yes: the engine, its files, aeon.toml and the packs move to the channel's newest version, as a pull request when origin is on GitHub, else as a commit here. /update check shows what changes first."
+const updateApplyPrompt = "Apply the engine update? It runs diel update --yes: the engine, its files, diel.toml and the packs move to the channel's newest version, as a pull request when origin is on GitHub, else as a commit here. /update check shows what changes first."
 
 // askResume parses `/resume <run-id> [--force] [--no-git] [--no-score]
 // [--no-notify] [--timeout D]` and asks before restarting the run from its
@@ -389,7 +389,7 @@ func (m model) runParityConfirmed(kind, arg string) (tea.Model, tea.Cmd) {
 	case "outbound-reject":
 		return m, tea.Batch(outboundDecideCmd(m.cfg, arg, "reject", ""), m.spinner.Tick)
 	case "update-apply":
-		m.chatLog = append(m.chatLog, dimStyle.Render("updating (aeon update --yes)..."))
+		m.chatLog = append(m.chatLog, dimStyle.Render("updating (diel update --yes)..."))
 		m.refreshChatVP()
 		return m, tea.Batch(updateApplyCmd(m.cfg), m.spinner.Tick)
 	case "pack-update":
@@ -434,7 +434,7 @@ func outboundSigner(cfg *config.File) (*outbound.Signer, error) {
 }
 
 // outboundDecideCmd records an approval of version (or a decline) the way
-// `aeon outbound approve|reject` does: pull first so the decision is made
+// `diel outbound approve|reject` does: pull first so the decision is made
 // on what origin has, sign it, commit the records and send them on. It never
 // sends the draft: only the schedule owner's dispatcher does.
 func outboundDecideCmd(cfg *config.File, id, decision, version string) tea.Cmd {
@@ -450,7 +450,7 @@ func outboundDecideCmd(cfg *config.File, id, decision, version string) tea.Cmd {
 		if err != nil {
 			return actionMsg{status: "not recorded: " + err.Error(), isErr: true}
 		}
-		by := strings.TrimSpace(os.Getenv("AEON_OPERATOR"))
+		by := strings.TrimSpace(os.Getenv("DIEL_OPERATOR"))
 		rec, err := outbound.DecideID(cfg, s, id, decision, by, version, false, time.Now())
 		if rec != nil {
 			if cerr := outbound.Commit(cfg, gitpub.Git{}, "tui: outbound "+decision+" "+rec.ID); cerr != nil {
@@ -516,7 +516,7 @@ func circuitResetCmd(cfg *config.File, name string) tea.Cmd {
 	})
 }
 
-// pullNowCmd brings the workspace up to origin, the TUI form of `aeon
+// pullNowCmd brings the workspace up to origin, the TUI form of `diel
 // pull`: it never pushes, and says when local commits still wait for a sync.
 func pullNowCmd(cfg *config.File) tea.Cmd {
 	return lockedCfg(cfg, func() tea.Msg {
@@ -540,8 +540,8 @@ func pullNowCmd(cfg *config.File) tea.Cmd {
 }
 
 // fetchRunCmd downloads an Actions run's run dir (trace, transcript) into
-// .aeon/<id>, the TUI form of `aeon fetch <id>`. It takes no run lock,
-// like the CLI: .aeon/ is engine state no run's scope check reverts.
+// .diel/<id>, the TUI form of `diel fetch <id>`. It takes no run lock,
+// like the CLI: .diel/ is engine state no run's scope check reverts.
 func fetchRunCmd(cfg *config.File, rec *ledger.Record) tea.Cmd {
 	return func() tea.Msg {
 		repo := gitpub.OriginRepo(cfg.WorkspaceDir)
@@ -574,7 +574,7 @@ func approvalsPollCmd(cfg *config.File) tea.Cmd {
 
 // langfuseSendCmd exports one run's trace to Langfuse, the TUI form of
 // `langfuse send`. A run already sent is refused unless force, since Langfuse
-// would show its steps twice. The sent marker lives in .aeon/<id>, so this
+// would show its steps twice. The sent marker lives in .diel/<id>, so this
 // takes no run lock.
 func langfuseSendCmd(cfg *config.File, runID string, force bool) tea.Cmd {
 	return func() tea.Msg {
@@ -598,7 +598,7 @@ func langfuseSendCmd(cfg *config.File, runID string, force bool) tea.Cmd {
 	}
 }
 
-// updateApplyCmd runs `aeon update --yes` and puts what it printed in the
+// updateApplyCmd runs `diel update --yes` and puts what it printed in the
 // transcript. It is the CLI command itself, not a copy: the update swaps the
 // engine binary and lands a PR or commit, and the CLI takes the run lock for it,
 // so the TUI must not hold the lock around it.
@@ -616,7 +616,7 @@ func updateApplyCmd(cfg *config.File) tea.Cmd {
 		if last == "" {
 			last = "done"
 		}
-		return packResultMsg{lines: lines, action: actionMsg{status: "update: " + last + " (restart aeon tui to run the new engine)"}}
+		return packResultMsg{lines: lines, action: actionMsg{status: "update: " + last + " (restart diel tui to run the new engine)"}}
 	}
 }
 

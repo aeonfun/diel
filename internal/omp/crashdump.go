@@ -41,7 +41,7 @@ func StripCrashDump(s string) string {
 		if m := dumpErrorRE.FindStringSubmatch(l); m != nil {
 			// The message runs to the first blank line; what follows it is
 			// omp's interactive advice (/login, a temp agent.db path) and the
-			// stack, neither of which applies to an aeon run.
+			// stack, neither of which applies to a diel run.
 			msg := []string{strings.TrimSpace(m[1])}
 			for _, n := range lines[i+1:] {
 				if strings.TrimSpace(n) == "" || dumpFrameRE.MatchString(n) {

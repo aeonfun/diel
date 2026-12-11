@@ -1,8 +1,8 @@
 //go:build e2e
 
-// Dual-scheduler coordination tests (gap 4). Aeon Next runs two independent
+// Dual-scheduler coordination tests (gap 4). Diel runs two independent
 // schedulers against ONE repo: the local LaunchAgent (`run-due` every 300s in
-// .aeon/checkout) and GitHub Actions (`run-due` every */15 on its own runner
+// .diel/checkout) and GitHub Actions (`run-due` every */15 on its own runner
 // checkout). They coordinate only through git - there is no cross-machine lock
 // (AcquireRunLock is a per-workspace O_EXCL dir lock). These tests reproduce two
 // checkouts of one bare remote and prove:
@@ -33,7 +33,7 @@ import (
 // first run-due and keep that slot identical for two checkouts running the same
 // day (no minute/hour boundary flake).
 var dualWorkspaceFiles = map[string]string{
-	"aeon.toml": `version = 1
+	"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [scheduler]
@@ -49,17 +49,17 @@ schedule = "0 0 * * *"
 write_scope = "own-memory"
 model = "small"
 `,
-	".gitignore":             ".aeon/\n",
-	"AGENTS.md":              "Aeon Next control plane.\n",
+	".gitignore":             ".diel/\n",
+	"AGENTS.md":              "Diel control plane.\n",
 	"STRATEGY.md":            "Be useful, terse, honest.\n",
 	"memory/MEMORY.md":       "# index\n",
-	"soul/SOUL.md":           "You are an Aeon Next skill runner.\n",
+	"soul/SOUL.md":           "You are a Diel skill runner.\n",
 	"soul/STYLE.md":          "Plain text.\n",
 	"skills/tick/skill.toml": "name = \"tick\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\nschedule = \"0 0 * * *\"\n",
 	"skills/tick/SKILL.md":   "# tick\n\nReply with the single word OK.\n",
 }
 
-// runDue runs `aeon run-due` in a checkout, modeling the LOCAL LaunchAgent:
+// runDue runs `diel run-due` in a checkout, modeling the LOCAL LaunchAgent:
 // GITHUB_ACTIONS=false, so the run is not shaped by the e2e suite's own Actions
 // job (its job deadline, or a re-ingest of that repo's unpublished artifacts).
 // Otherwise identical to cliRaw's hermetic env.
@@ -73,7 +73,7 @@ func runDue(t *testing.T, bin, fakebin, ws string, args ...string) (string, int)
 	if ee, ok := err.(*exec.ExitError); ok {
 		code = ee.ExitCode()
 	} else if err != nil {
-		t.Fatalf("exec aeon run-due: %v", err)
+		t.Fatalf("exec diel run-due: %v", err)
 	}
 	return string(out), code
 }
@@ -118,8 +118,8 @@ func seedRemote(t *testing.T, tmp string) string {
 		}
 	}
 	gitRun(t, seed, "init", "-b", "main")
-	gitRun(t, seed, "config", "user.email", "test@aeon.local")
-	gitRun(t, seed, "config", "user.name", "aeon-test")
+	gitRun(t, seed, "config", "user.email", "test@diel.local")
+	gitRun(t, seed, "config", "user.name", "diel-test")
 	gitRun(t, seed, "add", "-A")
 	gitRun(t, seed, "commit", "-q", "-m", "seed")
 	gitRun(t, seed, "remote", "add", "origin", bare)
@@ -131,8 +131,8 @@ func seedRemote(t *testing.T, tmp string) string {
 func clone(t *testing.T, bare, dst string) string {
 	t.Helper()
 	gitRun(t, filepath.Dir(dst), "clone", "-q", "--", bare, dst)
-	gitRun(t, dst, "config", "user.email", "test@aeon.local")
-	gitRun(t, dst, "config", "user.name", "aeon-test")
+	gitRun(t, dst, "config", "user.email", "test@diel.local")
+	gitRun(t, dst, "config", "user.name", "diel-test")
 	return dst
 }
 

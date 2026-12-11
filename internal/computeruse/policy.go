@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/config"
+	"github.com/aeonfun/diel/internal/config"
 )
 
 // The per-call policy looks at what a tool call carries, not only at its name.

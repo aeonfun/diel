@@ -1,11 +1,11 @@
 {
-  "name": "aeon",
+  "name": "diel",
   "owner": {
     "name": "aeonfun"
   },
   "plugins": [
     {
-      "name": "aeon",
+      "name": "diel",
       "source": {
         "source": "local",
         "path": "./plugins/codex"
@@ -14,7 +14,7 @@
         "installation": "AVAILABLE"
       },
       "category": "Productivity",
-      "description": "Thin CLI wrapper for Aeon Next. Does not run omp itself."
+      "description": "Thin CLI wrapper for Diel. Does not run omp itself."
     }
   ]
 }

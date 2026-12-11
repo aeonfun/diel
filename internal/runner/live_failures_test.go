@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/providerpause"
 )
 
 // ---- A22-A24 provider failures and their remedies ---------------------------
@@ -32,11 +32,11 @@ func liveFailureWS(t *testing.T, provider, model string, order ...string) func()
 		cascade = "[cascade]\norder = [\"" + strings.Join(order, "\", \"") + "\"]\n"
 	}
 	cfg := liveWS(t, merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 # A clean profile: no vault login may stand in for the credential under test.
-profile = "aeon-livetest-failures"
+profile = "diel-livetest-failures"
 provider = "` + provider + `"
 ` + cascade + `[skills.greet]
 enabled = true
@@ -98,7 +98,7 @@ func TestLive_A23_UnknownModelIsModelNotFound(t *testing.T) {
 	if strings.TrimSpace(os.Getenv("OPENROUTER_API_KEY")) == "" {
 		t.Skip("A23 needs OPENROUTER_API_KEY to reach a provider that answers for the model")
 	}
-	run := liveFailureWS(t, "openrouter", "openrouter/aeon/does-not-exist-a23")
+	run := liveFailureWS(t, "openrouter", "openrouter/diel/does-not-exist-a23")
 	got := run()
 	if got.class != omp.ClassModelNotFound {
 		t.Fatalf("class = %q, want model_not_found (error %q)", got.class, got.errText)

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // A run a gate refuses before omp starts (here a runtime = "local" skill
@@ -35,7 +35,7 @@ func TestPreRunSkipCommitsItsRecordOnActions(t *testing.T) {
 			mustWrite(t, filepath.Join(root, "skills", "brew", "SKILL.md"), "# brew\nSay hi.\n")
 			initRepo(t, root)
 			addOrigin(t, root)
-			cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+			cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -88,7 +88,7 @@ func TestPreRunSkipNoCommitOffActions(t *testing.T) {
 	initRepo(t, root)
 	addOrigin(t, root)
 	before := strings.TrimSpace(runGit(t, root, "rev-parse", "HEAD"))
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestCriticalWithoutConfirmIsASkip(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "brew", "SKILL.md"), "# brew\nSay hi.\n")
 	initRepo(t, root)
 	addOrigin(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,11 +8,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/capability"
-	"github.com/aeonfun/aeon-next/internal/computeruse"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/postrun"
+	"github.com/aeonfun/diel/internal/capability"
+	"github.com/aeonfun/diel/internal/computeruse"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/postrun"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -74,11 +74,11 @@ type Manifest struct {
 	// declared here in the manifest, not overridable per instance.
 	Toolchain []string `toml:"toolchain"`
 	// ExternalScratch asks the runner to provision a fresh directory outside the
-	// workspace and expose it as AEON_SCAN_DIR for the duration of the run.
+	// workspace and expose it as DIEL_SCAN_DIR for the duration of the run.
 	// The runner removes the directory when the run ends.
 	ExternalScratch bool `toml:"external_scratch"`
 	// PostRunChecks are host-side state contracts evaluated after omp exits and
-	// scope enforcement settles, but before Aeon Next accepts the result.
+	// scope enforcement settles, but before Diel accepts the result.
 	PostRunChecks  []string `toml:"post_run_checks"`
 	Requires       []string `toml:"requires"`
 	Secrets        []string `toml:"secrets"`
@@ -195,7 +195,7 @@ func Load(workspace, name string, inst config.SkillConfig) (*Skill, error) {
 	manPath := filepath.Join(dir, "skill.toml")
 	raw, err := os.ReadFile(manPath)
 	if os.IsNotExist(err) {
-		return nil, fmt.Errorf("no skill %s: skills/%s/skill.toml not found (list skills: aeon skills)", name, name)
+		return nil, fmt.Errorf("no skill %s: skills/%s/skill.toml not found (list skills: diel skills)", name, name)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("skill %s: %w", name, err)
@@ -307,7 +307,7 @@ func (m *Manifest) validate(name string) error {
 			return fmt.Errorf("skill %s: %q is not a known capability", name, c)
 		}
 		if capability.GrantOnly(c) {
-			return fmt.Errorf("skill %s: %q is a grant capability; list the credentials in secrets and grant them in aeon.toml", name, c)
+			return fmt.Errorf("skill %s: %q is a grant capability; list the credentials in secrets and grant them in diel.toml", name, c)
 		}
 	}
 	if computeruse.Wants(m.Capabilities) {
@@ -345,7 +345,7 @@ func (m *Manifest) validate(name string) error {
 	// The gates compare these by exact string (risk == "critical", a mutating
 	// write_scope, approval == "per_action", ...), so an unchecked value like
 	// risk = "Critical" or write_scope = "Skills" would silently bypass them.
-	// Hold the manifest to the same closed sets aeon.toml uses.
+	// Hold the manifest to the same closed sets diel.toml uses.
 	for _, f := range []struct{ key, val string }{
 		{"write_scope", m.WriteScope},
 		{"role", m.Role},
@@ -488,11 +488,11 @@ func first(vals ...string) string {
 
 var riskRank = map[string]int{"low": 0, "medium": 1, "high": 2, "critical": 3}
 
-// StricterRisk is the stricter of two risk levels. aeon.toml can raise a
+// StricterRisk is the stricter of two risk levels. diel.toml can raise a
 // skill's risk above its skill.toml, never lower it: the pack install copies
-// the manifest's risk into aeon.toml, so a skill whose new version asks for
+// the manifest's risk into diel.toml, so a skill whose new version asks for
 // more (web-pentest went to critical) kept the old, looser value on every
-// updated workspace, and a skill run can push aeon.toml.
+// updated workspace, and a skill run can push diel.toml.
 func StricterRisk(a, b string) string {
 	if riskRank[b] > riskRank[a] {
 		return b

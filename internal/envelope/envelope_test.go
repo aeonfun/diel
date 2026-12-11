@@ -7,16 +7,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 func TestBuildUsesOriginForRepositoryGrant(t *testing.T) {
 	cfg := loadWorkspace(t)
 	for _, args := range [][]string{
 		{"init"},
-		{"remote", "add", "origin", "https://github.com/aeonfun/aeon-next.git"},
+		{"remote", "add", "origin", "https://github.com/aeonfun/diel.git"},
 	} {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = cfg.WorkspaceDir
@@ -28,7 +28,7 @@ func TestBuildUsesOriginForRepositoryGrant(t *testing.T) {
 	cfg.Grants = map[string]config.Grant{
 		"github": {
 			Capabilities: []string{"repository_read"},
-			Targets:      []string{"aeonfun/aeon-next"},
+			Targets:      []string{"aeonfun/diel"},
 			Expires:      time.Now().UTC().Add(time.Hour).Format(time.RFC3339),
 		},
 	}
@@ -53,7 +53,7 @@ func TestBuildMissingWhenGrantTargetsOtherRepo(t *testing.T) {
 	cfg := loadWorkspace(t)
 	for _, args := range [][]string{
 		{"init"},
-		{"remote", "add", "origin", "https://github.com/aeonfun/aeon-next.git"},
+		{"remote", "add", "origin", "https://github.com/aeonfun/diel.git"},
 	} {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = cfg.WorkspaceDir
@@ -107,16 +107,16 @@ func TestBuildUsesAllowDomainsForComputerUseGrant(t *testing.T) {
 	}
 }
 
-// loadWorkspace scaffolds a real Aeon Next workspace in a temp dir and returns
+// loadWorkspace scaffolds a real Diel workspace in a temp dir and returns
 // its loaded config. It exercises the same template files a user gets from
-// `aeon init`, so the envelope test reflects shipped defaults.
+// `diel init`, so the envelope test reflects shipped defaults.
 func loadWorkspace(t *testing.T) *config.File {
 	t.Helper()
 	dir := t.TempDir()
 	if err := scaffold.Init(dir, true); err != nil {
 		t.Fatalf("scaffold: %v", err)
 	}
-	cfg, err := config.Load(dir + "/aeon.toml")
+	cfg, err := config.Load(dir + "/diel.toml")
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -156,8 +156,8 @@ func TestBuildHasEveryEnvelopeKey(t *testing.T) {
 			t.Errorf("envelope key %q is empty", k)
 		}
 	}
-	if m["runtime"] != "aeon" {
-		t.Errorf("runtime = %v, want aeon", m["runtime"])
+	if m["runtime"] != "diel" {
+		t.Errorf("runtime = %v, want diel", m["runtime"])
 	}
 	if e.RunID != "run_test_1" {
 		t.Errorf("run_id = %q", e.RunID)
@@ -188,7 +188,7 @@ func TestAppendSystemVerifier(t *testing.T) {
 	if !strings.Contains(sys, "cannot approve your own work") {
 		t.Error("verifier guard missing from system prompt")
 	}
-	if !strings.Contains(sys, "Context envelope:") || !strings.Contains(sys, `"runtime": "aeon"`) {
+	if !strings.Contains(sys, "Context envelope:") || !strings.Contains(sys, `"runtime": "diel"`) {
 		t.Error("envelope JSON not appended to system prompt")
 	}
 	if !strings.Contains(sys, "Do not call Telegram or Slack") {
@@ -199,7 +199,7 @@ func TestAppendSystemVerifier(t *testing.T) {
 // TestAppendSystemDegrade proves a missing grant produces the degrade
 // instruction (§6) rather than silently dropping the capability.
 func TestAppendSystemDegrade(t *testing.T) {
-	e := Envelope{Runtime: "aeon", MissingGrants: []string{"deploy"}}
+	e := Envelope{Runtime: "diel", MissingGrants: []string{"deploy"}}
 	sys := AppendSystem(e, nil)
 	if !strings.Contains(sys, "Missing capability grants: deploy") {
 		t.Error("missing-grant list not surfaced")
@@ -218,7 +218,7 @@ func TestAppendSystemOffersCheckpointOnlyWithShell(t *testing.T) {
 	if err != nil {
 		t.Fatalf("skill load: %v", err)
 	}
-	const offer = "aeon tool checkpoint"
+	const offer = "diel tool checkpoint"
 	for name, tc := range map[string]struct {
 		tools []string
 		want  bool

@@ -8,9 +8,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // telegramFallbackFindings reports recent runs whose Telegram message arrived
@@ -36,7 +36,7 @@ func plainFallbackFindings(ws string, recs []*ledger.Record, now time.Time) []Fi
 		if r == nil || now.Sub(r.CreatedAt) > 14*24*time.Hour || (r.Notify != ledger.NotifyDelivered && r.Notify != ledger.NotifyPartial) {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(ws, ".aeon", r.ID, "notify.json"))
+		data, err := os.ReadFile(filepath.Join(ws, ".diel", r.ID, "notify.json"))
 		if err != nil {
 			continue
 		}
@@ -63,7 +63,7 @@ func plainFallbackFindings(ws string, recs []*ledger.Record, now time.Time) []Fi
 	var out []Finding
 	for _, sk := range order {
 		h := seen[sk]
-		out = append(out, Finding{"warn", fmt.Sprintf("telegram sent %s as plain text in %d run(s) in the last 14 days (latest %s, %s): Telegram rejected the HTML formatting; check `aeon format --channel telegram` on that output and report the construct", sk, h.n, h.last.ID, h.parts)})
+		out = append(out, Finding{"warn", fmt.Sprintf("telegram sent %s as plain text in %d run(s) in the last 14 days (latest %s, %s): Telegram rejected the HTML formatting; check `diel format --channel telegram` on that output and report the construct", sk, h.n, h.last.ID, h.parts)})
 	}
 	return out
 }

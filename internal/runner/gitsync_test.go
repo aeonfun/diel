@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 func gitT(t *testing.T, dir string, args ...string) string {
@@ -43,7 +43,7 @@ func commitT(t *testing.T, ws, msg string, files map[string]string) {
 }
 
 // ownerWithCheckout is an operator workspace cloned from a remote, with the
-// daemon's checkout cloned inside it at .aeon/checkout, as daemon install
+// daemon's checkout cloned inside it at .diel/checkout, as daemon install
 // lays them out.
 func ownerWithCheckout(t *testing.T) (owner, checkout string) {
 	t.Helper()
@@ -57,7 +57,7 @@ func ownerWithCheckout(t *testing.T) (owner, checkout string) {
 	owner = filepath.Join(root, "ws")
 	gitT(t, root, "clone", "-q", remote, owner)
 	gitT(t, owner, "checkout", "-q", "-b", "main")
-	commitT(t, owner, "init", map[string]string{"aeon.toml": "version = 1\n", ".gitignore": ".aeon/\n", "MEMORY.md": "base\n"})
+	commitT(t, owner, "init", map[string]string{"diel.toml": "version = 1\n", ".gitignore": ".diel/\n", "MEMORY.md": "base\n"})
 	gitT(t, owner, "push", "-q", "-u", "origin", "main")
 	checkout = daemon.CheckoutDir(owner)
 	gitT(t, root, "clone", "-q", remote, checkout)
@@ -99,7 +99,7 @@ func TestKeepOwnerCurrentRefusesDirtyAndDiverged(t *testing.T) {
 	gitT(t, checkout, "push", "-q", "origin", "main")
 	head := gitT(t, owner, "rev-parse", "HEAD")
 
-	if err := os.WriteFile(filepath.Join(owner, "aeon.toml"), []byte("version = 1\n# editing\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(owner, "diel.toml"), []byte("version = 1\n# editing\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	s, ok := KeepOwnerCurrent(checkout, time.Now())
@@ -107,14 +107,14 @@ func TestKeepOwnerCurrentRefusesDirtyAndDiverged(t *testing.T) {
 		t.Fatalf("dirty: %+v, %v", s, ok)
 	}
 	saved, ok := daemon.LoadWorkspaceSync(owner)
-	if !ok || !strings.Contains(saved.Problem(), "1 commit(s) behind origin/main, dirty") || !strings.Contains(saved.Problem(), "aeon pull") {
+	if !ok || !strings.Contains(saved.Problem(), "1 commit(s) behind origin/main, dirty") || !strings.Contains(saved.Problem(), "diel pull") {
 		t.Fatalf("recorded problem = %q", saved.Problem())
 	}
-	if b, _ := os.ReadFile(filepath.Join(owner, "aeon.toml")); !strings.Contains(string(b), "# editing") {
+	if b, _ := os.ReadFile(filepath.Join(owner, "diel.toml")); !strings.Contains(string(b), "# editing") {
 		t.Fatal("the operator's edit was touched")
 	}
 
-	gitT(t, owner, "checkout", "--", "aeon.toml")
+	gitT(t, owner, "checkout", "--", "diel.toml")
 	commitT(t, owner, "mine", map[string]string{"notes.md": "mine\n"})
 	head = gitT(t, owner, "rev-parse", "HEAD")
 	s, ok = KeepOwnerCurrent(checkout, time.Now())

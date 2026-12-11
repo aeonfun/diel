@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // Poller reads Telegram callback queries and applies approval decisions. It is
@@ -67,7 +67,7 @@ type Poller struct {
 // offset file: the Telegram update_id watermark, so a poll never reprocesses a tap
 // and never acts twice on one decision.
 func (p *Poller) offsetPath() string {
-	return filepath.Join(p.Workspace, ".aeon", "telegram-offset")
+	return filepath.Join(p.Workspace, ".diel", "telegram-offset")
 }
 
 func (p *Poller) readOffset() int64 {

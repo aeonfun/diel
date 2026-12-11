@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/pack"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/pack"
 )
 
 // Status is one update check: what the workspace runs, what its channel
@@ -21,7 +21,7 @@ type Status struct {
 	Channel string `json:"channel"`
 	// Current is the tag or commit the workspace runs ("" = unknown) and
 	// CurrentFrom where that came from: "pin" ([actions] source_ref), "lock"
-	// (aeon.lock), "binary" (this build) or "unpinned" (source_ref names
+	// (diel.lock), "binary" (this build) or "unpinned" (source_ref names
 	// no fixed version, so every Actions run builds the newest default branch).
 	Current     string `json:"current"`
 	CurrentFrom string `json:"current_from"`
@@ -85,7 +85,7 @@ func (s Status) Key() string {
 func (s Status) Summary() string {
 	var parts []string
 	if s.Behind {
-		p := fmt.Sprintf("Aeon Next %s is available (this workspace runs %s", Display(s.Latest), Display(s.Current))
+		p := fmt.Sprintf("Diel %s is available (this workspace runs %s", Display(s.Latest), Display(s.Current))
 		if s.Ahead == 1 {
 			p += ", 1 commit behind"
 		} else if s.Ahead > 1 {
@@ -109,7 +109,7 @@ func Current(ws string, cfg *config.File, l Lock) (ref, from string) {
 		if IsTag(pin) || IsSHA(pin) {
 			return pin, "pin"
 		}
-		if sha, err := os.ReadFile(filepath.Join(ws, ".aeon", "engine.sha")); err == nil && IsSHA(strings.TrimSpace(string(sha))) {
+		if sha, err := os.ReadFile(filepath.Join(ws, ".diel", "engine.sha")); err == nil && IsSHA(strings.TrimSpace(string(sha))) {
 			return strings.TrimSpace(string(sha)), "unpinned"
 		}
 		return l.Version, "unpinned"
@@ -262,11 +262,11 @@ func packStatus(ctx context.Context, ws string) []PackStatus {
 }
 
 // cacheFile holds the last check, for doctor, the TUI and the next tick.
-func cacheFile(ws string) string { return filepath.Join(ws, ".aeon", "update-check.json") }
+func cacheFile(ws string) string { return filepath.Join(ws, ".diel", "update-check.json") }
 
 // SaveCache stores a check result.
 func SaveCache(ws string, s Status) error {
-	if err := os.MkdirAll(filepath.Join(ws, ".aeon"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(ws, ".diel"), 0o755); err != nil {
 		return err
 	}
 	raw, err := json.MarshalIndent(s, "", "  ")

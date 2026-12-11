@@ -9,15 +9,15 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // lockSkipFile is the workspace-relative record of run-due ticks skipped in a
 // row because another run held the workspace lock. It sits in the gitignored
 // state dir: it only ever describes ticks on this machine.
-const lockSkipFile = ".aeon/lock-skips.json"
+const lockSkipFile = ".diel/lock-skips.json"
 
 // defaultLockSkipAlertTicks is the streak that alerts when
 // scheduler.lock_skip_alert_ticks is unset: two and a half hours at the default
@@ -71,7 +71,7 @@ func NoteLockSkip(ctx context.Context, cfg *config.File, deps Deps, wd WatchdogR
 	if limit == 0 || st.Count != limit {
 		return st.Count
 	}
-	infoPath := filepath.Join(cfg.WorkspaceDir, ".aeon", "run.lock", "info")
+	infoPath := filepath.Join(cfg.WorkspaceDir, ".diel", "run.lock", "info")
 	pid, host, acquired, renewed := readLockInfo(infoPath)
 	holder := fmt.Sprintf("pid %d", pid)
 	if host != "" {
@@ -86,14 +86,14 @@ func NoteLockSkip(ctx context.Context, cfg *config.File, deps Deps, wd WatchdogR
 	if d := readLockDeadline(infoPath); !d.IsZero() {
 		holder += ", step deadline " + d.UTC().Format(time.RFC3339)
 	}
-	why := "The watchdog left it alone because it is inside its time limits.\n\nIf that run is stuck: aeon watchdog, or stop pid %d."
+	why := "The watchdog left it alone because it is inside its time limits.\n\nIf that run is stuck: diel watchdog, or stop pid %d."
 	if wd.Unverified {
 		// The pid comes from a file a run can write: it may not be a run at all,
 		// so the alert does not tell anyone to stop it.
 		why = "The watchdog did not stop it because pid %d could not be verified as a run of this engine. The lock frees at the " +
 			strconv.Itoa(int(runLockStale.Minutes())) + " minute backstop, once its lease has not been renewed for that long."
 	}
-	body := fmt.Sprintf("run-due has skipped %d ticks in a row since %s: another run holds the workspace lock (.aeon/run.lock: %s), so no skill has run. "+why,
+	body := fmt.Sprintf("run-due has skipped %d ticks in a row since %s: another run holds the workspace lock (.diel/run.lock: %s), so no skill has run. "+why,
 		st.Count, st.Since.Format(time.RFC3339), holder, pid)
 	fmt.Fprintln(os.Stderr, "lock skips: "+body)
 	want := cfg.FindGrant(config.GrantWant{Cap: "sends_notifications", Runtime: Executor()}, now)

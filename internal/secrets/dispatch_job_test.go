@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // jobText splits the workflow into its run and dispatch jobs.
@@ -47,7 +47,7 @@ var outboundSecretRef = regexp.MustCompile(`secrets\.([A-Za-z_][A-Za-z0-9_]*)`)
 // key or the signing key, as an env name or as the secret it reads; only
 // "on" lets the skill-secrets block and the GH_GLOBAL fallbacks carry them.
 // The dispatch job, which alone holds them, runs only when the run job read
-// "approve" from aeon.toml, and it reuses nothing the run job built.
+// "approve" from diel.toml, and it reuses nothing the run job built.
 func TestWorkflowKeepsOutboundKeysOutOfTheRunJob(t *testing.T) {
 	list := []*skill.Skill{
 		sk("scanner", "actions", []string{"repository_read"}, "GH_TOKEN?", "SMTP_PASS?", "POSTHOG_KEY?"),
@@ -60,7 +60,7 @@ outbound = "`+mode+`"
 [scheduler]
 owner = "actions"
 [actions]
-source_repo = "acme/aeon"
+source_repo = "acme/diel"
 source_ref = "v1.2.3"
 [grants.repo]
 capabilities = ["repository_read"]
@@ -112,7 +112,7 @@ capabilities = ["repository_read"]
 				t.Fatalf("%s: the dispatch job does not map %s", mode, k)
 			}
 		}
-		for _, banned := range []string{"actions/cache", "download-artifact", "aeon-bin", "steps.engine"} {
+		for _, banned := range []string{"actions/cache", "download-artifact", "diel-bin", "steps.engine"} {
 			if strings.Contains(dispatch, banned) {
 				t.Fatalf("the dispatch job reuses %q from the run job", banned)
 			}
@@ -122,13 +122,13 @@ capabilities = ["repository_read"]
 			!strings.Contains(run, "      outbound: ${{ steps.mode.outputs.outbound }}\n") {
 			t.Fatal("the dispatch job must need the run job and run only when its outbound output is approve")
 		}
-		if !strings.Contains(dispatch, "persist-credentials: false") || !strings.Contains(dispatch, "group: aeon-outbound-") {
+		if !strings.Contains(dispatch, "persist-credentials: false") || !strings.Contains(dispatch, "group: diel-outbound-") {
 			t.Fatal("the dispatch job keeps no checkout credential and has its own concurrency group")
 		}
 	}
 }
 
-// Neither job reads the engine source or the outbound mode from aeon.toml,
+// Neither job reads the engine source or the outbound mode from diel.toml,
 // which a run can push: both builds take ENGINE_PIN, and the run job's mode
 // step outputs the pinned OUTBOUND_MODE (off for anything else).
 func TestWorkflowReadsEngineAndModeFromThePin(t *testing.T) {
@@ -136,7 +136,7 @@ func TestWorkflowReadsEngineAndModeFromThePin(t *testing.T) {
 	run, dispatch := jobText(t, wf)
 	engine := wf[strings.Index(wf, "\n  engine:\n"):strings.Index(wf, "\n  update:\n")]
 	if strings.Contains(wf, "awk") || strings.Contains(stepBody(t, engine, "Fetch engine source"), `SRC_REPO="$(sed`) {
-		t.Fatal("a job still reads the mode or the engine source from aeon.toml")
+		t.Fatal("a job still reads the mode or the engine source from diel.toml")
 	}
 	for _, job := range []string{stepBody(t, engine, "Fetch engine source"), stepBody(t, dispatch, "Fetch dispatch engine source")} {
 		if !strings.Contains(job, `SRC_REPO="${ENGINE_PIN%%@*}"`) {
@@ -149,15 +149,15 @@ func TestWorkflowReadsEngineAndModeFromThePin(t *testing.T) {
 	script := runScript(t, stepBody(t, run, "Read outbound mode"))
 	for pinned, want := range map[string]string{"approve": "approve", "on": "on", "off": "off", "": "off", "bogus": "off"} {
 		ws := t.TempDir()
-		if err := os.MkdirAll(filepath.Join(ws, ".aeon"), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(ws, ".diel"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(ws, ".aeon", "daemon.env"), []byte("GIT_CONFIG_COUNT=1\n"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(ws, ".diel", "daemon.env"), []byte("GIT_CONFIG_COUNT=1\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		outFile := filepath.Join(ws, "out")
 		cmd := exec.Command("bash", "-c", script)
-		cmd.Env = append(os.Environ(), "AEON_WORKSPACE="+ws, "GITHUB_OUTPUT="+outFile, "OUTBOUND_MODE="+pinned)
+		cmd.Env = append(os.Environ(), "DIEL_WORKSPACE="+ws, "GITHUB_OUTPUT="+outFile, "OUTBOUND_MODE="+pinned)
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%q: %v\n%s", pinned, err, b)
 		}
@@ -169,7 +169,7 @@ func TestWorkflowReadsEngineAndModeFromThePin(t *testing.T) {
 
 // The dispatch job builds only when a draft still awaits a send or a record
 // awaits a decision or a send, not for every draft ever staged, and drops a
-// committed .aeon/ first.
+// committed .diel/ first.
 func TestDispatchWorkGate(t *testing.T) {
 	for _, bin := range []string{"bash", "sha256sum"} {
 		if _, err := exec.LookPath(bin); err != nil {
@@ -202,7 +202,7 @@ func TestDispatchWorkGate(t *testing.T) {
 		for f, body := range c.records {
 			writeFile(t, filepath.Join(ws, "memory", "outbound", f), body)
 		}
-		writeFile(t, filepath.Join(ws, ".aeon", "daemon.env"), "X=1\n")
+		writeFile(t, filepath.Join(ws, ".diel", "daemon.env"), "X=1\n")
 		outFile := filepath.Join(t.TempDir(), "out")
 		cmd := exec.Command("bash", "-c", script)
 		cmd.Dir = ws
@@ -214,8 +214,8 @@ func TestDispatchWorkGate(t *testing.T) {
 		if strings.Contains(string(got), "any=true") != c.want {
 			t.Errorf("%s: output %q, want work %v", name, got, c.want)
 		}
-		if _, err := os.Stat(filepath.Join(ws, ".aeon")); !os.IsNotExist(err) {
-			t.Errorf("%s: a committed .aeon/ survived", name)
+		if _, err := os.Stat(filepath.Join(ws, ".diel")); !os.IsNotExist(err) {
+			t.Errorf("%s: a committed .diel/ survived", name)
 		}
 	}
 }

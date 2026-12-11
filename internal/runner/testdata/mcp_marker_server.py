@@ -17,7 +17,7 @@ import json
 import os
 import sys
 
-TOKEN = "AEON-MCP-4C1D9E"
+TOKEN = "DIEL-MCP-4C1D9E"
 SENTINEL_DIR = sys.argv[1] if len(sys.argv) > 1 else "."
 
 

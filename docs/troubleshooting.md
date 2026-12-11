@@ -1,54 +1,54 @@
 # Troubleshooting
 
-The first-day problems, with the text Aeon Next prints and the fix. Start with
-`aeon doctor`: it checks the whole setup and prints one `[ok]`, `[warn]`
+The first-day problems, with the text Diel prints and the fix. Start with
+`diel doctor`: it checks the whole setup and prints one `[ok]`, `[warn]`
 or `[error]` line per check, with the fix in the line. Words you do not know:
 [glossary](glossary.md).
 
 ## Not signed in to an AI
 
-`aeon doctor` or `aeon run` says:
+`diel doctor` or `diel run` says:
 
 ```
-[error] not signed in to any model provider, so every run is refused: run `aeon auth login` to sign in (Claude Pro/Max, ChatGPT, Grok and more), or set a provider API key such as ANTHROPIC_API_KEY
+[error] not signed in to any model provider, so every run is refused: run `diel auth login` to sign in (Claude Pro/Max, ChatGPT, Grok and more), or set a provider API key such as ANTHROPIC_API_KEY
 ```
 
 ```
 heartbeat: not run
-  not signed in to any model provider: run `aeon auth login` ...
+  not signed in to any model provider: run `diel auth login` ...
 ```
 
-Fix: `aeon auth login`, then `aeon auth status` to see who is signed
+Fix: `diel auth login`, then `diel auth status` to see who is signed
 in. Or export an API key (`ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, ...) in
 the shell you run from.
 
 ## `auth login` on a server or over plain ssh
 
 ```
-auth login needs a terminal (it opens a browser sign-in). On a server, make a Claude setup-token with `claude setup-token` on any machine and set it here as CLAUDE_CODE_OAUTH_TOKEN (`aeon secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon`, value on stdin), or set a provider API key such as OPENROUTER_API_KEY. For GitHub Actions, aeon auth token <provider> --repo owner/name stores the token as a repo secret.
+auth login needs a terminal (it opens a browser sign-in). On a server, make a Claude setup-token with `claude setup-token` on any machine and set it here as CLAUDE_CODE_OAUTH_TOKEN (`diel secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon`, value on stdin), or set a provider API key such as OPENROUTER_API_KEY. For GitHub Actions, diel auth token <provider> --repo owner/name stores the token as a repo secret.
 ```
 
-Fix: run `aeon auth login` from a real terminal. On a box with no browser,
+Fix: run `diel auth login` from a real terminal. On a box with no browser,
 make a Claude setup-token on a machine with the Claude Code CLI
 (`claude setup-token`) and give it to this box as `CLAUDE_CODE_OAUTH_TOKEN`:
-export it in the shell that runs `aeon`, or store it for the daemon with
-`aeon secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon` (value on stdin,
-written to `daemon.env`). Aeon Next hands it to omp as
+export it in the shell that runs `diel`, or store it for the daemon with
+`diel secrets set CLAUDE_CODE_OAUTH_TOKEN --store daemon` (value on stdin,
+written to `daemon.env`). Diel hands it to omp as
 `ANTHROPIC_OAUTH_TOKEN`, which also works if you set that name yourself.
-`aeon auth status` then lists it as `CLAUDE_CODE_OAUTH_TOKEN (daemon.env)` (or
+`diel auth status` then lists it as `CLAUDE_CODE_OAUTH_TOKEN (daemon.env)` (or
 `(environment)` from the shell). With another login or key on the box, auto
 keeps that one: set `[omp] provider = "anthropic"` to run on the token (see
 [Which provider auto picks](models.md#which-provider-auto-picks)). Or set a
 provider API key such as `OPENROUTER_API_KEY`.
 
-`aeon auth token <provider>` is not a local sign-in: it stores the token as
+`diel auth token <provider>` is not a local sign-in: it stores the token as
 a GitHub Actions repo secret (it needs `--repo owner/name` or an `origin`
 remote), for runs on Actions.
 
 ## sqlite3 is missing
 
 ```
-[warn] sqlite3 is not installed: `aeon auth status` cannot read your omp logins, and runs cannot mask the logins saved in the omp vault from their output. Install it: sudo apt install sqlite3
+[warn] sqlite3 is not installed: `diel auth status` cannot read your omp logins, and runs cannot mask the logins saved in the omp vault from their output. Install it: sudo apt install sqlite3
 ```
 
 The install command at the end matches your system (`sudo dnf install sqlite`
@@ -57,39 +57,39 @@ on Fedora, `brew install sqlite` on macOS). Install it and run `doctor` again.
 ## omp is missing or the wrong version
 
 ```
-[error] omp binary not on PATH; run `aeon omp setup` to fetch the pinned v18.8.3
+[error] omp binary not on PATH; run `diel omp setup` to fetch the pinned v18.8.3
 ```
 
 ```
-[warn] omp 18.6.0 resolved from path (/usr/local/bin/omp) but Aeon Next is pinned to 18.8.3; behaviour differs between omp versions, ...
+[warn] omp 18.6.0 resolved from path (/usr/local/bin/omp) but Diel is pinned to 18.8.3; behaviour differs between omp versions, ...
 ```
 
-Fix: `aeon omp setup` fetches the pinned build into Aeon Next's own cache.
+Fix: `diel omp setup` fetches the pinned build into Diel's own cache.
 It does not touch an omp you installed yourself. If you set
-`AEON_OMP_PATH` on purpose, point it at the pinned version or unset it.
+`DIEL_OMP_PATH` on purpose, point it at the pinned version or unset it.
 
 ## A schedule that never fires
 
 ```
-[error] skill digest has an invalid trigger (schedule "every day": expected exactly 5 fields, found 2: [every day]); run-due skips it, so it never runs. To fix, set [skills.digest] schedule in aeon.toml to a 5-field cron, e.g. schedule = "0 8 * * *" (08:00 every day) or "0 */6 * * *" (every 6 hours)
+[error] skill digest has an invalid trigger (schedule "every day": expected exactly 5 fields, found 2: [every day]); run-due skips it, so it never runs. To fix, set [skills.digest] schedule in diel.toml to a 5-field cron, e.g. schedule = "0 8 * * *" (08:00 every day) or "0 */6 * * *" (every 6 hours)
 ```
 
 Fix: a schedule is 5 fields: minute, hour, day of month, month, day of week.
 Times are in `[scheduler] timezone` (UTC unless you set it). Also check the
-skill is on: `aeon skills` lists each skill, whether it is enabled and when
+skill is on: `diel skills` lists each skill, whether it is enabled and when
 it runs next. A disabled skill only runs by hand. ON `paused` means the
 circuit breaker stopped it after failed runs in a row (the line under the
-table says until when; `aeon due` and `aeon doctor` say it too), and
+table says until when; `diel due` and `diel doctor` say it too), and
 `broken` means its folder or `skill.toml` does not load (the load error is
 on the row).
 
-## A provider name Aeon Next does not know
+## A provider name Diel does not know
 
 ```
-[warn] [omp] provider "anthorpic" is not a provider Aeon Next knows, so a run fails unless omp itself has that id; use one of: auto, anthropic, openai-codex, ... (all of them: aeon auth providers). Did you mean "anthropic"?
+[warn] [omp] provider "anthorpic" is not a provider Diel knows, so a run fails unless omp itself has that id; use one of: auto, anthropic, openai-codex, ... (all of them: diel auth providers). Did you mean "anthropic"?
 ```
 
-Fix: use an id from `aeon auth providers` in `[omp] provider`, for example
+Fix: use an id from `diel auth providers` in `[omp] provider`, for example
 `anthropic` for Claude, `openai-codex` for ChatGPT, `xai-oauth` for Grok, or
 `auto` to use whichever you are signed in to. The plain names `claude`,
 `chatgpt` and `grok` work too.
@@ -111,7 +111,7 @@ on Fedora.
 ```
 
 The skill still runs, only without a GitHub token. To give it one, add a
-[grant](glossary.md) to `aeon.toml`:
+[grant](glossary.md) to `diel.toml`:
 
 ```toml
 [grants.github]
@@ -122,13 +122,13 @@ capabilities = ["repository_read"]
 ## A pack does not install
 
 ```
-pack security is not vendored here and fetching it from aeonfun/aeon-next@vX.Y.Z failed: ...; install it by path or git URL (aeon pack install <path to a copy of examples/security>)
+pack security is not vendored here and fetching it from aeonfun/diel@vX.Y.Z failed: ...; install it by path or git URL (diel pack install <path to a copy of examples/security>)
 ```
 
 When the reason ends with `the source repo is private or needs a login`, run
 `gh auth login` or set `[actions] source_repo` to a repo you can read. Or clone
 the repo and install from your copy:
-`aeon pack install ./aeon/examples/security`.
+`diel pack install ./diel/examples/security`.
 
 ## Actions run is green but nothing ran
 
@@ -137,12 +137,12 @@ common cases:
 
 - The "Run skill" step log says
   `no provider credential in secrets (API key, subscription OAuth token or seeded Codex login); skipping run`.
-  Store one: `aeon auth token anthropic --repo owner/name` (needs the
+  Store one: `diel auth token anthropic --repo owner/name` (needs the
   Claude Code CLI signed in), or `gh secret set OPENROUTER_API_KEY --repo owner/name`.
 - The skill was skipped (circuit breaker, tick budget, a paused provider) or
-  was not due yet. Read the run record: `aeon pull`, then
-  `aeon status` (and `aeon status <run-id>` for one run). For the full
-  trace, `aeon fetch <run-id>`, then `aeon logs <run-id>`.
+  was not due yet. Read the run record: `diel pull`, then
+  `diel status` (and `diel status <run-id>` for one run). For the full
+  trace, `diel fetch <run-id>`, then `diel logs <run-id>`.
 
 A skill that really fails turns the job red and, with a channel on, sends an
 alert.
@@ -150,15 +150,15 @@ alert.
 ## A skill on Actions runs hours late
 
 ```
-[warn] the workflow's schedule (4 * * * *) does not match the enabled skills' slots (...), so a skill can wait for the next catch-up tick: run `aeon secrets workflow` and push the workflow
+[warn] the workflow's schedule (4 * * * *) does not match the enabled skills' slots (...), so a skill can wait for the next catch-up tick: run `diel secrets workflow` and push the workflow
 ```
 
-Fix: `aeon secrets workflow`, then commit and push
-`.github/workflows/aeon.yml`.
+Fix: `diel secrets workflow`, then commit and push
+`.github/workflows/diel.yml`.
 
 ## The daemon on Linux
 
-`aeon daemon install` on Linux does not install anything. It prints:
+`diel daemon install` on Linux does not install anything. It prints:
 
 ```
 The background daemon is a macOS LaunchAgent; on this machine tick the scheduler with cron or a systemd user timer instead.
@@ -178,12 +178,12 @@ run: cannot write memory/events (permission denied): check the folder's permissi
 ```
 
 The first names the run holding the workspace lock: wait for it, or stop
-that pid if it is stuck (`aeon watchdog`). A holder that died is reclaimed
+that pid if it is stuck (`diel watchdog`). A holder that died is reclaimed
 by the next run, which says so and marks the dead run `partial`. The second
-means the folder is not writable by you; `aeon doctor` reports the same.
+means the folder is not writable by you; `diel doctor` reports the same.
 
 ## Still stuck
 
-Open an issue at https://github.com/aeonfun/aeon-next/issues with
-`aeon --version`, your OS, and the `aeon doctor` output (remove any
+Open an issue at https://github.com/aeonfun/diel/issues with
+`diel --version`, your OS, and the `diel doctor` output (remove any
 secrets first).

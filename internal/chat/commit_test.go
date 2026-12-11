@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitpub"
 )
 
 func gitIn(t *testing.T, dir string, args ...string) string {
@@ -20,10 +20,10 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// TestSendCommitsOnlyAeonToml: a settings-chat turn that edits aeon.toml
-// commits aeon.toml alone. A file the operator staged by hand stays staged and
+// TestSendCommitsOnlyDielToml: a settings-chat turn that edits diel.toml
+// commits diel.toml alone. A file the operator staged by hand stays staged and
 // out of the chat commit.
-func TestSendCommitsOnlyAeonToml(t *testing.T) {
+func TestSendCommitsOnlyDielToml(t *testing.T) {
 	global := filepath.Join(t.TempDir(), "gitconfig")
 	if err := os.WriteFile(global, nil, 0o644); err != nil {
 		t.Fatal(err)
@@ -47,16 +47,16 @@ func TestSendCommitsOnlyAeonToml(t *testing.T) {
 	gitIn(t, ws, "add", "notes.txt")
 
 	edit := "version = 1\n[skills.digest]\nvar = \"http caching\"\n"
-	fs := fakeStreamer{writeRel: "aeon.toml", writeContent: edit, text: "set digest var"}
+	fs := fakeStreamer{writeRel: "diel.toml", writeContent: edit, text: "set digest var"}
 	tr := New(cfg, fs, gitpub.Git{}).Send(context.Background(), "set digest var", nil)
 	if tr.Err != nil {
 		t.Fatalf("unexpected err: %v", tr.Err)
 	}
 	if tr.Committed == "" {
-		t.Fatal("expected the aeon.toml edit to be committed")
+		t.Fatal("expected the diel.toml edit to be committed")
 	}
-	if files := gitIn(t, ws, "show", "--name-only", "--format=", "HEAD"); files != "aeon.toml" {
-		t.Fatalf("chat commit holds %q, want aeon.toml only", files)
+	if files := gitIn(t, ws, "show", "--name-only", "--format=", "HEAD"); files != "diel.toml" {
+		t.Fatalf("chat commit holds %q, want diel.toml only", files)
 	}
 	if got := gitIn(t, ws, "diff", "--cached", "--name-only"); got != "notes.txt" {
 		t.Fatalf("staged after chat commit = %q, want the operator's notes.txt still staged", got)

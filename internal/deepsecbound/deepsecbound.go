@@ -1,5 +1,5 @@
 // Package deepsecbound runs one deepsec command under a hard wall clock and
-// reports how it ended. It backs `aeon tool deepsec-bounded`, which a
+// reports how it ended. It backs `diel tool deepsec-bounded`, which a
 // scanner skill calls from the model's shell.
 //
 // deepsec's own --max-duration is only checked after its install and login
@@ -11,7 +11,7 @@
 //	--total   hard wall clock for the whole command, dependency setup included
 //	--setup   seconds allowed until the login phase completes (0 = not bounded
 //	          separately); needs `--output jsonl` so the phases can be read
-//	--keep    seconds of the run's own deadline ($AEON_RUN_DEADLINE) to
+//	--keep    seconds of the run's own deadline ($DIEL_RUN_DEADLINE) to
 //	          leave untouched: --total shrinks to fit before them, and a step
 //	          with under a minute left is not started (status no_time)
 //	--background STATE
@@ -49,12 +49,12 @@ import (
 	"time"
 )
 
-// Usage is the argument synopsis after `aeon tool deepsec-bounded`.
+// Usage is the argument synopsis after `diel tool deepsec-bounded`.
 const Usage = "--total SECONDS [--setup SECONDS] [--keep SECONDS] [--grace SECONDS] [--background STATE] --log FILE -- <command> [args...] | --wait STATE"
 
-// RunDeadlineEnv is the run's deadline (RFC 3339, UTC) Aeon Next gives the
+// RunDeadlineEnv is the run's deadline (RFC 3339, UTC) Diel gives the
 // skill's shell; --keep measures from it.
-const RunDeadlineEnv = "AEON_RUN_DEADLINE"
+const RunDeadlineEnv = "DIEL_RUN_DEADLINE"
 
 // minStep is the least time a step is started with under --keep. A variable
 // so tests can lower it.
@@ -214,11 +214,11 @@ func ParseArgs(args []string) (Options, error) {
 	return o, nil
 }
 
-// Main is the `aeon tool deepsec-bounded` entry point.
+// Main is the `diel tool deepsec-bounded` entry point.
 func Main(args []string, stdout, stderr io.Writer) int {
 	o, err := ParseArgs(args)
 	if err != nil {
-		fmt.Fprintf(stderr, "usage: aeon tool deepsec-bounded %s\nerror: %v\n", Usage, err)
+		fmt.Fprintf(stderr, "usage: diel tool deepsec-bounded %s\nerror: %v\n", Usage, err)
 		return 2
 	}
 	var code int
@@ -233,7 +233,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		code, err = Run(o, stdout)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "aeon tool deepsec-bounded: %v\n", err)
+		fmt.Fprintf(stderr, "diel tool deepsec-bounded: %v\n", err)
 	}
 	return code
 }
@@ -332,7 +332,7 @@ func runOnce(o Options, capped map[string]any) (string, int, map[string]any, err
 		close(g.done)
 	}()
 
-	// Forward a stop request (Aeon Next cancelling the run) to the whole group.
+	// Forward a stop request (Diel cancelling the run) to the whole group.
 	sigs := o.Signals
 	if sigs == nil {
 		ch := make(chan os.Signal, 1)

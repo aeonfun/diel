@@ -3,7 +3,7 @@ package cli
 import (
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // A run that was skipped on purpose is recorded with skill_success=false but

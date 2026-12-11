@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // A run that fails closed (here: required tool work unmet) publishes none of
@@ -28,7 +28,7 @@ func TestFailClosedRunKeepsItsBookkeepingOnActions(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "skills", "builder", "SKILL.md"), "# builder\nOpen a pull request.\n")
 	initRepo(t, root)
 	addOrigin(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func failClosedBuilder(t *testing.T, root string) (*config.File, string) {
 	mustWrite(t, filepath.Join(root, "skills", "builder", "SKILL.md"), "# builder\nOpen a pull request.\n")
 	initRepo(t, root)
 	bare := addOrigin(t, root)
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestFailClosedRecordOfAStoppedRunIsNotPushed(t *testing.T) {
 		writeInstance(t, root)
 		initRepo(t, root)
 		bare := addOrigin(t, root)
-		cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+		cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -242,7 +242,7 @@ func TestFailClosedRecordIsCommittedAfterStaging(t *testing.T) {
 		mustWrite(t, filepath.Join(root, "internal/keep.go"), "package x\n")
 		mustWrite(t, filepath.Join(root, "skills/coder/skill.toml"), "name = \"coder\"\nwrite_scope = \"workspace\"\nrole = \"worker\"\n")
 		mustWrite(t, filepath.Join(root, "skills/coder/SKILL.md"), "Improve the engine source.\n")
-		cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+		cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 		if err != nil {
 			t.Fatal(err)
 		}

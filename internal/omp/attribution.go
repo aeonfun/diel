@@ -12,7 +12,7 @@ import (
 )
 
 // attributionExtensionSource is the omp extension that puts Aeon's OpenRouter
-// app attribution on every OpenRouter request omp makes, so Aeon Next's usage
+// app attribution on every OpenRouter request omp makes, so Diel's usage
 // lands on openrouter.ai/apps?url=https://www.aeon.fun instead of omp's app.
 //
 // omp stamps each OpenRouter request with its own HTTP-Referer
@@ -22,29 +22,29 @@ import (
 // through the global fetch, so the extension wraps it and swaps omp's stamp
 // for Aeon's. Only requests that carry omp's own referer are touched: a caller
 // that set its own attribution keeps it, and other hosts are untouched. The
-// values match aeon's harness-adapter/lib/openrouter-attribution.sh.
+// values match Aeon's harness-adapter/lib/openrouter-attribution.sh.
 //
-// A swapped request with a JSON body also gets user "aeon" (unless it has
-// a user already), which OpenRouter shows as external_user, so Aeon Next's
-// usage splits from Aeon's and the bench's; and x-session-id aeon:<run id>
-// from AEON_RUN_ID, which the runner already sets for omp. Models
+// A swapped request with a JSON body also gets user "diel" (unless it has
+// a user already), which OpenRouter shows as external_user, so Diel's
+// usage splits from Aeon's and the bench's; and x-session-id diel:<run id>
+// from DIEL_RUN_ID, which the runner already sets for omp. Models
 // OpenRouter serves only to listed agentic harnesses (HARNESS_GATED) answer
 // 403 with the Aeon stamp, so their requests keep omp's own. Attribution is
 // cosmetic: a body that is not JSON goes out unchanged, and any error sends
 // the request as it came.
-const attributionExtensionSource = `// Written by Aeon Next (internal/omp/attribution.go).
+const attributionExtensionSource = `// Written by Diel (internal/omp/attribution.go).
 // Swaps omp's OpenRouter app attribution for Aeon's on every request.
 const OMP_REFERER = "https://omp.sh/";
-const WRAPPED = Symbol.for("aeon.omp.openrouterAttribution");
+const WRAPPED = Symbol.for("diel.omp.openrouterAttribution");
 // OpenRouter serves these only to listed agentic harnesses: with the Aeon stamp
 // the call gets 403 "only available on agentic harnesses", so they keep omp's.
 const HARNESS_GATED = ["thinkingmachines/inkling-2-small:free"];
-const USER = "aeon";
+const USER = "diel";
 
 export default function (pi: any) {
 	const base: any = globalThis.fetch;
 	if (base[WRAPPED]) return;
-	const runID = String(process.env.AEON_RUN_ID ?? "");
+	const runID = String(process.env.DIEL_RUN_ID ?? "");
 	const wrapped: any = (input: any, init?: any) => {
 		try {
 			const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
@@ -61,7 +61,7 @@ export default function (pi: any) {
 					headers.set("X-OpenRouter-Title", "Aeon");
 					headers.set("X-Title", "Aeon");
 					headers.set("X-OpenRouter-Categories", "personal-agent,cloud-agent");
-					if (runID) headers.set("x-session-id", ("aeon:" + runID).slice(0, 256));
+					if (runID) headers.set("x-session-id", ("diel:" + runID).slice(0, 256));
 					if (!payload || payload.user !== undefined) return base(input, { ...init, headers });
 					payload.user = USER;
 					return base(input, { ...init, headers, body: JSON.stringify(payload) });
@@ -99,13 +99,13 @@ func attributionExtension() string {
 	return path
 }
 
-// attributionDir is <user cache dir>/aeon/omp-ext, or a dir named for
+// attributionDir is <user cache dir>/diel/omp-ext, or a dir named for
 // this user under the temp dir when there is no user cache dir.
 func attributionDir() string {
 	if base, err := os.UserCacheDir(); err == nil && filepath.IsAbs(base) {
-		return filepath.Join(base, "aeon", "omp-ext")
+		return filepath.Join(base, "diel", "omp-ext")
 	}
-	return filepath.Join(os.TempDir(), "aeon-omp-ext-"+strconv.Itoa(os.Getuid()))
+	return filepath.Join(os.TempDir(), "diel-omp-ext-"+strconv.Itoa(os.Getuid()))
 }
 
 // privateDir makes dir (creating it 0700) a real directory owned by this user

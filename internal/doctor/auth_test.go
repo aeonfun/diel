@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/remedy"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/remedy"
 )
 
 var authNow = time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC)
@@ -129,7 +129,7 @@ func TestProviderPauseFindingsCarryTheRemedy(t *testing.T) {
 	}
 }
 
-// A model typed once with `aeon run --model` is not a pin: doctor does not ask
+// A model typed once with `diel run --model` is not a pin: doctor does not ask
 // to repin [models] for it, but still reports a pinned model that is gone.
 func TestDoctorSkipsAModelFlagTypo(t *testing.T) {
 	st := quiet()

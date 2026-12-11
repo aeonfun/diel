@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // writeFakeOMP writes an omp stand-in that answers --version and prints label
@@ -23,7 +23,7 @@ func writeFakeOMP(t *testing.T, dir, label string) string {
 }
 
 // usage, models and login calls run the omp a skill run would, not whatever
-// is first on PATH: with AEON_OMP_PATH set, a PATH omp of another version
+// is first on PATH: with DIEL_OMP_PATH set, a PATH omp of another version
 // used to answer `omp usage` while runs used the override (version skew).
 func TestRunOMPUsesThePinnedResolver(t *testing.T) {
 	if runtime.GOOS == "windows" {

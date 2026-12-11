@@ -9,9 +9,9 @@ import (
 	"strings"
 )
 
-// ManagedFile is one file `aeon update` keeps in step with the engine: the
+// ManagedFile is one file `diel update` keeps in step with the engine: the
 // launcher, the deployment .gitignore, AGENTS.md, scripts/, the built-in skills
-// and the two workflows. aeon.toml (migrated, not replaced), STRATEGY.md, soul/
+// and the two workflows. diel.toml (migrated, not replaced), STRATEGY.md, soul/
 // and memory/ are the operator's from the first init on and are never touched.
 type ManagedFile struct {
 	// Path is workspace-relative in slash form. The workflows live at the repo
@@ -37,7 +37,7 @@ const TemplatesDir = "internal/scaffold/templates"
 // managedTemplate reports whether a template-relative path is engine-owned.
 func managedTemplate(rel string) bool {
 	switch {
-	case rel == "aeon", rel == "gitignore", rel == "AGENTS.md":
+	case rel == "diel", rel == "gitignore", rel == "AGENTS.md":
 		return true
 	case strings.HasPrefix(rel, "skills/"), strings.HasPrefix(rel, "scripts/"):
 		return true
@@ -90,7 +90,7 @@ func ManagedFrom(fsys fs.FS, ws string) ([]ManagedFile, error) {
 			mf.Path = filepath.ToSlash(rel)
 			mf.Content = workflowFor(data, sub)
 		}
-		if p == "aeon" || strings.HasSuffix(p, ".sh") {
+		if p == "diel" || strings.HasSuffix(p, ".sh") {
 			mf.Mode = 0o755
 		}
 		mf.Path = path.Clean(mf.Path)
@@ -102,12 +102,12 @@ func ManagedFrom(fsys fs.FS, ws string) ([]ManagedFile, error) {
 }
 
 // workflowFor points a workflow template at a subdirectory workspace. The
-// template ships AEON_WORKSPACE: "." (the repo root).
+// template ships DIEL_WORKSPACE: "." (the repo root).
 func workflowFor(data []byte, sub string) []byte {
 	if sub == "" {
 		return data
 	}
 	return []byte(strings.Replace(string(data),
-		`AEON_WORKSPACE: "."`,
-		`AEON_WORKSPACE: "`+filepath.ToSlash(sub)+`"`, 1))
+		`DIEL_WORKSPACE: "."`,
+		`DIEL_WORKSPACE: "`+filepath.ToSlash(sub)+`"`, 1))
 }

@@ -1,16 +1,17 @@
-# Aeon Next source
+# Diel source
 
-This repo is the Aeon Next engine source (Go module `github.com/aeonfun/aeon-next`,
-binary `aeon`). It is not an instance: there is no `aeon.toml`, `skills/` or
+This repo is the Diel engine source (Go module `github.com/aeonfun/diel`,
+binary `diel`). It is not an instance: there is no `diel.toml`, `skills/` or
 `memory/` here. To try a change against a workspace, scaffold one outside the
 repo (`./dev.sh init /tmp/ws`) and run the fresh build there (`cd /tmp/ws &&
 <repo>/dev.sh doctor`).
 
 ## Layout
 
-- `cmd/aeon/` entry point, `internal/` engine packages, `test/` e2e, emulated,
-  eval and install suites.
-- `internal/scaffold/templates/` is what `aeon init` writes, including the
+- `cmd/diel/` entry point, `internal/` engine packages, `test/` e2e, emulated,
+  eval and install suites. `cmd/aeon/` is only a stub that tells old Aeon Next
+  binaries and workflows to move to diel; releases do not ship it.
+- `internal/scaffold/templates/` is what `diel init` writes, including the
   built-in skills. It is the only copy: edit skills there.
 - `examples/` optional packs, `plugins/` the Claude and Codex wrappers (their
   marketplaces are `.claude-plugin/` and `.agents/plugins/`), `docs/` reference

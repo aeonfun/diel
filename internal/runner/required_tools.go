@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/postrun"
-	"github.com/aeonfun/aeon-next/internal/scope"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/postrun"
+	"github.com/aeonfun/diel/internal/scope"
 )
 
 // batchEntryField names, per tool, the argument array whose entries are the

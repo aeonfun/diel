@@ -11,16 +11,16 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/approvals"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/outbound"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/secrets"
+	"github.com/aeonfun/diel/internal/approvals"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/secrets"
 )
 
-const outboundUsage = "usage: aeon outbound [list] | show <id> | approve <id> --version <hash8> [--retry] [--dry-run] [--by <operator>] [--key-from pass] [--no-git] | reject <id> [--by <operator>] [--key-from pass] [--no-git] | dispatch [--dry-run] [--no-git]"
+const outboundUsage = "usage: diel outbound [list] | show <id> | approve <id> --version <hash8> [--retry] [--dry-run] [--by <operator>] [--key-from pass] [--no-git] | reject <id> [--by <operator>] [--key-from pass] [--no-git] | dispatch [--dry-run] [--no-git]"
 
 // cmdOutbound is the terminal side of [security] outbound = "approve": list
 // the staged disclosure drafts, show one's card, record an approval of the
@@ -104,7 +104,7 @@ func cmdOutbound(args []string) int {
 		return 0
 	}
 	if by == "" {
-		by = strings.TrimSpace(os.Getenv("AEON_OPERATOR"))
+		by = strings.TrimSpace(os.Getenv("DIEL_OPERATOR"))
 	}
 	// Records and drafts live under memory/, so every change holds the run
 	// lock like any other workspace write.
@@ -307,7 +307,7 @@ func outboundDecide(cfg *config.File, deps runner.Deps, sub, id, by, version str
 	if keyFromPass {
 		it := secrets.Item{Name: outbound.KeyEnv, Secret: outbound.KeyEnv}
 		if secrets.PassPath(cfg, it, "") == "" {
-			fmt.Fprintf(os.Stderr, "not recorded: map the key's pass entry first: [secrets.pass] %s = \"<path>\" in aeon.toml\n", outbound.KeyEnv)
+			fmt.Fprintf(os.Stderr, "not recorded: map the key's pass entry first: [secrets.pass] %s = \"<path>\" in diel.toml\n", outbound.KeyEnv)
 			return 1
 		}
 		key, _, _, err := secrets.Lookup(context.Background(), cfg, cfg.WorkspaceDir, it, []string{secrets.FromPass}, "")
@@ -330,7 +330,7 @@ func outboundDecide(cfg *config.File, deps runner.Deps, sub, id, by, version str
 	rec, err := outbound.DecideID(cfg, s, id, decision, by, version, retry, time.Now())
 	if rec != nil {
 		// Recorded only; the decision reaches the owner through git.
-		commitOutbound(cfg, deps, "aeon: outbound "+decision+" "+rec.ID, noGit)
+		commitOutbound(cfg, deps, "diel: outbound "+decision+" "+rec.ID, noGit)
 	}
 	if verr, ok := err.(*outbound.VersionError); ok {
 		fmt.Fprintf(os.Stderr, "not approved: %s. The current card:\n\n", verr.Msg)
@@ -370,7 +370,7 @@ func outboundDispatch(cfg *config.File, deps runner.Deps, noGit bool) int {
 		d.Sync = outboundSync(ctx, cfg, deps)
 	}
 	sent, carded, err := outbound.Tick(ctx, cfg, d)
-	commitOutbound(cfg, deps, "aeon: outbound dispatch", noGit)
+	commitOutbound(cfg, deps, "diel: outbound dispatch", noGit)
 	pushed := false
 	if !noGit && ledger.CurrentExecutor() == "actions" {
 		// The dispatch job has no publication step after it: push here.

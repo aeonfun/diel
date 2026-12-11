@@ -20,7 +20,7 @@ const progressWidth = 120
 var progressStatusEvery = 15 * time.Second
 
 // progressRenderer turns omp's raw --mode json stdout into a compact, live
-// activity view on an auxiliary sink (aeon run writes it to os.Stderr) so a
+// activity view on an auxiliary sink (diel run writes it to os.Stderr) so a
 // run that prints nothing until it finishes is no longer a black box. It sits on
 // the raw side of the stdout fan-out, before newUpdateCoalescer thins repeated
 // progress snapshots, so it de-dups for display itself: one line per tool call

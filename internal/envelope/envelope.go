@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 type Envelope struct {
@@ -61,7 +61,7 @@ func Build(cfg *config.File, sk *skill.Skill, runID, executor string) Envelope {
 	granted, missing := cfg.GrantStatus(sk.Capabilities, executor, cfg.OMP.Provider, origin, now)
 	inst := cfg.Skill(sk.Name)
 	return Envelope{
-		Runtime:         "aeon",
+		Runtime:         "diel",
 		Executor:        executor,
 		WorkspaceRoot:   ws,
 		SkillRoot:       sk.Dir,
@@ -101,8 +101,8 @@ func (e Envelope) JSON() string {
 // appended after the project context, so it is reused across runs only when
 // the whole first user message (SKILL.md and the runner's prompt) is
 // identical too. Per-run values therefore reach the model through the
-// environment ($AEON_RUN_ID, $AEON_SCAN_DIR, $AEON_EVENT_FILE).
-const RunRef = "$AEON_RUN_ID"
+// environment ($DIEL_RUN_ID, $DIEL_SCAN_DIR, $DIEL_EVENT_FILE).
+const RunRef = "$DIEL_RUN_ID"
 
 // AppendSystem renders the system prompt for one skill. Nothing in it may vary
 // from run to run (ids, dates, temp paths, ledger tallies): pass allow built
@@ -110,7 +110,7 @@ const RunRef = "$AEON_RUN_ID"
 func AppendSystem(e Envelope, allow []string) string {
 	e.RunID = RunRef
 	var b strings.Builder
-	b.WriteString("You are executing an Aeon Next skill. Aeon Next is the orchestrator; omp is the agent loop.\n")
+	b.WriteString("You are executing a Diel skill. Diel is the orchestrator; omp is the agent loop.\n")
 	b.WriteString("Write only to the declared write scope. Illegal writes are reverted after you exit.\n")
 	b.WriteString("Allowed paths:\n")
 	for _, a := range allow {
@@ -118,7 +118,7 @@ func AppendSystem(e Envelope, allow []string) string {
 		b.WriteString(a)
 		b.WriteString("\n")
 	}
-	b.WriteString("Do not call Telegram or Slack. Write a canonical result. Aeon Next delivers channels after the run.\n")
+	b.WriteString("Do not call Telegram or Slack. Write a canonical result. Diel delivers channels after the run.\n")
 	b.WriteString("If there is nothing to report, write a short silent-success result and stop.\n")
 	if len(e.MissingGrants) > 0 {
 		b.WriteString("Missing capability grants: ")
@@ -131,14 +131,14 @@ func AppendSystem(e Envelope, allow []string) string {
 	if len(e.DelegateSkills) > 0 {
 		b.WriteString("You may delegate to child skills: ")
 		b.WriteString(strings.Join(e.DelegateSkills, ", "))
-		b.WriteString(". To run one, invoke: aeon delegate <skill> [--var ...]; the parent defaults to this run. The child inherits this strategy and safety context and its run is recorded under this one.\n")
+		b.WriteString(". To run one, invoke: diel delegate <skill> [--var ...]; the parent defaults to this run. The child inherits this strategy and safety context and its run is recorded under this one.\n")
 	}
 	// Reading the id and the checkpoint tool both need a shell, so a run with
 	// no shell is not told about either. Such a run has no use for its own id:
 	// the engine writes the run's event record itself.
 	if slices.Contains(e.AvailableTools, "bash") {
 		b.WriteString("This prompt names this run's id only as " + RunRef + ", so it stays the same across runs. Before writing the id into a file, read it with `echo " + RunRef + "`; never write the variable name itself.\n")
-		b.WriteString("For long multi-stage work, after a replay-safe stage is fully complete, you may record it with `aeon tool checkpoint --stage <lowercase-name> --artifact <workspace-relative-file>`. List one or more durable files inside this run's write scope, never secrets. A checkpoint does not authorize replay or broaden scope.\n")
+		b.WriteString("For long multi-stage work, after a replay-safe stage is fully complete, you may record it with `diel tool checkpoint --stage <lowercase-name> --artifact <workspace-relative-file>`. List one or more durable files inside this run's write scope, never secrets. A checkpoint does not authorize replay or broaden scope.\n")
 	}
 	b.WriteString("Context envelope:\n")
 	b.WriteString(e.JSON())

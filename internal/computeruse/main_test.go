@@ -10,7 +10,7 @@ import (
 // computer-use emergency stop lives under the per-user config dir
 // (daemon.EnvDir), so a test that engages it must never reach the operator's.
 func TestMain(m *testing.M) {
-	home, err := os.MkdirTemp("", "aeon-computeruse-test-home-")
+	home, err := os.MkdirTemp("", "diel-computeruse-test-home-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "computeruse tests: create isolated HOME:", err)
 		os.Exit(1)

@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-UA = "Aeon Next bounty-radar/1.0 (+local security research)"
+UA = "Diel bounty-radar/1.0 (+local security research)"
 GITHUB = re.compile(r"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)", re.I)
 ADDRESS = re.compile(r"0x[a-fA-F0-9]{40}")
 SHA = re.compile(r"[0-9a-fA-F]{7,40}")

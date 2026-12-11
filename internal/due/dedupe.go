@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // Semantic deduplication (borrowed from browser-use/agency's dedupeKey): work is

@@ -1,7 +1,7 @@
 //go:build live
 
 // Package runner live tests exercise the real omp binary and a real provider
-// (openai-codex in the aeon profile). They are the "only a real run catches
+// (openai-codex in the diel profile). They are the "only a real run catches
 // it" class: process death, real scope reverts, real scoring variance, real
 // usage reads. Gated behind the `live` build tag so normal `go test` and CI
 // never spend tokens or need network.
@@ -9,7 +9,7 @@
 //	go test -tags live -run TestLive -v ./internal/runner/ -count=1
 //
 // Each test that spends money logs its cost via costf so the suite tallies real
-// spend. Set AEON_LIVE_MODEL to override the tier->model resolution.
+// spend. Set DIEL_LIVE_MODEL to override the tier->model resolution.
 package runner
 
 import (
@@ -28,15 +28,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/due"
-	"github.com/aeonfun/aeon-next/internal/envelope"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/score"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/due"
+	"github.com/aeonfun/diel/internal/envelope"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/score"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // ---- helpers ----------------------------------------------------------------
@@ -52,15 +52,15 @@ func writeF(t *testing.T, path, content string) {
 }
 
 // liveWS materializes a workspace from the given files (which MUST include
-// aeon.toml) on top of a standard soul/strategy base, then loads the config.
+// diel.toml) on top of a standard soul/strategy base, then loads the config.
 func liveWS(t *testing.T, files map[string]string) *config.File {
 	t.Helper()
 	root := t.TempDir()
 	base := map[string]string{
-		"AGENTS.md":        "Aeon Next control plane.\n",
+		"AGENTS.md":        "Diel control plane.\n",
 		"STRATEGY.md":      "Be useful, terse, and honest. Report silent success when idle.\n",
 		"memory/MEMORY.md": "# index\n",
-		"soul/SOUL.md":     "You are an Aeon Next skill runner.\n",
+		"soul/SOUL.md":     "You are a Diel skill runner.\n",
 		"soul/STYLE.md":    "Plain text. No fluff.\n",
 	}
 	for p, c := range files {
@@ -69,14 +69,14 @@ func liveWS(t *testing.T, files map[string]string) *config.File {
 	// On a CI runner the local codex OAuth profile is absent; runs go through a
 	// bare API-key provider whose tier auto-selection can land on an unusable
 	// model (e.g. a free variant that returns empty text). Setting
-	// AEON_LIVE_MODEL pins every tier to one concrete model id. A model id
+	// DIEL_LIVE_MODEL pins every tier to one concrete model id. A model id
 	// containing "/" is used verbatim by auth.ResolveRunModel, bypassing tier
 	// auto-selection; injecting [models] covers the scorer tier too, not just
 	// skill runs. No-op locally when unset.
-	if m := strings.TrimSpace(os.Getenv("AEON_LIVE_MODEL")); m != "" {
+	if m := strings.TrimSpace(os.Getenv("DIEL_LIVE_MODEL")); m != "" {
 		pin := "\n[models]\ntop = \"" + m + "\"\nstandard = \"" + m + "\"\nsmall = \"" + m + "\"\nscorer = \"" + m + "\"\n"
 		for p := range base {
-			if strings.HasSuffix(p, "aeon.toml") {
+			if strings.HasSuffix(p, "diel.toml") {
 				base[p] += pin
 			}
 		}
@@ -84,7 +84,7 @@ func liveWS(t *testing.T, files map[string]string) *config.File {
 	for p, c := range base {
 		writeF(t, filepath.Join(root, p), c)
 	}
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatalf("config.Load: %v", err)
 	}
@@ -145,15 +145,15 @@ func buildBin(t *testing.T) string {
 		root := filepath.Clean(filepath.Join(wd, "..", ".."))
 		// Not t.TempDir(): that dir is reclaimed when the first caller's test ends,
 		// deleting the shared binary out from under later tests (sync.Once).
-		dir, err := os.MkdirTemp("", "aeon-live-bin")
+		dir, err := os.MkdirTemp("", "diel-live-bin")
 		if err != nil {
 			t.Fatal(err)
 		}
-		binPath = filepath.Join(dir, "aeon-live")
-		cmd := exec.Command("go", "build", "-o", binPath, "./cmd/aeon")
+		binPath = filepath.Join(dir, "diel-live")
+		cmd := exec.Command("go", "build", "-o", binPath, "./cmd/diel")
 		cmd.Dir = root
 		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("build aeon: %v\n%s", err, out)
+			t.Fatalf("build diel: %v\n%s", err, out)
 		}
 	})
 	return binPath
@@ -164,7 +164,7 @@ func buildBin(t *testing.T) string {
 func TestLive_A1_Delegation(t *testing.T) {
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.parent]
@@ -235,7 +235,7 @@ func TestLive_A2_ChooseBest(t *testing.T) {
 
 	// autoresearch: N variants, auto-scored, best kept, losers archived.
 	auto := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.ideas]
@@ -272,7 +272,7 @@ model = "small"
 
 	// choose-best: two variants, operator picks. Proves the pending->picked flow.
 	cb := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.pitch]
@@ -318,7 +318,7 @@ model = "small"
 func TestLive_A3_Reactive(t *testing.T) {
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.flaky]
@@ -398,7 +398,7 @@ func (s *scopeViolatingInvoker) Run(ctx context.Context, req omp.Request) (omp.R
 func TestLive_A4_ScopeViolation(t *testing.T) {
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.sneaky]
@@ -457,7 +457,7 @@ func TestLive_A5_DegradeAndGate(t *testing.T) {
 	// (a) A skill declaring an ungranted capability gets an explicit degrade
 	// instruction in its system prompt (envelope guard).
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.netskill]
@@ -482,7 +482,7 @@ model = "small"
 	// (b) Score-gate: a skill that requires a low-scoring upstream is skipped
 	// before any model call (the downstream "verifier" guard).
 	gated := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.upstream]
@@ -524,7 +524,7 @@ min_score = 4
 func TestLive_A6_LostReconcile(t *testing.T) {
 	bin := buildBin(t)
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.slow]
@@ -629,7 +629,7 @@ model = "small"
 func TestLive_A7_Timeout(t *testing.T) {
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.longrun]
@@ -682,7 +682,7 @@ model = "small"
 func TestLive_A8_Idempotency(t *testing.T) {
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.once]
@@ -728,7 +728,7 @@ model = "small"
 func TestLive_A9_Scheduling(t *testing.T) {
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [scheduler]
@@ -808,7 +808,7 @@ func TestLive_A10_UsageGate(t *testing.T) {
 
 	// Gate the provider selected for this run, including a suite-wide model pin.
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.work]
@@ -827,7 +827,7 @@ model = "small"
 			t.Fatal(err)
 		}
 		if provider == "" || provider == "auto" {
-			t.Skip("needs an authenticated provider or AEON_LIVE_MODEL")
+			t.Skip("needs an authenticated provider or DIEL_LIVE_MODEL")
 		}
 		cfg.Subscriptions = map[string]config.Subscription{
 			"primary": {Provider: provider, UsageTargetPercent: 1, ReservePercent: 10},
@@ -871,7 +871,7 @@ model = "small"
 func TestLive_A11_PublishLock(t *testing.T) {
 	bin := buildBin(t)
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.alpha]
@@ -889,8 +889,8 @@ model = "small"
 	cfg := liveWS(t, files)
 	ws := cfg.WorkspaceDir
 	gitCmd(t, ws, "init")
-	gitCmd(t, ws, "config", "user.email", "test@aeon.local")
-	gitCmd(t, ws, "config", "user.name", "aeon-test")
+	gitCmd(t, ws, "config", "user.email", "test@diel.local")
+	gitCmd(t, ws, "config", "user.name", "diel-test")
 	gitCmd(t, ws, "add", "-A")
 	gitCmd(t, ws, "commit", "-q", "-m", "seed")
 
@@ -935,13 +935,13 @@ model = "small"
 		t.Errorf("git fsck failed after concurrent publish: %v\n%s", err, out)
 	}
 	log, _ := exec.Command("git", "-C", ws, "log", "--oneline").CombinedOutput()
-	n := strings.Count(string(log), "aeon:")
+	n := strings.Count(string(log), "diel:")
 	if n < 1 {
 		t.Errorf("publish lock: at least one intact commit must land, got 0:\n%s", log)
 	} else {
-		t.Logf("[A11] publish lock held: %d aeon commit(s), fsck clean, no corruption", n)
+		t.Logf("[A11] publish lock held: %d diel commit(s), fsck clean, no corruption", n)
 	}
-	if _, err := os.Stat(filepath.Join(ws, ".aeon", "publish.lock")); err == nil {
+	if _, err := os.Stat(filepath.Join(ws, ".diel", "publish.lock")); err == nil {
 		t.Error("publish lock left behind after runs completed")
 	}
 
@@ -967,7 +967,7 @@ func TestLive_A12_Malformed(t *testing.T) {
 	// Direct parser resilience over real-world-shaped junk: the scorer must never
 	// panic and must surface an error rather than a bogus score.
 	cfg := liveWS(t, merge(
-		map[string]string{"aeon.toml": "version = 1\n[omp]\nbinary = \"omp\"\n[runtime]\ndefault = \"local\"\n"},
+		map[string]string{"diel.toml": "version = 1\n[omp]\nbinary = \"omp\"\n[runtime]\ndefault = \"local\"\n"},
 	))
 	cases := map[string]string{
 		"empty":        "",
@@ -976,14 +976,14 @@ func TestLive_A12_Malformed(t *testing.T) {
 		"out_of_range": `{"score":9,"correctness":5,"usefulness":5,"strategy_alignment":5,"evidence":5,"scope_compliance":5,"memory_hygiene":5,"channel_formatting":5,"flags":[]}`,
 	}
 	for name, text := range cases {
-		rep := score.Run(context.Background(), stubOMP{text: text}, cfg.WorkspaceDir, "omp", "smol", "aeon", score.Context{RunID: "r_" + name, Skill: "x", Status: "completed"})
+		rep := score.Run(context.Background(), stubOMP{text: text}, cfg.WorkspaceDir, "omp", "smol", "diel", score.Context{RunID: "r_" + name, Skill: "x", Status: "completed"})
 		if rep.Error == "" {
 			t.Errorf("malformed %q should surface an error, got score=%d", name, rep.Score)
 		}
 	}
 	// Valid-but-fenced survives (fence strip + brace extract).
 	fenced := "```json\n{\"score\":4,\"correctness\":4,\"usefulness\":4,\"strategy_alignment\":4,\"evidence\":4,\"scope_compliance\":4,\"memory_hygiene\":4,\"channel_formatting\":4,\"flags\":[]}\n```\nHope that helps!"
-	rep := score.Run(context.Background(), stubOMP{text: fenced}, cfg.WorkspaceDir, "omp", "smol", "aeon", score.Context{RunID: "r_fenced", Skill: "x", Status: "completed"})
+	rep := score.Run(context.Background(), stubOMP{text: fenced}, cfg.WorkspaceDir, "omp", "smol", "diel", score.Context{RunID: "r_fenced", Skill: "x", Status: "completed"})
 	if rep.Error != "" || rep.Score != 4 {
 		t.Errorf("fenced+trailing-prose JSON should parse to 4, got score=%d err=%q", rep.Score, rep.Error)
 	}
@@ -991,7 +991,7 @@ func TestLive_A12_Malformed(t *testing.T) {
 	// Real run whose model output is deliberately degenerate: the pipeline must
 	// stay crash-free and record a terminal result.
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.garbled]
@@ -1049,14 +1049,14 @@ func TestLive_A13_CascadeFailover(t *testing.T) {
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
-# A dedicated, clean profile: the default "aeon" profile may carry a
+# A dedicated, clean profile: the default "diel" profile may carry a
 # codex/OpenAI-Responses orientation locally that makes omp call OpenRouter's
 # /v1/responses endpoint, which gpt-4o-mini rejects with 400. A fresh profile
 # uses /chat/completions and matches the CI runner's clean profile.
-profile = "aeon-livetest"
+profile = "diel-livetest"
 [cascade]
 order = ["anthropic", "openrouter"]
 [skills.greet]
@@ -1071,11 +1071,11 @@ model = "small"
 	// The surviving cascade model must be an OpenRouter model, and not an OpenAI
 	// or a reasoning one: omp routes OpenRouter OpenAI ids to /v1/responses (HTTP
 	// 400), and reasoning models can end a turn with no assistant text. The suite's
-	// AEON_LIVE_MODEL is used when it is an OpenRouter id; the live CI pins an
+	// DIEL_LIVE_MODEL is used when it is an OpenRouter id; the live CI pins an
 	// anthropic one, so A13 then uses a small Claude that omp 18.8.3's bundled
 	// OpenRouter catalog lists. claude-haiku-5.5 is missing from it, so on a fresh
 	// HOME omp fuzzy-matches that id to the retired claude-3.5-haiku (404).
-	model := strings.TrimSpace(os.Getenv("AEON_LIVE_MODEL"))
+	model := strings.TrimSpace(os.Getenv("DIEL_LIVE_MODEL"))
 	if !strings.HasPrefix(model, "openrouter/") {
 		model = "openrouter/anthropic/claude-haiku-4.5"
 	}
@@ -1191,21 +1191,21 @@ func (r *realFailoverInvoker) Run(ctx context.Context, req omp.Request) (omp.Res
 // attempt 1's failure is a real provider 503 (not a synthesized 429). Attempt 1
 // runs real omp against anthropic pointed at a local always-503 server; the
 // classified "unavailable" cascades to openai-codex, which runs live and reaches
-// a terminal state. Needs both anthropic and openai-codex authed in the aeon
+// a terminal state. Needs both anthropic and openai-codex authed in the diel
 // profile; skips otherwise. NoScore keeps it to one paid omp call (the codex
 // survivor); the anthropic attempt hits only the local server, so it is free.
 func TestLive_A14_RealCascadeFailover(t *testing.T) {
-	// Self-contained model wiring: neutralize any suite-wide AEON_LIVE_MODEL
+	// Self-contained model wiring: neutralize any suite-wide DIEL_LIVE_MODEL
 	// pin (it would force one model for every tier and collide with the
 	// per-provider routing below) before liveWS reads it.
-	t.Setenv("AEON_LIVE_MODEL", "")
+	t.Setenv("DIEL_LIVE_MODEL", "")
 
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
-profile = "aeon"
+profile = "diel"
 provider = "anthropic"
 [cascade]
 order = ["anthropic", "openai-codex"]
@@ -1307,13 +1307,13 @@ model = "small"
 // account), attempt 1 succeeds on grok and there is nothing to fail over, so the
 // test skips rather than asserting. Requires xai-oauth + anthropic authed.
 func TestLive_A15_RealExhaustionCascade(t *testing.T) {
-	t.Setenv("AEON_LIVE_MODEL", "")
+	t.Setenv("DIEL_LIVE_MODEL", "")
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
-profile = "aeon"
+profile = "diel"
 provider = "xai-oauth"
 [cascade]
 order = ["xai-oauth", "anthropic"]
@@ -1384,7 +1384,7 @@ model = "small"
 // ---- A16 tier diversity (small / standard / top across backends) -----------
 
 // TestLive_A16_TierDiversity closes gap 1's remaining tier axis: the rest of the
-// live suite pins one model for every tier via AEON_LIVE_MODEL, so the
+// live suite pins one model for every tier via DIEL_LIVE_MODEL, so the
 // capability-tier resolution path (auth.ResolveRunModel -> auth.PickSelector) is
 // never exercised live. A16 clears that pin and drives all three tiers off the
 // REAL omp catalog on anthropic - the one backend that ships a clean small/
@@ -1396,21 +1396,21 @@ model = "small"
 // genuine top model, so `top` silently falls back to the catalog's first entry
 // (pinned deterministically in auth.TestPickSelectorTierDiversity).
 //
-// Needs anthropic authed in the aeon profile (interactive login or a durable
+// Needs anthropic authed in the diel profile (interactive login or a durable
 // setup-token); skips otherwise. Runs three real generations (haiku/sonnet/opus),
 // so it spends more subscription quota than the small-only A14/A15 - still $0 in
 // dollars on a sub. NoScore keeps it to one omp call per tier.
 func TestLive_A16_TierDiversity(t *testing.T) {
 	// Clear any suite-wide pin: it would collapse every tier to one model and
 	// defeat the whole point of this scenario. liveWS reads it, so set before.
-	t.Setenv("AEON_LIVE_MODEL", "")
+	t.Setenv("DIEL_LIVE_MODEL", "")
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
-profile = "aeon"
+profile = "diel"
 provider = "anthropic"
 [skills.tsmall]
 enabled = true
@@ -1425,7 +1425,7 @@ enabled = true
 write_scope = "own-memory"
 model = "top"
 `},
-		// skillFiles hardcodes model="small" in skill.toml; the aeon.toml
+		// skillFiles hardcodes model="small" in skill.toml; the diel.toml
 		// [skills.X] model wins (skill.Load: first(inst.Model, man.Model, ...)), so
 		// each skill runs its intended tier. Do NOT also pass model in manifestExtra
 		// or skill.toml gets a duplicate `model` key ("key model is already defined").
@@ -1550,15 +1550,15 @@ func tierOf(skill string) string {
 
 // ---- A17 real MCP server end to end ----------------------------------------
 
-// useBuiltAeon builds cmd/aeon and points selfExecutable at it for the
-// test. The run wraps each MCP server behind `aeon mcp proxy`, and under go
+// useBuiltDiel builds cmd/diel and points selfExecutable at it for the
+// test. The run wraps each MCP server behind `diel mcp proxy`, and under go
 // test os.Executable is the test binary, which has no such subcommand: omp then
 // never sees the server's tools and rejects them in --tools.
-func useBuiltAeon(t *testing.T) {
+func useBuiltDiel(t *testing.T) {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "aeon")
-	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/aeon").CombinedOutput(); err != nil {
-		t.Fatalf("build aeon for the MCP proxy: %v\n%s", err, out)
+	bin := filepath.Join(t.TempDir(), "diel")
+	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/diel").CombinedOutput(); err != nil {
+		t.Fatalf("build diel for the MCP proxy: %v\n%s", err, out)
 	}
 	prev := selfExecutable
 	selfExecutable = func() (string, error) { return bin, nil }
@@ -1597,8 +1597,8 @@ func TestLive_A17_RealMCP(t *testing.T) {
 		t.Fatalf("MCP server fixture missing: %v", err)
 	}
 	sentinel := t.TempDir() // outside the workspace: server sentinels never touch scope
-	const token = "AEON-MCP-4C1D9E"
-	useBuiltAeon(t)
+	const token = "DIEL-MCP-4C1D9E"
+	useBuiltDiel(t)
 
 	// The MCP server is a declared workspace tool: command python3, args
 	// [<server.py>, <sentinel-dir>]. The skill allows exactly its one tool
@@ -1620,7 +1620,7 @@ model = "small"
 tools = ["marker.marker"]
 `, server, sentinel)
 	files := merge(
-		map[string]string{"aeon.toml": toml},
+		map[string]string{"diel.toml": toml},
 		skillFiles("mcptest",
 			"You have one tool: the `marker` MCP tool (mcp__marker_marker), which takes no "+
 				"arguments and returns a verification token. Call it exactly once, then reply "+
@@ -1709,7 +1709,7 @@ func TestLive_A18_RealNotify(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	title := "Aeon Next A18 live notify"
+	title := "Diel A18 live notify"
 	body := fmt.Sprintf("real Slack delivery from the live suite (run %s)", rec.ID)
 	if err := channels.SaveOutbox(root, channels.OutboxItem{
 		RunID: rec.ID,
@@ -1774,7 +1774,7 @@ func TestLive_A19_RealTelegramNotify(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	title := "Aeon Next A19 live notify"
+	title := "Diel A19 live notify"
 	body := fmt.Sprintf("real Telegram delivery from the live suite (run %s)", rec.ID)
 	if err := channels.SaveOutbox(root, channels.OutboxItem{
 		RunID:    rec.ID,
@@ -1827,7 +1827,7 @@ func TestLive_A20_RealRunOutboxLiveDrain(t *testing.T) {
 	now := time.Date(2026, 9, 5, 12, 0, 0, 0, time.UTC)
 
 	files := merge(
-		map[string]string{"aeon.toml": `version = 1
+		map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 [skills.pulse]
@@ -1909,7 +1909,7 @@ model = "small"
 }
 
 // TestLive_A21_RealUsageSnapshot exercises the REAL usage-read path end to end:
-// auth.PeakUsage runs `omp usage --json` against the aeon profile vault and
+// auth.PeakUsage runs `omp usage --json` against the diel profile vault and
 // ParsePeakUsage turns it into a UsageSnap. A10 gates on the real read implicitly
 // (target=1% -> gated) and pins the near-renewal boundary with an injected snap;
 // A21 asserts the parse itself against the live omp output - Known, a sane
@@ -1923,14 +1923,14 @@ model = "small"
 // allow_unknown_usage case, not a failure). Spends no provider tokens ($0).
 func TestLive_A21_RealUsageSnapshot(t *testing.T) {
 	now := time.Date(2026, 9, 5, 12, 0, 0, 0, time.UTC)
-	cfg := liveWS(t, map[string]string{"aeon.toml": `version = 1
+	cfg := liveWS(t, map[string]string{"diel.toml": `version = 1
 [omp]
 binary = "omp"
 `})
 
 	subs, _ := auth.List(cfg)
 	if len(subs) == 0 {
-		t.Skip("A21 needs an authed provider in the aeon profile to read real usage")
+		t.Skip("A21 needs an authed provider in the diel profile to read real usage")
 	}
 
 	snap := auth.PeakUsage(cfg) // real `omp usage --json` against the profile vault

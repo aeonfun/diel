@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // failureAlerts are the run failure alerts (alertRunFailure) among the
@@ -51,7 +51,7 @@ func TestRunFailureAlertsOncePerStreakAndWhenTheCircuitOpens(t *testing.T) {
 		t.Fatalf("alerts after the first failure = %d, want 1", len(a))
 	}
 	wantContains(t, "title", a[0].Title, "heartbeat: failed ("+rec.ID+")")
-	wantContains(t, "body", a[0].Body, "omp exit 1: boom", "aeon trace "+rec.ID, "aeon run heartbeat")
+	wantContains(t, "body", a[0].Body, "omp exit 1: boom", "diel trace "+rec.ID, "diel run heartbeat")
 
 	runFail(t, cfg, fails("omp exit 1: boom"), n, pauseNow.Add(time.Hour), true)
 	if got := len(n.failureAlerts()); got != 1 {
@@ -98,7 +98,7 @@ func TestPreflightSkipAlertsWithTheFix(t *testing.T) {
 		t.Fatalf("alerts = %d, want 1", len(a))
 	}
 	wantContains(t, "title", a[0].Title, "heartbeat: skipped ("+rec.ID+")")
-	wantContains(t, "body", a[0].Body, "ALERT_TEST_SECRET", ".aeon/daemon.env", "aeon run heartbeat")
+	wantContains(t, "body", a[0].Body, "ALERT_TEST_SECRET", ".diel/daemon.env", "diel run heartbeat")
 }
 
 // A medium-risk skill skipped for a missing grant names the capability and

@@ -11,7 +11,7 @@ Consolidate durable memory. You are the designated writer of shared memory.
 5. When two entries about the same subject disagree, read both sources first (`memory/events/<id>.json`, the result file it names, or the cited log section). Keep what the source actually says. Only when the sources do not settle it, the newest wins. If one source is gone, prefer the entry whose source still exists.
 6. Do not delete logs. Logs stay append-only.
 7. Write a one-page summary of what you changed to `output/memory-flush/latest.md`.
-8. Final message is that summary, or `FLUSH_OK - nothing to move` when there was genuinely nothing to consolidate (a clean result, not a failure). If you could not read `memory/MEMORY.md` or the logs, or a write you attempted failed, do NOT report `FLUSH_OK`: end your final message with `AEON_STATUS: fail <one line why>` so a flush that silently did nothing is not banked as a success.
+8. Final message is that summary, or `FLUSH_OK - nothing to move` when there was genuinely nothing to consolidate (a clean result, not a failure). If you could not read `memory/MEMORY.md` or the logs, or a write you attempted failed, do NOT report `FLUSH_OK`: end your final message with `DIEL_STATUS: fail <one line why>` so a flush that silently did nothing is not banked as a success.
 
 Scheduled runs skip themselves when nothing in `memory/logs/`, `memory/topics/` or MEMORY.md changed since the last successful flush (`skip_if_unchanged`), at most for 7 days.
 

@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/runner"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/runner"
 )
 
-const usageCmdUsage = "usage: aeon usage [--since 7d|24h|30d|2w] [--by skill|provider|model|day] [--json]"
+const usageCmdUsage = "usage: diel usage [--since 7d|24h|30d|2w] [--by skill|provider|model|day] [--json]"
 
 // cmdUsage prints token, cost and subscription usage folded from the ledger:
 // one row per skill (or provider, model, day) for runs completed in the window,

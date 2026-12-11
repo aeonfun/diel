@@ -27,13 +27,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // LocalFile is the workspace-relative path of this machine's tick record. It
 // sits in the gitignored state dir: it is never published.
-const LocalFile = ".aeon/ticks.json"
+const LocalFile = ".diel/ticks.json"
 
 const (
 	// DefaultSilence is how long without a tick counts as silence when
@@ -223,16 +223,16 @@ func sortTicks(ticks []Tick) {
 // job is.
 type Actions struct {
 	Repo     string // owner/name
-	Workflow string // workflow file name, e.g. aeon.yml
+	Workflow string // workflow file name, e.g. diel.yml
 	RunID    int64
 }
 
 // ActionsFromEnv reads the workflow and run from the job's default environment:
 // GITHUB_REPOSITORY, GITHUB_WORKFLOW_REF
-// (owner/repo/.github/workflows/aeon.yml@refs/heads/main) and GITHUB_RUN_ID.
-// The workflow file falls back to aeon.yml, the template's name.
+// (owner/repo/.github/workflows/diel.yml@refs/heads/main) and GITHUB_RUN_ID.
+// The workflow file falls back to diel.yml, the template's name.
 func ActionsFromEnv() (Actions, bool) {
-	a := Actions{Repo: strings.TrimSpace(os.Getenv("GITHUB_REPOSITORY")), Workflow: "aeon.yml"}
+	a := Actions{Repo: strings.TrimSpace(os.Getenv("GITHUB_REPOSITORY")), Workflow: "diel.yml"}
 	if ref := strings.TrimSpace(os.Getenv("GITHUB_WORKFLOW_REF")); ref != "" {
 		if i := strings.Index(ref, "@"); i >= 0 {
 			ref = ref[:i]

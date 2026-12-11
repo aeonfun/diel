@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
 )
 
 // bundledTask and bundledScout are agents as `omp agents unpack` writes them:
@@ -41,7 +41,7 @@ func runOMPDir(t *testing.T, root, tools string, fake *fakeOMP, unpack func(cont
 	t.Helper()
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"),
 		"name = \"heartbeat\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\ntools = "+tools+"\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestRunClearsDirectoryAtMCPPath(t *testing.T) {
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"), "name = \"heartbeat\"\nwrite_scope = \"own-memory\"\ntools = [\"github.diff\"]\n")
 	mustWrite(t, filepath.Join(root, ".omp", "mcp.json", "keep"), "x\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +422,7 @@ func TestRunOverlayPerGrant(t *testing.T) {
 }
 
 // The overlay a run hands omp follows the skill's capabilities and tools, and
-// a skill that rewrites it under .aeon/ does not change what the next omp
+// a skill that rewrites it under .diel/ does not change what the next omp
 // invocation (here the second choose-best variant) reads.
 func TestRunWritesOverlayFromSkill(t *testing.T) {
 	t.Parallel()
@@ -430,7 +430,7 @@ func TestRunWritesOverlayFromSkill(t *testing.T) {
 	writeInstance(t, root)
 	mustWrite(t, filepath.Join(root, "skills", "heartbeat", "skill.toml"),
 		"name = \"heartbeat\"\nentrypoint = \"SKILL.md\"\nwrite_scope = \"own-memory\"\nmodel = \"small\"\ncapabilities = [\"public_web_read\"]\ntools = [\"read\", \"write\"]\nfeedback_mode = \"choose-best\"\nchoose_dimension = \"tone\"\n")
-	cfg, err := config.Load(filepath.Join(root, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(root, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

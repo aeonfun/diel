@@ -1,4 +1,4 @@
-# Aeon Next deployment workspace .gitignore.
+# Diel deployment workspace .gitignore.
 #
 # A deployed runner COMMITS its state as the durable record - memory/ (events,
 # cron-state, logs, skill-health, outbox) and output/ are the ledger and cards a
@@ -7,15 +7,15 @@
 # publish stuck "pending" because the state never lands. Only build artifacts and
 # local-daemon scratch belong here.
 
-# Built binary. The engine is built to .aeon/bin/ (ignored below); the
-# root ./aeon LAUNCHER script is committed, so it is NOT ignored here.
+# Built binary. The engine is built to .diel/bin/ (ignored below); the
+# root ./diel LAUNCHER script is committed, so it is NOT ignored here.
 # These cover a stray `go build` and the Actions $RUNNER_TEMP name.
-/aeon-bin
-/aeon.exe
+/diel-bin
+/diel.exe
 
 # Local daemon state, the source checkout, and omp's isolated home - never committed.
-.aeon/
-.aeon-src/
+.diel/
+.diel-src/
 .omp/
 .scan/
 

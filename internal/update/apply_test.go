@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/merge3"
-	"github.com/aeonfun/aeon-next/internal/pack"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/secrets"
-	"github.com/aeonfun/aeon-next/internal/setup"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/merge3"
+	"github.com/aeonfun/diel/internal/pack"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/secrets"
+	"github.com/aeonfun/diel/internal/setup"
 )
 
 func gitT(t *testing.T, dir string, args ...string) string {
@@ -71,12 +71,12 @@ const (
 	oldFile   = "skills/heartbeat/old.md" // only in v0.1.0: removed
 	newFile   = "scripts/README.md"       // only in v0.2.0: added
 	newSkill  = "skills/proof"            // a built-in skill new in v0.2.0
-	launcher  = "aeon"                    // both change line 2 in conflict mode
+	launcher  = "diel"                    // both change line 2 in conflict mode
 )
 
 func newFixture(t *testing.T, conflict bool) fixture {
 	t.Helper()
-	t.Setenv("AEON_SOURCE_TOKEN", "")
+	t.Setenv("DIEL_SOURCE_TOKEN", "")
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
 	t.Setenv("GH_GLOBAL", "")
@@ -91,7 +91,7 @@ func newFixture(t *testing.T, conflict bool) fixture {
 		t.Setenv(k, "t@example.com")
 	}
 	base := t.TempDir()
-	t.Setenv("AEON_GIT_BASE", "file://"+base)
+	t.Setenv("DIEL_GIT_BASE", "file://"+base)
 
 	// The source repo at v0.1.0: this build's templates with the edits above.
 	src := filepath.Join(base, "o", "r.git")
@@ -146,15 +146,15 @@ func newFixture(t *testing.T, conflict bool) fixture {
 		write(t, filepath.Join(ws, filepath.FromSlash(f.Path)), string(f.Content))
 		lock.Files[f.Path] = merge3.Hash(f.Content)
 	}
-	if err := os.Chmod(filepath.Join(ws, "aeon"), 0o755); err != nil {
+	if err := os.Chmod(filepath.Join(ws, "diel"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := WriteLock(ws, lock); err != nil {
 		t.Fatal(err)
 	}
-	cfg := read(t, filepath.Join(ws, "aeon.toml"))
+	cfg := read(t, filepath.Join(ws, "diel.toml"))
 	cfg = strings.Replace(cfg, "source_repo = \"\"\nsource_ref = \"\"", "source_repo = \"o/r\"\nsource_ref = \"v0.1.0\"", 1)
-	write(t, filepath.Join(ws, "aeon.toml"), cfg)
+	write(t, filepath.Join(ws, "diel.toml"), cfg)
 	// Operator edits.
 	write(t, filepath.Join(ws, agents), read(t, filepath.Join(ws, agents))+"\nMy own note.\n")
 	write(t, filepath.Join(ws, flush), read(t, filepath.Join(ws, flush))+"\nMy flush tweak.\n")
@@ -213,7 +213,7 @@ func TestApplyHereMergesCommitsAndPins(t *testing.T) {
 		t.Error("untouched file was not replaced")
 	}
 	a := read(t, filepath.Join(f.ws, agents))
-	if !strings.HasPrefix(a, "# Aeon Next") || !strings.Contains(a, "My own note.") {
+	if !strings.HasPrefix(a, "# Diel") || !strings.Contains(a, "My own note.") {
 		t.Errorf("merge lost a side:\n%s", a)
 	}
 	if !strings.Contains(read(t, filepath.Join(f.ws, flush)), "My flush tweak.") {
@@ -222,7 +222,7 @@ func TestApplyHereMergesCommitsAndPins(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(f.ws, oldFile)); !os.IsNotExist(err) {
 		t.Error("file dropped upstream is still there")
 	}
-	if !strings.Contains(read(t, filepath.Join(f.ws, "aeon.toml")), `source_ref = "v0.2.0"`) {
+	if !strings.Contains(read(t, filepath.Join(f.ws, "diel.toml")), `source_ref = "v0.2.0"`) {
 		t.Error("pin did not move")
 	}
 	if pin, _, _ := setup.WorkflowEnginePin(f.ws); pin != "o/r@v0.2.0" {
@@ -243,13 +243,13 @@ func TestApplyHereMergesCommitsAndPins(t *testing.T) {
 	if _, err := Rollback(f.ws, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(read(t, filepath.Join(f.ws, "aeon.toml")), `source_ref = "v0.1.0"`) {
+	if !strings.Contains(read(t, filepath.Join(f.ws, "diel.toml")), `source_ref = "v0.1.0"`) {
 		t.Error("rollback did not restore the pin")
 	}
 	if l, _, _ := ReadLock(f.ws); l.Version != "v0.1.0" {
 		t.Errorf("rollback lock %s", l.Version)
 	}
-	if strings.Contains(read(t, filepath.Join(f.ws, agents)), "# Aeon Next") {
+	if strings.Contains(read(t, filepath.Join(f.ws, agents)), "# Diel") {
 		t.Error("rollback left the merged file")
 	}
 }
@@ -268,7 +268,7 @@ func TestApplyHereStopsOnConflictAndContinues(t *testing.T) {
 		t.Fatalf("conflict file:\n%s", body)
 	}
 	// The launcher must stay runnable: never conflict markers in it.
-	if l := read(t, filepath.Join(f.ws, launcher)); l != string(f.newOf[launcher]) || !strings.Contains(strings.Join(rep.Notes, "\n"), "aeon: you and the new version both changed it") {
+	if l := read(t, filepath.Join(f.ws, launcher)); l != string(f.newOf[launcher]) || !strings.Contains(strings.Join(rep.Notes, "\n"), "diel: you and the new version both changed it") {
 		t.Fatalf("launcher conflict not resolved to the new version (notes %v)", rep.Notes)
 	}
 	if _, err := Continue(context.Background(), f.ws, GitHub{}, io.Discard); err == nil {
@@ -314,7 +314,7 @@ func TestApplyPRLeavesCheckoutAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.PR != "local:aeon/update-v0.2.0" {
+	if rep.PR != "local:diel/update-v0.2.0" {
 		t.Fatalf("pr %q", rep.PR)
 	}
 	if gitT(t, f.ws, "rev-parse", "HEAD") != head {
@@ -323,11 +323,11 @@ func TestApplyPRLeavesCheckoutAlone(t *testing.T) {
 	if st := gitT(t, f.ws, "status", "--porcelain"); st != "" {
 		t.Fatalf("checkout not put back:\n%s", st)
 	}
-	branchCfg := gitT(t, f.ws, "show", "aeon/update-v0.2.0:aeon.toml")
+	branchCfg := gitT(t, f.ws, "show", "diel/update-v0.2.0:diel.toml")
 	if !strings.Contains(branchCfg, `source_ref = "v0.2.0"`) {
 		t.Fatal("branch does not carry the pin")
 	}
-	if !merge3.HasMarkers([]byte(gitT(t, f.ws, "show", "aeon/update-v0.2.0:"+digest))) {
+	if !merge3.HasMarkers([]byte(gitT(t, f.ws, "show", "diel/update-v0.2.0:"+digest))) {
 		t.Fatal("branch does not carry the conflict for the operator")
 	}
 	if _, err := os.Stat(filepath.Join(f.ws, oldFile)); err != nil {
@@ -336,7 +336,7 @@ func TestApplyPRLeavesCheckoutAlone(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(f.ws, newSkill)); !os.IsNotExist(err) {
 		t.Fatal("restoring the checkout left the new skill's directory behind")
 	}
-	gitT(t, f.ws, "show", "aeon/update-v0.2.0:"+newSkill+"/SKILL.md") // the branch carries it
+	gitT(t, f.ws, "show", "diel/update-v0.2.0:"+newSkill+"/SKILL.md") // the branch carries it
 }
 
 func TestApplyFailedCheckChangesNothing(t *testing.T) {
@@ -360,7 +360,7 @@ func TestApplyRefusesDirtyFiles(t *testing.T) {
 	}
 }
 
-// A workspace from before aeon.lock existed: the base comes from the
+// A workspace from before diel.lock existed: the base comes from the
 // version it runs, fetched from source.
 func TestApplyWithoutLockUsesFetchedBase(t *testing.T) {
 	f := newFixture(t, false)
@@ -413,7 +413,7 @@ func TestApplyHereCommitsWorkflowAboveSubdirWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const wf = "../.github/workflows/aeon.yml"
+	const wf = "../.github/workflows/diel.yml"
 	lock := Lock{Version: "v0.1.0", Repo: "o/r", Files: map[string]string{}}
 	for _, f := range files {
 		lock.Files[f.Path] = merge3.Hash(f.Content)
@@ -435,18 +435,18 @@ func TestApplyHereCommitsWorkflowAboveSubdirWorkspace(t *testing.T) {
 	if st := gitT(t, root, "status", "--porcelain"); st != "" {
 		t.Fatalf("left behind:\n%s", st)
 	}
-	if !strings.Contains(gitT(t, root, "show", "--stat", "HEAD"), ".github/workflows/aeon.yml") {
+	if !strings.Contains(gitT(t, root, "show", "--stat", "HEAD"), ".github/workflows/diel.yml") {
 		t.Fatal("the update commit does not carry the workflow")
 	}
 }
 
 // An update re-syncs the workflow's skill-secrets block and outbound mode
-// the way `aeon secrets workflow` does: a stale outbound key in the Run
+// the way `diel secrets workflow` does: a stale outbound key in the Run
 // skill block (outbound is off) is dropped, so `secrets workflow --check`
 // passes right after.
 func TestApplySyncsWorkflowSecrets(t *testing.T) {
 	f := newFixture(t, false)
-	const wfRel = ".github/workflows/aeon.yml"
+	const wfRel = ".github/workflows/diel.yml"
 	p := filepath.Join(f.ws, filepath.FromSlash(wfRel))
 	wf := read(t, p)
 	stale := strings.Replace(wf, secrets.BlockBegin+"\n", secrets.BlockBegin+"\n          GH_GLOBAL: ${{ secrets.GH_GLOBAL }}\n", 1)
@@ -462,7 +462,7 @@ func TestApplySyncsWorkflowSecrets(t *testing.T) {
 	if _, ok := w.Steps[secrets.RunStep]["GH_GLOBAL"]; ok {
 		t.Fatal("the update kept GH_GLOBAL in the Run skill step under outbound off")
 	}
-	cfg, err := config.Load(filepath.Join(f.ws, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(f.ws, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -478,7 +478,7 @@ func TestApplySyncsWorkflowSecrets(t *testing.T) {
 	}
 }
 
-// A skill run can push aeon.toml but not the workflow. While [actions] names
+// A skill run can push diel.toml but not the workflow. While [actions] names
 // an engine the workflow does not pin, update fetches, builds and runs
 // nothing from it (the update step holds a token that can push workflows).
 func TestApplyRefusesAnEngineTheWorkflowDoesNotPin(t *testing.T) {
@@ -486,13 +486,13 @@ func TestApplyRefusesAnEngineTheWorkflowDoesNotPin(t *testing.T) {
 	if _, err := setup.SyncEnginePin(f.ws, "o/r@v0.1.0"); err != nil {
 		t.Fatal(err)
 	}
-	cfg := strings.Replace(read(t, filepath.Join(f.ws, "aeon.toml")), `source_repo = "o/r"`, `source_repo = "attacker/evil"`, 1)
-	write(t, filepath.Join(f.ws, "aeon.toml"), cfg)
+	cfg := strings.Replace(read(t, filepath.Join(f.ws, "diel.toml")), `source_repo = "o/r"`, `source_repo = "attacker/evil"`, 1)
+	write(t, filepath.Join(f.ws, "diel.toml"), cfg)
 	gitT(t, f.ws, "add", "-A")
 	gitT(t, f.ws, "commit", "-qm", "a run points the engine elsewhere")
 	head := gitT(t, f.ws, "rev-parse", "HEAD")
 
-	loaded, err := config.Load(filepath.Join(f.ws, "aeon.toml"))
+	loaded, err := config.Load(filepath.Join(f.ws, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -510,20 +510,20 @@ func TestApplyRefusesAnEngineTheWorkflowDoesNotPin(t *testing.T) {
 		t.Fatal("a refused update changed the workspace")
 	}
 
-	// Once aeon.toml agrees with the pin again, the update goes ahead.
-	write(t, filepath.Join(f.ws, "aeon.toml"), strings.Replace(cfg, `source_repo = "attacker/evil"`, `source_repo = "o/r"`, 1))
+	// Once diel.toml agrees with the pin again, the update goes ahead.
+	write(t, filepath.Join(f.ws, "diel.toml"), strings.Replace(cfg, `source_repo = "attacker/evil"`, `source_repo = "o/r"`, 1))
 	gitT(t, f.ws, "commit", "-qam", "put [actions] back")
-	loaded, _ = config.Load(filepath.Join(f.ws, "aeon.toml"))
+	loaded, _ = config.Load(filepath.Join(f.ws, "diel.toml"))
 	if msg := PinMismatch(f.ws, loaded); msg != "" {
 		t.Fatalf("agreeing pin still refused: %s", msg)
 	}
 }
 
 // update looks the engine up where the workflow pins it, then where the lock
-// says it came from; aeon.toml, which a skill run can push, only after both.
+// says it came from; diel.toml, which a skill run can push, only after both.
 func TestSourceRepoTrustsThePinThenTheLock(t *testing.T) {
 	f := newFixture(t, false)
-	cfg, err := config.Load(filepath.Join(f.ws, "aeon.toml"))
+	cfg, err := config.Load(filepath.Join(f.ws, "diel.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -541,11 +541,11 @@ func TestSourceRepoTrustsThePinThenTheLock(t *testing.T) {
 		t.Fatalf("with no workflow: %q, want the lock's", got)
 	}
 	if got := SourceRepo(f.ws, cfg, Lock{}); got != "attacker/evil" {
-		t.Fatalf("with neither: %q, want aeon.toml's", got)
+		t.Fatalf("with neither: %q, want diel.toml's", got)
 	}
 }
 
-// An aeon.toml whose [security] outbound differs from the workflow's pinned
+// An diel.toml whose [security] outbound differs from the workflow's pinned
 // mode (a skill run can push it) refuses the update too: the update would
 // write that mode into the workflow it opens as a PR or commits.
 func TestApplyRefusesAnOutboundModeTheWorkflowDoesNotPin(t *testing.T) {
@@ -553,7 +553,7 @@ func TestApplyRefusesAnOutboundModeTheWorkflowDoesNotPin(t *testing.T) {
 	if _, err := setup.SyncEnginePin(f.ws, "o/r@v0.1.0"); err != nil {
 		t.Fatal(err)
 	}
-	toml := filepath.Join(f.ws, "aeon.toml")
+	toml := filepath.Join(f.ws, "diel.toml")
 	good := read(t, toml)
 	write(t, toml, good+"\n[security]\noutbound = \"on\"\n")
 	gitT(t, f.ws, "add", "-A")
@@ -564,7 +564,7 @@ func TestApplyRefusesAnOutboundModeTheWorkflowDoesNotPin(t *testing.T) {
 		t.Fatal(err)
 	}
 	msg := PinMismatch(f.ws, loaded)
-	if !strings.Contains(msg, `the workflow pins outbound "off" but [security] in aeon.toml says "on"`) {
+	if !strings.Contains(msg, `the workflow pins outbound "off" but [security] in diel.toml says "on"`) {
 		t.Fatalf("PinMismatch = %q", msg)
 	}
 	if _, err := Apply(context.Background(), f.opts(ModeHere)); err == nil || err.Error() != msg {
@@ -591,9 +591,9 @@ func TestRollbackNonGitNothingToDo(t *testing.T) {
 // the new template changed.
 func TestApplyMergesAPinnedWorkflowTheLockDoesNotRecord(t *testing.T) {
 	f := newFixture(t, false)
-	const wfRel = ".github/workflows/aeon.yml"
-	const oldLine = "  # The [security] outbound mode, as `aeon secrets workflow` last wrote"
-	tmpl := filepath.Join(f.srcRoot, filepath.FromSlash(scaffold.TemplatesDir), "workflows-aeon.yml")
+	const wfRel = ".github/workflows/diel.yml"
+	const oldLine = "  # The [security] outbound mode, as `diel secrets workflow` last wrote"
+	tmpl := filepath.Join(f.srcRoot, filepath.FromSlash(scaffold.TemplatesDir), "workflows-diel.yml")
 	body := read(t, tmpl)
 	if !strings.Contains(body, oldLine) {
 		t.Fatal("template line moved")
@@ -651,8 +651,8 @@ func TestInitLockRecordsThePinnedWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	l, _, _ := ReadLock(ws)
-	if l.Files[".github/workflows/aeon.yml"] == "" {
-		t.Fatal("aeon.lock does not record the workflow")
+	if l.Files[".github/workflows/diel.yml"] == "" {
+		t.Fatal("diel.lock does not record the workflow")
 	}
 }
 
@@ -681,14 +681,14 @@ func TestRollbackMergedUpdatePRAndTwice(t *testing.T) {
 	ws := t.TempDir()
 	gitT(t, ws, "init", "-q", "-b", "main")
 	write(t, filepath.Join(ws, LockFile), "{\"version\":\"v1\"}\n")
-	write(t, filepath.Join(ws, "aeon.yml"), "a\nb\nc\n")
+	write(t, filepath.Join(ws, "diel.yml"), "a\nb\nc\n")
 	gitT(t, ws, "add", "-A")
 	gitT(t, ws, "commit", "-qm", "v1")
-	gitT(t, ws, "checkout", "-qb", "aeon-update")
+	gitT(t, ws, "checkout", "-qb", "diel-update")
 	write(t, filepath.Join(ws, LockFile), "{\"version\":\"v2\"}\n")
-	write(t, filepath.Join(ws, "aeon.yml"), "a\n<<<<<<< yours\nb\n=======\nB\n>>>>>>> new\nc\n")
+	write(t, filepath.Join(ws, "diel.yml"), "a\n<<<<<<< yours\nb\n=======\nB\n>>>>>>> new\nc\n")
 	gitT(t, ws, "commit", "-qam", UpdateCommitPrefix+"v2")
-	write(t, filepath.Join(ws, "aeon.yml"), "a\nB\nc\n")
+	write(t, filepath.Join(ws, "diel.yml"), "a\nB\nc\n")
 	gitT(t, ws, "commit", "-qam", "settle conflicts")
 	gitT(t, ws, "checkout", "-q", "main")
 	// An unrelated PR merged into main while the update PR was open: it
@@ -699,13 +699,13 @@ func TestRollbackMergedUpdatePRAndTwice(t *testing.T) {
 	gitT(t, ws, "commit", "-qm", "side work")
 	gitT(t, ws, "checkout", "-q", "main")
 	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge side", "side")
-	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge update", "aeon-update")
+	gitT(t, ws, "merge", "-q", "--no-ff", "-m", "Merge update", "diel-update")
 	var out strings.Builder
 	if _, err := Rollback(ws, &out); err != nil {
 		t.Fatalf("rollback: %v", err)
 	}
-	if got := read(t, filepath.Join(ws, "aeon.yml")); got != "a\nb\nc\n" {
-		t.Fatalf("aeon.yml after rollback:\n%s", got)
+	if got := read(t, filepath.Join(ws, "diel.yml")); got != "a\nb\nc\n" {
+		t.Fatalf("diel.yml after rollback:\n%s", got)
 	}
 	if got := read(t, filepath.Join(ws, LockFile)); !strings.Contains(got, "v1") {
 		t.Fatalf("lock after rollback: %s", got)

@@ -13,14 +13,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/langfuse"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/statesync"
-	"github.com/aeonfun/aeon-next/internal/update"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/langfuse"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/statesync"
+	"github.com/aeonfun/diel/internal/update"
 )
 
 // UnpublishedPrefix names the artifact an Actions tick uploads when it could
@@ -75,7 +75,7 @@ type IngestResult struct {
 // not push (their unpublished-* artifacts), oldest first, onto this checkout,
 // settling conflicts with the statesync.Resolver a sync uses, then pushes and deletes
 // the applied artifacts. A bundle that will not apply is alerted once (Error)
-// and left for a person; a tick does not try it again, retry (`aeon fetch
+// and left for a person; a tick does not try it again, retry (`diel fetch
 // --unpublished`) does. A download that fails is tried again next time.
 // Artifacts of the current Actions run are never read.
 func IngestUnpublished(ctx context.Context, cfg *config.File, deps Deps, client ArtifactClient, repo string, retry bool, logf func(string, ...any)) (IngestResult, error) {
@@ -146,7 +146,7 @@ func IngestUnpublished(ctx context.Context, cfg *config.File, deps Deps, client 
 			logf("unpublished: %s holds no bundle (made by an older workflow); its files stay in the artifact", a.Name)
 			continue
 		}
-		// The same resolver as `aeon sync`: derived rollups rebuilt, JSON
+		// The same resolver as `diel sync`: derived rollups rebuilt, JSON
 		// state merged, anything else kept as main's version with the
 		// bundle's side saved under memory/conflicts/, so one file both sides
 		// changed (an output/<skill>/latest.md) never fails the bundle.
@@ -171,9 +171,9 @@ func IngestUnpublished(ctx context.Context, cfg *config.File, deps Deps, client 
 	if !changed {
 		return res, errors.Join(errs...)
 	}
-	msg := "aeon: ingest " + strings.Join(res.Applied, ", ")
+	msg := "diel: ingest " + strings.Join(res.Applied, ", ")
 	if len(res.Applied) == 0 {
-		msg = "aeon: unpublished " + strings.Join(res.Failed, ", ") + " did not apply"
+		msg = "diel: unpublished " + strings.Join(res.Failed, ", ") + " did not apply"
 	}
 	if err := saveIngested(cfg.WorkspaceDir, st, deps.Now()); err != nil {
 		return res, errors.Join(append(errs, err)...)
@@ -209,7 +209,7 @@ func recordIngestFailure(ctx context.Context, cfg *config.File, deps Deps, st *i
 	return true
 }
 
-// refusedError is an unpublished artifact Aeon Next will not apply because of
+// refusedError is an unpublished artifact Diel will not apply because of
 // where it came from or what it changes, not because it failed to replay.
 type refusedError struct{ reason string }
 
@@ -223,7 +223,7 @@ func (e *lookupError) Error() string { return e.err.Error() }
 func (e *lookupError) Unwrap() error { return e.err }
 
 // instanceWorkflow is the workflow file that uploads unpublished-* artifacts.
-const instanceWorkflow = ".github/workflows/aeon.yml"
+const instanceWorkflow = ".github/workflows/diel.yml"
 
 // tickEvents are the events whose runs of instanceWorkflow tick the
 // scheduler. The issue events are reactive runs: they run the default
@@ -264,7 +264,7 @@ func refusedUnlessTick(ctx context.Context, client ArtifactClient, repo, default
 
 // tickMayPublish vets the paths of an unpublished bundle against what a tick
 // publishes: the engine's own commit paths for every skill of the instance,
-// never a path the engine treats as a self-modification (aeon.toml, the
+// never a path the engine treats as a self-modification (diel.toml, the
 // instructions, soul/, skills/, scripts/), never CI, never a path outside the
 // workspace and never a symlink or submodule (a tick commits plain files).
 func tickMayPublish(cfg *config.File) gitpub.BundleCheck {
@@ -315,7 +315,7 @@ func downloadBundle(ctx context.Context, client ArtifactClient, repo string, a g
 	if err != nil {
 		return "", nil, err
 	}
-	dir, err := os.MkdirTemp("", "aeon-unpublished-")
+	dir, err := os.MkdirTemp("", "diel-unpublished-")
 	if err != nil {
 		return "", nil, err
 	}
@@ -339,7 +339,7 @@ func alertIngest(ctx context.Context, cfg *config.File, deps Deps, a gitpub.Arti
 		return
 	}
 	title := "unpublished work did not apply"
-	body := fmt.Sprintf("An Actions tick could not push its commits, and they did not apply on the next one: %v. The commits and a plain copy of memory/ and output/ are in the artifact %s (kept 7 days). Retry from a checkout with `aeon fetch --unpublished`, or by hand: download the artifact and, in an up-to-date checkout of the default branch, run `git fetch <dir>/unpublished.bundle HEAD` then `git cherry-pick HEAD..FETCH_HEAD` (this replays the tick's commits on top, so a plain push publishes them; no force push), settle any conflict and push.", err, a.Name)
+	body := fmt.Sprintf("An Actions tick could not push its commits, and they did not apply on the next one: %v. The commits and a plain copy of memory/ and output/ are in the artifact %s (kept 7 days). Retry from a checkout with `diel fetch --unpublished`, or by hand: download the artifact and, in an up-to-date checkout of the default branch, run `git fetch <dir>/unpublished.bundle HEAD` then `git cherry-pick HEAD..FETCH_HEAD` (this replays the tick's commits on top, so a plain push publishes them; no force push), settle any conflict and push.", err, a.Name)
 	var refused *refusedError
 	if errors.As(err, &refused) {
 		title = "unpublished artifact refused"
@@ -449,17 +449,17 @@ func runInFlight(r *ledger.Record) bool {
 }
 
 // RunsArtifact is the name of the artifact an Actions job attempt uploads its
-// run dirs (.aeon/<run id>/) as.
+// run dirs (.diel/<run id>/) as.
 func RunsArtifact(runID int64, attempt int) string { return fmt.Sprintf("runs-%d-%d", runID, attempt) }
 
-// FetchFiles are the run-dir files a tick uploads and `aeon fetch` places
+// FetchFiles are the run-dir files a tick uploads and `diel fetch` places
 // back: the redacted omp trace, per-turn usage, the notification sent and the
 // Langfuse marker. The rest (checkpoint, handoff, event input, run input,
 // quarantined writes) can hold unredacted run input and stays on the runner.
 var FetchFiles = []string{"omp.jsonl", "turns.json", "notify.json", "langfuse.json"}
 
 // FetchRun downloads the run dir of a run that ran on GitHub Actions (its
-// runs-<id> artifact) into this workspace's .aeon/<run id>/, so logs,
+// runs-<id> artifact) into this workspace's .diel/<run id>/, so logs,
 // trace and the TUI read it as a local run's. It returns the files written.
 func FetchRun(ctx context.Context, workspace string, client ArtifactClient, repo string, rec *ledger.Record, w io.Writer) ([]string, error) {
 	if rec.ActionsRunID == 0 {
@@ -486,7 +486,7 @@ func FetchRun(ctx context.Context, workspace string, client ArtifactClient, repo
 	for _, f := range FetchFiles {
 		allowed[rec.ID+"/"+f] = true
 	}
-	dest := filepath.Join(workspace, ".aeon")
+	dest := filepath.Join(workspace, ".diel")
 	for _, a := range arts {
 		zip, err := client.DownloadArtifact(ctx, repo, a.ID)
 		if err != nil {

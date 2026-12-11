@@ -11,10 +11,10 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // sticky are the states a changed draft never resets: a send that went out,
@@ -268,7 +268,7 @@ func delivered(cfg *config.File, res channels.Result, grant string, now time.Tim
 }
 
 // cardDelivered sends the card for rec and reports whether it is out. With
-// no channel enabled the card is `aeon outbound show`, so it counts as
+// no channel enabled the card is `diel outbound show`, so it counts as
 // delivered.
 func cardDelivered(ctx context.Context, cfg *config.File, d Deps, rec *Record, dr *Draft) bool {
 	now := d.Now()
@@ -307,7 +307,7 @@ func cardMessage(cfg *config.File, rec *Record, dr *Draft, tg, sl bool, send, de
 }
 
 // CardText is the card for rec's version of dr, the same text the channels
-// get and `aeon outbound show` prints. It carries the full text that
+// get and `diel outbound show` prints. It carries the full text that
 // would be sent: an approval covers every byte of that version.
 func CardText(rec *Record, dr *Draft) string {
 	var b strings.Builder
@@ -342,9 +342,9 @@ func CardText(rec *Record, dr *Draft) string {
 	}
 	b.WriteString("```\n" + body + "\n```\n\n")
 	if sticky(rec.State) {
-		fmt.Fprintf(&b, "To send this version anyway: `aeon outbound approve %s --version %s --retry` (it records the decision; the schedule owner sends). To drop it: `aeon outbound reject %s`.", rec.ID, short(rec.Hash), rec.ID)
+		fmt.Fprintf(&b, "To send this version anyway: `diel outbound approve %s --version %s --retry` (it records the decision; the schedule owner sends). To drop it: `diel outbound reject %s`.", rec.ID, short(rec.Hash), rec.ID)
 	} else {
-		fmt.Fprintf(&b, "Send files exactly this version, the full text above; an edit to the draft voids this card. Terminal: `aeon outbound approve %s --version %s` or `aeon outbound reject %s`", rec.ID, short(rec.Hash), rec.ID)
+		fmt.Fprintf(&b, "Send files exactly this version, the full text above; an edit to the draft voids this card. Terminal: `diel outbound approve %s --version %s` or `diel outbound reject %s`", rec.ID, short(rec.Hash), rec.ID)
 	}
 	return b.String()
 }

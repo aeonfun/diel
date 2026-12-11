@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/remedy"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/remedy"
 )
 
 // recentRuns is how many of the newest ledger records the provider checks read.
@@ -98,7 +98,7 @@ func unknownUsageFinding(cfg *config.File, recs []*ledger.Record, st authState) 
 }
 
 // primarySubscription is the subscription the usage gate reads, with its
-// aeon.toml name.
+// diel.toml name.
 func primarySubscription(cfg *config.File) (string, config.Subscription) {
 	if _, ok := cfg.Subscriptions["primary"]; ok {
 		return "primary", cfg.PrimarySubscription()

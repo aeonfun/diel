@@ -6,19 +6,19 @@ import (
 	"sort"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/auth"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/providerpause"
-	"github.com/aeonfun/aeon-next/internal/remedy"
+	"github.com/aeonfun/diel/internal/auth"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/providerpause"
+	"github.com/aeonfun/diel/internal/remedy"
 )
 
 // cmdProvider shows the providers the engine has paused after a failure, with
 // what to do about each, and lifts a pause once the operator fixed its cause
 // (a new key, a fresh login) so the next tick does not wait it out.
 func cmdProvider(args []string) int {
-	const providerUsage = "usage: aeon provider [status] | aeon provider unpause <provider> [--no-git]"
+	const providerUsage = "usage: diel provider [status] | diel provider unpause <provider> [--no-git]"
 	status := len(args) == 0 || (args[0] == "status" && len(args) == 1)
 	var pos []string
 	var set map[string]bool
@@ -80,13 +80,13 @@ func cmdProvider(args []string) int {
 		if noGit {
 			return 0
 		}
-		committed, err := (gitpub.Git{}).Commit(cfg.WorkspaceDir, []string{providerpause.File, providerpause.AlertFile}, "aeon: unpause "+p)
+		committed, err := (gitpub.Git{}).Commit(cfg.WorkspaceDir, []string{providerpause.File, providerpause.AlertFile}, "diel: unpause "+p)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "commit:", err)
 			return 1
 		}
 		if committed {
-			fmt.Println("committed; run `aeon sync` so an Actions runner sees it")
+			fmt.Println("committed; run `diel sync` so an Actions runner sees it")
 		}
 		return 0
 	})

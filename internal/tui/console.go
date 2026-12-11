@@ -11,7 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
+	"github.com/aeonfun/diel/internal/ledger"
 )
 
 // The run console is a live view over a single skill run: it watches the two
@@ -345,7 +345,7 @@ func (m model) consoleRunLive() bool {
 
 // staleOutputSentinel heads an output/<skill>/latest.md the engine marked stale
 // after a run that did not finish (runner.staleBannerSentinel).
-const staleOutputSentinel = "<!-- aeon-stale -->"
+const staleOutputSentinel = "<!-- diel-stale -->"
 
 // isStaleOutput reports whether the output file at path starts with the
 // engine's stale marker.

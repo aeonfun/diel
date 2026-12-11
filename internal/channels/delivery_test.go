@@ -11,7 +11,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/aeonfun/aeon-next/internal/channels/format"
+	"github.com/aeonfun/diel/internal/channels/format"
 )
 
 // telegramCapture is a RoundTripper standing in for the Telegram Bot API: it

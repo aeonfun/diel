@@ -5,12 +5,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/daemon"
-	"github.com/aeonfun/aeon-next/internal/doctor"
-	"github.com/aeonfun/aeon-next/internal/heartbeat"
-	"github.com/aeonfun/aeon-next/internal/selfcheck"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/doctor"
+	"github.com/aeonfun/diel/internal/heartbeat"
+	"github.com/aeonfun/diel/internal/selfcheck"
 )
 
 // This file holds the read-and-render loaders for the operations overlays:
@@ -206,7 +206,7 @@ func loadIntentions(cfg *config.File) string {
 
 // opsShortID is an intention id without its fixed "int-" head, i.e.
 // "<timestamp>-<hash>". The TUI shows and suggests the full id (the CLI's
-// aeon intentions done|tend|drop needs it), but still accepts this shorter
+// diel intentions done|tend|drop needs it), but still accepts this shorter
 // form, or any prefix of it, when one is typed. The hash alone is not unique
 // (it is derived from the note text, so two identical notes share it); the
 // timestamp keeps the handle as unique as the id itself.

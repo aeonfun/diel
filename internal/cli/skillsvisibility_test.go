@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/scaffold"
 )
 
-// `aeon skills` used to leave out a skill that does not load, and a skill
+// `diel skills` used to leave out a skill that does not load, and a skill
 // the circuit breaker paused read as ON in skills and simply never showed in
 // due. A corrupt run record dropped its run from status without a word.
 func TestSkillsDueStatusShowBrokenPausedAndCorrupt(t *testing.T) {

@@ -1,15 +1,20 @@
+// Command aeon is what is left of the Aeon Next binary, which is now diel:
+// an old `aeon update` or an unpinned workflow that still builds ./cmd/aeon
+// gets this binary, which says what to do instead. Release builds ship diel
+// only (.goreleaser.yaml).
 package main
 
 import (
+	"fmt"
+	"io"
 	"os"
-
-	"github.com/aeonfun/aeon-next/internal/cli"
-	"github.com/aeonfun/aeon-next/internal/secrets"
 )
 
-func main() {
-	// First, before any credential is loaded: a skill's shell must not read
-	// the engine's environment or memory through /proc.
-	_ = secrets.HideEngineProcess()
-	os.Exit(cli.Main(os.Args[1:]))
+const moved = "Aeon Next is now Diel. Install diel (install.sh) and run `diel update migrate` in your workspace."
+
+func run(w io.Writer) int {
+	fmt.Fprintln(w, moved)
+	return 1
 }
+
+func main() { os.Exit(run(os.Stderr)) }

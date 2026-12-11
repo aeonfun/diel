@@ -25,7 +25,7 @@ func streamRefreshCase(t *testing.T, old string) {
 	dir := t.TempDir()
 	isolateOMPResolution(t)
 	home := filepath.Join(dir, "home")
-	agent := filepath.Join(home, ".omp", "profiles", "aeon", "agent")
+	agent := filepath.Join(home, ".omp", "profiles", "diel", "agent")
 	if err := os.MkdirAll(agent, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ printf '{"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"
 	res, err := (Exec{}).Stream(context.Background(), StreamRequest{
 		Binary:     bin,
 		Workspace:  dir,
-		Profile:    "aeon",
+		Profile:    "diel",
 		Prompt:     "hi",
 		SessionDir: sessions,
 	}, func(ev StreamEvent) { streamed.WriteString(ev.Text) })

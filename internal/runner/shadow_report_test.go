@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/postrun"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/postrun"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 func shadowGit(t *testing.T, dir string, args ...string) error {
@@ -255,7 +255,7 @@ func TestShadowRunLeavesNothingALaterRealRunWouldStage(t *testing.T) {
 }
 
 // A post-run check that fails on a shadow run must not
-// move the shadow report into .aeon/<id>/reverted.
+// move the shadow report into .diel/<id>/reverted.
 func TestShadowRunKeepsItsReportWhenAPostRunCheckFails(t *testing.T) {
 	cfg := shadowTestConfig(t, realVulnScannerChecks(t)...)
 	cfg.Skills = map[string]config.SkillConfig{"vuln-scanner": {Permissions: config.SkillPermissions{

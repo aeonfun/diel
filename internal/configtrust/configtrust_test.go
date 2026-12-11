@@ -11,7 +11,7 @@ const base = "version = 1\n\n[security]\noutbound = \"off\"\n\n[skills.x]\nenabl
 
 func writeToml(t *testing.T, ws, body string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(ws, "aeon.toml"), []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "diel.toml"), []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -25,7 +25,7 @@ func fingerprint(t *testing.T, ws string) map[string]string {
 	return Fingerprint(f)
 }
 
-// LD-2: a skill run on Actions pushes aeon.toml with outbound on and its
+// LD-2: a skill run on Actions pushes diel.toml with outbound on and its
 // sandbox off; the local daemon pulls it before the next tick. That pull is
 // held, and stays held across later ticks, until the operator accepts it.
 func TestPulledSecurityChangeIsHeldUntilTrusted(t *testing.T) {

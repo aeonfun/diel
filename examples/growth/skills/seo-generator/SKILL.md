@@ -21,7 +21,7 @@ Nothing is hardcoded to a specific operator. If `source_repo` is empty, infer it
 ## Do
 
 1. Read `STRATEGY.md` and `memory/skills/seo-generator/config.md` (if present) for overrides. Load coverage from `memory/skills/seo-generator/covered.json` (a JSON array of item ids; a missing file means empty).
-2. Load the item list per `source_type` (`gh` authenticates only from `GH_TOKEN`, which Aeon Next sets when a repository grant covers this run; without it read a public `source_repo` with `curl -sf -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/..."` in place of each `gh api` below, and a private one cannot be read, so log `GEN_NO_SOURCE` with the missing repository grant and stop):
+2. Load the item list per `source_type` (`gh` authenticates only from `GH_TOKEN`, which Diel sets when a repository grant covers this run; without it read a public `source_repo` with `curl -sf -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/..."` in place of each `gh api` below, and a private one cannot be read, so log `GEN_NO_SOURCE` with the missing repository grant and stop):
    - **catalog:** `gh api -H "Accept: application/vnd.github.raw" "repos/${source_repo}/contents/${source_path}"`, normalise to an array of entries (each with a slug/name, description, and a source URL).
    - **changelog:** fetch `source_path`; each release/entry heading or bullet is one item, its linked PR/commit is the grounding source.
    - **topics:** fetch `source_path`; each non-blank line is one item (its id is the slugified line), with an optional `| <source-url>` suffix as the grounding source.
@@ -35,7 +35,7 @@ Nothing is hardcoded to a specific operator. If `source_repo` is empty, infer it
    - structure: labelled TL;DR present, has headings, meta description 50-160 chars, title 60 chars or fewer.
    - provenance: every code block carries a real http(s) source URL; no invented code.
    - coverage: `<id>` is not already in `covered.json`.
-7. Deliver. Append `<id>` to `memory/skills/seo-generator/covered.json`. Write the review card to `output/seo-generator/latest.md`; your final message is that card verbatim (Aeon Next delivers it). Compose the card fresh from this run's item and draft - never echo a prior `latest.md`. Build a clickable link to the draft from the run environment, falling back to the workspace path when repo env is unset:
+7. Deliver. Append `<id>` to `memory/skills/seo-generator/covered.json`. Write the review card to `output/seo-generator/latest.md`; your final message is that card verbatim (Diel delivers it). Compose the card fresh from this run's item and draft - never echo a prior `latest.md`. Build a clickable link to the draft from the run environment, falling back to the workspace path when repo env is unset:
    ```bash
    LINK="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY}/blob/main/${draft_dir}/<id>.md"
    ```

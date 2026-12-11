@@ -12,19 +12,19 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gate"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/ledger"
-	"github.com/aeonfun/aeon-next/internal/omp"
-	"github.com/aeonfun/aeon-next/internal/sandbox"
-	"github.com/aeonfun/aeon-next/internal/scope"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gate"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/ledger"
+	"github.com/aeonfun/diel/internal/omp"
+	"github.com/aeonfun/diel/internal/sandbox"
+	"github.com/aeonfun/diel/internal/scope"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // verifyProposal is the detect -> propose -> VERIFY -> PR gate (§10). It checks
 // that a self-evolution proposal is structurally sound before any branch or PR
-// is opened: a proposed aeon.toml must parse and validate, a proposed skill.toml
+// is opened: a proposed diel.toml must parse and validate, a proposed skill.toml
 // must parse, a proposed SKILL.md may only call helper scripts the skill
 // ships, and no proposed file may be blanked. It returns one reason per
 // problem; an empty slice means the proposal is safe to open.
@@ -40,9 +40,9 @@ func verifyProposal(workspace string, files []mutationFile) []string {
 		}
 		base := filepath.Base(f.Path)
 		switch {
-		case f.Path == "aeon.toml":
+		case f.Path == "diel.toml":
 			if _, err := config.ParseBytes(f.Bytes, workspace); err != nil {
-				reasons = append(reasons, "aeon.toml: "+err.Error())
+				reasons = append(reasons, "diel.toml: "+err.Error())
 			}
 		case base == "skill.toml":
 			// Load the proposed skill through the real resolution path, not just a
@@ -401,7 +401,7 @@ func proposeMutations(ctx context.Context, cfg *config.File, runID, skillName st
 	body := proposalBody(skillName, runID, spec, res, gateModified)
 	url, err := prop.Propose(workspace, gitpub.Proposal{
 		Branch: proposalBranch(runID),
-		Title:  "aeon: " + skillName + " " + runID,
+		Title:  "diel: " + skillName + " " + runID,
 		Body:   body,
 		Paths:  paths,
 	})
@@ -410,7 +410,7 @@ func proposeMutations(ctx context.Context, cfg *config.File, runID, skillName st
 
 // proposalBranch names the branch proposeMutations pushes for a run.
 func proposalBranch(runID string) string {
-	return "aeon/evolve-" + runID
+	return "diel/evolve-" + runID
 }
 
 // proposalHeadSHA returns the commit proposeMutations pushed as the head of the
@@ -503,7 +503,7 @@ func saveGateRecord(workspace, runID string, spec gate.Spec, res gate.Result, be
 
 func proposalBody(skillName, runID string, spec gate.Spec, res gate.Result, gateModified bool) string {
 	var b strings.Builder
-	b.WriteString("Aeon Next self-evolution proposal from skill " + skillName + ".\n\nRun: " + runID + "\n\n")
+	b.WriteString("Diel self-evolution proposal from skill " + skillName + ".\n\nRun: " + runID + "\n\n")
 	switch {
 	case res.Skipped:
 		b.WriteString("Gate: none configured; structural checks only.\n")

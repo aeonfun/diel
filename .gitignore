@@ -1,6 +1,6 @@
-/aeon
-/aeon.exe
-.aeon/
+/diel
+/diel.exe
+.diel/
 .omp/
 .scan/
 .DS_Store

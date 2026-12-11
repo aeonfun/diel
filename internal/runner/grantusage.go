@@ -4,9 +4,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/aeonfun/aeon-next/internal/capability"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/skill"
+	"github.com/aeonfun/diel/internal/capability"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/skill"
 )
 
 // toolGrantNames returns the grants that authorize the write-capable tools on a

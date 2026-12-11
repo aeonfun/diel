@@ -11,14 +11,14 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/aeonfun/aeon-next/internal/channels"
-	"github.com/aeonfun/aeon-next/internal/computeruse"
-	"github.com/aeonfun/aeon-next/internal/config"
-	"github.com/aeonfun/aeon-next/internal/gitpub"
-	"github.com/aeonfun/aeon-next/internal/heartbeat"
-	"github.com/aeonfun/aeon-next/internal/runner"
-	"github.com/aeonfun/aeon-next/internal/scaffold"
-	"github.com/aeonfun/aeon-next/internal/setup"
+	"github.com/aeonfun/diel/internal/channels"
+	"github.com/aeonfun/diel/internal/computeruse"
+	"github.com/aeonfun/diel/internal/config"
+	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/heartbeat"
+	"github.com/aeonfun/diel/internal/runner"
+	"github.com/aeonfun/diel/internal/scaffold"
+	"github.com/aeonfun/diel/internal/setup"
 )
 
 // This file brings the heartbeat / ops / computer-use / source slash commands to
@@ -170,7 +170,7 @@ func (m model) execOps(name string, fields []string, line string) (tea.Model, te
 			return m.askConfirm("source-set", strings.TrimSpace(repo+" "+ref), sourceSetPrompt(repo, ref))
 		case "clear":
 			m.refreshChatVP()
-			return m.askConfirm("source-clear", "", "Clear the Actions source repo? The workflow then builds aeon from this repo.")
+			return m.askConfirm("source-clear", "", "Clear the Actions source repo? The workflow then builds diel from this repo.")
 		default:
 			m.logErr("usage: /source [set <owner/repo> [--ref <ref>]|clear]")
 		}
@@ -185,7 +185,7 @@ const sourceSetUsage = "usage: /source set <owner/repo> [--ref <ref> | <ref>]"
 // parseSourceSet reads the arguments after `/source set`: the owner/repo slug,
 // then an optional ref given as `--ref <ref>` (the CLI's form), `--ref=<ref>`,
 // or positionally. The slug and the ref are validated here so a bad value never
-// reaches aeon.toml.
+// reaches diel.toml.
 func parseSourceSet(args []string) (repo, ref string, err error) {
 	if len(args) == 0 || !setup.ValidRepoSlug(args[0]) {
 		return "", "", errors.New(sourceSetUsage)
@@ -217,7 +217,7 @@ func sourceSetPrompt(repo, ref string) string {
 	} else {
 		target += " (default branch)"
 	}
-	return "Point the Actions source at " + target + "? The workflow then builds aeon from that repo."
+	return "Point the Actions source at " + target + "? The workflow then builds diel from that repo."
 }
 
 // opsPrinted is the shared tail for an ops command that printed into the
@@ -285,7 +285,7 @@ func (m model) startTick() (tea.Model, tea.Cmd) {
 }
 
 // heartbeatTickCmd runs one iteration of the self-directed loop under the shared
-// run lock, through the same runner wiring as `aeon heartbeat tick`. A busy
+// run lock, through the same runner wiring as `diel heartbeat tick`. A busy
 // lock is reported, never waited on, so the tick cannot block the dashboard.
 func heartbeatTickCmd(ctx context.Context, cfg *config.File) tea.Cmd {
 	return func() tea.Msg {
@@ -543,7 +543,7 @@ func wakeSetCmd(cfg *config.File, requested, now time.Time, reason string) tea.C
 }
 
 // wakeNowCmd clears the scheduled wake so the next tick runs, the TUI form of
-// `aeon wake now`. next-wake.json is under memory/, so the write holds the
+// `diel wake now`. next-wake.json is under memory/, so the write holds the
 // run lock.
 func wakeNowCmd(cfg *config.File) tea.Cmd {
 	return lockedCfg(cfg, func() tea.Msg {
@@ -559,7 +559,7 @@ func wakeNowCmd(cfg *config.File) tea.Cmd {
 
 // computeStopCmd engages the computer-use emergency stop. It deliberately does
 // NOT take the run lock: a kill switch must land while a computer-use run is
-// live, and the stop file lives under .aeon/, which scope never reverts.
+// live, and the stop file lives under .diel/, which scope never reverts.
 func computeStopCmd(cfg *config.File) tea.Cmd {
 	return func() tea.Msg {
 		if err := computeruse.Stop(cfg.WorkspaceDir); err != nil {
@@ -697,11 +697,11 @@ func retryOneOutboxCmd(cfg *config.File, ref string) tea.Cmd {
 	})
 }
 
-// sourceLines renders the Actions source the workflow builds aeon from.
+// sourceLines renders the Actions source the workflow builds diel from.
 func sourceLines(cfg *config.File) []string {
 	repo := strings.TrimSpace(cfg.Actions.SourceRepo)
 	if repo == "" {
-		return []string{inkStyle.Render("  source: this repo (aeon source co-located with the workspace)")}
+		return []string{inkStyle.Render("  source: this repo (diel source co-located with the workspace)")}
 	}
 	ref := strings.TrimSpace(cfg.Actions.SourceRef)
 	if ref == "" {
@@ -711,7 +711,7 @@ func sourceLines(cfg *config.File) []string {
 }
 
 // sourceSetCmd points the Actions workflow at a source repo (or clears it with
-// an empty repo) and commits aeon.toml and the workflow alone, the same edit-and-commit path as
+// an empty repo) and commits diel.toml and the workflow alone, the same edit-and-commit path as
 // toggleSkillCmd, under the run lock (a live run would revert the edit).
 // reloadCfg is set so the model picks up the new source.
 func sourceSetCmd(cfg *config.File, repo, ref string) tea.Cmd {
@@ -727,14 +727,14 @@ func sourceSetCmd(cfg *config.File, repo, ref string) tea.Cmd {
 			msg, status = "tui: clear actions source", "source cleared - the workflow builds from this repo"
 		}
 		// The workflow carries the engine pin SetActionsSource moved.
-		paths := []string{"aeon.toml"}
+		paths := []string{"diel.toml"}
 		if wf := scaffold.WorkflowPath(cfg.WorkspaceDir); fileExists(wf) {
 			paths = append(paths, wf)
 		}
 		committed, cerr := (gitpub.Git{}).CommitPaths(cfg.WorkspaceDir, paths, msg)
 		status, isErr := commitNote(status, committed, cerr)
 		if repo != "" {
-			status += "; a private source repo needs a AEON_SOURCE_TOKEN secret that can read " + repo + " (not this instance repo)"
+			status += "; a private source repo needs a DIEL_SOURCE_TOKEN secret that can read " + repo + " (not this instance repo)"
 		}
 		return actionMsg{status: status, isErr: isErr, reloadCfg: true}
 	})
