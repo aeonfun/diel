@@ -2,7 +2,7 @@
 # Install the diel binary from a GitHub Release.
 #
 #   curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
-#   sh install.sh vX.Y.Z            # a pinned Diel release (recommended for CI)
+#   sh install.sh v0.1.0            # a pinned Diel release (recommended for CI)
 #
 # While aeonfun/diel is private (for now) the raw URL returns 404; with
 # a gh login that can read the repo:
