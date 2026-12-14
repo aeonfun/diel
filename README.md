@@ -33,13 +33,13 @@
 
 Diel drives [omp](https://github.com/can1357/oh-my-pi), an open-source coding-agent CLI the installer fetches for you, and adds what an unattended agent needs around it: a record of every run, limits on which files a run may change, git commits of the results and messages to your phone. New words are explained in the [glossary](docs/glossary.md).
 
-### Diel or Aeon?
+### Diel or Diel Cloud?
 
-Both come from the same team. Diel is the small local tool; [Aeon](https://github.com/aeonfun/diel-cloud) is the hosted one. Pick by where you want it to live:
+Both come from the same team. Diel is the small local tool; [Diel Cloud](https://github.com/aeonfun/diel-cloud) is the hosted one. Pick by where you want it to live:
 
-| | Diel | [Aeon](https://github.com/aeonfun/diel-cloud) |
+| | Diel | [Diel Cloud](https://github.com/aeonfun/diel-cloud) |
 | --- | --- | --- |
-| Set up | one binary, `diel init` in a terminal | in the browser ([www.aeon.fun/connect](https://www.aeon.fun/connect)) or `./aeon init` |
+| Set up | one binary, `diel init` in a terminal | in the browser ([www.aeon.fun/connect](https://www.aeon.fun/connect)) or `./diel-cloud init` |
 | Runs on | your laptop first, GitHub Actions when you push it | GitHub Actions first, with a web dashboard |
 | Agent | omp only, any of its providers | Claude Code and nine other harnesses |
 | Built with | Go, no runtime to install | Node.js |
