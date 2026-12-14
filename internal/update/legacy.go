@@ -138,6 +138,32 @@ var legacyRenames = func() map[string]string {
 // legacyLocks are the old lock names, newest era first.
 var legacyLocks = []string{"aeon.lock", "miniaeon.lock"}
 
+// eraNamesHere reports whether era e's launcher and workflow names in ws are
+// really that era's. "aeon" is also the launcher (./aeon) and Skill Runner
+// workflow (.github/workflows/aeon.yml) of the Aeon product, now Diel Cloud
+// (aeonfun/diel-cloud, whose runner is diel-cloud.yml with aeon.yml kept as
+// a shim): a repo with those files but no aeon.toml or aeon.lock is an Aeon
+// fork, not an Aeon Next workspace, and its files are not Diel's to move.
+// Aeon Next always had one of the two next to them.
+func eraNamesHere(ws string, e legacyEra) bool {
+	if e.word != "aeon" {
+		return true
+	}
+	for _, p := range []string{legacyConfig, "aeon.lock"} {
+		if st, err := os.Stat(filepath.Join(ws, p)); err == nil && st.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
+
+// eraPathHere reports whether legacyRenames path old counts in ws (see
+// eraNamesHere); the old locks always do.
+func eraPathHere(ws, old string) bool {
+	e, ok := pathEra(old)
+	return !ok || strings.HasSuffix(old, ".lock") || eraNamesHere(ws, e)
+}
+
 // Legacy lists what marks ws as a MiniAeon or Aeon Next workspace still to
 // migrate (empty when there is nothing).
 func Legacy(ws string, cfg *config.File) []string {
@@ -147,6 +173,9 @@ func Legacy(ws string, cfg *config.File) []string {
 		out = append(out, legacyConfig)
 	}
 	for _, old := range sortedKeys(legacyRenames) {
+		if !eraPathHere(ws, old) {
+			continue
+		}
 		// Only a file counts: a folder named aeon/ is not the launcher.
 		if st, err := os.Stat(legacyPath(ws, root, old)); err == nil && st.Mode().IsRegular() {
 			out = append(out, old)
@@ -363,6 +392,9 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	usesEnv := false
 	readFrom := []string{".github/workflows/diel.yml", ".github/workflows/diel-secrets.yml"}
 	for _, e := range legacyEras {
+		if !eraNamesHere(ws, e) {
+			continue // an Aeon fork's own workflows: not Diel's secrets
+		}
 		readFrom = append(readFrom, ".github/workflows/"+e.word+".yml", ".github/workflows/"+e.word+"-secrets.yml")
 	}
 	for _, old := range readFrom {
@@ -401,7 +433,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 		keptCopies[old+editedSuffix] = raw
 	}
 	for _, old := range sortedKeys(legacyRenames) {
-		if strings.HasSuffix(old, ".lock") {
+		if strings.HasSuffix(old, ".lock") || !eraPathHere(ws, old) {
 			continue
 		}
 		p := legacyPath(ws, root, old)

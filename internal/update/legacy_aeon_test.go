@@ -444,8 +444,52 @@ func TestLegacyIgnoresAeonFolder(t *testing.T) {
 	if err := os.Rename(filepath.Join(ws, "aeon.sh"), filepath.Join(ws, "aeon")); err != nil {
 		t.Fatal(err)
 	}
-	if found := Legacy(ws, nil); len(found) != 1 || found[0] != "aeon" {
+	// A launcher file alone is an Aeon (Diel Cloud) fork's ./aeon; next to
+	// aeon.lock it is Aeon Next's.
+	if found := Legacy(ws, nil); len(found) != 0 {
+		t.Fatalf("bare launcher counted: %v", found)
+	}
+	write(t, filepath.Join(ws, "aeon.lock"), "{}\n")
+	if found := Legacy(ws, nil); strings.Join(found, ",") != "aeon,aeon.lock" {
 		t.Fatalf("launcher file not found: %v", found)
+	}
+}
+
+// A Diel workspace in an Aeon fork (now Diel Cloud, aeonfun/diel-cloud):
+// ./aeon and .github/workflows/aeon.yml are that product's launcher and
+// runner shim, with diel-cloud.yml beside them. No aeon.toml or aeon.lock,
+// so nothing is Aeon Next's: Legacy is empty and Migrate leaves them.
+func TestLegacyIgnoresAeonFork(t *testing.T) {
+	for _, withDielCloud := range []bool{false, true} {
+		ws := t.TempDir()
+		if err := scaffold.MustInit(ws, false); err != nil {
+			t.Fatal(err)
+		}
+		fork := map[string]string{
+			"aeon":                       "#!/usr/bin/env bash\nexec ./diel-cloud \"$@\"\n",
+			".github/workflows/aeon.yml": "name: Aeon Skill Runner\non: workflow_dispatch\nenv:\n  AEON_MODEL: x\njobs:\n  run:\n    uses: ./.github/workflows/diel-cloud.yml\n    secrets: inherit\n",
+		}
+		if withDielCloud {
+			fork["diel-cloud"] = "#!/usr/bin/env bash\n"
+			fork[".github/workflows/diel-cloud.yml"] = "name: Diel Cloud Skill Runner\non: workflow_dispatch\n"
+		}
+		for p, body := range fork {
+			write(t, filepath.Join(ws, filepath.FromSlash(p)), body)
+		}
+		if found := Legacy(ws, nil); len(found) != 0 {
+			t.Fatalf("diel-cloud.yml=%v: Aeon fork counted as Aeon Next: %v", withDielCloud, found)
+		}
+		if _, err := Migrate(ws, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Migrate(ws, false); err != nil {
+			t.Fatal(err)
+		}
+		for p := range fork {
+			if _, err := os.Stat(filepath.Join(ws, filepath.FromSlash(p))); err != nil {
+				t.Errorf("diel-cloud.yml=%v: migrate removed the fork's %s", withDielCloud, p)
+			}
+		}
 	}
 }
 

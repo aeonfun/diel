@@ -19,6 +19,12 @@ names, and an engine pin and `[actions] source_repo` pointing at
 `aeonfun/aeon-next`. That repo is now `aeonfun/diel` (GitHub sends the old
 name on to the new one), so every Aeon Next version is still there.
 
+The Aeon product (now Diel Cloud, `aeonfun/diel-cloud`) also has an `./aeon`
+launcher and a `.github/workflows/aeon.yml` runner. Diel treats those names as
+Aeon Next's only next to `aeon.toml` or `aeon.lock`; in an Aeon or Diel Cloud
+fork without them, `diel update` does not ask for a migrate and `diel update
+migrate` leaves them alone.
+
 1. Stop the old scheduler. On Actions, disable the Aeon Next workflow in the
    repo's Actions tab. On a Mac running it locally, migrate names this
    workspace's old LaunchAgent (`fun.aeon.aeon.*`, or `fun.aeon.aeon` from
