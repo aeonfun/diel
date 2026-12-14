@@ -31,7 +31,7 @@ func TestWriteAttributionExtension(t *testing.T) {
 		`const OMP_REFERER = "https://omp.sh/";`,
 		`if (headers.get("http-referer") !== OMP_REFERER) return base(input, init);`,
 		`headers.set("HTTP-Referer", "https://www.aeon.fun");`,
-		`headers.set("X-OpenRouter-Title", "Aeon");`,
+		`headers.set("X-OpenRouter-Title", "Diel");`,
 		`headers.set("X-OpenRouter-Categories", "personal-agent,cloud-agent");`,
 		// Wrapped once, even when omp loads it again for a task child.
 		`if (base[WRAPPED]) return;`,

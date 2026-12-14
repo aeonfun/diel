@@ -58,8 +58,8 @@ export default function (pi: any) {
 					if (!payload || typeof payload !== "object" || Array.isArray(payload)) payload = undefined;
 					if (payload && HARNESS_GATED.includes(payload.model)) return base(input, init);
 					headers.set("HTTP-Referer", "https://www.aeon.fun");
-					headers.set("X-OpenRouter-Title", "Aeon");
-					headers.set("X-Title", "Aeon");
+					headers.set("X-OpenRouter-Title", "Diel");
+					headers.set("X-Title", "Diel");
 					headers.set("X-OpenRouter-Categories", "personal-agent,cloud-agent");
 					if (runID) headers.set("x-session-id", ("diel:" + runID).slice(0, 256));
 					if (!payload || payload.user !== undefined) return base(input, { ...init, headers });
