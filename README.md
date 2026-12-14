@@ -35,9 +35,9 @@ Diel drives [omp](https://github.com/can1357/oh-my-pi), an open-source coding-ag
 
 ### Diel or Aeon?
 
-Both come from the same team. Diel is the small local tool; [Aeon](https://github.com/aeonfun/aeon) is the hosted one. Pick by where you want it to live:
+Both come from the same team. Diel is the small local tool; [Aeon](https://github.com/aeonfun/diel-cloud) is the hosted one. Pick by where you want it to live:
 
-| | Diel | [Aeon](https://github.com/aeonfun/aeon) |
+| | Diel | [Aeon](https://github.com/aeonfun/diel-cloud) |
 | --- | --- | --- |
 | Set up | one binary, `diel init` in a terminal | in the browser ([www.aeon.fun/connect](https://www.aeon.fun/connect)) or `./aeon init` |
 | Runs on | your laptop first, GitHub Actions when you push it | GitHub Actions first, with a web dashboard |
