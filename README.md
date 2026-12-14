@@ -240,7 +240,7 @@ Diel runs on your laptop or on your own GitHub Actions. Memory is files in your 
 
 - **OpenRouter attribution.** On OpenRouter requests, omp's app headers are
   replaced with Aeon's (`HTTP-Referer: https://www.aeon.fun`,
-  `X-OpenRouter-Title: Aeon`), so Diel usage is credited to Aeon on
+  `X-OpenRouter-Title: Diel`), so Diel usage is credited to Aeon on
   openrouter.ai/apps. The request body also gets `user: "diel"` (shown
   by OpenRouter as `external_user`, unless the body already names a user) and
   an `x-session-id: diel:<run id>` header, so Diel usage can be told
