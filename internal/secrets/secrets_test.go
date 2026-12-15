@@ -223,7 +223,7 @@ func TestSyncWorkflowWritesNamedLinesOnly(t *testing.T) {
 	}
 	for _, l := range strings.Split(strings.TrimSpace(s[b+len(BlockBegin):e]), "\n") {
 		m := blockLine.FindStringSubmatch(l)
-		if m == nil || m[1] != m[2] {
+		if m == nil || m[2] != blockSecret(m[1]) {
 			t.Fatalf("block line %q is not NAME: ${{ secrets.NAME }}", l)
 		}
 	}

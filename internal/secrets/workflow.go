@@ -68,11 +68,127 @@ const (
 // runs, vets the commits and pushes them, and the prs job opens the pull
 // requests the run staged ([maintenance] allow_prs) and merges or closes them
 // on the operator's tap. A skill with a repository_write grant on this
-// repository pushes with its own token (GH_GLOBAL).
+// repository cannot push from there: writes to this repository go through
+// the publish and prs jobs only.
 const (
 	TokenBegin = "# diel:run-token begin"
 	TokenEnd   = "# diel:run-token end"
 )
+
+// CrossRepoSecret is the repo secret a skill granted repository access gets
+// on Actions as GH_GLOBAL, for work on other repositories. It is never the
+// operator's GH_GLOBAL: the CrossRepoCheckJob, where no skill runs, fails the
+// tick before the run job starts when this token can push to (or admin) the
+// instance's own repository, which only the publish and prs jobs write.
+const CrossRepoSecret = "DIEL_CROSS_REPO_TOKEN"
+
+// CrossRepoCheckJob is the workflow job that checks CrossRepoSecret.
+const CrossRepoCheckJob = "cross-repo-check"
+
+// runJobForbidden are the repo secrets the run job, where skills run, never
+// names: tokens that write this repository or build the engine (the operator
+// PAT, the update and source tokens) and keys only the dispatch or prs job
+// holds (the outbound signing key, the outbound and approvals bots).
+var runJobForbidden = []string{
+	"GH_GLOBAL", "GH_OPERATOR_TOKEN", "DIEL_UPDATE_TOKEN", "DIEL_SOURCE_TOKEN",
+	OutboundKeyName, "DIEL_OUTBOUND_BOT_TOKEN", ApprovalBotSecret,
+}
+
+// RunJobForbidden reports whether secret is one the run job never names.
+func RunJobForbidden(secret string) bool {
+	return slices.Contains(runJobForbidden, strings.TrimSpace(secret))
+}
+
+// blockSecret is the repo secret the managed block maps env name n from.
+func blockSecret(n string) string {
+	if n == "GH_GLOBAL" {
+		return CrossRepoSecret
+	}
+	return n
+}
+
+// jobLines returns the [start, end) line range of job in lines, or -1, -1.
+func jobLines(lines []string, job string) (int, int) {
+	start := -1
+	for i, l := range lines {
+		if !jobRe.MatchString(l) {
+			continue
+		}
+		if start >= 0 {
+			return start, i
+		}
+		if strings.TrimSpace(l) == job+":" {
+			start = i
+		}
+	}
+	if start < 0 {
+		return -1, -1
+	}
+	return start, len(lines)
+}
+
+// RunJobEngineSecrets lists the forbidden secrets (RunJobForbidden) the run
+// job of raw names, sorted.
+func RunJobEngineSecrets(raw []byte) []string {
+	lines := strings.Split(string(raw), "\n")
+	start, end := jobLines(lines, RunJob)
+	var out []string
+	for i := max(start, 0); i < end; i++ {
+		t := strings.TrimSpace(lines[i])
+		if strings.HasPrefix(t, "#") {
+			continue
+		}
+		for _, r := range secretRefs.FindAllStringSubmatch(t, -1) {
+			if RunJobForbidden(r[1]) {
+				out = appendNew(out, r[1])
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// RunJobSecretsProblem says which forbidden secrets the run job names, ""
+// when none.
+func RunJobSecretsProblem(raw []byte) string {
+	names := RunJobEngineSecrets(raw)
+	if len(names) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("the run job, where skills run, names %s: a skill there can read it and write this repository past the publish and prs jobs; run `diel secrets workflow` (or `diel update`) to remove it", strings.Join(names, ", "))
+}
+
+// StripRunJobEngineSecrets returns raw without the run job's env lines that
+// read a forbidden secret (RunJobForbidden), and whether it removed any.
+func StripRunJobEngineSecrets(raw []byte) ([]byte, bool) {
+	lines := strings.Split(string(raw), "\n")
+	start, end := jobLines(lines, RunJob)
+	if start < 0 {
+		return raw, false
+	}
+	out := append([]string{}, lines[:start]...)
+	removed := false
+	for i := start; i < end; i++ {
+		l := lines[i]
+		t := strings.TrimSpace(l)
+		if envKeyRe.MatchString(l) && !strings.HasPrefix(t, "#") {
+			bad := false
+			for _, r := range secretRefs.FindAllStringSubmatch(t, -1) {
+				bad = bad || RunJobForbidden(r[1])
+			}
+			if bad {
+				removed = true
+				continue
+			}
+		}
+		out = append(out, l)
+	}
+	out = append(out, lines[end:]...)
+	if !removed {
+		return raw, false
+	}
+	return []byte(strings.Join(out, "\n")), true
+}
 
 // InstanceRepo is the owner/name the run job's github.token belongs to: the
 // workspace's origin on github.com, else GITHUB_REPOSITORY on Actions.
@@ -155,6 +271,25 @@ func PRsJobProblem(raw []byte, cfg *config.File) string {
 		}
 	}
 	return "[maintenance] allow_prs is on, but the workflow has no prs job, so the pull requests the run job stages are never opened; run `diel update` to get it"
+}
+
+// ApprovalBotProblem says, when [maintenance] allow_prs and Telegram are on,
+// that the workflow's prs job does not map the approvals bot
+// (ApprovalBotSecret), so the pull requests it opens are never merged from
+// Telegram; "" otherwise.
+func ApprovalBotProblem(raw []byte, cfg *config.File) string {
+	if cfg == nil || !cfg.Maintenance.AllowPRs || !cfg.Channels.Telegram.Enabled || !strings.Contains(string(raw), "DIEL_PUBLISH: defer") {
+		return ""
+	}
+	lines := strings.Split(string(raw), "\n")
+	start, end := jobLines(lines, PRsJob)
+	if start < 0 {
+		return ""
+	}
+	if strings.Contains(strings.Join(lines[start:end], "\n"), "secrets."+ApprovalBotSecret) {
+		return ""
+	}
+	return fmt.Sprintf("the prs job does not map %s, so the pull requests it opens are not merged from Telegram on Actions (merge them on GitHub); run `diel update` to get the current prs job", ApprovalBotSecret)
 }
 
 // RunJobCanWrite reports whether the run job's github.token may write
@@ -415,11 +550,12 @@ func (w *Workflow) RepoSecrets(it Item) []string {
 func BlockNames(items []Item, w *Workflow) []string {
 	var out []string
 	for _, it := range items {
-		if !it.Actions || it.Kind != KindSkill || it.Name == OutboundKeyName || omp.ReservedEnvName(it.Name) {
+		if !it.Actions || it.Kind != KindSkill || it.Name == OutboundKeyName || omp.ReservedEnvName(it.Name) ||
+			RunJobForbidden(blockSecret(it.Name)) {
 			continue
 		}
 		if w != nil {
-			if _, ok := w.Steps[RunStep][it.Name]; ok && !w.Managed[it.Name] {
+			if refs, ok := w.Steps[RunStep][it.Name]; ok && !w.Managed[it.Name] && !slices.ContainsFunc(refs, RunJobForbidden) {
 				continue
 			}
 		}
@@ -484,7 +620,7 @@ func SyncWorkflow(raw []byte, names []string) ([]byte, bool, error) {
 	sort.Strings(sorted)
 	block := []string{pad + BlockBegin}
 	for _, n := range sorted {
-		block = append(block, pad+n+": ${{ secrets."+n+" }}")
+		block = append(block, pad+n+": ${{ secrets."+blockSecret(n)+" }}")
 	}
 	block = append(block, pad+BlockEnd)
 	var out []string
@@ -616,10 +752,15 @@ func Sync(raw []byte, cfg *config.File, items []Item) (out []byte, names []strin
 // run job's token block.
 type SyncChanges struct {
 	Secrets, Mode, Schedule, Token bool
+	// EngineSecrets: the run job named a secret it never may
+	// (RunJobForbidden), now removed.
+	EngineSecrets bool
 }
 
 // Any reports whether any part changed.
-func (c SyncChanges) Any() bool { return c.Secrets || c.Mode || c.Schedule || c.Token }
+func (c SyncChanges) Any() bool {
+	return c.Secrets || c.Mode || c.Schedule || c.Token || c.EngineSecrets
+}
 
 // SyncParts is Sync, saying which parts changed.
 func SyncParts(raw []byte, cfg *config.File, items []Item) (out []byte, names []string, ch SyncChanges, err error) {
@@ -636,6 +777,7 @@ func SyncParts(raw []byte, cfg *config.File, items []Item) (out []byte, names []
 	if err != nil {
 		return raw, names, SyncChanges{}, err
 	}
+	out, ch.EngineSecrets = StripRunJobEngineSecrets(out)
 	if strings.Contains(string(out), ScheduleBegin) {
 		crons, err := WorkflowCrons(cfg)
 		if err != nil {

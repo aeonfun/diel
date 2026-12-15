@@ -1,9 +1,14 @@
 package gitpub
 
 import (
+	"context"
+	"crypto/sha1"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -216,4 +221,103 @@ func (Git) InspectPR(workspace, prURL string) (PRInfo, error) {
 		info.BaseRepo = resp.Base.Repo.FullName
 	}
 	return info, nil
+}
+
+// OpenPR is an open pull request found by its head branch.
+type OpenPR struct {
+	URL string
+	PRInfo
+}
+
+// FindOpenPR returns the open pull request whose head is branch of repo
+// (owner/name), found false when there is none.
+func (Git) FindOpenPR(ctx context.Context, repo, branch string) (OpenPR, bool, error) {
+	base, token, err := actionsAPI(repo)
+	if err != nil {
+		return OpenPR{}, false, err
+	}
+	owner, _, _ := strings.Cut(repo, "/")
+	type side struct {
+		Ref  string `json:"ref"`
+		SHA  string `json:"sha"`
+		Repo *struct {
+			FullName string `json:"full_name"`
+		} `json:"repo"`
+	}
+	var resp []struct {
+		HTMLURL string `json:"html_url"`
+		State   string `json:"state"`
+		Head    side   `json:"head"`
+		Base    side   `json:"base"`
+	}
+	q := url.Values{"state": {"open"}, "head": {owner + ":" + branch}}
+	u := fmt.Sprintf("%s/repos/%s/pulls?%s", base, repo, q.Encode())
+	if err := githubJSONCtx(ctx, githubHTTP(), http.MethodGet, u, token, nil, &resp, 1<<20); err != nil {
+		return OpenPR{}, false, fmt.Errorf("find pr: %w", err)
+	}
+	for _, r := range resp {
+		if r.Head.Ref != branch || r.Head.Repo == nil || !strings.EqualFold(r.Head.Repo.FullName, repo) {
+			continue
+		}
+		o := OpenPR{URL: r.HTMLURL, PRInfo: PRInfo{State: r.State, HeadRef: r.Head.Ref, HeadRepo: r.Head.Repo.FullName, HeadSHA: strings.ToLower(r.Head.SHA), BaseRef: r.Base.Ref}}
+		if r.Base.Repo != nil {
+			o.BaseRepo = r.Base.Repo.FullName
+		}
+		return o, true, nil
+	}
+	return OpenPR{}, false, nil
+}
+
+// BranchMatches checks that origin's branch is at headSHA, one commit-range
+// from HEAD that changes exactly the paths in want and nothing else, each with
+// the bytes want holds (a nil value: the path is deleted).
+func (Git) BranchMatches(workspace, branch, headSHA string, want map[string][]byte) error {
+	if err := run(workspace, "fetch", "--no-tags", "--quiet", "origin", "refs/heads/"+branch); err != nil {
+		return err
+	}
+	got, err := out(workspace, "rev-parse", "--verify", "--quiet", "FETCH_HEAD^{commit}")
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(got, headSHA) {
+		return fmt.Errorf("branch %s is at %s, not %s", branch, got, headSHA)
+	}
+	changed, err := outLines(workspace, "diff", "--no-renames", "--name-only", "HEAD..."+got)
+	if err != nil {
+		return err
+	}
+	for _, p := range changed {
+		if _, ok := want[p]; !ok {
+			return fmt.Errorf("branch %s also changes %s", branch, p)
+		}
+	}
+	for p, b := range want {
+		blob, err := out(workspace, "rev-parse", "--verify", "--quiet", got+":"+p)
+		switch {
+		case b == nil && err == nil:
+			return fmt.Errorf("branch %s keeps %s, which the request deletes", branch, p)
+		case b == nil:
+		case err != nil:
+			return fmt.Errorf("branch %s has no %s", branch, p)
+		case !strings.EqualFold(blob, blobID(b, len(blob))):
+			return fmt.Errorf("branch %s has other bytes in %s", branch, p)
+		}
+	}
+	return nil
+}
+
+// blobID is git's object id of a blob holding b, sha1 or (for a 64 hex id
+// repository) sha256.
+func blobID(b []byte, hexLen int) string {
+	head := []byte("blob " + strconv.Itoa(len(b)) + "\x00")
+	if hexLen == 64 {
+		h := sha256.New()
+		h.Write(head)
+		h.Write(b)
+		return hex.EncodeToString(h.Sum(nil))
+	}
+	h := sha1.New()
+	h.Write(head)
+	h.Write(b)
+	return hex.EncodeToString(h.Sum(nil))
 }

@@ -332,6 +332,8 @@ func mayPublish(cfg *config.File, extra []string) gitpub.BundleCheck {
 				bad = append(bad, fmt.Sprintf("%q (a circuit reset, which only the operator records)", p))
 			case p == OpenedPRsFile:
 				bad = append(bad, fmt.Sprintf("%q (the pull requests the prs job opened, which only that job records)", p))
+			case proposalRun(p) != "" && !slices.Contains(commitRuns(c.Subject), proposalRun(p)):
+				bad = append(bad, fmt.Sprintf("%q (the pull request request of a run this commit does not name)", p))
 			case scope.IsMutation(p) || !scope.Covers(p, allowed):
 				bad = append(bad, strconv.Quote(p))
 			}
@@ -347,6 +349,35 @@ func mayPublish(cfg *config.File, extra []string) gitpub.BundleCheck {
 // records (ledger.Store.ResetsDir); only the operator writes them, never a
 // tick.
 const circuitResetsDir = "memory/events/resets"
+
+// commitRuns are the run ids an engine commit subject names
+// (ledger.NewID: run_<time>_<skill>_<hex>).
+func commitRuns(subject string) []string {
+	var out []string
+	for _, f := range strings.Fields(subject) {
+		id := strings.Trim(f, ",.;:()[]")
+		if _, ok := ledger.SkillFromID(id); ok && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// proposalRun is the run a staged pull request's request file
+// (memory/proposals/<run>/request.json) is for, "" for any other path. Only a
+// commit naming that run may change it: the staged files beside it are bound
+// to it by their sha256.
+func proposalRun(p string) string {
+	rest, ok := strings.CutPrefix(p, "memory/proposals/")
+	if !ok {
+		return ""
+	}
+	run, file, _ := strings.Cut(rest, "/")
+	if file != PRRequestFile {
+		return ""
+	}
+	return run
+}
 
 // commitSkills are the skills an engine commit subject names by run id
 // (ledger.NewID: run_<time>_<skill>_<hex>).

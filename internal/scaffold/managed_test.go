@@ -86,7 +86,7 @@ func TestScaffoldWorkflowUpdateSteps(t *testing.T) {
 	if !strings.Contains(wf, "\n  update:\n    # ") || !strings.Contains(wf, "    needs: engine\n    if: ${{ inputs.update }}\n") {
 		t.Fatal("the update PR is opened by its own job, only on an update dispatch")
 	}
-	if !strings.Contains(wf, "    needs: engine\n    if: ${{ !inputs.update }}\n") {
+	if !strings.Contains(wf, "    needs: [engine, cross-repo-check]\n    if: ${{ !inputs.update }}\n") {
 		t.Fatal("an update dispatch must not run skills or publish")
 	}
 	if stepIndex(wf, "Configure git") > stepIndex(wf, "Open update PR") {

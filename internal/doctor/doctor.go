@@ -613,6 +613,12 @@ func runTokenFindings(cfg *config.File, raw []byte, repo string, now time.Time) 
 	if p := secrets.PRsJobProblem(raw, cfg); p != "" {
 		out = append(out, Finding{"warn", p})
 	}
+	if p := secrets.RunJobSecretsProblem(raw); p != "" {
+		out = append(out, Finding{"error", p})
+	}
+	if p := secrets.ApprovalBotProblem(raw, cfg); p != "" {
+		out = append(out, Finding{"warn", p})
+	}
 	return out
 }
 

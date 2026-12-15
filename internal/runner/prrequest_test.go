@@ -24,6 +24,10 @@ type prOpener struct {
 	url     string
 	sha     string
 	propErr error
+	// found is an open pull request FindOpenPR reports; matchErr what
+	// BranchMatches says about it.
+	found    *gitpub.OpenPR
+	matchErr error
 }
 
 func (o *prOpener) Propose(ws string, p gitpub.Proposal) (string, error) {
@@ -38,6 +42,24 @@ func (o *prOpener) Propose(ws string, p gitpub.Proposal) (string, error) {
 func (o *prOpener) BranchSHA(string, string) (string, error) { return o.sha, nil }
 func (o *prOpener) DefaultBranch(context.Context, string) (string, error) {
 	return o.def, nil
+}
+func (o *prOpener) FindOpenPR(context.Context, string, string) (gitpub.OpenPR, bool, error) {
+	if o.found == nil {
+		return gitpub.OpenPR{}, false, nil
+	}
+	return *o.found, true, nil
+}
+func (o *prOpener) BranchMatches(string, string, string, map[string][]byte) error { return o.matchErr }
+
+// commitStaged commits a run's staged proposal under subject, the way the
+// engine's commit for that run (or a skill's forged one) carries it.
+func commitStaged(t *testing.T, ws, subject string) {
+	t.Helper()
+	for _, args := range [][]string{{"add", "-A", "memory/proposals"}, {"commit", "-q", "-m", subject}} {
+		if out, err := exec.Command("git", append([]string{"-C", ws}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
 }
 
 // inspectMerger is a fakeMerger that also answers InspectPR.
@@ -92,6 +114,7 @@ func stagedEvolve(t *testing.T) (*config.File, string) {
 	if git.proposals != 0 {
 		t.Fatal("the run job must not push or open a pull request in a deferred publish")
 	}
+	commitStaged(t, root, "diel: evolve "+rec.ID)
 	if rec.Approval != nil || !strings.HasPrefix(rec.ProposalURL, "memory/proposals/") {
 		t.Fatalf("a staged proposal has no approval yet: url=%q approval=%+v err=%q", rec.ProposalURL, rec.Approval, rec.Error)
 	}
@@ -115,7 +138,7 @@ func TestStagedPullRequestRoundTrip(t *testing.T) {
 	if req.Branch != "diel/evolve-"+run || req.Base != "main" || req.Skill != "evolve" || len(req.Files) != 1 || req.Files[0].Path != "skills/heartbeat/SKILL.md" {
 		t.Fatalf("request = %+v", req)
 	}
-	if staged, _ := StagedPRs(ws); len(staged) != 1 || staged[0] != run {
+	if staged, _, _ := StagedPRs(ws); len(staged) != 1 || staged[0] != run {
 		t.Fatalf("StagedPRs = %v", staged)
 	}
 
@@ -145,7 +168,7 @@ func TestStagedPullRequestRoundTrip(t *testing.T) {
 	if opened[run].URL != op.url || opened[run].HeadSHA != sha {
 		t.Fatalf("opened = %+v", opened)
 	}
-	if staged, _ := StagedPRs(ws); len(staged) != 0 {
+	if staged, _, _ := StagedPRs(ws); len(staged) != 0 {
 		t.Fatalf("an opened request must not be opened again: %v", staged)
 	}
 
@@ -272,7 +295,16 @@ func TestRunJobMayNotWriteOpenedPRs(t *testing.T) {
 	if err := check(gitpub.BundleCommit{Subject: "diel: sync", Changes: []gitpub.BundleChange{{Path: OpenedPRsFile}}}); err == nil {
 		t.Fatal("a run job commit wrote " + OpenedPRsFile)
 	}
-	if err := check(gitpub.BundleCommit{Subject: "diel: sync", Changes: []gitpub.BundleChange{{Path: "memory/proposals/run_x/" + PRRequestFile}}}); err != nil {
+	run := "run_20260831T180000Z_evolve_abcdef"
+	if err := check(gitpub.BundleCommit{Subject: "diel: evolve " + run, Changes: []gitpub.BundleChange{{Path: "memory/proposals/" + run + "/" + PRRequestFile}}}); err != nil {
 		t.Fatalf("a staged request must publish: %v", err)
+	}
+	// Another run's commit (a skill's forged one) cannot stage it.
+	other := "run_20260831T180000Z_heartbeat_123456"
+	if err := check(gitpub.BundleCommit{Subject: "diel: heartbeat " + other, Changes: []gitpub.BundleChange{{Path: "memory/proposals/" + run + "/" + PRRequestFile}}}); err == nil {
+		t.Fatal("a commit of another run staged a request")
+	}
+	if err := check(gitpub.BundleCommit{Subject: "diel: sync", Changes: []gitpub.BundleChange{{Path: "memory/proposals/" + run + "/" + PRRequestFile}}}); err == nil {
+		t.Fatal("a commit naming no run staged a request")
 	}
 }

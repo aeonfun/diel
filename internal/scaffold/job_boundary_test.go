@@ -56,7 +56,7 @@ func TestWorkflowKeepsEngineTokensOutOfTheSkillJob(t *testing.T) {
 			t.Errorf("the run job has the %q step", step)
 		}
 	}
-	if !strings.Contains(run, "    needs: engine\n    if: ${{ !inputs.update }}\n") {
+	if !strings.Contains(run, "    needs: [engine, cross-repo-check]\n    if: ${{ !inputs.update }}\n") {
 		t.Fatal("the run job must wait for the engine job and skip an update dispatch")
 	}
 	engine, update := jobBody(t, wf, "engine"), jobBody(t, wf, "update")

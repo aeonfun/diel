@@ -51,7 +51,7 @@ func TestSecretFindings(t *testing.T) {
 	for _, want := range []string{
 		"secret POSTHOG_KEY (needed by scanner) is unset on this machine",
 		"secret BREW_TOKEN (needed by brew) is unset on this machine",
-		"skill scanner holds a repository grant and asks for a GitHub token, but on Actions it gets only github.token (this repo): GH_GLOBAL is not a repo secret and not mapped by the workflow",
+		"skill scanner holds a repository grant and asks for a GitHub token, but on Actions it gets only github.token, which only reads this repo: DIEL_CROSS_REPO_TOKEN is not a repo secret and not mapped by the workflow",
 		"does not map POSTHOG_KEY",
 		"repo acme/inst has no secret POSTHOG_KEY",
 	} {
@@ -65,7 +65,7 @@ func TestSecretFindings(t *testing.T) {
 
 	// Set locally, pushed, and mapped: only the local-only skill's gap is left.
 	t.Setenv("POSTHOG_KEY", "placeholder-doctor")
-	repoNames["POSTHOG_KEY"], repoNames["GH_GLOBAL"] = true, true
+	repoNames["POSTHOG_KEY"], repoNames[secrets.CrossRepoSecret] = true, true
 	path := secrets.WorkflowPath(cfg.WorkspaceDir)
 	raw, err := os.ReadFile(path)
 	if err != nil {

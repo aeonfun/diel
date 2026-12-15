@@ -360,31 +360,6 @@ func TestDispatchPollerConfirmsHandledTaps(t *testing.T) {
 	}
 }
 
-// The Actions run job (HoldApprovals) leaves an Approve tap unanswered and
-// below its watermark for the prs job, and still handles the taps after it.
-func TestPollHoldApprovalsLeavesTheTap(t *testing.T) {
-	ws := t.TempDir()
-	upd := []any{
-		callbackUpdate(100, 42, channels.CBApprovePrefix+"run_x", "operator"),
-		callbackUpdate(101, 42, channels.CBRejectPrefix+"run_y", "operator"),
-	}
-	s := &tgServer{updates: mustJSON(t, upd)}
-	srv := httptest.NewServer(s.handler())
-	defer srv.Close()
-	applied := 0
-	p := &Poller{
-		APIBase: srv.URL, Token: "T", ChatID: "42", Workspace: ws, HoldApprovals: true,
-		Apply: func(string, string, string) (string, error) { applied++; return "", nil },
-	}
-	n, err := p.PollOnce(context.Background())
-	if err != nil || n != 0 || applied != 0 || len(s.answered) != 0 {
-		t.Fatalf("held taps were handled: n=%d applied=%d answered=%v err=%v", n, applied, s.answered, err)
-	}
-	if b, _ := os.ReadFile(filepath.Join(ws, ".diel", "telegram-offset")); strings.TrimSpace(string(b)) != "100" {
-		t.Fatalf("watermark = %q, want 100 (before the first held tap)", b)
-	}
-}
-
 // The prs job's poller (HoldOutbound, no Outbound) applies approval taps and
 // leaves disclosure taps for the dispatch job.
 func TestPollApprovalsLeavesDisclosureTaps(t *testing.T) {

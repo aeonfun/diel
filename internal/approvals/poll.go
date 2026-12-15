@@ -51,10 +51,6 @@ type Poller struct {
 	// OutboundOnly reads only Send/Decline taps (Apply may be nil) and leaves
 	// run approval taps the same way, for the run job's poller.
 	OutboundOnly bool
-	// HoldApprovals leaves Approve/Reject taps unanswered and unconsumed, the
-	// way HoldOutbound leaves disclosure taps: the Actions run job, whose
-	// token cannot merge, leaves them for the prs job (PollApprovals).
-	HoldApprovals bool
 	// EphemeralRefusals answers a refused tap in a group chat with an ephemeral
 	// reply only the tapper sees ([channels.telegram] ephemeral_refusals). Set
 	// only where this poller runs on the local scheduler owner, since the reply
@@ -194,15 +190,12 @@ func (p *Poller) Confirm(ctx context.Context) error {
 }
 
 // leaves reports whether a callback is for another poller: a disclosure tap
-// held for the dispatch path, a run approval tap held for the prs job, or a
-// run approval tap on a poller that reads disclosure taps only.
+// held for the dispatch path, or a run approval tap on a poller that reads
+// disclosure taps only.
 func (p *Poller) leaves(data string) bool {
 	disclosure := strings.HasPrefix(data, channels.CBSendPrefix) || strings.HasPrefix(data, channels.CBDeclinePrefix)
 	if disclosure {
 		return p.Outbound == nil && p.HoldOutbound
-	}
-	if p.HoldApprovals && (strings.HasPrefix(data, channels.CBApprovePrefix) || strings.HasPrefix(data, channels.CBRejectPrefix)) {
-		return true
 	}
 	return p.OutboundOnly
 }

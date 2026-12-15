@@ -756,6 +756,9 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 			if ch.Schedule {
 				stale = append(stale, "the schedule should tick for the enabled skills")
 			}
+			if ch.EngineSecrets {
+				stale = append(stale, secrets.RunJobSecretsProblem(raw))
+			}
 			if ch.Token {
 				stale = append(stale, "the run job's token should only read")
 			}

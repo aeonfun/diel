@@ -491,6 +491,40 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/diel-bin" update --pr --yes
 
+  cross-repo-check:
+    # Runs no skill. DIEL_CROSS_REPO_TOKEN is the token a skill granted
+    # repository access gets on Actions (as GH_GLOBAL) for other repos. If it
+    # can push to or administer this repository, a skill could write here past
+    # the publish and prs jobs, so the tick stops before the run job starts.
+    if: ${{ !inputs.update }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check the cross-repo token cannot write here
+        env:
+          TOKEN: ${{ secrets.DIEL_CROSS_REPO_TOKEN }}
+          REPO: ${{ github.repository }}
+          API: ${{ github.api_url }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TOKEN:-}" ]; then
+            echo "no DIEL_CROSS_REPO_TOKEN"
+            exit 0
+          fi
+          code="$(curl -sS -o "$RUNNER_TEMP/repo.json" -w '%{http_code}' -m 20 \
+            -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.github+json' "$API/repos/$REPO")"
+          case "$code" in
+            404) echo "DIEL_CROSS_REPO_TOKEN cannot see $REPO"; exit 0 ;;
+            200) ;;
+            *) echo "::error::could not check DIEL_CROSS_REPO_TOKEN against $REPO (HTTP $code)"; exit 1 ;;
+          esac
+          if jq -e '.permissions // {} | (.push or .maintain or .admin)' "$RUNNER_TEMP/repo.json" >/dev/null; then
+            echo "::error::DIEL_CROSS_REPO_TOKEN can push to $REPO; use a token that cannot (a machine account, or a fine-grained token without this repository)"
+            exit 1
+          fi
+          echo "DIEL_CROSS_REPO_TOKEN only reads $REPO"
+
   run:
     # The skill job. Treat everything in it as readable by a skill: a skill
     # on a hosted runner has sudo, so it can read the runner's memory, which
@@ -505,10 +539,11 @@ jobs:
     # and the publish job, where no skill runs, vets those commits and pushes
     # them. A self-evolution pull request ([maintenance] allow_prs) is only
     # staged here; the prs job opens it, and merges or closes it on the
-    # operator's Approve or Reject tap. A skill with a repository_write grant
-    # on this repository pushes with its own token (GH_GLOBAL), never this
-    # one.
-    needs: engine
+    # operator's Approve or Reject tap on the approvals bot's card. Nothing in
+    # this job writes this repository: a skill granted repository access
+    # gets GH_GLOBAL only from DIEL_CROSS_REPO_TOKEN, which the
+    # cross-repo-check job refuses when it can push here.
+    needs: [engine, cross-repo-check]
     if: ${{ !inputs.update }}
     runs-on: ubuntu-latest
     timeout-minutes: 130
@@ -1113,7 +1148,7 @@ jobs:
               any=true
             fi
           done
-          if [ -f memory/opened-prs.json ] && grep -rlq --include='*.json' '"state": "pending"' memory/events 2>/dev/null; then
+          if grep -rlq --include='*.json' '"state": "pending"' memory/events 2>/dev/null; then
             any=true
           fi
           if [ "$any" = true ]; then
@@ -1153,6 +1188,11 @@ jobs:
           # Pushes the branch, opens and merges the pull request, pushes the
           # records.
           GH_TOKEN: ${{ github.token }}
+          # The approvals bot: a second bot only this job holds. It sends
+          # the card of each pull request this job opens, with signed
+          # buttons, and only its taps merge. Without it the pull request is
+          # opened and merged on GitHub.
+          DIEL_APPROVAL_BOT_TOKEN: ${{ secrets.DIEL_APPROVAL_BOT_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_APPROVER_IDS: ${{ secrets.TELEGRAM_APPROVER_IDS }}
