@@ -35,24 +35,8 @@ SHA-256 does not match the release's `checksums.txt`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v0.1.1   # pin a version (do this in CI)
 ```
-
-### While the repo is private
-
-`aeonfun/diel` is private for now, so the `raw.githubusercontent.com`
-URL above returns 404. Log in with `gh` as an account that can read the repo
-(`gh auth login`), then fetch the same script through the GitHub API:
-
-```bash
-gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh
-gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh -s -- v0.1.1   # pin a version
-```
-
-The installer sees the logged-in `gh` and downloads the release with
-`gh release download`, checking the same `checksums.txt`. On GitHub Actions
-the engine needs a read token too: see
-[Actions](actions.md#secrets-the-workflow-reads). Once the repo is public
-the `curl` line works and this section goes away.
 
 It also fetches the pinned `omp` (the agent loop, a ~270 MB download) into a
 cache, not into `~/.local/bin`: `~/.cache/diel/omp/<version>/omp` on Linux
@@ -146,7 +130,7 @@ for other providers pipe a token in (`diel auth providers` lists them).
 Paste this into Claude Code, Codex or another coding agent:
 
 ```
-Read docs/install.md in the GitHub repo aeonfun/diel and set up a Diel instance for me. The repo is private for now, so fetch it with gh: gh api repos/aeonfun/diel/contents/docs/install.md -H 'Accept: application/vnd.github.raw'
+Read https://raw.githubusercontent.com/aeonfun/diel/main/docs/install.md and set up a Diel instance for me.
 ```
 
 To drive an instance from the chat afterwards, install the

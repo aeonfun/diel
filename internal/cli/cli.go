@@ -782,7 +782,7 @@ func printInitNext(w io.Writer, dir string, cfg *config.File, loggedIn bool) {
 	}
 	fmt.Fprintf(w, "To run on GitHub Actions: push this folder to a repo, then %s. Actions builds engine %s (change it with diel source set).\n", actionsLoginStep(cfg.OMP.Provider), engine)
 	if repo != "" {
-		fmt.Fprintf(w, "Any private source repo needs %s (%s is private for now): store a token that can READ %s with diel secrets push %s.\n", secrets.SourceToken, update.DefaultRepo, repo, secrets.SourceToken)
+		fmt.Fprintf(w, "A private source repo (a fork or mirror) needs %s: store a token that can READ %s with diel secrets push %s.\n", secrets.SourceToken, repo, secrets.SourceToken)
 	}
 }
 

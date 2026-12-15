@@ -699,7 +699,7 @@ func Migrate(ws string, dry bool) (MigrateReport, error) {
 	miniSource := secretSet["MINIAEON_SOURCE_TOKEN"] || slices.Contains(renamedKeys, "MINIAEON_SOURCE_TOKEN") || (sourceMoves && sourceEra.archive) || newLock.BaseRepo != ""
 	switch {
 	case miniSource:
-		rep.Manual = append(rep.Manual, "DIEL_SOURCE_TOKEN must now read "+DefaultRepo+" (private for now; a fine-grained token with Contents: Read on it), and the first update also reads "+lockBaseRepo(newLock)+" for the old templates: a MiniAeon source token scoped to the old repo only will not do. Put such a token in pass, point [secrets.pass] DIEL_SOURCE_TOKEN in diel.toml at it, and set the repo secret with `diel secrets push DIEL_SOURCE_TOKEN`")
+		rep.Manual = append(rep.Manual, "DIEL_SOURCE_TOKEN, if you keep one, must now read "+DefaultRepo+" (a fine-grained token with Contents: Read on it), and the first update also reads "+lockBaseRepo(newLock)+" for the old templates: a MiniAeon source token scoped to the old repo only will not do. Put such a token in pass, point [secrets.pass] DIEL_SOURCE_TOKEN in diel.toml at it, and set the repo secret with `diel secrets push DIEL_SOURCE_TOKEN`")
 	case secretSet["AEON_SOURCE_TOKEN"] || slices.Contains(renamedKeys, "AEON_SOURCE_TOKEN") || sourceMoves:
 		rep.Manual = append(rep.Manual, "DIEL_SOURCE_TOKEN must read "+DefaultRepo+", which is aeonfun/aeon-next renamed: a token that read aeonfun/aeon-next still reads it. Set it under the new name with `diel secrets push DIEL_SOURCE_TOKEN`")
 	}
