@@ -95,6 +95,17 @@ Named secrets only, never the whole store:
 - Channels: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SLACK_WEBHOOK_URL`
 - Approvers (optional): `TELEGRAM_APPROVER_IDS`, comma-separated Telegram user
   ids allowed to tap Approve/Reject besides the private-chat owner
+- Approvals bot (optional): `DIEL_APPROVAL_BOT_TOKEN`, a second Telegram bot
+  whose Approve taps merge the self-evolution pull requests the prs job opens.
+  Only the prs job holds it. Without it those pull requests are merged on
+  GitHub ([setup](channels.md#approvals-bot-for-actions))
+- Cross-repo token (optional): `DIEL_CROSS_REPO_TOKEN`, the GitHub token a
+  skill with a repository grant gets on Actions (as `GH_GLOBAL`) for work on
+  other repos. It must not be able to push to the instance repo: the
+  cross-repo-check job, which runs no skill, stops the tick when it can. Use a
+  machine account's token, or a fine-grained token that leaves the instance
+  repo out. The run job never maps the `GH_GLOBAL` repo secret (only the
+  dispatch job does, for approved disclosures)
 - Langfuse (optional): `DIEL_LANGFUSE_PUBLIC_KEY`, `DIEL_LANGFUSE_SECRET_KEY`,
   and the repository variable `DIEL_LANGFUSE_HOST` (see [Langfuse traces](langfuse.md))
 - Updates (optional): `DIEL_UPDATE_TOKEN`, a token with contents, pull
@@ -179,21 +190,44 @@ Then it pushes the branch, opens the pull request, marks the run pending
 approval and sends the approval card. It opens at most 5 a tick. A refused
 request is recorded in `memory/opened-prs.json`, noted on the run and
 alerted, and not tried again. Approve and Reject taps on the card are read
-by the prs job too (the run job leaves them): it merges, pinned to the head
-it pushed, only a pull request listed in `memory/opened-prs.json` for that
-run, which only the prs job writes (a run job bundle that touches it is
-refused), and only while GitHub still shows it on `diel/evolve-<run>` of this
-repository, at that head, into the default branch. A pull request a skill
-opened itself and registered is not merged on Actions: merge it on GitHub or
-with `diel approve` on your machine (a reject is still recorded). Approvals
-from Slack go through `diel approve` as before.
+by the prs job too, and only when it holds the approvals bot
+(`DIEL_APPROVAL_BOT_TOKEN`, which no other job names): it sends the card from
+that bot, and each button carries a signature, made with a key derived from
+that bot's token, over the decision, the run, the pull request, the head it
+pushed and a one-time nonce. A tap counts only from the private-chat owner or
+a user in `TELEGRAM_APPROVER_IDS`, only with a valid signature, and only once.
+It merges, pinned to the head it pushed and with the merge method it recorded
+from the skill's `skill.toml`, only a pull request listed in
+`memory/opened-prs.json` for that run, which only the prs job writes (a run
+job bundle that touches it is refused), and only while GitHub still shows it
+open on `diel/evolve-<run>` of this repository, at that head, into the
+default branch. Without the approvals bot the prs job opens the pull request
+and sends a note to merge it on GitHub. The run job's own bot
+(`TELEGRAM_BOT_TOKEN`) never merges on Actions, since a skill there can read
+its token: an Approve tap on it is refused with how to merge instead, and a
+Reject tap is recorded, closing nothing. A pull request a skill opened itself
+and registered is not merged on Actions either: merge it on GitHub or with
+`diel approve` on your machine. Approvals from Slack go through
+`diel approve` as before. A request must have been committed under its own
+run's commit, and if a pull request for its branch is already open (an
+earlier attempt whose records never reached the branch) the prs job adopts
+it when it holds exactly the request's files, instead of opening another. It
+opens at most 5 valid requests a tick; refused ones do not count, and a
+folder under `memory/proposals/` not named for a run is deleted and reported.
 
 The token block sits between `# diel:run-token` markers that
 `diel secrets workflow` (and `diel update`) writes. It only reads, whatever
 `diel.toml` says; a block an older Diel wrote with a write token (for
-`allow_prs` or a `repository_write` grant) goes back to read-only. A skill
-with a `repository_write` grant on this repository pushes or opens pull
-requests with its own token (`GH_GLOBAL`), never `github.token`. With
+`allow_prs` or a `repository_write` grant) goes back to read-only. No skill
+writes this repository on Actions, whatever its grants: its writes go through
+the publish job, and its proposals through the prs job. A skill with a
+repository grant that works on other repos gets `GH_GLOBAL` mapped from
+`DIEL_CROSS_REPO_TOKEN`, which the cross-repo-check job refuses when it can
+push to this repository. The run job never names `GH_GLOBAL`,
+`GH_OPERATOR_TOKEN`, `DIEL_UPDATE_TOKEN`, `DIEL_SOURCE_TOKEN`,
+`DIEL_OUTBOUND_KEY` or the outbound and approvals bots:
+`diel secrets workflow` and `diel update` remove such a line from it, and
+`diel secrets workflow --check` and `diel doctor` fail on it. With
 `allow_prs` on and no prs job in the workflow, `diel secrets workflow --check`
 fails and `diel doctor` warns; `diel update` brings the job. A workflow
 without the markers (an update that hit a conflict, a hand edit) keeps
@@ -203,8 +237,8 @@ the managed block back. The publish job's token writes contents only; a
 separate publish-cleanup job deletes the pushed bundle with `actions: write`.
 Re-running a failed publish job finds the same bundle: its name comes from
 the run job.
-It never names the source, update or operator tokens or the
-cross-repo PAT (`GH_GLOBAL`), and it gets the engine as an artifact it refuses
+The run job never names the source, update or operator tokens or the
+operator's `GH_GLOBAL`, and it gets the engine as an artifact it refuses
 unless its sha256 matches what the engine job built. The engine job restores
 no cache a skill could have written: the built binary is cached under a key
 that carries an HMAC of the engine commit with the source token, which the
