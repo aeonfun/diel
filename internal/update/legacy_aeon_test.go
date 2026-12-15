@@ -44,7 +44,7 @@ func TestRenameAeonNextWorkflows(t *testing.T) {
 		"see https://www.aeon.fun and aeonfun/aeon":                          "see https://www.aeon.fun and aeonfun/aeon",
 		"AEON_FEE_BPS: 30, AeonFee":                                          "AEON_FEE_BPS: 30, AeonFee",
 		"aeonfun/aeon-next-archive":                                          "aeonfun/aeon-next-archive",
-		"$MINIAEON_RUN_ID aeonfun/miniaeon-bd":                               "$DIEL_RUN_ID aeonfun/miniaeon-bd",
+		"$MINIAEON_RUN_ID aeonfun/miniaeon-acme":                             "$DIEL_RUN_ID aeonfun/miniaeon-acme",
 		"./aeon run\ngit clone https://github.com/aeonfun/aeon.git aeon-src": "./diel run\ngit clone https://github.com/aeonfun/aeon.git aeon-src",
 	}
 	for in, want := range cases {
@@ -493,7 +493,7 @@ func TestLegacyIgnoresAeonFork(t *testing.T) {
 	}
 }
 
-// Engine-owned files the operator edited under Aeon Next (nimrod-quip's
+// Engine-owned files the operator edited under Aeon Next (instance-a's
 // test.yml path filter and an AGENTS.md line naming aeon.toml) get today's
 // names in the first update after migrate: migrate leaves them alone, and
 // the merge against the Aeon Next base would otherwise keep the old names.
@@ -518,7 +518,7 @@ func TestApplyRenamesEditsToEngineFilesAfterMigrate(t *testing.T) {
 
 	oldAt := strings.Index(baseAgents, toAeonNext.Replace(grants))
 	oldEnd := oldAt + strings.Index(baseAgents[oldAt:], "\n") + 1
-	mine := "\nThe Nimrod catalog grants are in `aeon.toml` `[grants.nimrod]`; scratch goes to `$AEON_SCAN_DIR`, run it with `aeon run nimrod`, state in `.aeon/`.\nFees: `$AEON_FEE_BPS` stays, and so does this line: `$AEON_X` for aeonfun/aeon.\n"
+	mine := "\nThe Scanner catalog grants are in `aeon.toml` `[grants.scanner]`; scratch goes to `$AEON_SCAN_DIR`, run it with `aeon run scanner`, state in `.aeon/`.\nFees: `$AEON_FEE_BPS` stays, and so does this line: `$AEON_X` for aeonfun/aeon.\n"
 	write(t, filepath.Join(f.ws, agents), baseAgents[:oldEnd]+mine+baseAgents[oldEnd:])
 	testYML := ".github/workflows/test.yml"
 	tpl := string(f.newOf[testYML])
@@ -542,7 +542,7 @@ func TestApplyRenamesEditsToEngineFilesAfterMigrate(t *testing.T) {
 	if len(rep.Conflicts) > 0 || rep.Pending {
 		t.Fatalf("conflicts %v", rep.Conflicts)
 	}
-	want := newAgents[:end] + "\nThe Nimrod catalog grants are in `diel.toml` `[grants.nimrod]`; scratch goes to `$DIEL_SCAN_DIR`, run it with `diel run nimrod`, state in `.diel/`.\nFees: `$AEON_FEE_BPS` stays, and so does this line: `$AEON_X` for aeonfun/aeon.\n" + newAgents[end:]
+	want := newAgents[:end] + "\nThe Scanner catalog grants are in `diel.toml` `[grants.scanner]`; scratch goes to `$DIEL_SCAN_DIR`, run it with `diel run scanner`, state in `.diel/`.\nFees: `$AEON_FEE_BPS` stays, and so does this line: `$AEON_X` for aeonfun/aeon.\n" + newAgents[end:]
 	if got := read(t, filepath.Join(f.ws, agents)); got != want || actions(rep)[agents] != merge3.Merged {
 		t.Fatalf("AGENTS.md (%s):\n%s", actions(rep)[agents], got)
 	}
@@ -554,7 +554,7 @@ func TestApplyRenamesEditsToEngineFilesAfterMigrate(t *testing.T) {
 	}
 }
 
-// An Aeon Next instance that was a MiniAeon one (nimrod-quip) can still call
+// An Aeon Next instance that was a MiniAeon one (instance-a) can still call
 // `miniaeon run` and the like and name .miniaeon/ run dirs in its own skills:
 // migrate gives them today's names too, and leaves the instance's own
 // miniaeon- names and prose alone.
@@ -565,7 +565,7 @@ func TestMigrateRenamesMiniAeonLeftovers(t *testing.T) {
 		"`miniaeon delegate vuln-verify` and miniaeon run-event":                                     "`diel delegate vuln-verify` and diel run-event",
 		"--trace \"$SUBWS/.miniaeon/<id>/omp.jsonl\"; never `.miniaeon/`":                            "--trace \"$SUBWS/.diel/<id>/omp.jsonl\"; never `.diel/`",
 		"./miniaeon run x ../miniaeon":                                                               "./diel run x ../miniaeon",
-		"aeonfun/miniaeon-quip miniaeon-key ~/.cache/miniaeon-tools MINIAEON-CANARY- .miniaeon-src/": "aeonfun/miniaeon-quip miniaeon-key ~/.cache/miniaeon-tools MINIAEON-CANARY- .miniaeon-src/",
+		"aeonfun/miniaeon-demo miniaeon-key ~/.cache/miniaeon-tools MINIAEON-CANARY- .miniaeon-src/": "aeonfun/miniaeon-demo miniaeon-key ~/.cache/miniaeon-tools MINIAEON-CANARY- .miniaeon-src/",
 		"profile = miniaeon\nthe miniaeon instance, miniaeon runs":                                   "profile = miniaeon\nthe miniaeon instance, miniaeon runs",
 		"miniaeon run x # https://www.aeon.fun":                                                      "miniaeon run x # https://www.aeon.fun",
 	}

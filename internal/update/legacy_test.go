@@ -318,7 +318,7 @@ func TestMigrateNotesTokenCommentsAndActionsOnly(t *testing.T) {
 	for _, owner := range []string{"local", "actions"} {
 		ws := legacyWS(t, true, "")
 		cfgPath := filepath.Join(ws, "diel.toml")
-		write(t, cfgPath, "# set MINIAEON_SOURCE_TOKEN with `miniaeon secrets push`; see aeonfun/miniaeon-bd\n"+strings.Replace(read(t, cfgPath), "[scheduler]\n", "[scheduler]\nowner = \""+owner+"\"\n", 1))
+		write(t, cfgPath, "# set MINIAEON_SOURCE_TOKEN with `miniaeon secrets push`; see aeonfun/miniaeon-acme\n"+strings.Replace(read(t, cfgPath), "[scheduler]\n", "[scheduler]\nowner = \""+owner+"\"\n", 1))
 		gitT(t, ws, "commit", "-qam", "owner")
 		rep, err := Migrate(ws, false)
 		if err != nil {
@@ -332,13 +332,13 @@ func TestMigrateNotesTokenCommentsAndActionsOnly(t *testing.T) {
 			t.Fatalf("owner %s: daemon settings to-do %v", owner, got)
 		}
 		cfg := read(t, cfgPath)
-		if !strings.HasPrefix(cfg, "# set DIEL_SOURCE_TOKEN with `diel secrets push`; see aeonfun/miniaeon-bd\n") || !strings.Contains(cfg, "DIEL_SOURCE_TOKEN = \"api/x\"") {
+		if !strings.HasPrefix(cfg, "# set DIEL_SOURCE_TOKEN with `diel secrets push`; see aeonfun/miniaeon-acme\n") || !strings.Contains(cfg, "DIEL_SOURCE_TOKEN = \"api/x\"") {
 			t.Fatalf("diel.toml:\n%s", cfg)
 		}
 	}
 }
 
-// Comment lines from a real MiniAeon instance's diel.toml (miniaeon-bd): the
+// Comment lines from a MiniAeon instance's diel.toml (miniaeon-acme): the
 // engine names move, an outside name in quotes (its Langfuse project) stays,
 // and "a MINIAEON_" still reads "a DIEL_".
 func TestRenameLegacyCommentsRealInstance(t *testing.T) {
@@ -346,11 +346,11 @@ func TestRenameLegacyCommentsRealInstance(t *testing.T) {
 		{"# GitHub origin, else \"local\". `miniaeon run <skill>` works anywhere.", "# GitHub origin, else \"local\". `diel run <skill>` works anywhere."},
 		{"# A private source_repo needs a MINIAEON_SOURCE_TOKEN secret that can READ", "# A private source_repo needs a DIEL_SOURCE_TOKEN secret that can READ"},
 		{"# read-only PAT: export MINIAEON_GH_READ_TOKEN to a fine-grained read-only PAT", "# read-only PAT: export DIEL_GH_READ_TOKEN to a fine-grained read-only PAT"},
-		{"# Keys are repo secrets for the Langfuse project \"miniaeon\" (Aaron, 2026-11-04).", "# Keys are repo secrets for the Langfuse project \"miniaeon\" (Aaron, 2026-11-04)."},
+		{"# Keys are repo secrets for the Langfuse project \"miniaeon\" (ops, 2026-11-04).", "# Keys are repo secrets for the Langfuse project \"miniaeon\" (ops, 2026-11-04)."},
 		{"# Langfuse export is on once MINIAEON_LANGFUSE_PUBLIC_KEY and", "# Langfuse export is on once DIEL_LANGFUSE_PUBLIC_KEY and"},
 		{"# Where `miniaeon secrets push --from pass` reads each value.", "# Where `diel secrets push --from pass` reads each value."},
 		{"# MiniAeon never merges it.", "# Diel never merges it."},
-		{"# a miniaeon-bd note, a \"miniaeon\" name and a miniaeon.yml run", "# a miniaeon-bd note, a \"miniaeon\" name and a diel.yml run"},
+		{"# a miniaeon-acme note, a \"miniaeon\" name and a miniaeon.yml run", "# a miniaeon-acme note, a \"miniaeon\" name and a diel.yml run"},
 	}
 	var in, want []string
 	for _, c := range cases {
