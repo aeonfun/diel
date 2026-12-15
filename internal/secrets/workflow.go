@@ -62,45 +62,17 @@ const (
 )
 
 // The managed token block of the run job, where skills run: `diel secrets
-// workflow` writes its permissions between these markers. By default the
-// job's github.token only reads, and DIEL_PUBLISH=defer makes the engine
-// commit without pushing; the publish job, where no skill runs, vets the
-// commits and pushes them. An instance that lets Diel open pull requests
-// ([maintenance] allow_prs) or grants repository_write on this repository
-// for Actions gets a token that can write contents and pull requests there,
-// since those PRs are opened and merged from the run job
-// (RunTokenWriteReason).
+// workflow` writes its permissions between these markers. The job's
+// github.token only reads, whatever diel.toml says, and DIEL_PUBLISH=defer
+// makes the engine commit without pushing: the publish job, where no skill
+// runs, vets the commits and pushes them, and the prs job opens the pull
+// requests the run staged ([maintenance] allow_prs) and merges or closes them
+// on the operator's tap. A skill with a repository_write grant on this
+// repository pushes with its own token (GH_GLOBAL).
 const (
 	TokenBegin = "# diel:run-token begin"
 	TokenEnd   = "# diel:run-token end"
 )
-
-// RunTokenWrite reports whether cfg needs a run job token that can write
-// to repo (this instance's owner/name) at now: see RunTokenWriteReason.
-func RunTokenWrite(cfg *config.File, repo string, now time.Time) bool {
-	return RunTokenWriteReason(cfg, repo, now) != ""
-}
-
-// RunTokenWriteReason names the setting that gives the run job a token that
-// can write, or "" when it only reads: [maintenance] allow_prs, or a
-// repository_write grant that is active at now (not revoked, not expired),
-// covers Actions runs (runtime "", "any" or "actions") and targets repo, the
-// instance's own repository (a grant without targets covers every repo). A
-// grant that only targets other repositories, runs only locally or has
-// expired leaves the token read-only: cross-repo work uses GH_GLOBAL, never
-// github.token. repo "" (unknown) matches only an untargeted grant.
-func RunTokenWriteReason(cfg *config.File, repo string, now time.Time) string {
-	if cfg == nil {
-		return ""
-	}
-	if cfg.Maintenance.AllowPRs {
-		return "[maintenance] allow_prs"
-	}
-	if g := cfg.GrantsFor(config.GrantWant{Cap: "repository_write", Runtime: "actions", Target: repo}, now); len(g) > 0 {
-		return "[grants." + g[0] + "] repository_write"
-	}
-	return ""
-}
 
 // InstanceRepo is the owner/name the run job's github.token belongs to: the
 // workspace's origin on github.com, else GITHUB_REPOSITORY on Actions.
@@ -112,16 +84,7 @@ func InstanceRepo(workspace string) string {
 }
 
 // RunTokenLines is the body of the managed token block, at the job's indent.
-func RunTokenLines(pad string, write bool) []string {
-	if write {
-		return []string{
-			pad + "permissions:",
-			pad + "  contents: write",
-			pad + "  actions: read",
-			pad + "  issues: read",
-			pad + "  pull-requests: write",
-		}
-	}
+func RunTokenLines(pad string) []string {
 	return []string{
 		pad + "permissions:",
 		pad + "  contents: read",
@@ -133,10 +96,10 @@ func RunTokenLines(pad string, write bool) []string {
 	}
 }
 
-// SyncRunToken returns raw with the managed token block written for write,
-// and whether anything changed. A workflow without the markers is returned
-// as is.
-func SyncRunToken(raw []byte, write bool) ([]byte, bool, error) {
+// SyncRunToken returns raw with the managed token block written (a block an
+// older diel wrote with a write token becomes read-only), and whether anything
+// changed. A workflow without the markers is returned as is.
+func SyncRunToken(raw []byte) ([]byte, bool, error) {
 	lines := strings.Split(string(raw), "\n")
 	begin, end := -1, -1
 	for i, l := range lines {
@@ -154,27 +117,44 @@ func SyncRunToken(raw []byte, write bool) ([]byte, bool, error) {
 		return raw, false, fmt.Errorf("the workflow has an unpaired %q marker", TokenBegin)
 	}
 	pad := lines[begin][:len(lines[begin])-len(strings.TrimLeft(lines[begin], " "))]
-	out := append(append(append([]string{}, lines[:begin+1]...), RunTokenLines(pad, write)...), lines[end:]...)
+	out := append(append(append([]string{}, lines[:begin+1]...), RunTokenLines(pad)...), lines[end:]...)
 	res := []byte(strings.Join(out, "\n"))
 	return res, string(res) != string(raw), nil
 }
 
 // RunTokenProblem says what is wrong with the run job's token in the
-// workflow raw for cfg, "" when nothing: a workflow without the managed token
-// markers (an update that hit a conflict, a hand edit) keeps whatever token
-// it had, which `diel secrets workflow` cannot fix. When that token can write
-// contents and nothing in cfg asks for it (RunTokenWriteReason), a skill can
-// push past the publish job's checks, and the message says so. A workflow
-// with the markers is checked by SyncRunToken.
-func RunTokenProblem(raw []byte, cfg *config.File, repo string, now time.Time) string {
+// workflow raw, "" when nothing: a workflow without the managed token markers
+// (an update that hit a conflict, a hand edit) keeps whatever token it had,
+// which `diel secrets workflow` cannot fix. When that token can write
+// contents, a skill can push past the publish job's checks, and the message
+// says so. A workflow with the markers is checked by SyncRunToken.
+func RunTokenProblem(raw []byte) string {
 	if strings.Contains(string(raw), TokenBegin) {
 		return ""
 	}
 	msg := fmt.Sprintf("the run job's token is not managed by diel (no %q markers)", TokenBegin)
-	if RunJobCanWrite(raw) && RunTokenWriteReason(cfg, repo, now) == "" {
+	if RunJobCanWrite(raw) {
 		msg += ", and it can write contents: a skill can push to the repository past the publish job's checks"
 	}
 	return msg + "; run `diel update` to get the workflow with the managed block (or copy the run job's # diel:run-token block from the template by hand)"
+}
+
+// PRsJob is the workflow job that opens the pull requests the run job stages.
+const PRsJob = "prs"
+
+// PRsJobProblem says, when [maintenance] allow_prs is on and the run job
+// defers its pushes, that the workflow has no prs job, so a staged pull
+// request is never opened; "" otherwise.
+func PRsJobProblem(raw []byte, cfg *config.File) string {
+	if cfg == nil || !cfg.Maintenance.AllowPRs || !strings.Contains(string(raw), "DIEL_PUBLISH: defer") {
+		return ""
+	}
+	for _, l := range strings.Split(string(raw), "\n") {
+		if jobRe.MatchString(l) && strings.TrimSpace(l) == PRsJob+":" {
+			return ""
+		}
+	}
+	return "[maintenance] allow_prs is on, but the workflow has no prs job, so the pull requests the run job stages are never opened; run `diel update` to get it"
 }
 
 // RunJobCanWrite reports whether the run job's github.token may write
@@ -652,7 +632,7 @@ func SyncParts(raw []byte, cfg *config.File, items []Item) (out []byte, names []
 	if err != nil {
 		return raw, names, SyncChanges{}, err
 	}
-	out, ch.Token, err = SyncRunToken(out, RunTokenWrite(cfg, InstanceRepo(cfg.WorkspaceDir), time.Now()))
+	out, ch.Token, err = SyncRunToken(out)
 	if err != nil {
 		return raw, names, SyncChanges{}, err
 	}

@@ -219,20 +219,24 @@ func TestStaleWorkflowPinIsFlagged(t *testing.T) {
 	}
 }
 
-// Doctor warns about a run job token diel does not manage, and names the
-// setting behind a managed write token.
+// Doctor warns about a run job token diel does not manage, and about an
+// allow_prs instance whose workflow has no prs job.
 func TestRunTokenFindings(t *testing.T) {
 	now := time.Now()
 	hand := []byte("jobs:\n  run:\n    permissions:\n      contents: write\n")
 	if f := runTokenFindings(&config.File{}, hand, "me/inst", now); !has(f, "warn", "can write contents") {
 		t.Fatalf("an unmanaged write token was not flagged:\n%s", msgs(f))
 	}
-	managed := []byte("jobs:\n  run:\n    " + secrets.TokenBegin + "\n    permissions:\n      contents: write\n    " + secrets.TokenEnd + "\n")
+	managed := []byte("jobs:\n  run:\n    " + secrets.TokenBegin + "\n    permissions:\n      contents: read\n    env:\n      DIEL_PUBLISH: defer\n    " + secrets.TokenEnd + "\n")
 	if f := runTokenFindings(&config.File{}, managed, "me/inst", now); len(f) != 0 {
-		t.Fatalf("a managed token with nothing asking for write:\n%s", msgs(f))
+		t.Fatalf("a managed read-only token:\n%s", msgs(f))
 	}
 	allow := &config.File{Maintenance: config.Maintenance{AllowPRs: true}}
-	if f := runTokenFindings(allow, managed, "me/inst", now); !has(f, "ok", "because of [maintenance] allow_prs") {
-		t.Fatalf("the write reason was not named:\n%s", msgs(f))
+	if f := runTokenFindings(allow, managed, "me/inst", now); !has(f, "warn", "no prs job") {
+		t.Fatalf("allow_prs without a prs job was not flagged:\n%s", msgs(f))
+	}
+	withPRs := append(append([]byte{}, managed...), "  prs:\n    steps: []\n"...)
+	if f := runTokenFindings(allow, withPRs, "me/inst", now); len(f) != 0 {
+		t.Fatalf("allow_prs with a prs job:\n%s", msgs(f))
 	}
 }

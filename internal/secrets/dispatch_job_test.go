@@ -117,10 +117,10 @@ capabilities = ["repository_read"]
 				t.Fatalf("the dispatch job reuses %q from the run job", banned)
 			}
 		}
-		if !strings.Contains(dispatch, "    needs: [run, publish]\n") ||
+		if !strings.Contains(dispatch, "    needs: [run, publish, prs]\n") ||
 			!strings.Contains(dispatch, "    if: ${{ !cancelled() && !inputs.update && needs.run.outputs.outbound == 'approve' }}\n") ||
 			!strings.Contains(run, "      outbound: ${{ steps.mode.outputs.outbound }}\n") {
-			t.Fatal("the dispatch job must need the run and publish jobs and run only when its outbound output is approve")
+			t.Fatal("the dispatch job must need the run, publish and prs jobs and run only when its outbound output is approve")
 		}
 		if !strings.Contains(dispatch, "persist-credentials: false") || !strings.Contains(dispatch, "group: diel-outbound-") {
 			t.Fatal("the dispatch job keeps no checkout credential and has its own concurrency group")

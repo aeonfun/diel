@@ -500,14 +500,14 @@ jobs:
     # secrets the enabled skills are granted; never the source, update or
     # operator tokens. It gets the engine from the engine job and saves no
     # cache that job reads.
-    # Its github.token only reads (the block below): the engine commits here
-    # and pushes nothing (DIEL_PUBLISH=defer), and the publish job, where no
-    # skill runs, vets those commits and pushes them. `diel secrets workflow`
-    # writes the block from diel.toml: with [maintenance] allow_prs or a
-    # repository_write grant, Diel opens and merges pull requests from this
-    # job, so its token can write contents and pull requests again, and a
-    # skill that reads it could push to main past the write scope (never
-    # this workflow: github.token gets no workflows permission).
+    # Its github.token only reads (the block below), whatever diel.toml
+    # says: the engine commits here and pushes nothing (DIEL_PUBLISH=defer),
+    # and the publish job, where no skill runs, vets those commits and pushes
+    # them. A self-evolution pull request ([maintenance] allow_prs) is only
+    # staged here; the prs job opens it, and merges or closes it on the
+    # operator's Approve or Reject tap. A skill with a repository_write grant
+    # on this repository pushes with its own token (GH_GLOBAL), never this
+    # one.
     needs: engine
     if: ${{ !inputs.update }}
     runs-on: ubuntu-latest
@@ -1067,6 +1067,122 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" >/dev/null || echo "::warning::could not delete $NAME; the next tick skips it"
           done
 
+  prs:
+    # Opens the pull requests the run job staged (self-evolution proposals,
+    # [maintenance] allow_prs) and merges or closes the ones this instance
+    # opened when the operator taps Approve or Reject on the card. The run
+    # job's token only reads, so a skill there can open or merge nothing;
+    # this job, on a fresh runner where no skill runs, checks each staged
+    # request with `diel publish --prs` (branch diel/evolve-<run>, base the
+    # default branch, only paths a proposal changes, never .github/ or another
+    # .git* file, size limits), pushes its branch and opens the pull request.
+    # It merges only a pull request it opened, at the head it pushed. It runs
+    # the engine the engine job built (checked against its sha256), nothing
+    # from the checkout.
+    needs: [engine, run, publish]
+    if: ${{ !cancelled() && !inputs.update && needs.engine.result == 'success' && needs.run.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The branch as the publish job left it: the requests the run
+          # staged are part of it.
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for pull request work
+        id: work
+        # A staged request not yet in memory/opened-prs.json, or a record
+        # awaiting a decision once a pull request was opened. With neither, nothing runs. .diel/ is
+        # runner-local, as in the publish job.
+        working-directory: ${{ env.DIEL_WORKSPACE }}
+        run: |
+          set -euo pipefail
+          git ls-files -z -- .diel | xargs -0 -r git update-index --skip-worktree --
+          rm -rf .diel
+          any=false
+          for f in memory/proposals/*/request.json; do
+            [ -f "$f" ] || continue
+            run="$(basename "$(dirname "$f")")"
+            if ! grep -qF "\"$run\":" memory/opened-prs.json 2>/dev/null; then
+              any=true
+            fi
+          done
+          if [ -f memory/opened-prs.json ] && grep -rlq --include='*.json' '"state": "pending"' memory/events 2>/dev/null; then
+            any=true
+          fi
+          if [ "$any" = true ]; then
+            echo "any=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no staged pull request and none awaiting a decision"
+          fi
+
+      - name: Download engine
+        if: steps.work.outputs.any == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: engine-${{ github.run_id }}
+          path: ${{ runner.temp }}/engine-handoff
+
+      - name: Install engine
+        if: steps.work.outputs.any == 'true'
+        env:
+          ENGINE_SHA256: ${{ needs.engine.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          IN="$RUNNER_TEMP/engine-handoff"
+          echo "$ENGINE_SHA256  $IN/diel" | sha256sum -c -
+          install -m 0755 "$IN/diel" "$RUNNER_TEMP/diel-bin"
+          rm -rf "$IN"
+
+      - name: Configure git
+        if: steps.work.outputs.any == 'true'
+        run: |
+          git config user.name "diel"
+          git config user.email "diel@users.noreply.github.com"
+
+      - name: Open and settle pull requests
+        if: steps.work.outputs.any == 'true'
+        working-directory: ${{ env.DIEL_WORKSPACE }}
+        env:
+          # Pushes the branch, opens and merges the pull request, pushes the
+          # records.
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_APPROVER_IDS: ${{ secrets.TELEGRAM_APPROVER_IDS }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/diel-bin" publish --prs
+
+      - name: Alert pull request failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          MSG="${GITHUB_REPOSITORY}: Diel could not open or settle a pull request this tick (a staged request was refused, or opening, merging or pushing failed): check the run. $RUN_URL"
+          if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
+            jq -n --arg c "$TELEGRAM_CHAT_ID" --arg t "$MSG" '{chat_id: $c, text: $t, disable_web_page_preview: true}' |
+              curl -fsS -m 20 -H 'Content-Type: application/json' --data @- \
+                "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" >/dev/null ||
+              echo "::warning::Telegram pull request alert was not delivered"
+          fi
+          if [ -n "${SLACK_WEBHOOK_URL:-}" ]; then
+            jq -n --arg t "$MSG" '{text: $t}' |
+              curl -fsS -m 20 -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL" >/dev/null ||
+              echo "::warning::Slack pull request alert was not delivered"
+          fi
+
   dispatch:
     # [security] outbound = "approve" only (the run job reads the mode before
     # any skill runs). Sends the disclosure drafts the operator approved and
@@ -1077,8 +1193,9 @@ jobs:
     # and is the only place the outbound keys and the decision signing key
     # are mapped. Each send is claimed on origin first (a fast-forward push of
     # the record as sending), so a re-run never sends it again.
-    # After the publish job, so the checkout below holds this tick's commits.
-    needs: [run, publish]
+    # After the publish and prs jobs, so the checkout below holds this tick's
+    # commits, and the two never read Telegram taps at once.
+    needs: [run, publish, prs]
     if: ${{ !cancelled() && !inputs.update && needs.run.outputs.outbound == 'approve' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20

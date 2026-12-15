@@ -109,7 +109,9 @@ own job names: on a GitHub-hosted runner it has sudo, so the runner's memory
 `github.token` and the token that writes caches) is open to it. The
 **engine** job builds the pinned engine and checks for updates; the
 **update** job opens update pull requests; the **publish** job pushes what
-the run job committed; the **dispatch** job sends approved disclosures. None
+the run job committed; the **prs** job opens the pull requests the run job
+staged and merges them on approval; the **dispatch** job sends approved
+disclosures. None
 of them runs a skill. The **run** job, where skills run, names only
 `github.token`, the model logins and provider keys, the channel and Langfuse
 keys and the skill secrets `secrets workflow` maps: treat all of those as
@@ -159,20 +161,43 @@ casual tampering, not a determined skill), and `memory/MEMORY.md` and
 `memory/topics`, which every later run reads, locally too. Review a skill
 before you enable it on Actions.
 
+Pull requests are opened and merged outside the run job too. A
+self-evolution proposal (`[maintenance] allow_prs = true`) still runs its
+checks and the maintenance gate in the run job, but the run job only stages
+it: `memory/proposals/<run>/request.json` names the branch
+(`diel/evolve-<run>`), the base, the title, the body and each file with its
+sha256, beside the staged files. The **prs** job, on a fresh runner with the
+engine the engine job built and a token that can write contents and pull
+requests, runs `diel publish --prs`. It checks each new request: allow_prs on,
+a run id of the skill it names, the branch `diel/evolve-<run>`, the base the
+default branch, at most 100 files of 1 MB each (8 MB in all), only the paths
+a proposal changes (`diel.toml`, `AGENTS.md`, `STRATEGY.md`, `soul/`,
+`skills/`, `scripts/`), never `.github/` or another `.git*` file, nothing
+through a symlink, the bytes matching the request, and the same structural
+checks the run job ran (the gate is not run again: it runs repository code).
+Then it pushes the branch, opens the pull request, marks the run pending
+approval and sends the approval card. It opens at most 5 a tick. A refused
+request is recorded in `memory/opened-prs.json`, noted on the run and
+alerted, and not tried again. Approve and Reject taps on the card are read
+by the prs job too (the run job leaves them): it merges, pinned to the head
+it pushed, only a pull request listed in `memory/opened-prs.json` for that
+run, which only the prs job writes (a run job bundle that touches it is
+refused), and only while GitHub still shows it on `diel/evolve-<run>` of this
+repository, at that head, into the default branch. A pull request a skill
+opened itself and registered is not merged on Actions: merge it on GitHub or
+with `diel approve` on your machine (a reject is still recorded). Approvals
+from Slack go through `diel approve` as before.
+
 The token block sits between `# diel:run-token` markers that
-`diel secrets workflow` (and `diel update`) writes from `diel.toml`. The run
-job gets `contents: write` and `pull-requests: write` only with
-`[maintenance] allow_prs = true`, or a `repository_write` grant that is not
-revoked or expired, covers Actions (`runtime` unset, `any` or `actions`) and
-targets this repository (or has no targets): Diel then opens and merges pull
-requests from the run job and pushes as before. A grant for other
-repositories only, a local-only grant or an expired one keeps the token
-read-only; cross-repo work uses `GH_GLOBAL`. On a write instance a skill that
-reads the token can push to the branch past its write scope (never a
-workflow change: `github.token` gets no workflows permission);
-`diel secrets workflow` and `diel doctor` name the setting that asks for it.
-A workflow without the markers (an update that hit a conflict, a hand edit)
-keeps whatever token it had: `diel secrets workflow --check` fails and
+`diel secrets workflow` (and `diel update`) writes. It only reads, whatever
+`diel.toml` says; a block an older Diel wrote with a write token (for
+`allow_prs` or a `repository_write` grant) goes back to read-only. A skill
+with a `repository_write` grant on this repository pushes or opens pull
+requests with its own token (`GH_GLOBAL`), never `github.token`. With
+`allow_prs` on and no prs job in the workflow, `diel secrets workflow --check`
+fails and `diel doctor` warns; `diel update` brings the job. A workflow
+without the markers (an update that hit a conflict, a hand edit) keeps
+whatever token it had: `diel secrets workflow --check` fails and
 `diel doctor` warns, louder when that token can write; `diel update` brings
 the managed block back. The publish job's token writes contents only; a
 separate publish-cleanup job deletes the pushed bundle with `actions: write`.
