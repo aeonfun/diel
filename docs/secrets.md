@@ -4,7 +4,8 @@
 skill lists in `skill.toml` `secrets = []`, the keys of each enabled channel,
 the model login an Actions run uses, `GH_GLOBAL` when a skill with a repository
 grant asks for a GitHub token (on Actions `github.token` reaches only this
-repo), and the engine's keys (`DIEL_SOURCE_TOKEN`, required when
+repo, and in the job where skills run it only reads, see
+[Actions](actions.md#how-the-jobs-are-split)), and the engine's keys (`DIEL_SOURCE_TOKEN`, required when
 `source_repo` is a private repo other than this one, as `aeonfun/diel`
 is for now, see [Actions](actions.md#secrets-the-workflow-reads), `DIEL_UPDATE_TOKEN`,
 `DIEL_LANGFUSE_*`). A skill cannot claim a reserved env name in `secrets`
@@ -133,8 +134,10 @@ secrets.NAME }}` line per skill secret an enabled skill gets on Actions (its
 runtime is `actions` or `any`, and its grant lets the secret through). `secrets
 push` and `pack enable`/`disable` refresh it; commit the workflow afterwards
 (`github.token` cannot push workflow changes). `secrets workflow` also fills an
-empty engine pin (it never moves one; see [Actions](actions.md)). `secrets
-workflow --check` exits 1 when the block is stale or the pin is empty or
+empty engine pin (it never moves one; see [Actions](actions.md)) and writes
+the run job's token block (read-only, or write with `[maintenance] allow_prs`
+or a `repository_write` grant; see
+[Actions](actions.md#how-the-jobs-are-split)). `secrets workflow --check` exits 1 when the block is stale or the pin is empty or
 disagrees with diel.toml, and `doctor` warns about a missing or unmapped
 secret. A secret a skill lists but the workflow does not map is dropped
 silently on Actions when it is optional, so keep the block current. Every

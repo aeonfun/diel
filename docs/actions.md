@@ -105,14 +105,36 @@ Named secrets only, never the whole store:
 
 The workflow runs as separate jobs because a skill can read every secret its
 own job names: on a GitHub-hosted runner it has sudo, so the runner's memory
-(which holds the job's secrets, even those of skipped steps, and the token
-that writes caches) is open to it. The **engine** job builds the pinned
-engine and checks for updates; the **update** job opens update pull requests;
-the **dispatch** job sends approved disclosures. None of them runs a skill.
-The **run** job, where skills run, names only `github.token`, the model
-logins and provider keys, the channel and Langfuse keys and the skill secrets
-`secrets workflow` maps: treat all of those as readable by any skill that
-runs on Actions. It never names the source, update or operator tokens or the
+(which holds the job's secrets, even those of skipped steps, the job's
+`github.token` and the token that writes caches) is open to it. The
+**engine** job builds the pinned engine and checks for updates; the
+**update** job opens update pull requests; the **publish** job pushes what
+the run job committed; the **dispatch** job sends approved disclosures. None
+of them runs a skill. The **run** job, where skills run, names only
+`github.token`, the model logins and provider keys, the channel and Langfuse
+keys and the skill secrets `secrets workflow` maps: treat all of those as
+readable by any skill that runs on Actions.
+
+The run job's `github.token` only reads (contents, pull requests, issues and
+Actions), so a skill that reads it cannot push, open or merge a pull request,
+or touch issues. The engine there commits each run and pushes nothing
+(`DIEL_PUBLISH: defer`); the commits leave the job as a git bundle. The
+publish job, on a fresh runner with the engine the engine job built, runs
+`diel publish` on that bundle: it pushes only when every commit changes paths
+a tick publishes (run output and memory), and refuses the whole bundle when
+one touches `diel.toml`, `skills/`, `scripts/`, `soul/`, `AGENTS.md`,
+`STRATEGY.md`, `.github/`, a path outside the workspace, a symlink or a
+submodule, or is over 256 MB. A refused bundle pushes nothing, alerts on
+Telegram or Slack, and stays in the `unpublished-<run id>-<attempt>` artifact.
+A skill can still write another skill's memory or output through that path,
+within what a tick publishes. The token block sits between `# diel:run-token`
+markers that `diel secrets workflow` (and `diel update`) writes from
+`diel.toml`: with `[maintenance] allow_prs = true` or a `repository_write`
+grant, Diel opens and merges pull requests from the run job, so the block
+gives its token `contents: write` and `pull-requests: write` and the run job
+pushes as before. On such an instance a skill that reads the token can push
+to the branch past its write scope (never a workflow change: `github.token`
+gets no workflows permission). It never names the source, update or operator tokens or the
 cross-repo PAT (`GH_GLOBAL`), and it gets the engine as an artifact it refuses
 unless its sha256 matches what the engine job built. The engine job restores
 no cache a skill could have written: the built binary is cached under a key
@@ -196,7 +218,8 @@ workflow builds diel from a source repo. It is not a fork of the engine.
 The workflow builds the engine its own `ENGINE_PIN` names (top of
 `.github/workflows/diel.yml`, `owner/repo@ref`, or `self` for a repo that
 carries `cmd/diel`), never what `diel.toml` says at run time: a skill run
-can push `diel.toml`, but `github.token` can never push a workflow change.
+cannot push `diel.toml` (the publish job refuses it), and `github.token` can
+never push a workflow change.
 `diel source set` (where you name the engine) and `diel update` (which
 takes the repo from the pin or `diel.lock`, never from diel.toml) move the
 pin; `diel secrets workflow` only fills an empty one. Commit and push the
