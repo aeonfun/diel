@@ -301,6 +301,7 @@ Start with [the docs index](docs/README.md): install, then Actions, then channel
 | [What a run is](docs/runs.md) | run states, budgets, write scope, secrets allowlist, sandbox, outbound switch |
 | [Secrets](docs/secrets.md) | what an instance needs, `pass`, `secrets push` |
 | [Configuration](docs/configuration.md) | every `diel.toml` section and `skill.toml` field |
+| [Self-improvement skills](docs/self-improvement.md) | the improve, evolve loop, skill health, finding new skills, the learning loop |
 | [Packs](docs/packs.md) | optional skill packs, install and lock, audit-prompt experiments |
 | [Operating an instance](docs/operating.md) | status, logs, usage, daemon, recall, approvals, RISE ranking, history mining |
 | [Updating](docs/updating.md) | engine pins, `diel update`, releases, migrating older instances |
