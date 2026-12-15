@@ -6,8 +6,8 @@ the model login an Actions run uses, `GH_GLOBAL` when a skill with a repository
 grant asks for a GitHub token (on Actions `github.token` reaches only this
 repo, and in the job where skills run it only reads, see
 [Actions](actions.md#how-the-jobs-are-split)), and the engine's keys (`DIEL_SOURCE_TOKEN`, required when
-`source_repo` is a private repo other than this one, as `aeonfun/diel`
-is for now, see [Actions](actions.md#secrets-the-workflow-reads), `DIEL_UPDATE_TOKEN`,
+`source_repo` is a private repo other than this one, such as a private fork
+or mirror, see [Actions](actions.md#secrets-the-workflow-reads), `DIEL_UPDATE_TOKEN`,
 `DIEL_LANGFUSE_*`). A skill cannot claim a reserved env name in `secrets`
 (`PATH`, `HOME`, `BASH_ENV`, `NODE_OPTIONS`, `GITHUB_*`, `RUNNER_*`,
 `ACTIONS_*`, `DIEL_*`, `GIT_*`, `INPUT_*`, `LD_*`, `DYLD_*`, ...): the

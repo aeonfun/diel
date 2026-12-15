@@ -27,9 +27,8 @@
 </p>
 
 > **▶ Install:** `curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh`, then `diel init`.
-> While the repo is private (for now) that URL returns 404; with a `gh auth login` that can read `aeonfun/diel`, run `gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh` instead ([why](docs/install.md#while-the-repo-is-private)).
 >
-> **🤖 Using a coding agent?** Paste this into Claude Code or Codex: `read docs/install.md in the GitHub repo aeonfun/diel (it is private for now, so fetch it with gh: gh api repos/aeonfun/diel/contents/docs/install.md -H 'Accept: application/vnd.github.raw') and set up a Diel instance for me`. To drive an instance from the chat, add the [Claude plugin](plugins/claude/README.md) or the [Codex plugin](plugins/codex/README.md).
+> **🤖 Using a coding agent?** Paste this into Claude Code or Codex: `read https://raw.githubusercontent.com/aeonfun/diel/main/docs/install.md and set up a Diel instance for me`. To drive an instance from the chat, add the [Claude plugin](plugins/claude/README.md) or the [Codex plugin](plugins/codex/README.md).
 
 Diel drives [omp](https://github.com/can1357/oh-my-pi), an open-source coding-agent CLI the installer fetches for you, and adds what an unattended agent needs around it: a record of every run, limits on which files a run may change, git commits of the results and messages to your phone. New words are explained in the [glossary](docs/glossary.md).
 
@@ -58,10 +57,9 @@ macOS and Linux, amd64 and arm64. The installer puts `diel` in `~/.local/bin` an
 ```bash
 curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
 curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v0.1.1   # pin a version (do this in CI)
-
-# while the repo is private (for now): the same script through a gh login
-gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh
 ```
+
+Or with Homebrew (macOS and Linux): `brew install aeonfun/tap/diel`, then `diel omp setup` to fetch the pinned `omp` (brew does not).
 
 You need git (2.40 or later recommended) and `sqlite3`; on Debian or Ubuntu run `sudo apt install -y git sqlite3 curl` first. Per-OS details: [Install and first run](docs/install.md#what-you-need).
 
@@ -306,6 +304,7 @@ Start with [the docs index](docs/README.md): install, then Actions, then channel
 | [What a run is](docs/runs.md) | run states, budgets, write scope, secrets allowlist, sandbox, outbound switch |
 | [Secrets](docs/secrets.md) | what an instance needs, `pass`, `secrets push` |
 | [Configuration](docs/configuration.md) | every `diel.toml` section and `skill.toml` field |
+| [Self-improvement skills](docs/self-improvement.md) | the improve, evolve loop, skill health, finding new skills, the learning loop |
 | [Packs](docs/packs.md) | optional skill packs, install and lock, audit-prompt experiments |
 | [Operating an instance](docs/operating.md) | status, logs, usage, daemon, recall, approvals, RISE ranking, history mining |
 | [Updating](docs/updating.md) | engine pins, `diel update`, releases, migrating older instances |

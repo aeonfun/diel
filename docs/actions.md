@@ -47,8 +47,9 @@ for the next catch-up tick. `diel doctor` warns when the two disagree.
 
 A release build of `diel init` already pins the source to
 `aeonfun/diel` at its own tag, so `source set` is only needed for a fork
-or a source build. Any private source repo needs `DIEL_SOURCE_TOKEN`, and
-that includes `aeonfun/diel` for now (see the note below).
+or a source build. `aeonfun/diel` is public, so the engine job clones it
+with no token; a private source repo (a fork or mirror) needs
+`DIEL_SOURCE_TOKEN` (see the note below).
 `init` on a TTY asks for the source repo. The scaffolded workflow already maps
 a Claude setup-token (`CLAUDE_CODE_OAUTH_TOKEN` → `ANTHROPIC_OAUTH_TOKEN`) and
 provider API keys; it skips when neither is set. Skill secrets (PostHog,
@@ -57,16 +58,15 @@ workflow` (see [Secrets](secrets.md)), never by hand. `github.token` is enough
 for this repo; a skill that needs org/user APIs needs its own PAT as a named
 secret, not as the Diel default.
 
-> **Engine repo visibility (for now).** `aeonfun/diel` is private for
-> now, so the engine job cannot clone it with `github.token`: without
+> **Private forks and mirrors.** `github.token` reads only the instance
+> repo, so the engine job cannot clone a private source repo with it: without
 > `DIEL_SOURCE_TOKEN` it fails with "Repository not found". Make a
 > fine-grained token (GitHub, Settings, Developer settings, Fine-grained
-> tokens) with Repository access set to only `aeonfun/diel` and
+> tokens) with Repository access set to only that source repo and
 > Contents: Read-only, nothing else, then store it with
 > `diel secrets push DIEL_SOURCE_TOKEN` (it checks the token can read the
-> repo first). `diel secrets status` already lists it as required. When the
-> repo goes public this note goes away and no token is needed; the workflow
-> keeps the same wording in one `DIEL_SOURCE_HINT` line.
+> repo first). `diel secrets status` lists it as required when the source
+> repo is private.
 
 ## Secrets the workflow reads
 
@@ -85,8 +85,8 @@ Named secrets only, never the whole store:
   not a ChatGPT (`openai-codex`) or Gemini CLI (`google-gemini-cli`) login, so
   they do nothing as a `[cascade].order` entry or for auto; ChatGPT needs
   `diel auth login openai-codex` or `DIEL_TOKEN_OPENAI_CODEX`
-- Engine source (required while `source_repo` is a private repo, which
-  `aeonfun/diel` is for now, see the note below): `DIEL_SOURCE_TOKEN` (else
+- Engine source (required only when `source_repo` is a private repo, such
+  as a private fork or mirror, see the note above): `DIEL_SOURCE_TOKEN` (else
   `GH_OPERATOR_TOKEN`; never `GH_GLOBAL`), a token that can READ that engine
   source repo, not the instance repo. Make it a fine-grained token that selects only that engine repo with
   Contents: Read and nothing else; `secrets push` checks it can read it
