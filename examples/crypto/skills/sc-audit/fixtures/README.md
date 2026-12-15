@@ -18,4 +18,4 @@ auditing agent never sees it.
 The pragma is a caret range (`^0.8.20`) and `foundry.toml` pins no compiler, so the
 `solc` the toolchain stages (latest by default) builds it.
 
-Ported from the Aeon `sc-audit` fixture (`aeonfun/aeon`, `skills/sc-audit/fixtures/vault`).
+Ported from the Diel Cloud `sc-audit` fixture (`aeonfun/diel-cloud`, `skills/sc-audit/fixtures/vault`).
