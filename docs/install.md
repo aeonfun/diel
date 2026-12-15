@@ -45,8 +45,7 @@ diel omp setup   # brew places the binary only; this fetches the pinned omp
 ```
 
 The cask lives in [aeonfun/homebrew-tap](https://github.com/aeonfun/homebrew-tap)
-and is updated on each release. It downloads the public release, so it works
-once the repo is public. `brew upgrade diel` updates it.
+and is updated on each release. `brew upgrade diel` updates it.
 
 ### While the repo is private
 
