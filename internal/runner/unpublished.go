@@ -330,6 +330,8 @@ func mayPublish(cfg *config.File, extra []string) gitpub.BundleCheck {
 				bad = append(bad, fmt.Sprintf("%q (a git control file)", p))
 			case scope.Covers(p, []string{circuitResetsDir}):
 				bad = append(bad, fmt.Sprintf("%q (a circuit reset, which only the operator records)", p))
+			case p == OpenedPRsFile:
+				bad = append(bad, fmt.Sprintf("%q (the pull requests the prs job opened, which only that job records)", p))
 			case scope.IsMutation(p) || !scope.Covers(p, allowed):
 				bad = append(bad, strconv.Quote(p))
 			}

@@ -163,3 +163,57 @@ func (Git) DeleteBranch(workspace, prURL, branch, headSHA string) (bool, error) 
 	}
 	return true, nil
 }
+
+// PRInfo is what a merge guard checks on a pull request before it merges it:
+// where its head and base are, and whether it is still open.
+type PRInfo struct {
+	State    string // "open" or "closed"
+	Merged   bool
+	HeadRef  string // the head branch name
+	HeadRepo string // owner/name of the head branch's repository
+	HeadSHA  string
+	BaseRef  string
+	BaseRepo string // owner/name of the repository it merges into
+}
+
+// PRInspector reads a pull request's PRInfo.
+type PRInspector interface {
+	InspectPR(workspace, prURL string) (PRInfo, error)
+}
+
+// InspectPR reads the pull request at prURL over the REST API.
+func (Git) InspectPR(workspace, prURL string) (PRInfo, error) {
+	t, err := parsePRURL(prURL)
+	if err != nil {
+		return PRInfo{}, err
+	}
+	token := githubToken()
+	if token == "" {
+		return PRInfo{}, fmt.Errorf("inspect pr: no GH_TOKEN/GITHUB_TOKEN/GH_GLOBAL in env")
+	}
+	type side struct {
+		Ref  string `json:"ref"`
+		SHA  string `json:"sha"`
+		Repo *struct {
+			FullName string `json:"full_name"`
+		} `json:"repo"`
+	}
+	var resp struct {
+		State  string `json:"state"`
+		Merged bool   `json:"merged"`
+		Head   side   `json:"head"`
+		Base   side   `json:"base"`
+	}
+	url := fmt.Sprintf("%s/repos/%s/pulls/%d", t.base, t.slug, t.number)
+	if err := githubJSON(githubHTTP(), http.MethodGet, url, token, nil, &resp); err != nil {
+		return PRInfo{}, fmt.Errorf("inspect pr: %w", err)
+	}
+	info := PRInfo{State: resp.State, Merged: resp.Merged, HeadRef: resp.Head.Ref, HeadSHA: strings.ToLower(resp.Head.SHA), BaseRef: resp.Base.Ref}
+	if resp.Head.Repo != nil {
+		info.HeadRepo = resp.Head.Repo.FullName
+	}
+	if resp.Base.Repo != nil {
+		info.BaseRepo = resp.Base.Repo.FullName
+	}
+	return info, nil
+}

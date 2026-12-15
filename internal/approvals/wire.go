@@ -40,6 +40,9 @@ func Poll(ctx context.Context, cfg *config.File) (int, error) {
 			return "", nil
 		},
 	}
+	// The Actions run job's token cannot merge (a skill there could read
+	// it): its approval taps are left for the prs job (PollApprovals).
+	p.HoldApprovals = runner.PublishDeferred()
 	if cfg.OutboundApprove() {
 		// A disclosure tap is signed where the key is: a local owner's own
 		// tick (sandboxed runs, outbound.Ready). Anywhere else (the Actions
@@ -73,6 +76,39 @@ func PollOutbound(ctx context.Context, cfg *config.File, s *outbound.Signer) (n 
 		OutboundOnly: true,
 		Outbound: func(token, decision, operator string) (string, error) {
 			return applyOutbound(cfg, s, token, decision, operator, gitpub.Git{})
+		},
+	}
+	n, err = p.PollOnce(ctx)
+	return n, p.Confirm, err
+}
+
+// PollApprovals is the prs job's poll: it reads only the Approve/Reject taps
+// on run approval cards, leaving disclosure taps for the dispatch job, and
+// applies each with runner.ApproveOpened, which merges or closes only a pull
+// request this instance opened (runner.OpenedPRsFile) on its pushed head.
+// repo is this instance's owner/name, defaultBranch its default branch.
+// confirm tells Telegram those taps were handled; call it once the records
+// are pushed. Only the executor that owns scheduled work polls.
+func PollApprovals(ctx context.Context, cfg *config.File, repo, defaultBranch string) (n int, confirm func(context.Context) error, err error) {
+	if !due.OwnsSchedule(cfg) {
+		return 0, func(context.Context) error { return nil }, nil
+	}
+	p := &Poller{
+		Token:          os.Getenv("TELEGRAM_BOT_TOKEN"),
+		ChatID:         os.Getenv("TELEGRAM_CHAT_ID"),
+		ApproverIDs:    ParseApproverIDs(os.Getenv("TELEGRAM_APPROVER_IDS")),
+		Workspace:      cfg.WorkspaceDir,
+		OutcomeButtons: cfg.Channels.Telegram.OutcomeButtonsOn(),
+		HoldOutbound:   true,
+		Apply: func(runID, decision, operator string) (string, error) {
+			rec, err := runner.ApproveOpened(ctx, cfg, runID, decision, operator, time.Now(), gitpub.Git{}, gitpub.Git{}, repo, defaultBranch)
+			if err != nil {
+				return "", err
+			}
+			if rec != nil && rec.Approval != nil {
+				return rec.Approval.Detail, nil
+			}
+			return "", nil
 		},
 	}
 	n, err = p.PollOnce(ctx)
