@@ -120,21 +120,65 @@ Actions), so a skill that reads it cannot push, open or merge a pull request,
 or touch issues. The engine there commits each run and pushes nothing
 (`DIEL_PUBLISH: defer`); the commits leave the job as a git bundle. The
 publish job, on a fresh runner with the engine the engine job built, runs
-`diel publish` on that bundle: it pushes only when every commit changes paths
-a tick publishes (run output and memory), and refuses the whole bundle when
-one touches `diel.toml`, `skills/`, `scripts/`, `soul/`, `AGENTS.md`,
-`STRATEGY.md`, `.github/`, a path outside the workspace, a symlink or a
-submodule, or is over 256 MB. A refused bundle pushes nothing, alerts on
-Telegram or Slack, and stays in the `unpublished-<run id>-<attempt>` artifact.
-A skill can still write another skill's memory or output through that path,
-within what a tick publishes. The token block sits between `# diel:run-token`
-markers that `diel secrets workflow` (and `diel update`) writes from
-`diel.toml`: with `[maintenance] allow_prs = true` or a `repository_write`
-grant, Diel opens and merges pull requests from the run job, so the block
-gives its token `contents: write` and `pull-requests: write` and the run job
-pushes as before. On such an instance a skill that reads the token can push
-to the branch past its write scope (never a workflow change: `github.token`
-gets no workflows permission). It never names the source, update or operator tokens or the
+`diel publish` on that bundle. It first runs `git fsck` on the bundle's
+objects and refuses a bundle over 256 MB, with a file over 64 MB, or with
+more than 1 GB of files once unpacked. Then it checks each commit on its own:
+
+- Every commit may change the engine's shared bookkeeping: `memory/events`,
+  `memory/logs`, `memory/outbox`, `memory/threads`, `memory/dedupe`,
+  `memory/cron-state.json`, `memory/grant-usage.json`, `memory/skill-health`,
+  `memory/proposals`, `memory/intentions`, `memory/next-wake.json`,
+  `memory/MEMORY.md`, `memory/topics`, `memory/candidates`, the provider
+  pause files, outbound decisions and sync conflict backups.
+- A skill's own `memory/<skill>`, `memory/skills/<skill>`, `output/<skill>`
+  and its `permissions.write` paths can only change in a commit the engine
+  made for a run of that skill (its subject names the run id). One skill's
+  commit cannot write another skill's files or a path another skill's write
+  grant opens.
+- No commit may touch `diel.toml`, `skills/`, `scripts/`, `soul/`,
+  `AGENTS.md`, `STRATEGY.md`, any `.git*` file or folder at any depth
+  (`.github/`, a nested `.gitignore`, `.gitattributes`, `.gitmodules`),
+  `.mailmap`, a circuit breaker reset (`memory/events/resets`, which only
+  `diel circuit reset` writes), a path outside the workspace, a symlink or a
+  submodule.
+
+A refused commit is dropped and the rest are pushed, so one bad skill does
+not hold back the others; the publish job then fails and alerts on Telegram
+or Slack, and the bundle stays in the `unpublished-<run id>-<attempt>`
+artifact. A bundle with a merge commit is pushed whole or not at all.
+Before the push, the publish job puts back the state a skill could use to
+lift its own limits: grant usage counts only go up from what the branch
+held, a provider pause on the branch stays until it ends, and
+`memory/cron-state.json` (failure streaks, circuit breaker pauses, last
+runs) is rebuilt from the run records.
+
+What stays writable by any skill that runs on Actions: the shared
+bookkeeping above, through a run record (a skill with a shell can forge a
+commit subject or a run record, so the per-skill check stops mistakes and
+casual tampering, not a determined skill), and `memory/MEMORY.md` and
+`memory/topics`, which every later run reads, locally too. Review a skill
+before you enable it on Actions.
+
+The token block sits between `# diel:run-token` markers that
+`diel secrets workflow` (and `diel update`) writes from `diel.toml`. The run
+job gets `contents: write` and `pull-requests: write` only with
+`[maintenance] allow_prs = true`, or a `repository_write` grant that is not
+revoked or expired, covers Actions (`runtime` unset, `any` or `actions`) and
+targets this repository (or has no targets): Diel then opens and merges pull
+requests from the run job and pushes as before. A grant for other
+repositories only, a local-only grant or an expired one keeps the token
+read-only; cross-repo work uses `GH_GLOBAL`. On a write instance a skill that
+reads the token can push to the branch past its write scope (never a
+workflow change: `github.token` gets no workflows permission);
+`diel secrets workflow` and `diel doctor` name the setting that asks for it.
+A workflow without the markers (an update that hit a conflict, a hand edit)
+keeps whatever token it had: `diel secrets workflow --check` fails and
+`diel doctor` warns, louder when that token can write; `diel update` brings
+the managed block back. The publish job's token writes contents only; a
+separate publish-cleanup job deletes the pushed bundle with `actions: write`.
+Re-running a failed publish job finds the same bundle: its name comes from
+the run job.
+It never names the source, update or operator tokens or the
 cross-repo PAT (`GH_GLOBAL`), and it gets the engine as an artifact it refuses
 unless its sha256 matches what the engine job built. The engine job restores
 no cache a skill could have written: the built binary is cached under a key

@@ -40,7 +40,7 @@ Changes since 0.1.1:
 - OpenRouter requests carry the app title Diel (#26).
 - Links point to `aeonfun/diel-cloud`, and the docs call the hosted product
   Diel Cloud, started with `./diel-cloud init` (#27, #28).
-- Fix: the scheduled Actions run on a public repo (SG-3). TODO: PR link.
+- Fix: on Actions, skills run with a read-only GitHub token; a separate publish job checks each commit (per skill paths, no config, skills, scripts or git files) and pushes the rest (#32).
 - Homebrew: `brew install aeonfun/tap/diel` (cask in aeonfun/homebrew-tap; run `diel omp setup` once after) (#30).
 - Docs: `CHANGELOG.md` and `llms.txt` added.
 

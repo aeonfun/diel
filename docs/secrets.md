@@ -136,9 +136,12 @@ push` and `pack enable`/`disable` refresh it; commit the workflow afterwards
 (`github.token` cannot push workflow changes). `secrets workflow` also fills an
 empty engine pin (it never moves one; see [Actions](actions.md)) and writes
 the run job's token block (read-only, or write with `[maintenance] allow_prs`
-or a `repository_write` grant; see
-[Actions](actions.md#how-the-jobs-are-split)). `secrets workflow --check` exits 1 when the block is stale or the pin is empty or
-disagrees with diel.toml, and `doctor` warns about a missing or unmapped
+or an active `repository_write` grant for this repository on Actions; it
+says which setting asks for write, see
+[Actions](actions.md#how-the-jobs-are-split)). `secrets workflow --check`
+exits 1 when the block is stale or missing (no `# diel:run-token` markers),
+or the pin is empty or disagrees with diel.toml, and `doctor` warns about a
+run job token Diel does not manage and about a missing or unmapped
 secret. A secret a skill lists but the workflow does not map is dropped
 silently on Actions when it is optional, so keep the block current. Every
 value a skill lists is masked from what a run writes or sends from 4 bytes
