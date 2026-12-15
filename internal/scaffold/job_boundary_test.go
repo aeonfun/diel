@@ -185,9 +185,9 @@ func TestRunJobRefusesASwappedEngine(t *testing.T) {
 	}
 }
 
-// The engine and publish jobs are the only jobs whose token may delete
-// artifacts, and neither runs a skill (the publish job deletes only its own
-// run's bundle once pushed). Its sweep deletes earlier runs' spent handoffs (engine-<run id>
+// The engine and publish-cleanup jobs are the only jobs whose token may
+// delete artifacts, and neither runs a skill or reads the bundle (the cleanup
+// job deletes only its own run's bundle once the publish job pushed it). Its sweep deletes earlier runs' spent handoffs (engine-<run id>
 // and the instance's EXTRA_HANDOFFS) once those runs finished: at once after a
 // success, after KEEP_FAILED_MINUTES otherwise, so "Re-run failed jobs" still
 // finds the engine. Unpublished and run-dir artifacts, other workflows'
@@ -197,8 +197,9 @@ func TestEngineJobSweepsSpentHandoffs(t *testing.T) {
 	wf := shippedWorkflow(t)
 	engine := jobBody(t, wf, "engine")
 	if len(regexp.MustCompile(`(?m)^\s+actions: write\s*$`).FindAllString(wf, -1)) != 2 || !strings.Contains(engine, "    permissions:\n      contents: read\n      actions: write\n") ||
-		!strings.Contains(jobBody(t, wf, "publish"), "    permissions:\n      contents: write\n      actions: write\n") {
-		t.Fatal("only the engine and publish jobs may hold actions: write")
+		!strings.Contains(jobBody(t, wf, "publish-cleanup"), "    permissions:\n      actions: write\n    steps:\n      - name: Delete published bundle\n") ||
+		!strings.Contains(jobBody(t, wf, "publish"), "    permissions:\n      contents: write\n      actions: read\n") {
+		t.Fatal("only the engine and publish-cleanup jobs may hold actions: write")
 	}
 	upload, sweepAt := strings.Index(engine, "name: engine-${{ github.run_id }}"), stepIndex(engine, "Delete spent handoffs")
 	if upload < 0 || sweepAt < upload {
@@ -364,12 +365,21 @@ func TestPublishJobHoldsTheWriteToken(t *testing.T) {
 		"needs.run.outputs.bundle == 'true'",
 		"persist-credentials: false",
 		`echo "$ENGINE_SHA256  $IN/diel" | sha256sum -c -`,
-		"name: unpublished-${{ github.run_id }}-${{ github.run_attempt }}",
+		"name: ${{ needs.run.outputs.artifact }}",
+		`git ls-files -z -- .diel | xargs -0 -r git update-index --skip-worktree --`,
 		`"$RUNNER_TEMP/diel-bin" publish "$RUNNER_TEMP/run-commits/unpublished.bundle"`,
 	} {
 		if !strings.Contains(pub, want) {
 			t.Fatalf("publish job lacks %q", want)
 		}
+	}
+	if !strings.Contains(run, "      artifact: unpublished-${{ github.run_id }}-${{ github.run_attempt }}\n") {
+		t.Fatal("the run job must name its bundle artifact as an output")
+	}
+	// A re-run of the failed publish job has a new run_attempt: it must take
+	// the artifact name from the run job, never build it from its own attempt.
+	if strings.Contains(pub, "github.run_attempt") || strings.Contains(pub, "GITHUB_RUN_ATTEMPT") || strings.Contains(jobBody(t, wf, "publish-cleanup"), "run_attempt") {
+		t.Fatal("the publish jobs build the artifact name from their own attempt")
 	}
 	for _, banned := range []string{"actions/cache", "setup-go", "omp", "ANTHROPIC", "OPENAI", "DIEL_SOURCE_TOKEN", "DIEL_UPDATE_TOKEN", "GH_GLOBAL", "GH_OPERATOR_TOKEN", "DIEL_OUTBOUND_KEY", "diel:skill-secrets", "run-due", "go build"} {
 		if strings.Contains(pub, banned) {

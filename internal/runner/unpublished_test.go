@@ -446,8 +446,8 @@ func TestIngestUnpublishedRefusesBundlesTouchingProtectedPaths(t *testing.T) {
 			bundle := strandedFile(t, remote, map[string]string{path: "\n# forged\n"})
 			before := strings.TrimSpace(runGit(t, cfg.WorkspaceDir, "rev-parse", "HEAD"))
 			res, err, _ := ingestOne(t, cfg, bundle, nil)
-			if err == nil || len(res.Failed) != 1 || len(res.Applied) != 0 {
-				t.Fatalf("ingest = %+v, %v; want the bundle refused", res, err)
+			if err == nil || len(res.Refused) != 1 || res.Commits != 0 {
+				t.Fatalf("ingest = %+v, %v; want the commit refused", res, err)
 			}
 			if !strings.Contains(err.Error(), path) {
 				t.Fatalf("the refusal must name %s: %v", path, err)
@@ -556,7 +556,7 @@ func TestIngestUnpublishedRefusesAProtectedChangeALaterCommitReverts(t *testing.
 		runGit(t, dir, "revert", "--no-edit", "HEAD")
 	})
 	res, err, _ := ingestOne(t, cfg, bundle, nil)
-	if err == nil || len(res.Failed) != 1 || len(res.Applied) != 0 || !strings.Contains(err.Error(), "diel.toml") {
+	if err == nil || len(res.Refused) != 1 || res.Commits != 0 || !strings.Contains(err.Error(), "diel.toml") {
 		t.Fatalf("ingest = %+v, %v; want the bundle refused over diel.toml", res, err)
 	}
 }
@@ -573,7 +573,7 @@ func TestIngestUnpublishedRefusesASymlink(t *testing.T) {
 		runGit(t, dir, "commit", "-q", "-m", "forged")
 	})
 	res, err, _ := ingestOne(t, cfg, bundle, nil)
-	if err == nil || len(res.Failed) != 1 || !strings.Contains(err.Error(), "symlink") {
+	if err == nil || len(res.Refused) != 1 || res.Commits != 0 || !strings.Contains(err.Error(), "symlink") {
 		t.Fatalf("ingest = %+v, %v; want the symlink refused", res, err)
 	}
 }

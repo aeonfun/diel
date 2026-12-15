@@ -524,6 +524,9 @@ jobs:
     outputs:
       outbound: ${{ steps.mode.outputs.outbound }}
       bundle: ${{ steps.bundle.outputs.unpublished }}
+      # The name the run commits are uploaded under, fixed by this job's
+      # attempt: a re-run of only the publish job still finds them.
+      artifact: unpublished-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -942,20 +945,22 @@ jobs:
     # Pushes what the run job committed. The run job's github.token only
     # reads, so a skill there can push nothing; this job, on a fresh runner
     # where no skill runs, takes the run job's commits as a git bundle and
-    # `diel publish` replays them onto the branch only when every commit
-    # changes paths a tick publishes: run output and memory, never diel.toml,
-    # skills/, scripts/, soul/, the instructions, CI, a symlink or a path
-    # outside the workspace. A refused bundle pushes nothing and alerts. It
-    # runs the engine the engine job built (checked against its sha256),
-    # nothing from the bundle, and names no secret but the channel keys for
-    # that alert.
+    # `diel publish` replays each commit onto the branch only when it changes
+    # paths a tick publishes: the engine's bookkeeping, and the memory and
+    # output of the one skill whose run made the commit, never diel.toml,
+    # skills/, scripts/, soul/, the instructions, CI, a .git* file, a symlink
+    # or a path outside the workspace. A refused commit is dropped and
+    # alerted; the others are pushed. It runs the engine the engine job built
+    # (checked against its sha256), nothing from the bundle, and names no
+    # secret but the channel keys for that alert. Its token writes contents
+    # only: the artifact delete is the publish-cleanup job's.
     needs: [engine, run]
     if: ${{ !cancelled() && !inputs.update && needs.run.outputs.bundle == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
-      actions: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -964,7 +969,20 @@ jobs:
           persist-credentials: false
 
       - name: Drop committed run state
-        run: rm -rf "$DIEL_WORKSPACE/.diel"
+        # .diel is ignored, but a branch that tracks some of it would leave
+        # the deletion in the worktree, and the replay's autostash would carry
+        # it into the push: mark those files skip-worktree so the checkout
+        # stays clean.
+        working-directory: ${{ env.DIEL_WORKSPACE }}
+        run: |
+          set -euo pipefail
+          git ls-files -z -- .diel | xargs -0 -r git update-index --skip-worktree --
+          rm -rf .diel
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+            git status --porcelain --untracked-files=no
+            echo "::error::the checkout is not clean after dropping .diel"
+            exit 1
+          fi
 
       - name: Download engine
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -987,7 +1005,7 @@ jobs:
       - name: Download run commits
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: unpublished-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.run.outputs.artifact }}
           path: ${{ runner.temp }}/run-commits
 
       - name: Configure git
@@ -1003,17 +1021,6 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/diel-bin" publish "$RUNNER_TEMP/run-commits/unpublished.bundle"
 
-      - name: Delete published bundle
-        # Pushed, so no later tick needs to replay it. Never fails the job.
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NAME: unpublished-${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          set -uo pipefail
-          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" --jq '.artifacts[].id'); do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" >/dev/null || echo "::warning::could not delete $NAME; the next tick skips it"
-          done
-
       - name: Alert publish failure
         if: failure()
         env:
@@ -1021,9 +1028,10 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ARTIFACT: ${{ needs.run.outputs.artifact }}
         run: |
           set -uo pipefail
-          MSG="${GITHUB_REPOSITORY}: Diel could not publish this tick's commits; they stay in the artifact unpublished-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT} for the next tick or diel fetch --unpublished. A refused bundle changed a path a tick never publishes: check the run. $RUN_URL"
+          MSG="${GITHUB_REPOSITORY}: Diel could not publish all of this tick's commits; the bundle stays in the artifact ${ARTIFACT} for the next tick or diel fetch --unpublished. A refused commit changed a path its run may not publish: check the run. $RUN_URL"
           if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
             jq -n --arg c "$TELEGRAM_CHAT_ID" --arg t "$MSG" '{chat_id: $c, text: $t, disable_web_page_preview: true}' |
               curl -fsS -m 20 -H 'Content-Type: application/json' --data @- \
@@ -1035,6 +1043,29 @@ jobs:
               curl -fsS -m 20 -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL" >/dev/null ||
               echo "::warning::Slack publish-failure alert was not delivered"
           fi
+
+  publish-cleanup:
+    # Deletes the bundle the publish job pushed, so no later tick replays
+    # it. Its own job, so the token that can delete artifacts (actions:
+    # write) never sits beside the untrusted bundle. Never fails the
+    # workflow.
+    needs: [run, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete published bundle
+        # Pushed, so no later tick needs to replay it. Never fails the job.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.run.outputs.artifact }}
+        run: |
+          set -uo pipefail
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" --jq '.artifacts[].id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" >/dev/null || echo "::warning::could not delete $NAME; the next tick skips it"
+          done
 
   dispatch:
     # [security] outbound = "approve" only (the run job reads the mode before

@@ -5,11 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/aeonfun/diel/internal/config"
 	"github.com/aeonfun/diel/internal/gitpub"
+	"github.com/aeonfun/diel/internal/gitsafe"
 	"github.com/aeonfun/diel/internal/outbound"
+	"github.com/aeonfun/diel/internal/providerpause"
 	"github.com/aeonfun/diel/internal/statesync"
 )
 
@@ -45,11 +49,13 @@ func runJobMayPublish(cfg *config.File) gitpub.BundleCheck {
 }
 
 // PublishBundle is the publish job's half of a deferred tick: it replays the
-// commits of the run job's bundle onto this checkout, refusing the whole
-// bundle when any commit changes a path the run job may not publish
-// (runJobMayPublish), then pushes and settles the published records. It
-// returns how many commits landed. It runs no skill and executes nothing from
-// the bundle; a refused bundle leaves the branch as it was.
+// commits of the run job's bundle onto this checkout, dropping each commit
+// that changes a path the run job may not publish (runJobMayPublish), puts
+// back the engine-owned state a skill could have edited (keepEngineState),
+// then pushes and settles the published records. It returns how many commits
+// landed, and an error naming the refused commits after pushing the rest, so
+// the job still alerts. It runs no skill and executes nothing from the
+// bundle; a bundle that fails as a whole leaves the branch as it was.
 func PublishBundle(ctx context.Context, cfg *config.File, deps Deps, bundle string) (int, error) {
 	deps = deps.withDefaults().withChannels(cfg)
 	if PublishDeferred() {
@@ -69,20 +75,85 @@ func PublishBundle(ctx context.Context, cfg *config.File, deps Deps, bundle stri
 	if !ok {
 		return 0, fmt.Errorf("publish: this publisher cannot apply a bundle")
 	}
+	before, _ := gitHead(cfg.WorkspaceDir)
 	r := &statesync.Resolver{Now: deps.Now}
-	n, err := applier.ApplyBundle(cfg.WorkspaceDir, bundle, r.Resolve, runJobMayPublish(cfg))
+	res, err := applier.ApplyBundle(cfg.WorkspaceDir, bundle, r.Resolve, runJobMayPublish(cfg))
 	settleSyncConflicts(ctx, cfg, deps, r, "publish")
 	if err != nil {
 		return 0, fmt.Errorf("publish: %w", err)
 	}
+	refused := res.RefusedError()
+	if refused != nil {
+		refused = fmt.Errorf("publish: %w", refused)
+	}
+	n := res.Applied
 	if n == 0 {
-		return 0, nil
+		return 0, refused
+	}
+	if before != "" {
+		if err := keepEngineState(cfg, deps, before); err != nil {
+			return 0, errors.Join(fmt.Errorf("publish: keep engine state: %w", err), refused)
+		}
 	}
 	if err := PushWorkspace(ctx, cfg, deps); err != nil {
-		return n, fmt.Errorf("publish: push: %w", err)
+		return n, errors.Join(fmt.Errorf("publish: push: %w", err), refused)
 	}
 	if _, err := SettlePushed(ctx, cfg, deps); err != nil {
 		fmt.Fprintf(os.Stderr, "publish: pushed, but settling the published runs failed (the next tick retries): %v\n", err)
 	}
-	return n, nil
+	return n, refused
+}
+
+// keepEngineState puts back the engine-owned state files a bundle changed in
+// a way the engine never would, so a skill cannot lift the limits that bind
+// it by editing them: grant usage counters only go up from what the branch
+// held (max_daily_actions cannot be reset), a provider pause the branch held
+// stays until it expires, and cron-state.json (with the ranking derived from
+// it) is rebuilt from the run records, so a failure streak, a circuit
+// breaker pause or a last-run time cannot be edited by hand. The rest of the
+// shared bookkeeping stays skill-writable (see docs/actions.md).
+func keepEngineState(cfg *config.File, deps Deps, before string) error {
+	ws := cfg.WorkspaceDir
+	changed := func(rel string) bool {
+		return exec.Command("git", gitsafe.With("-C", ws, "diff", "--quiet", before, "HEAD", "--", rel)...).Run() != nil
+	}
+	old := func(rel string) []byte {
+		b, err := exec.Command("git", gitsafe.With("-C", ws, "show", before+":./"+rel)...).Output()
+		if err != nil {
+			return nil
+		}
+		return b
+	}
+	var paths []string
+	if rel := config.GrantUsageFile; changed(rel) {
+		cur, _ := os.ReadFile(filepath.Join(ws, rel))
+		if err := config.MergeDailyUsage(ws, old(rel), old(rel), cur); err != nil {
+			return err
+		}
+		paths = append(paths, rel)
+	}
+	if rel := providerpause.File; changed(rel) {
+		cur, _ := os.ReadFile(filepath.Join(ws, rel))
+		if err := providerpause.Merge(ws, cur, old(rel), deps.Now()); err != nil {
+			return err
+		}
+		paths = append(paths, rel)
+	}
+	if rel := "memory/cron-state.json"; changed(rel) || changed("memory/skill-health/ranking.json") {
+		if err := statesync.Resolve(ws, []string{rel}); err != nil {
+			return err
+		}
+		paths = append(paths, rel, "memory/skill-health")
+	}
+	if len(paths) == 0 {
+		return nil
+	}
+	_, err := deps.Git.Commit(ws, paths, "diel: keep engine-owned state")
+	return err
+}
+
+// gitHead is the checkout's HEAD commit.
+func gitHead(ws string) (string, error) {
+	b, err := exec.Command("git", gitsafe.With("-C", ws, "rev-parse", "HEAD")...).Output()
+	return strings.TrimSpace(string(b)), err
 }

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -59,7 +60,7 @@ type ArtifactClient interface {
 
 // BundleApplier replays a bundle's commits onto the checkout (gitpub.Git).
 type BundleApplier interface {
-	ApplyBundle(workspace, bundle string, resolve gitpub.ConflictResolver, check gitpub.BundleCheck) (int, error)
+	ApplyBundle(workspace, bundle string, resolve gitpub.ConflictResolver, check gitpub.BundleCheck) (gitpub.BundleResult, error)
 }
 
 // IngestResult is what one IngestUnpublished pass did.
@@ -67,6 +68,7 @@ type IngestResult struct {
 	Applied []string // artifacts whose commits now are on this branch
 	Commits int
 	Failed  []string // artifacts whose commits would not apply
+	Refused []string // applied artifacts with commits a check refused and dropped
 	Skipped []string // artifacts with nothing to apply (no bundle: an older workflow)
 	Pushed  bool
 }
@@ -151,7 +153,7 @@ func IngestUnpublished(ctx context.Context, cfg *config.File, deps Deps, client 
 		// bundle's side saved under memory/conflicts/, so one file both sides
 		// changed (an output/<skill>/latest.md) never fails the bundle.
 		r := &statesync.Resolver{Now: deps.Now}
-		n, err := applier.ApplyBundle(cfg.WorkspaceDir, bundle, r.Resolve, tickMayPublish(cfg))
+		br, err := applier.ApplyBundle(cfg.WorkspaceDir, bundle, r.Resolve, tickMayPublish(cfg))
 		cleanup()
 		settleSyncConflicts(ctx, cfg, deps, r, "ingest of "+a.Name)
 		if err != nil {
@@ -159,6 +161,14 @@ func IngestUnpublished(ctx context.Context, cfg *config.File, deps Deps, client 
 			res.Failed = append(res.Failed, a.Name)
 			changed = recordIngestFailure(ctx, cfg, deps, &st, a, err) || changed
 			continue
+		}
+		n := br.Applied
+		if rerr := br.RefusedError(); rerr != nil {
+			// The refused commits are dropped and alerted once; the rest of
+			// the artifact landed, so it counts as applied and is not retried.
+			errs = append(errs, fmt.Errorf("%s: %w", a.Name, rerr))
+			res.Refused = append(res.Refused, a.Name)
+			alertIngest(ctx, cfg, deps, a, &refusedError{rerr.Error()})
 		}
 		logf("unpublished: applied %s (%d commit(s))", a.Name, n)
 		delete(st.Failed, a.Name)
@@ -262,16 +272,24 @@ func refusedUnlessTick(ctx context.Context, client ArtifactClient, repo, default
 	return nil
 }
 
-// tickMayPublish vets the paths of an unpublished bundle against what a tick
-// publishes: the engine's own commit paths for every skill of the instance,
-// never a path the engine treats as a self-modification (diel.toml, the
-// instructions, soul/, skills/, scripts/), never CI, never a path outside the
-// workspace and never a symlink or submodule (a tick commits plain files).
+// tickMayPublish vets each commit of an unpublished bundle against what a
+// tick publishes (mayPublish).
 func tickMayPublish(cfg *config.File) gitpub.BundleCheck {
 	return mayPublish(cfg, nil)
 }
 
-// mayPublish is tickMayPublish with extra paths allowed besides a tick's own.
+// mayPublish vets each commit of a bundle against what the engine commits on
+// a tick, with extra paths allowed besides. Every commit may change the
+// engine's shared bookkeeping (sharedPublishPaths: event records, logs, the
+// outbox, cron and usage state, ...). Only a commit the engine made for a run
+// (its subject names the run id, as "diel: <skill> <run id>" does) may change
+// that skill's own memory, output and permissions.write paths, and only that
+// skill's: one skill's commit cannot write another skill's files, nor any
+// path another skill's write grant opens. Never diel.toml, the instructions,
+// soul/, skills/, scripts/ (scope.IsMutation), CI, a .git* control file
+// (.gitignore, .gitattributes, .gitmodules, ... at any depth) or .mailmap, a
+// path outside the workspace, a symlink or a submodule: a tick commits plain
+// files.
 func mayPublish(cfg *config.File, extra []string) gitpub.BundleCheck {
 	names := map[string]bool{}
 	for name := range cfg.Skills {
@@ -284,33 +302,75 @@ func mayPublish(cfg *config.File, extra []string) gitpub.BundleCheck {
 			}
 		}
 	}
-	allowed := append([]string{ingestedFile, update.NoticeFile, "memory/events", ImproveInboxDir}, extra...)
-	for name := range names {
-		for _, p := range publishPaths(cfg, name, "") {
-			if filepath.Base(p) == ".json" {
-				continue // the per-run event file; memory/events as a whole is allowed above
-			}
-			allowed = append(allowed, filepath.ToSlash(p))
+	shared := append([]string{ingestedFile, update.NoticeFile, "memory/events", ImproveInboxDir}, extra...)
+	for _, p := range sharedPublishPaths("") {
+		if filepath.Base(p) == ".json" {
+			continue // the per-run event file; memory/events as a whole is allowed above
 		}
+		shared = append(shared, filepath.ToSlash(p))
 	}
-	return func(changed []gitpub.BundleChange) error {
+	return func(c gitpub.BundleCommit) error {
+		allowed := shared
+		for _, sk := range commitSkills(c.Subject) {
+			if names[sk] {
+				for _, p := range skillOwnPaths(cfg, sk) {
+					allowed = append(allowed, filepath.ToSlash(p))
+				}
+			}
+		}
 		var bad []string
-		for _, c := range changed {
-			p := c.Path
+		for _, ch := range c.Changes {
+			p := ch.Path
 			switch {
-			case c.Outside:
+			case ch.Outside:
 				bad = append(bad, fmt.Sprintf("%q (outside the workspace)", p))
-			case c.Link:
+			case ch.Link:
 				bad = append(bad, fmt.Sprintf("%q (a symlink or submodule)", p))
-			case scope.IsMutation(p) || p == ".github" || strings.HasPrefix(p, ".github/") || !scope.Covers(p, allowed):
+			case gitControlPath(p):
+				bad = append(bad, fmt.Sprintf("%q (a git control file)", p))
+			case scope.Covers(p, []string{circuitResetsDir}):
+				bad = append(bad, fmt.Sprintf("%q (a circuit reset, which only the operator records)", p))
+			case scope.IsMutation(p) || !scope.Covers(p, allowed):
 				bad = append(bad, strconv.Quote(p))
 			}
 		}
 		if len(bad) > 0 {
-			return &refusedError{"changes " + strings.Join(bad, ", ") + ", which a tick does not publish"}
+			return &refusedError{"changes " + strings.Join(bad, ", ") + ", which a tick does not publish from this commit"}
 		}
 		return nil
 	}
+}
+
+// circuitResetsDir holds the circuit breaker resets `diel circuit reset`
+// records (ledger.Store.ResetsDir); only the operator writes them, never a
+// tick.
+const circuitResetsDir = "memory/events/resets"
+
+// commitSkills are the skills an engine commit subject names by run id
+// (ledger.NewID: run_<time>_<skill>_<hex>).
+func commitSkills(subject string) []string {
+	var out []string
+	for _, f := range strings.Fields(subject) {
+		if sk, ok := ledger.SkillFromID(strings.Trim(f, ",.;:()[]")); ok && !slices.Contains(out, sk) {
+			out = append(out, sk)
+		}
+	}
+	return out
+}
+
+// gitControlPath reports whether any part of p is a file or directory git
+// itself reads (.git, .gitignore, .gitattributes, .gitmodules, .github, any
+// name starting .git, in any case) or .mailmap. A nested .gitignore would
+// make the engine's own `git add` skip files silently; a .gitattributes can
+// set filters and merge drivers on the operator's clones.
+func gitControlPath(p string) bool {
+	for _, part := range strings.Split(p, "/") {
+		l := strings.ToLower(part)
+		if strings.HasPrefix(l, ".git") || l == ".mailmap" {
+			return true
+		}
+	}
+	return false
 }
 
 // downloadBundle fetches one unpublished artifact and unpacks its bundle into

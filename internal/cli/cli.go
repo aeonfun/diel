@@ -2877,11 +2877,16 @@ func cmdPublish(args []string) int {
 		ctx, stop := interruptible()
 		defer stop()
 		n, err := runner.PublishBundle(ctx, cfg, runner.Defaults(), args[0])
+		if n > 0 {
+			fmt.Printf("published %d commit(s)\n", n)
+		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-		fmt.Printf("published %d commit(s)\n", n)
+		if n == 0 {
+			fmt.Println("published 0 commit(s)")
+		}
 		return 0
 	})
 }
