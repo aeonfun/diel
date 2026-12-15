@@ -42,7 +42,7 @@ var legacyWorkflows = map[string]string{
 // legacyWord is a MiniAeon name in workflow or skill text, with what follows
 // it on the line: "aeonfun/miniaeon" (the old engine repo) and "miniaeon"
 // followed by "-" are only renamed when they are one of the old engine's own
-// names, so an instance repo such as aeonfun/miniaeon-bd keeps its name.
+// names, so an instance repo such as aeonfun/miniaeon-acme keeps its name.
 var legacyWord = regexp.MustCompile(`aeonfun/miniaeon(?:-[A-Za-z0-9_.]+)?|miniaeon(?:-[A-Za-z0-9_.]+)?|MINIAEON_|MiniAeon`)
 
 // legacyDashed are the old engine's own names that start with "miniaeon-",
@@ -62,7 +62,7 @@ var legacyDashed = map[string]string{
 // become "Diel", the miniaeon and aeon commands, markers, paths and dispatch
 // types become diel ones, and aeonfun/miniaeon and aeonfun/aeon-next become
 // aeonfun/diel. Names that only start with "miniaeon-" (an instance repo like
-// miniaeon-bd) stay, and so do names that are not the engine's: aeonfun/aeon
+// miniaeon-acme) stay, and so do names that are not the engine's: aeonfun/aeon
 // (another product), aeon.fun, aeonfun and AEON_FEE_*; a line that names
 // aeonfun/aeon or aeon.fun is left whole.
 func renameLegacyText(s string) string {
@@ -108,7 +108,7 @@ func renameLegacyLine(s string) string {
 		if to, ok := legacyDashed[m]; ok {
 			return to
 		}
-		// An instance's own name (aeonfun/miniaeon-bd, miniaeon-bd).
+		// An instance's own name (aeonfun/miniaeon-acme, miniaeon-acme).
 		return m
 	})
 	out, _ := replaceTokens(s, aeonWord, func(s string, i, j int) (string, bool) {

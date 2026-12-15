@@ -15,17 +15,17 @@ import (
 
 func TestRenameLegacyText(t *testing.T) {
 	for in, want := range map[string]string{
-		"types: [miniaeon-ping]":                              "types: [diel-ping]",
-		"run: $MINIAEON_RUN_ID and $MINIAEON_SCAN_DIR":        "run: $DIEL_RUN_ID and $DIEL_SCAN_DIR",
-		"# miniaeon:schedule begin":                           "# diel:schedule begin",
-		"group: miniaeon-${{ github.ref }}":                   "group: diel-${{ github.ref }}",
-		"gh workflow run miniaeon.yml -R aeonfun/miniaeon-bd": "gh workflow run diel.yml -R aeonfun/miniaeon-bd",
-		"ENGINE_PIN: aeonfun/miniaeon@9dac9dc":                "ENGINE_PIN: aeonfun/diel@9dac9dc",
-		"name: MiniAeon":                                      "name: Diel",
-		"path: ${{ runner.temp }}/miniaeon-bin":               "path: ${{ runner.temp }}/diel-bin",
-		"rm -rf .miniaeon && ./miniaeon run":                  "rm -rf .diel && ./diel run",
-		"see miniaeon-secrets.yml":                            "see diel-secrets.yml",
-		"clone miniaeon-bd":                                   "clone miniaeon-bd",
+		"types: [miniaeon-ping]":                                "types: [diel-ping]",
+		"run: $MINIAEON_RUN_ID and $MINIAEON_SCAN_DIR":          "run: $DIEL_RUN_ID and $DIEL_SCAN_DIR",
+		"# miniaeon:schedule begin":                             "# diel:schedule begin",
+		"group: miniaeon-${{ github.ref }}":                     "group: diel-${{ github.ref }}",
+		"gh workflow run miniaeon.yml -R aeonfun/miniaeon-acme": "gh workflow run diel.yml -R aeonfun/miniaeon-acme",
+		"ENGINE_PIN: aeonfun/miniaeon@9dac9dc":                  "ENGINE_PIN: aeonfun/diel@9dac9dc",
+		"name: MiniAeon":                                        "name: Diel",
+		"path: ${{ runner.temp }}/miniaeon-bin":                 "path: ${{ runner.temp }}/diel-bin",
+		"rm -rf .miniaeon && ./miniaeon run":                    "rm -rf .diel && ./diel run",
+		"see miniaeon-secrets.yml":                              "see diel-secrets.yml",
+		"clone miniaeon-acme":                                   "clone miniaeon-acme",
 	} {
 		if got := renameLegacyText(in); got != want {
 			t.Errorf("renameLegacyText(%q) = %q, want %q", in, got, want)
@@ -94,7 +94,7 @@ func TestApplyCarriesKeptMiniAeonWorkflow(t *testing.T) {
 		if err := WriteLock(f.ws, l); err != nil {
 			t.Fatal(err)
 		}
-		edited := strings.Replace(old, "    types: [miniaeon-ping]\n", "    types: [miniaeon-ping]\n  # quip runner note\n", 1)
+		edited := strings.Replace(old, "    types: [miniaeon-ping]\n", "    types: [miniaeon-ping]\n  # local runner note\n", 1)
 		write(t, filepath.Join(f.ws, filepath.FromSlash(kept)), edited)
 		gitT(t, f.ws, "add", "-A")
 		gitT(t, f.ws, "commit", "-qm", "migrated")
@@ -107,7 +107,7 @@ func TestApplyCarriesKeptMiniAeonWorkflow(t *testing.T) {
 		_, keptErr := os.Stat(filepath.Join(f.ws, filepath.FromSlash(kept)))
 		notes := strings.Join(rep.Notes, "\n")
 		if haveTemplate {
-			if !strings.Contains(got, "    types: [diel-ping]\n  # quip runner note\n") || actions(rep)[wf] != merge3.Merged {
+			if !strings.Contains(got, "    types: [diel-ping]\n  # local runner note\n") || actions(rep)[wf] != merge3.Merged {
 				t.Fatalf("not carried over (%s):\n%s", actions(rep)[wf], notes)
 			}
 			if !os.IsNotExist(keptErr) || actions(rep)[kept] != merge3.Remove {
@@ -117,7 +117,7 @@ func TestApplyCarriesKeptMiniAeonWorkflow(t *testing.T) {
 				t.Fatalf("notes: %s", notes)
 			}
 		} else {
-			if strings.Contains(got, "quip runner note") || keptErr != nil || !strings.Contains(notes, "by hand") {
+			if strings.Contains(got, "local runner note") || keptErr != nil || !strings.Contains(notes, "by hand") {
 				t.Fatalf("without the template: kept %v notes %s", keptErr, notes)
 			}
 		}
@@ -206,7 +206,7 @@ func TestMigrateRenamesInstanceRefs(t *testing.T) {
 	wf := filepath.Join(ws, ".github", "workflows", "miniaeon.yml")
 	write(t, wf, read(t, wf)+"on:\n  repository_dispatch:\n    types: [miniaeon-ping]\n")
 	custom := filepath.Join(ws, "skills", "vuln-verify", "vv.py")
-	write(t, custom, "run = os.environ[\"MINIAEON_RUN_ID\"]\nsubprocess.run([\"gh\", \"workflow\", \"run\", \"miniaeon.yml\", \"-R\", \"aeonfun/miniaeon-bd\"])\n")
+	write(t, custom, "run = os.environ[\"MINIAEON_RUN_ID\"]\nsubprocess.run([\"gh\", \"workflow\", \"run\", \"miniaeon.yml\", \"-R\", \"aeonfun/miniaeon-acme\"])\n")
 	if err := os.Chmod(custom, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestMigrateRenamesInstanceRefs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, custom); got != "run = os.environ[\"DIEL_RUN_ID\"]\nsubprocess.run([\"gh\", \"workflow\", \"run\", \"diel.yml\", \"-R\", \"aeonfun/miniaeon-bd\"])\n" {
+	if got := read(t, custom); got != "run = os.environ[\"DIEL_RUN_ID\"]\nsubprocess.run([\"gh\", \"workflow\", \"run\", \"diel.yml\", \"-R\", \"aeonfun/miniaeon-acme\"])\n" {
 		t.Fatalf("custom skill:\n%s", got)
 	}
 	if st, _ := os.Stat(custom); st.Mode().Perm()&0o100 == 0 {
