@@ -268,6 +268,11 @@ func refusedUnlessTick(ctx context.Context, client ArtifactClient, repo, default
 // instructions, soul/, skills/, scripts/), never CI, never a path outside the
 // workspace and never a symlink or submodule (a tick commits plain files).
 func tickMayPublish(cfg *config.File) gitpub.BundleCheck {
+	return mayPublish(cfg, nil)
+}
+
+// mayPublish is tickMayPublish with extra paths allowed besides a tick's own.
+func mayPublish(cfg *config.File, extra []string) gitpub.BundleCheck {
 	names := map[string]bool{}
 	for name := range cfg.Skills {
 		names[name] = true
@@ -279,7 +284,7 @@ func tickMayPublish(cfg *config.File) gitpub.BundleCheck {
 			}
 		}
 	}
-	allowed := []string{ingestedFile, update.NoticeFile, "memory/events", ImproveInboxDir}
+	allowed := append([]string{ingestedFile, update.NoticeFile, "memory/events", ImproveInboxDir}, extra...)
 	for name := range names {
 		for _, p := range publishPaths(cfg, name, "") {
 			if filepath.Base(p) == ".json" {
@@ -395,10 +400,14 @@ func saveIngested(workspace string, st ingestState, now time.Time) error {
 
 // canPush reports whether a publish should push. Off Actions it always
 // tries (a failure is the record's push error); on Actions a checkout with no
-// upstream, a pull request's detached merge ref, has nowhere to push to.
+// upstream, a pull request's detached merge ref, has nowhere to push to, and
+// a deferred publish (PublishDeferred) leaves every push to the publish job.
 func canPush(g gitpub.Publisher, workspace string) bool {
 	if !onActions() {
 		return true
+	}
+	if PublishDeferred() {
+		return false
 	}
 	if u, ok := g.(gitpub.Upstream); ok {
 		return u.HasUpstream(workspace)
