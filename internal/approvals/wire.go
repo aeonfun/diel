@@ -23,6 +23,7 @@ import (
 // rejecting closes it - the same gate as `diel approve`.
 func Poll(ctx context.Context, cfg *config.File) (int, error) {
 	p := &Poller{
+		APIBase:     telegramAPIBase,
 		Token:       os.Getenv("TELEGRAM_BOT_TOKEN"),
 		ChatID:      os.Getenv("TELEGRAM_CHAT_ID"),
 		ApproverIDs: ParseApproverIDs(os.Getenv("TELEGRAM_APPROVER_IDS")),
@@ -112,6 +113,7 @@ func PollApprovals(ctx context.Context, cfg *config.File, repo, defaultBranch st
 		return 0, func(context.Context) error { return nil }, nil
 	}
 	p := &Poller{
+		APIBase:        telegramAPIBase,
 		Token:          token,
 		ChatID:         os.Getenv("TELEGRAM_CHAT_ID"),
 		ApproverIDs:    ParseApproverIDs(os.Getenv("TELEGRAM_APPROVER_IDS")),
@@ -150,6 +152,10 @@ func applyOutbound(cfg *config.File, s *outbound.Signer, token, decision, operat
 	}
 	return "approved " + rec.ID + "; the dispatcher sends it on this pass", nil
 }
+
+// telegramAPIBase is the Bot API base Poll and PollApprovals use ("" is
+// Telegram's); a test points it at a fake.
+var telegramAPIBase string
 
 // pollTick is the poll PollScheduled runs; a test swaps it.
 var pollTick = Poll
