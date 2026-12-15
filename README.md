@@ -59,6 +59,8 @@ curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
 curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v0.1.1   # pin a version (do this in CI)
 ```
 
+Or with Homebrew (macOS and Linux): `brew install aeonfun/tap/diel`, then `diel omp setup` to fetch the pinned `omp` (brew does not).
+
 You need git (2.40 or later recommended) and `sqlite3`; on Debian or Ubuntu run `sudo apt install -y git sqlite3 curl` first. Per-OS details: [Install and first run](docs/install.md#what-you-need).
 
 Then make an instance and run its first [skill](docs/glossary.md):
