@@ -34,9 +34,10 @@ targets=(
 
 # Not ours, never scanned for the version: dependency pins, and reference
 # text that quotes other projects' versions (the sc-audit protocol notes cite
-# Solidity release numbers), test fixtures and pack versions. An entry ending
-# in / skips that directory; an entry with * is a glob.
-ignored=(go.mod go.sum examples/crypto/skills/sc-audit/references/ internal/runner/testdata/ "*_test.go" "examples/*/pack.toml")
+# Solidity release numbers), test fixtures and pack versions, and the
+# changelog, which names every release by hand. An entry ending in / skips
+# that directory; an entry with * is a glob.
+ignored=(CHANGELOG.md go.mod go.sum examples/crypto/skills/sc-audit/references/ internal/runner/testdata/ "*_test.go" "examples/*/pack.toml")
 
 die() {
 	echo "release: $*" >&2

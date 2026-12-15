@@ -144,8 +144,8 @@ still be `aeon.toml`: migrate renames it to `diel.toml` too.
    when there are none; when `gh` cannot list them, or origin is elsewhere, it
    lists every name the old workflow reads and says why, so set only those
    you had. Environment secrets are not listed: when the old workflow's jobs
-   use `environment:`, it keeps every name the workflow reads and says so. It says that `DIEL_SOURCE_TOKEN` must now read `aeonfun/diel`
-   (private for now: a fine-grained token with Contents: Read on it), and the
+   use `environment:`, it keeps every name the workflow reads and says so. It says that `DIEL_SOURCE_TOKEN`, if you keep one, must now read `aeonfun/diel`
+   (a fine-grained token with Contents: Read on it), and the
    first update also reads `aeonfun/miniaeon` for the old templates: a
    MiniAeon token scoped to the old repo only will not do. Point
    `[secrets.pass] DIEL_SOURCE_TOKEN` at such a token and run `diel secrets
@@ -289,3 +289,7 @@ strings by hand:
    prints the exact command).
 
 The script never waits on CI; watch the PR and the release run yourself.
+`CHANGELOG.md` is kept by hand (the script neither edits nor scans it): list
+changes under the next version's `(unreleased)` heading as they merge, put
+the release date there when you cut it, and start the release notes from that
+entry.
