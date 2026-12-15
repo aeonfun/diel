@@ -325,7 +325,7 @@ func TestMigrateNotesTokenCommentsAndActionsOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		manual := strings.Join(rep.Manual, "\n")
-		if !strings.Contains(manual, "DIEL_SOURCE_TOKEN must now read "+DefaultRepo) {
+		if !strings.Contains(manual, "DIEL_SOURCE_TOKEN, if you keep one, must now read "+DefaultRepo) {
 			t.Fatalf("no source token note: %s", manual)
 		}
 		if got := strings.Contains(manual, "old daemon settings"); got != (owner == "local") {

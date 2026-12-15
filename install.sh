@@ -4,14 +4,9 @@
 #   curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
 #   sh install.sh v0.1.1            # a pinned Diel release (recommended for CI)
 #
-# While aeonfun/diel is private (for now) the raw URL returns 404; with
-# a gh login that can read the repo:
-#
-#   gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh
-#
 # Downloads diel_<version>_<os>_<arch>.tar.gz and checksums.txt from the
 # release, verifies the SHA-256, and installs to ~/.local/bin. Never uses sudo.
-# A private repo's release is downloaded with a logged-in `gh`.
+# A private fork's or mirror's release is downloaded with a logged-in `gh`.
 #
 # It changes nothing else without asking: on a terminal it asks before adding
 # the install directory to your shell profile and before installing pass; with
