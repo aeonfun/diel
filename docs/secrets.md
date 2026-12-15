@@ -105,10 +105,9 @@ diel secrets push --missing --from pass --pass-prefix api/myinstance
   For `DIEL_CROSS_REPO_TOKEN` (what a granted skill gets as `GH_GLOBAL` on
   Actions) pick one that cannot push to this repo, such as a fine-grained
   token that leaves it out: the workflow's cross-repo-check job stops the
-  tick otherwise. A value found as `GH_GLOBAL` in the env, `daemon.env` or
-  `[secrets.pass]` is pushed as `DIEL_CROSS_REPO_TOKEN` too, so give it its
-  own `[secrets.pass]` entry when your local `GH_GLOBAL` can push here. The
-  target is origin unless
+  tick otherwise. It is read only under its own name
+  (`DIEL_CROSS_REPO_TOKEN` in the env, `daemon.env` or `[secrets.pass]`),
+  never from your `GH_GLOBAL`. The target is origin unless
   `--repo owner/name`.
 - Before it stores `DIEL_SOURCE_TOKEN` (or `GH_OPERATOR_TOKEN` when the
   repo has nothing ahead of it, so the build would fall back on it), `push` asks GitHub with that token for the engine source repo and
