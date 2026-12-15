@@ -37,6 +37,16 @@ SHA-256 does not match the release's `checksums.txt`:
 curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
 ```
 
+Or with Homebrew, on macOS or Linux:
+
+```bash
+brew install aeonfun/tap/diel
+diel omp setup   # brew places the binary only; this fetches the pinned omp
+```
+
+The cask lives in [aeonfun/homebrew-tap](https://github.com/aeonfun/homebrew-tap)
+and is updated on each release. `brew upgrade diel` updates it.
+
 ### While the repo is private
 
 `aeonfun/diel` is private for now, so the `raw.githubusercontent.com`
