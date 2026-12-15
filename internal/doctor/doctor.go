@@ -562,6 +562,7 @@ func actionsInstanceFindings(cfg *config.File, workflowPath string) []Finding {
 			out = append(out, Finding{"warn", "workflow does not map CLAUDE_CODE_OAUTH_TOKEN to ANTHROPIC_OAUTH_TOKEN; a subscription-only GitHub instance will skip every tick"})
 		}
 		out = append(out, enginePinFindings(cfg, raw)...)
+		out = append(out, runTokenFindings(cfg, raw, secrets.InstanceRepo(cfg.WorkspaceDir), time.Now())...)
 		out = append(out, scheduleFindings(cfg, raw, time.Now())...)
 	}
 	if strings.TrimSpace(cfg.Actions.SourceRepo) != "" {
@@ -598,6 +599,23 @@ func scheduleFindings(cfg *config.File, raw []byte, now time.Time) []Finding {
 		return nil
 	}
 	return []Finding{{"warn", fmt.Sprintf("the workflow's schedule (%s) does not match the enabled skills' slots (%s), so a skill can wait for the next catch-up tick: run `diel secrets workflow` and push the workflow", strings.Join(crons, "; "), strings.Join(want, "; "))}}
+}
+
+// runTokenFindings checks the run job's token, where skills run: a workflow
+// without the managed token block keeps whatever token it had (warned, louder
+// when it can write), and a managed one that can write names the setting that
+// asks for it, so the operator sees why skills hold a write token.
+func runTokenFindings(cfg *config.File, raw []byte, repo string, now time.Time) []Finding {
+	if p := secrets.RunTokenProblem(raw, cfg, repo, now); p != "" {
+		return []Finding{{"warn", p}}
+	}
+	if !strings.Contains(string(raw), secrets.TokenBegin) {
+		return nil
+	}
+	if why := secrets.RunTokenWriteReason(cfg, repo, now); why != "" {
+		return []Finding{{"ok", "the run job's token can write to this repository because of " + why + "; the default is a read-only token with a publish job"}}
+	}
+	return nil
 }
 
 // enginePinFindings checks the engine the workflow builds against [actions]

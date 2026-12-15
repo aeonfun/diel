@@ -3,6 +3,7 @@ package secrets
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aeonfun/diel/internal/config"
 )
@@ -29,21 +30,41 @@ func TestTemplateRunTokenReadsOnly(t *testing.T) {
 }
 
 func TestRunTokenWrite(t *testing.T) {
+	now := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+	const repo = "me/inst"
+	grant := func(g config.Grant) *config.File {
+		if g.Capabilities == nil {
+			g.Capabilities = []string{"repository_write"}
+		}
+		return &config.File{Grants: map[string]config.Grant{"g": g}}
+	}
 	cases := map[string]struct {
 		cfg  *config.File
+		repo string
 		want bool
 	}{
-		"default":         {&config.File{}, false},
-		"allow_prs":       {&config.File{Maintenance: config.Maintenance{AllowPRs: true}}, true},
-		"repo write":      {&config.File{Grants: map[string]config.Grant{"g": {Capabilities: []string{"repository_write"}}}}, true},
-		"revoked write":   {&config.File{Grants: map[string]config.Grant{"g": {Capabilities: []string{"repository_write"}, Revoked: true}}}, false},
-		"repo read only":  {&config.File{Grants: map[string]config.Grant{"g": {Capabilities: []string{"repository_read"}}}}, false},
-		"nil config read": {nil, false},
+		"default":            {&config.File{}, repo, false},
+		"allow_prs":          {&config.File{Maintenance: config.Maintenance{AllowPRs: true}}, repo, true},
+		"repo write":         {grant(config.Grant{}), repo, true},
+		"this repo":          {grant(config.Grant{Targets: []string{"Me/Inst"}, Runtime: "actions"}), repo, true},
+		"any runtime":        {grant(config.Grant{Targets: []string{repo}, Runtime: "any"}), repo, true},
+		"other repo":         {grant(config.Grant{Targets: []string{"otherorg/x"}}), repo, false},
+		"targeted, no repo":  {grant(config.Grant{Targets: []string{repo}}), "", false},
+		"local only":         {grant(config.Grant{Runtime: "local"}), repo, false},
+		"expired":            {grant(config.Grant{Expires: "2026-12-01"}), repo, false},
+		"not yet expired":    {grant(config.Grant{Expires: "2027-01-01"}), repo, true},
+		"revoked write":      {grant(config.Grant{Revoked: true}), repo, false},
+		"repo read only":     {grant(config.Grant{Capabilities: []string{"repository_read"}}), repo, false},
+		"nil config read":    {nil, repo, false},
+		"daily cap not used": {grant(config.Grant{MaxDailyActions: 1}), repo, true},
 	}
 	for name, c := range cases {
-		if got := RunTokenWrite(c.cfg); got != c.want {
+		if got := RunTokenWrite(c.cfg, c.repo, now); got != c.want {
 			t.Errorf("%s: RunTokenWrite = %v, want %v", name, got, c.want)
 		}
+	}
+	if r := RunTokenWriteReason(grant(config.Grant{}), repo, now); r != "[grants.g] repository_write" {
+		t.Errorf("reason = %q", r)
 	}
 }
 
@@ -79,5 +100,41 @@ func TestSyncRunToken(t *testing.T) {
 	cfg := &config.File{Maintenance: config.Maintenance{AllowPRs: true}}
 	if _, _, ch, err := SyncParts(wf, cfg, nil); err != nil || !ch.Token {
 		t.Fatalf("SyncParts must sync the token block: %+v %v", ch, err)
+	}
+}
+
+// A workflow without the token markers keeps its token: the problem is
+// reported, louder when the run job's token can write.
+func TestRunTokenProblem(t *testing.T) {
+	now := time.Now()
+	if p := RunTokenProblem(templateWorkflow(t), &config.File{}, "me/inst", now); p != "" {
+		t.Fatalf("the template is managed: %s", p)
+	}
+	cases := map[string]struct {
+		wf    string
+		write bool
+	}{
+		"job write":        {"permissions:\n  contents: read\njobs:\n  run:\n    permissions:\n      contents: write\n    steps: []\n", true},
+		"job read":         {"permissions:\n  contents: write\njobs:\n  run:\n    permissions:\n      contents: read\n    steps: []\n  publish:\n    permissions:\n      contents: write\n", false},
+		"top write":        {"permissions:\n  contents: write\njobs:\n  run:\n    steps: []\n", true},
+		"top write-all":    {"permissions: write-all\njobs:\n  run:\n    steps: []\n", true},
+		"top read":         {"permissions:\n  contents: read\njobs:\n  run:\n    steps: []\n", false},
+		"none (default)":   {"jobs:\n  run:\n    steps: []\n", true},
+		"other job writes": {"permissions:\n  contents: read\njobs:\n  run:\n    steps: []\n  publish:\n    permissions:\n      contents: write\n", false},
+		"job read-all":     {"jobs:\n  run:\n    permissions: read-all\n", false},
+		"commented perms":  {"jobs:\n  run:\n    permissions:\n      # note\n      contents: write\n", true},
+	}
+	for name, c := range cases {
+		if got := RunJobCanWrite([]byte(c.wf)); got != c.write {
+			t.Errorf("%s: RunJobCanWrite = %v, want %v", name, got, c.write)
+		}
+		p := RunTokenProblem([]byte(c.wf), &config.File{}, "me/inst", now)
+		if !strings.Contains(p, "not managed") || strings.Contains(p, "can write contents") != c.write {
+			t.Errorf("%s: problem = %q", name, p)
+		}
+	}
+	allow := &config.File{Maintenance: config.Maintenance{AllowPRs: true}}
+	if p := RunTokenProblem([]byte(cases["job write"].wf), allow, "me/inst", now); strings.Contains(p, "can write contents") {
+		t.Errorf("allow_prs asks for the write token: %s", p)
 	}
 }

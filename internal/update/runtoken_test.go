@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aeonfun/diel/internal/config"
 	"github.com/aeonfun/diel/internal/merge3"
@@ -48,7 +49,7 @@ func TestUpdateCarriesTheRunToken(t *testing.T) {
 		t.Fatal("the update did not bring the read-only run job and the publish job, or lost the instance's schedule")
 	}
 	cfg := &config.File{Maintenance: config.Maintenance{AllowPRs: true}}
-	synced, ch, err := secrets.SyncRunToken([]byte(out), secrets.RunTokenWrite(cfg))
+	synced, ch, err := secrets.SyncRunToken([]byte(out), secrets.RunTokenWrite(cfg, "me/inst", time.Now()))
 	if err != nil || !ch || strings.Contains(string(synced), "DIEL_PUBLISH: defer") {
 		t.Fatalf("allow_prs must get the write block after the update: changed=%v err=%v", ch, err)
 	}

@@ -716,6 +716,18 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 		return 1
 	}
 	changed := ch.Any()
+	repo := secrets.InstanceRepo(cfg.WorkspaceDir)
+	tokenProblem := secrets.RunTokenProblem(raw, cfg, repo, time.Now())
+	if why := secrets.RunTokenWriteReason(cfg, repo, time.Now()); why != "" && tokenProblem == "" {
+		fmt.Fprintf(out, "note: the run job, where skills run, gets a token that can write to this repository because of %s\n", why)
+	}
+	if tokenProblem != "" {
+		if check {
+			fmt.Fprintf(out, "workflow is stale: %s\n", tokenProblem)
+		} else {
+			fmt.Fprintf(os.Stderr, "note: %s\n", tokenProblem)
+		}
+	}
 	// The engine pin: Actions builds what the workflow names, never what
 	// diel.toml says at run time. This command only fills an empty pin; it
 	// never moves one, since diel.toml is what a skill run can push. Moving it
@@ -753,6 +765,8 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 		if differs {
 			fmt.Fprintln(out, setup.PinAdvice(pin, want))
 		}
+		return 1
+	case check && tokenProblem != "":
 		return 1
 	case !changed && !fill && !differs:
 		fmt.Fprintln(out, "workflow up to date")
