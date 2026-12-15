@@ -185,8 +185,9 @@ func TestRunJobRefusesASwappedEngine(t *testing.T) {
 	}
 }
 
-// The engine job is the only job whose token may delete artifacts, and it runs
-// no skill. Its sweep deletes earlier runs' spent handoffs (engine-<run id>
+// The engine and publish jobs are the only jobs whose token may delete
+// artifacts, and neither runs a skill (the publish job deletes only its own
+// run's bundle once pushed). Its sweep deletes earlier runs' spent handoffs (engine-<run id>
 // and the instance's EXTRA_HANDOFFS) once those runs finished: at once after a
 // success, after KEEP_FAILED_MINUTES otherwise, so "Re-run failed jobs" still
 // finds the engine. Unpublished and run-dir artifacts, other workflows'
@@ -195,8 +196,9 @@ func TestRunJobRefusesASwappedEngine(t *testing.T) {
 func TestEngineJobSweepsSpentHandoffs(t *testing.T) {
 	wf := shippedWorkflow(t)
 	engine := jobBody(t, wf, "engine")
-	if len(regexp.MustCompile(`(?m)^\s+actions: write\s*$`).FindAllString(wf, -1)) != 1 || !strings.Contains(engine, "    permissions:\n      contents: read\n      actions: write\n") {
-		t.Fatal("only the engine job may hold actions: write")
+	if len(regexp.MustCompile(`(?m)^\s+actions: write\s*$`).FindAllString(wf, -1)) != 2 || !strings.Contains(engine, "    permissions:\n      contents: read\n      actions: write\n") ||
+		!strings.Contains(jobBody(t, wf, "publish"), "    permissions:\n      contents: write\n      actions: write\n") {
+		t.Fatal("only the engine and publish jobs may hold actions: write")
 	}
 	upload, sweepAt := strings.Index(engine, "name: engine-${{ github.run_id }}"), stepIndex(engine, "Delete spent handoffs")
 	if upload < 0 || sweepAt < upload {
@@ -338,5 +340,46 @@ esac
 	}
 	if out := sweep(); !strings.Contains(out, "::warning title=Handoff sweep::") {
 		t.Fatalf("a failing sweep must warn:\n%s", out)
+	}
+}
+
+// SG-3: the run job's token only reads, so a skill there pushes nothing. The
+// publish job, which runs no skill and names no skill or model secret, takes
+// the run job's commits as a bundle, runs only the engine the engine job
+// built, and `diel publish` vets the bundle before it pushes. The dispatch
+// job runs after it, on the branch as published.
+func TestPublishJobHoldsTheWriteToken(t *testing.T) {
+	wf := shippedWorkflow(t)
+	run := jobBody(t, wf, "run")
+	if !strings.Contains(run, "    # diel:run-token begin\n    permissions:\n      contents: read\n") ||
+		!strings.Contains(run, "      DIEL_PUBLISH: defer\n") || !strings.Contains(run, "      bundle: ${{ steps.bundle.outputs.unpublished }}\n") {
+		t.Fatal("the run job must read only, defer its pushes and hand its bundle on")
+	}
+	if !strings.Contains(wf, "\npermissions:\n  contents: read\n") {
+		t.Fatal("the workflow default token must only read")
+	}
+	pub := jobBody(t, wf, "publish")
+	for _, want := range []string{
+		"    needs: [engine, run]\n",
+		"needs.run.outputs.bundle == 'true'",
+		"persist-credentials: false",
+		`echo "$ENGINE_SHA256  $IN/diel" | sha256sum -c -`,
+		"name: unpublished-${{ github.run_id }}-${{ github.run_attempt }}",
+		`"$RUNNER_TEMP/diel-bin" publish "$RUNNER_TEMP/run-commits/unpublished.bundle"`,
+	} {
+		if !strings.Contains(pub, want) {
+			t.Fatalf("publish job lacks %q", want)
+		}
+	}
+	for _, banned := range []string{"actions/cache", "setup-go", "omp", "ANTHROPIC", "OPENAI", "DIEL_SOURCE_TOKEN", "DIEL_UPDATE_TOKEN", "GH_GLOBAL", "GH_OPERATOR_TOKEN", "DIEL_OUTBOUND_KEY", "diel:skill-secrets", "run-due", "go build"} {
+		if strings.Contains(pub, banned) {
+			t.Fatalf("the publish job must not hold or run %q", banned)
+		}
+	}
+	if !strings.Contains(jobBody(t, wf, "dispatch"), "    needs: [run, publish]\n") {
+		t.Fatal("the dispatch job must run after the publish job")
+	}
+	if strings.Contains(wf, "VISIBILITY NOTE") || strings.Contains(wf, "private for now") {
+		t.Fatal("the workflow still says the engine repo is private")
 	}
 }

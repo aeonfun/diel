@@ -54,11 +54,9 @@ concurrency:
   cancel-in-progress: false
   queue: max
 
+# Each job names its own token permissions; this default covers none of them.
 permissions:
-  contents: write
-  actions: read
-  issues: read
-  pull-requests: write
+  contents: read
 
 env:
   # Workspace directory relative to the repo root. "." = the repo root itself.
@@ -68,8 +66,8 @@ env:
   # The engine this workflow builds: [actions] source_repo@source_ref ("self"
   # builds this repo's own cmd/diel), as `diel secrets workflow`,
   # `diel source set` and `diel update` last wrote it here. It is never
-  # read from diel.toml at run time: a skill run can push diel.toml, but not
-  # this file (github.token never gets the workflows permission).
+  # read from diel.toml at run time: the publish job never pushes diel.toml
+  # from a run, and github.token never gets the workflows permission.
   # diel:engine-source begin
   ENGINE_PIN: ""
   # diel:engine-source end
@@ -80,12 +78,10 @@ env:
   # diel:outbound-mode begin
   OUTBOUND_MODE: "off"
   # diel:outbound-mode end
-  # ENGINE REPO VISIBILITY NOTE. aeonfun/diel is private for now, so
-  # cloning it needs a DIEL_SOURCE_TOKEN secret: a fine-grained, read-only
-  # token with Contents: Read on aeonfun/diel only. When the engine repo
-  # goes public, github.token is enough: change this one line (every
-  # "Engine source not readable" error and alert below prints it).
-  DIEL_SOURCE_HINT: "aeonfun/diel is private for now, so building it needs a DIEL_SOURCE_TOKEN secret (a fine-grained token with only Contents: Read on aeonfun/diel): diel secrets push DIEL_SOURCE_TOKEN"
+  # What every "Engine source not readable" error and alert below prints.
+  # github.token reads public repos and this one; a private engine source
+  # (a private copy of the engine repo) needs DIEL_SOURCE_TOKEN.
+  DIEL_SOURCE_HINT: "A private engine source needs a DIEL_SOURCE_TOKEN secret (a fine-grained token with only Contents: Read on that repository): diel secrets push DIEL_SOURCE_TOKEN"
 
 jobs:
   engine:
@@ -124,8 +120,7 @@ jobs:
         id: engine
         env:
           GH_TOKEN: ${{ github.token }}
-          # A private engine source repo (aeonfun/diel for now, see the
-          # ENGINE REPO VISIBILITY NOTE at the top) needs DIEL_SOURCE_TOKEN, a
+          # A private engine source repo needs DIEL_SOURCE_TOKEN, a
           # fine-grained token with Contents: Read on that repo only (or an
           # operator token that owns it); github.token reads public repos and
           # this one. Only this job, the update job and the dispatch job name
@@ -427,6 +422,11 @@ jobs:
     if: ${{ inputs.update }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # For github.token when DIEL_UPDATE_TOKEN is not set: it opens the pull
+    # request (and cannot push a workflow change).
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Refuse a self-built engine
         # A "self" pin builds this repo's own cmd/diel, which a skill run
@@ -494,21 +494,36 @@ jobs:
   run:
     # The skill job. Treat everything in it as readable by a skill: a skill
     # on a hosted runner has sudo, so it can read the runner's memory, which
-    # holds every secret this job names (even in a skipped step) and the
-    # token that writes caches. So it names only github.token, the model
-    # logins, the channel and Langfuse keys, and the secrets the enabled
-    # skills are granted; never the source, update or operator tokens. It
-    # gets the engine from the engine job and saves no cache that job reads.
-    # github.token here can write contents and pull requests, so a skill that
-    # reads it can push skills, scripts or diel.toml to main past the write
-    # scope; only this workflow is out of its reach. A local daemon holds a
-    # pulled diel.toml security change until `diel daemon trust-config`.
+    # holds every secret this job names (even in a skipped step), this job's
+    # github.token and the token that writes caches. So it names only
+    # github.token, the model logins, the channel and Langfuse keys, and the
+    # secrets the enabled skills are granted; never the source, update or
+    # operator tokens. It gets the engine from the engine job and saves no
+    # cache that job reads.
+    # Its github.token only reads (the block below): the engine commits here
+    # and pushes nothing (DIEL_PUBLISH=defer), and the publish job, where no
+    # skill runs, vets those commits and pushes them. `diel secrets workflow`
+    # writes the block from diel.toml: with [maintenance] allow_prs or a
+    # repository_write grant, Diel opens and merges pull requests from this
+    # job, so its token can write contents and pull requests again, and a
+    # skill that reads it could push to main past the write scope (never
+    # this workflow: github.token gets no workflows permission).
     needs: engine
     if: ${{ !inputs.update }}
     runs-on: ubuntu-latest
     timeout-minutes: 130
+    # diel:run-token begin
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      pull-requests: read
+    env:
+      DIEL_PUBLISH: defer
+    # diel:run-token end
     outputs:
       outbound: ${{ steps.mode.outputs.outbound }}
+      bundle: ${{ steps.bundle.outputs.unpublished }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -798,14 +813,16 @@ jobs:
 
       - name: Push publication
         id: publish
-        # run-due pushes each skill's commit as the skill finishes, so a tick
-        # that runs out of time keeps every skill it completed. This step pushes
-        # what came after (the tick's own bookkeeping) and anything a failed
-        # push left behind. run-due exits nonzero when any due skill fails, so
-        # the step runs regardless of the skill outcome; a push failure is
-        # publication-pending, not a skill failure. Skipped on cancellation,
-        # where the workspace is mid-write: the bundle step below carries the
-        # commits to the next tick instead.
+        # With DIEL_PUBLISH=defer (the default token block above) this job
+        # cannot push: the bundle step below hands every commit to the publish
+        # job. Otherwise run-due pushes each skill's commit as the skill
+        # finishes, so a tick that runs out of time keeps every skill it
+        # completed, and this step pushes what came after (the tick's own
+        # bookkeeping) and anything a failed push left behind. run-due exits
+        # nonzero when any due skill fails, so the step runs regardless of the
+        # skill outcome; a push failure is publication-pending, not a skill
+        # failure. Skipped on cancellation, where the workspace is mid-write:
+        # the bundle step below carries the commits on instead.
         if: ${{ !cancelled() }}
         working-directory: ${{ env.DIEL_WORKSPACE }}
         env:
@@ -816,6 +833,11 @@ jobs:
           set -euo pipefail
           BIN="$RUNNER_TEMP/diel-bin"
           git status --short
+          if [ "${DIEL_PUBLISH:-}" = defer ]; then
+            echo "the publish job pushes this tick's commits"
+            echo "unpublished=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if ! git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
             echo "unpublished=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -834,11 +856,12 @@ jobs:
           fi
 
       - name: Bundle unpublished commits
-        # What this tick committed but could not push (a failed push, or a job
-        # cancelled or timed out before the step above) goes into a git bundle.
-        # The next tick downloads it, replays the commits onto main and pushes
-        # them; `diel fetch --unpublished` does the same from a checkout.
-        # The copy of memory/ and output/ beside it is for people.
+        # What this tick committed but did not push (every commit under
+        # DIEL_PUBLISH=defer, else a failed push, or a job cancelled or timed
+        # out before the step above) goes into a git bundle. The publish job
+        # vets and pushes it; if that job does not, the next tick replays it,
+        # and `diel fetch --unpublished` does the same from a checkout. The
+        # copy of memory/ and output/ beside it is for people.
         id: bundle
         if: ${{ always() }}
         working-directory: ${{ env.DIEL_WORKSPACE }}
@@ -915,6 +938,104 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  publish:
+    # Pushes what the run job committed. The run job's github.token only
+    # reads, so a skill there can push nothing; this job, on a fresh runner
+    # where no skill runs, takes the run job's commits as a git bundle and
+    # `diel publish` replays them onto the branch only when every commit
+    # changes paths a tick publishes: run output and memory, never diel.toml,
+    # skills/, scripts/, soul/, the instructions, CI, a symlink or a path
+    # outside the workspace. A refused bundle pushes nothing and alerts. It
+    # runs the engine the engine job built (checked against its sha256),
+    # nothing from the bundle, and names no secret but the channel keys for
+    # that alert.
+    needs: [engine, run]
+    if: ${{ !cancelled() && !inputs.update && needs.run.outputs.bundle == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Drop committed run state
+        run: rm -rf "$DIEL_WORKSPACE/.diel"
+
+      - name: Download engine
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: engine-${{ github.run_id }}
+          path: ${{ runner.temp }}/engine-handoff
+
+      - name: Install engine
+        # Only the bytes the engine job built: an artifact a skill swapped in
+        # from the run job fails this check.
+        env:
+          ENGINE_SHA256: ${{ needs.engine.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          IN="$RUNNER_TEMP/engine-handoff"
+          echo "$ENGINE_SHA256  $IN/diel" | sha256sum -c -
+          install -m 0755 "$IN/diel" "$RUNNER_TEMP/diel-bin"
+          rm -rf "$IN"
+
+      - name: Download run commits
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: unpublished-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/run-commits
+
+      - name: Configure git
+        run: |
+          git config user.name "diel"
+          git config user.email "diel@users.noreply.github.com"
+
+      - name: Publish run commits
+        working-directory: ${{ env.DIEL_WORKSPACE }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/diel-bin" publish "$RUNNER_TEMP/run-commits/unpublished.bundle"
+
+      - name: Delete published bundle
+        # Pushed, so no later tick needs to replay it. Never fails the job.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: unpublished-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -uo pipefail
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" --jq '.artifacts[].id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" >/dev/null || echo "::warning::could not delete $NAME; the next tick skips it"
+          done
+
+      - name: Alert publish failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          MSG="${GITHUB_REPOSITORY}: Diel could not publish this tick's commits; they stay in the artifact unpublished-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT} for the next tick or diel fetch --unpublished. A refused bundle changed a path a tick never publishes: check the run. $RUN_URL"
+          if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
+            jq -n --arg c "$TELEGRAM_CHAT_ID" --arg t "$MSG" '{chat_id: $c, text: $t, disable_web_page_preview: true}' |
+              curl -fsS -m 20 -H 'Content-Type: application/json' --data @- \
+                "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" >/dev/null ||
+              echo "::warning::Telegram publish-failure alert was not delivered"
+          fi
+          if [ -n "${SLACK_WEBHOOK_URL:-}" ]; then
+            jq -n --arg t "$MSG" '{text: $t}' |
+              curl -fsS -m 20 -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL" >/dev/null ||
+              echo "::warning::Slack publish-failure alert was not delivered"
+          fi
+
   dispatch:
     # [security] outbound = "approve" only (the run job reads the mode before
     # any skill runs). Sends the disclosure drafts the operator approved and
@@ -925,7 +1046,8 @@ jobs:
     # and is the only place the outbound keys and the decision signing key
     # are mapped. Each send is claimed on origin first (a fast-forward push of
     # the record as sending), so a re-run never sends it again.
-    needs: run
+    # After the publish job, so the checkout below holds this tick's commits.
+    needs: [run, publish]
     if: ${{ !cancelled() && !inputs.update && needs.run.outputs.outbound == 'approve' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -940,8 +1062,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The branch as the run job left it, not the commit that started
-          # the run: the decisions and drafts it pushed are part of it.
+          # The branch as the publish job left it, not the commit that started
+          # the run: the decisions and drafts the run made are part of it.
           ref: ${{ github.ref }}
           fetch-depth: 0
           persist-credentials: false
@@ -987,10 +1109,9 @@ jobs:
         if: steps.work.outputs.any == 'true'
         env:
           # github.token reads public repos and this one; a private engine
-          # source (aeonfun/diel for now, see the ENGINE REPO VISIBILITY
-          # NOTE at the top) needs DIEL_SOURCE_TOKEN. An empty token in the
-          # auth header makes GitHub refuse even a public clone, so it falls
-          # back, never blank.
+          # source needs DIEL_SOURCE_TOKEN. An empty token in the auth header
+          # makes GitHub refuse even a public clone, so it falls back, never
+          # blank.
           GH_TOKEN: ${{ github.token }}
           DIEL_SOURCE_TOKEN: ${{ secrets.DIEL_SOURCE_TOKEN || secrets.GH_OPERATOR_TOKEN }}
           # The engine is ENGINE_PIN from the workflow env above, never

@@ -60,6 +60,84 @@ const (
 	ScheduleEnd   = "# diel:schedule end"
 )
 
+// The managed token block of the run job, where skills run: `diel secrets
+// workflow` writes its permissions between these markers. By default the
+// job's github.token only reads, and DIEL_PUBLISH=defer makes the engine
+// commit without pushing; the publish job, where no skill runs, vets the
+// commits and pushes them. An instance that lets Diel open pull requests
+// ([maintenance] allow_prs) or grants repository_write gets a token that can
+// write contents and pull requests there, since those PRs are opened and
+// merged from the run job (RunTokenWrite).
+const (
+	TokenBegin = "# diel:run-token begin"
+	TokenEnd   = "# diel:run-token end"
+)
+
+// RunTokenWrite reports whether cfg needs a run job token that can write:
+// [maintenance] allow_prs, or a repository_write grant that is not revoked.
+func RunTokenWrite(cfg *config.File) bool {
+	if cfg == nil {
+		return false
+	}
+	if cfg.Maintenance.AllowPRs {
+		return true
+	}
+	for _, g := range cfg.Grants {
+		if !g.Revoked && slices.Contains(g.Capabilities, "repository_write") {
+			return true
+		}
+	}
+	return false
+}
+
+// RunTokenLines is the body of the managed token block, at the job's indent.
+func RunTokenLines(pad string, write bool) []string {
+	if write {
+		return []string{
+			pad + "permissions:",
+			pad + "  contents: write",
+			pad + "  actions: read",
+			pad + "  issues: read",
+			pad + "  pull-requests: write",
+		}
+	}
+	return []string{
+		pad + "permissions:",
+		pad + "  contents: read",
+		pad + "  actions: read",
+		pad + "  issues: read",
+		pad + "  pull-requests: read",
+		pad + "env:",
+		pad + "  DIEL_PUBLISH: defer",
+	}
+}
+
+// SyncRunToken returns raw with the managed token block written for write,
+// and whether anything changed. A workflow without the markers is returned
+// as is.
+func SyncRunToken(raw []byte, write bool) ([]byte, bool, error) {
+	lines := strings.Split(string(raw), "\n")
+	begin, end := -1, -1
+	for i, l := range lines {
+		switch strings.TrimSpace(l) {
+		case TokenBegin:
+			begin = i
+		case TokenEnd:
+			end = i
+		}
+	}
+	switch {
+	case begin < 0 && end < 0:
+		return raw, false, nil
+	case begin < 0 || end <= begin:
+		return raw, false, fmt.Errorf("the workflow has an unpaired %q marker", TokenBegin)
+	}
+	pad := lines[begin][:len(lines[begin])-len(strings.TrimLeft(lines[begin], " "))]
+	out := append(append(append([]string{}, lines[:begin+1]...), RunTokenLines(pad, write)...), lines[end:]...)
+	res := []byte(strings.Join(out, "\n"))
+	return res, string(res) != string(raw), nil
+}
+
 // WorkflowPath is the instance workflow, at the repository root (GitHub only
 // runs workflows from there, which is above a workspace in a subdirectory).
 func WorkflowPath(workspace string) string { return scaffold.WorkflowPath(workspace) }
@@ -446,13 +524,14 @@ func Sync(raw []byte, cfg *config.File, items []Item) (out []byte, names []strin
 }
 
 // SyncChanges says which managed parts of the workflow a sync changed: the
-// Run skill step's skill-secrets block, the outbound mode, the schedule.
+// Run skill step's skill-secrets block, the outbound mode, the schedule, the
+// run job's token block.
 type SyncChanges struct {
-	Secrets, Mode, Schedule bool
+	Secrets, Mode, Schedule, Token bool
 }
 
 // Any reports whether any part changed.
-func (c SyncChanges) Any() bool { return c.Secrets || c.Mode || c.Schedule }
+func (c SyncChanges) Any() bool { return c.Secrets || c.Mode || c.Schedule || c.Token }
 
 // SyncParts is Sync, saying which parts changed.
 func SyncParts(raw []byte, cfg *config.File, items []Item) (out []byte, names []string, ch SyncChanges, err error) {
@@ -462,6 +541,10 @@ func SyncParts(raw []byte, cfg *config.File, items []Item) (out []byte, names []
 		return raw, names, SyncChanges{}, err
 	}
 	out, ch.Mode, err = SyncMode(out, cfg.Outbound())
+	if err != nil {
+		return raw, names, SyncChanges{}, err
+	}
+	out, ch.Token, err = SyncRunToken(out, RunTokenWrite(cfg))
 	if err != nil {
 		return raw, names, SyncChanges{}, err
 	}

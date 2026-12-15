@@ -659,6 +659,9 @@ func workflowChanges(ch secrets.SyncChanges, names []string, mode string) string
 	if ch.Schedule {
 		parts = append(parts, "the schedule now follows diel.toml")
 	}
+	if ch.Token {
+		parts = append(parts, "the run job's token now follows [maintenance] allow_prs and the repository_write grants")
+	}
 	switch len(parts) {
 	case 0:
 		return "nothing changed"
@@ -738,6 +741,9 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 			}
 			if ch.Schedule {
 				stale = append(stale, "the schedule should tick for the enabled skills")
+			}
+			if ch.Token {
+				stale = append(stale, "the run job's token should follow [maintenance] allow_prs and the repository_write grants")
 			}
 			fmt.Fprintf(out, "workflow is stale: %s; run diel secrets workflow\n", strings.Join(stale, ", "))
 		}
