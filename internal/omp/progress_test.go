@@ -208,9 +208,9 @@ func TestProgressRendererStatusOnSilentToolUpdates(t *testing.T) {
 func TestProgressRendererStripsControlChars(t *testing.T) {
 	t.Parallel()
 	const secret = "fake-live-credential-0123456789"
-	split := secret[:10] + `​` + secret[10:]
+	split := secret[:10] + "\u200b" + secret[10:]
 	got := feedProgress(t, []string{secret},
-		`{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Reading\u001b]52;c;cHduZWQ=\u0007 the‮ repo​."}],"stopReason":"toolUse"}}`+"\n",
+		`{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Reading\u001b]52;c;cHduZWQ=\u0007 the\u202e repo\u200b."}],"stopReason":"toolUse"}}`+"\n",
 		`{"type":"tool_execution_start","toolCallId":"t1","toolName":"bash","args":{"command":"echo \u001b[2J`+split+`"}}`+"\n",
 	)
 	want := []string{

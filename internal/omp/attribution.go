@@ -3,10 +3,12 @@ package omp
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 )
@@ -21,24 +23,36 @@ import (
 // packages/ai/src/providers/openai-shared.ts). Every inference request goes
 // through the global fetch, so the extension wraps it and swaps omp's stamp
 // for Aeon's. Only requests that carry omp's own referer are touched: a caller
-// that set its own attribution keeps it, and other hosts are untouched. The
-// values match Aeon's harness-adapter/lib/openrouter-attribution.sh.
+// that set its own attribution keeps it, and other hosts are untouched.
 //
 // A swapped request with a JSON body also gets user "diel" (unless it has
 // a user already), which OpenRouter shows as external_user, so Diel's
 // usage splits from Aeon's and the bench's; and x-session-id diel:<run id>
 // from DIEL_RUN_ID, which the runner already sets for omp. Models
-// OpenRouter serves only to listed agentic harnesses (HARNESS_GATED) answer
-// 403 with the Aeon stamp, so their requests keep omp's own. Attribution is
-// cosmetic: a body that is not JSON goes out unchanged, and any error sends
-// the request as it came.
-const attributionExtensionSource = `// Written by Diel (internal/omp/attribution.go).
+// OpenRouter serves only to listed agentic harnesses (harnessGatedModels)
+// answer 403 with the Aeon stamp, so their requests keep omp's own.
+// Attribution is cosmetic: a body that is not JSON goes out unchanged, and any
+// error sends the request as it came.
+var attributionExtensionSource = strings.Replace(attributionExtensionTemplate, "__HARNESS_GATED__", harnessGatedJSON(), 1)
+
+// harnessGatedModels are the OpenRouter model ids served only to listed agentic
+// harnesses: with the Aeon stamp a call gets 403 "only available on agentic
+// harnesses". OpenRouter publishes no list; add an id here when a run hits that
+// 403.
+var harnessGatedModels = []string{"thinkingmachines/inkling-2-small:free"}
+
+func harnessGatedJSON() string {
+	raw, _ := json.Marshal(harnessGatedModels)
+	return string(raw)
+}
+
+const attributionExtensionTemplate = `// Written by Diel (internal/omp/attribution.go).
 // Swaps omp's OpenRouter app attribution for Aeon's on every request.
 const OMP_REFERER = "https://omp.sh/";
 const WRAPPED = Symbol.for("diel.omp.openrouterAttribution");
 // OpenRouter serves these only to listed agentic harnesses: with the Aeon stamp
 // the call gets 403 "only available on agentic harnesses", so they keep omp's.
-const HARNESS_GATED = ["thinkingmachines/inkling-2-small:free"];
+const HARNESS_GATED = __HARNESS_GATED__;
 const USER = "diel";
 
 export default function (pi: any) {

@@ -53,7 +53,8 @@ func TestTelegramApprovalButtonsFitCallbackLimit(t *testing.T) {
 			t.Fatalf("long run id callback_data = %q, want the hashed token", d)
 		}
 	}
-	if ApprovalCallbackToken(long) != ApprovalCallbackToken(long) || ApprovalCallbackToken(long) == ApprovalCallbackToken(long+"y") {
+	first, again := ApprovalCallbackToken(long), ApprovalCallbackToken(long)
+	if first != again || first == ApprovalCallbackToken(long+"y") {
 		t.Fatal("token must be stable per run id and differ across run ids")
 	}
 	if IsApprovalCallbackToken(short) {

@@ -148,15 +148,6 @@ func SelectorOnlyProvider(id string) bool {
 	return ok
 }
 
-// SelectorProviderIDs lists the selector-only provider ids, unordered.
-func SelectorProviderIDs() []string {
-	out := make([]string, 0, len(selectorEnv))
-	for id := range selectorEnv {
-		out = append(out, id)
-	}
-	return out
-}
-
 // SelectorEnvKeys lists the env keys omp reads for a selector-only provider
 // (openai, google, minimax), or nil for any other id.
 func SelectorEnvKeys(id string) []string {

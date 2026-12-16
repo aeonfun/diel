@@ -21,10 +21,10 @@ import (
 // LabelPrefix starts every per-workspace LaunchAgent label.
 const LabelPrefix = "fun.aeon.diel"
 
-// LegacyLabel is the one fixed label every workspace shared before v0.2.3, so
-// installing for a second workspace silently replaced the first one's agent.
-// From v0.2.3 until the rename to Diel it was also the prefix of the
-// per-workspace label (see PreRenameLabel). It is still recognized so status
+// LegacyLabel is the one fixed label every workspace shared in Aeon Next before
+// v0.2.3, so installing for a second workspace silently replaced the first
+// one's agent. From Aeon Next v0.2.3 until the rename to Diel it was also the
+// prefix of the per-workspace label (see PreRenameLabel). It is still recognized so status
 // and uninstall can find and clean an old install.
 const LegacyLabel = "fun.aeon.aeon"
 
@@ -53,7 +53,7 @@ func PlistPath(workspace string) string {
 	return agentPath(Label(workspace))
 }
 
-// LegacyPlistPath is the fixed-label plist an install before v0.2.3 wrote.
+// LegacyPlistPath is the fixed-label plist Aeon Next before v0.2.3 wrote.
 func LegacyPlistPath() string {
 	return agentPath(LegacyLabel)
 }
@@ -434,8 +434,8 @@ func OrphanNote() string {
 	return strings.Join(lines, "\n")
 }
 
-// RemoveLegacy unloads and removes the fixed-label LaunchAgent an install before
-// v0.2.3 wrote.
+// RemoveLegacy unloads and removes the fixed-label LaunchAgent Aeon Next
+// before v0.2.3 wrote.
 func RemoveLegacy() error {
 	return remove(LegacyLabel, LegacyPlistPath())
 }
@@ -448,7 +448,7 @@ func remove(label, path string) error {
 	return os.Remove(path)
 }
 
-// Legacy reports whether the fixed-label LaunchAgent from before v0.2.3 is
+// Legacy reports whether the fixed-label LaunchAgent from Aeon Next before v0.2.3 is
 // installed, and the workspace it ticks ("" when its plist does not say). The
 // workspace is read from the log path, which always sits in the operator tree
 // (the working directory may be the isolated checkout).

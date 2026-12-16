@@ -159,11 +159,6 @@ func readVault(sqlite, path string) ([]string, error) {
 	return nil, err
 }
 
-func vaultSecretValues() []string {
-	values, _ := readVaults(vaultBestEffort)
-	return values
-}
-
 func readVaults(mode vaultMode) ([]string, error) {
 	root, err := realOmpDir()
 	if err != nil {

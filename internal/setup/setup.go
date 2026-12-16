@@ -215,28 +215,6 @@ func UpdateChannelText(text, channel string) string {
 	return setInSection(t, "[update]", "channel", quote(channel))
 }
 
-// SetUpdateChannel sets [update] channel in diel.toml, in place, adding the
-// section when it is missing. A write that does not reload cleanly is rolled
-// back.
-func SetUpdateChannel(dir, channel string) error {
-	path := filepath.Join(dir, "diel.toml")
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	t := UpdateChannelText(string(raw), channel)
-	if err := os.WriteFile(path, []byte(t), 0o644); err != nil {
-		return err
-	}
-	if _, err := config.Load(path); err != nil {
-		if rerr := os.WriteFile(path, raw, 0o644); rerr != nil {
-			return fmt.Errorf("channel edit produced an invalid diel.toml (%v) and restoring the original failed: %w", err, rerr)
-		}
-		return fmt.Errorf("channel edit produced an invalid diel.toml, left unchanged: %w", err)
-	}
-	return nil
-}
-
 // SetPassPrefix sets [secrets] pass_prefix in diel.toml, in place. A file with
 // [secrets.pass] but no [secrets] gets the header just above it. A write that
 // does not reload cleanly is rolled back.

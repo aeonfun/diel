@@ -28,7 +28,7 @@ migrate` leaves them alone.
 1. Stop the old scheduler. On Actions, disable the Aeon Next workflow in the
    repo's Actions tab. On a Mac running it locally, migrate names this
    workspace's old LaunchAgent (`fun.aeon.aeon.*`, or `fun.aeon.aeon` from
-   before v0.2.3) and the command that removes it.
+   Aeon Next before v0.2.3) and the command that removes it.
 2. Install the `diel` binary (see [Install](install.md)), commit or stash any
    local edits, and in the workspace run `diel update migrate --dry-run`, then
    `diel update migrate`. In one commit (`diel: migrate from Aeon Next`) it:
@@ -78,8 +78,10 @@ migrate` leaves them alone.
 A MiniAeon instance has a `miniaeon` launcher and `miniaeon.lock`, workflows
 named `miniaeon.yml` and `miniaeon-secrets.yml` with `# miniaeon:` markers,
 `MINIAEON_*` secrets, and an engine pin, lock and `[actions] source_repo`
-pointing at `aeonfun/miniaeon`, which is now an archive. Left alone, the
-update followed the archive and offered its old release. Its config may
+pointing at `aeonfun/miniaeon`, a private repo that is no longer
+developed. Left alone, the update followed it and offered its old release.
+Only early MiniAeon users have read access there, and the first update after
+the migrate needs it to read the old templates (see below). Its config may
 still be `aeon.toml`: migrate renames it to `diel.toml` too.
 
 1. Stop the old scheduler. On Actions, disable the MiniAeon workflow in the
@@ -92,8 +94,8 @@ still be `aeon.toml`: migrate renames it to `diel.toml` too.
      its `repo` at `aeonfun/diel` on the stable channel. The lock keeps
      the last MiniAeon commit as its version, with `base_repo` naming the old
      repo: Diel's history starts afresh, so no Diel release stands
-     for that commit, and the first update reads the old templates from the
-     archive (it needs read access there) so that built-in files you edited
+     for that commit, and the first update reads the old templates from
+     `aeonfun/miniaeon` (it needs read access there) so that built-in files you edited
      merge rather than all conflict. Until that update, its plan shows the
      current version as `commit 9dac9dc (MiniAeon, aeonfun/miniaeon)`;
    - removes the `miniaeon` launcher and the `miniaeon*.yml` workflows (also a
@@ -103,11 +105,11 @@ still be `aeon.toml`: migrate renames it to `diel.toml` too.
      `.github/workflows/miniaeon.yml.edited` (Actions never runs a file that
      does not end in `.yml`), and listed as a to-do. The update then carries
      your edits over to `diel.yml`: it merges your copy against the MiniAeon
-     template it came from, read from the archive, both under today's names
+     template it came from, read from `aeonfun/miniaeon`, both under today's names
      (`MINIAEON_` becomes `DIEL_`, `miniaeon` becomes `diel`), onto the new
      template, with the engine pin, schedule, outbound mode and skill secrets
      written from `diel.toml` as usual. A clean carry-over removes the kept
-     copy; a clash is a conflict to settle like any other. If the archive
+     copy; a clash is a conflict to settle like any other. If `aeonfun/miniaeon`
      cannot be read, the update adds the new workflow and says the kept copy
      is left for you to carry over by hand;
    - renames the MiniAeon names in your own files (custom skills, scripts,
@@ -258,7 +260,10 @@ the workflow's engine pin, and it refuses to start while `[actions]` names an
 engine the pin does not (see [Actions](actions.md)).
 
 Commands:
-- `diel update check [--json]` shows what the channel offers.
+- `diel update check [--json] [--quiet] [--auto]` shows what the channel
+  offers. `--quiet` prints nothing when up to date and exits 0 when the check
+  fails; `--auto` is the workflow's scheduled check, which does nothing when
+  `[update] check = false` or `DIEL_UPDATE_CHECK=off`.
 - `diel update [--to <version>] [--pr|--here] [--dry-run] [--yes] [--no-packs]`
   applies it (`--to` takes a tag, a branch or a commit; `--no-packs` leaves the
   packs alone).

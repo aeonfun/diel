@@ -264,9 +264,7 @@ func TestDualSchedulerRaceDoubleRuns(t *testing.T) {
 	var conflicts []string
 	if _, err := gitTry(b, "pull", "--rebase", "origin", "main"); err != nil {
 		unmerged, _ := gitTry(b, "diff", "--name-only", "--diff-filter=U")
-		for _, f := range strings.Fields(unmerged) {
-			conflicts = append(conflicts, f)
-		}
+		conflicts = append(conflicts, strings.Fields(unmerged)...)
 		gitRun(t, b, "rebase", "--abort")
 		// Reconcile with a deterministic last-writer-wins policy.
 		gitRun(t, b, "pull", "--rebase", "-X", "theirs", "origin", "main")

@@ -7,6 +7,17 @@ import (
 	"testing"
 )
 
+// ChildEnv is ChildEnvWithCleanup for tests that only read the env: the
+// per-run dirs are removed before it returns.
+func ChildEnv(req Request) []string {
+	env, cleanup, err := ChildEnvWithCleanup(req)
+	if err != nil {
+		return nil
+	}
+	cleanup()
+	return env
+}
+
 func TestBuildEnvOmitsGitHubWithoutGrant(t *testing.T) {
 	t.Parallel()
 	parent := []string{

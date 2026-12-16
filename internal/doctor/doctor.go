@@ -1601,7 +1601,7 @@ func reservedSecretFindings(list []*skill.Skill) []Finding {
 // credential in its secrets but would run without a repository grant. Those
 // keys reach omp only with the grant (omp.GrantGated), so the run is told the
 // token is withheld (or skips, when the secret is required) instead of
-// silently getting the operator's gh token as before v0.2.3.
+// silently getting the operator's gh token as in Aeon Next before v0.2.3.
 func secretGrantFindings(cfg *config.File, list []*skill.Skill) []Finding {
 	var out []Finding
 	origin := gitpub.OriginRepo(cfg.WorkspaceDir)
