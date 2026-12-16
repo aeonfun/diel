@@ -39,8 +39,8 @@ jobs:
           go-version: "1.26"
           check-latest: true
           # Cached by hand below, one entry per job: setup-go's own cache uses one
-          # key for every job, so the first to finish (goreleaser-check, which builds
-          # nothing) saved an ~8 KB entry and the others were refused the save.
+          # key for every job, so the first to finish (once a goreleaser-check job
+          # that built nothing) saved a tiny entry and the others were refused the save.
           cache: false
       # Module cache only; the build cache is Blacksmith's (see test.yml).
       - id: gomod

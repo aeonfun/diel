@@ -62,7 +62,7 @@ func ResolveSource(src, workspace string) string {
 
 // EngineRepo is the engine source a catalog pack comes from when the workspace
 // pins none in [actions] source_repo.
-const EngineRepo = "aeonfun/diel"
+const EngineRepo = version.Repo
 
 // EnginePin is the engine source a workspace pins: [actions] source_repo and
 // source_ref in its diel.toml, else EngineRepo and this binary's version tag.

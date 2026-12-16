@@ -1579,7 +1579,7 @@ func confirmChannelLabel(cu config.ComputerUse) string {
 // removes at start (see computeruse.ReadKeyFile).
 func cmdComputerUseProxy(rest []string) int {
 	var runID, workspace, logFile, catalogFile, server, confirmDir, configDir, keyFile, realCmd string
-	confirmTimeout := 10 * time.Minute
+	confirmTimeout := config.ComputerUse{}.ConfirmTimeout()
 	var realArgs, allowTools []string
 	interactive := false
 	strs := map[string]*string{

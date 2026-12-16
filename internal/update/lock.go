@@ -27,7 +27,7 @@ import (
 const LockFile = "diel.lock"
 
 // DefaultRepo is where the engine comes from when diel.toml names no source.
-const DefaultRepo = "aeonfun/diel"
+const DefaultRepo = version.Repo
 
 // Lock is diel.lock.
 type Lock struct {
