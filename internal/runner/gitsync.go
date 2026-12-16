@@ -52,8 +52,12 @@ func PullWorkspace(ctx context.Context, cfg *config.File, deps Deps) error {
 
 // PushWorkspace pulls, settling conflicts as PullWorkspace does, and pushes.
 // It falls back to a plain push, or a no-op when the publisher cannot push at
-// all (a test stub).
+// all (a test stub). In a deferred publish (PublishDeferred) it pushes nothing
+// and returns ErrPublishDeferred.
 func PushWorkspace(ctx context.Context, cfg *config.File, deps Deps) error {
+	if PublishDeferred() {
+		return ErrPublishDeferred
+	}
 	deps = deps.withDefaults().withChannels(cfg)
 	if p, ok := deps.Git.(gitpub.ResolvingPusher); ok {
 		r := &statesync.Resolver{Now: deps.Now}

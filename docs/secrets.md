@@ -4,9 +4,12 @@
 skill lists in `skill.toml` `secrets = []`, the keys of each enabled channel,
 the model login an Actions run uses, `GH_GLOBAL` when a skill with a repository
 grant asks for a GitHub token (on Actions `github.token` reaches only this
-repo), and the engine's keys (`DIEL_SOURCE_TOKEN`, required when
-`source_repo` is a private repo other than this one, as `aeonfun/diel`
-is for now, see [Actions](actions.md#secrets-the-workflow-reads), `DIEL_UPDATE_TOKEN`,
+repo, and in the job where skills run it only reads, see
+[Actions](actions.md#how-the-jobs-are-split); there the skill's `GH_GLOBAL`
+comes from the `DIEL_CROSS_REPO_TOKEN` repo secret, a token that must not be
+able to push to this repo), and the engine's keys (`DIEL_SOURCE_TOKEN`, required when
+`source_repo` is a private repo other than this one, such as a private fork
+or mirror, see [Actions](actions.md#secrets-the-workflow-reads), `DIEL_UPDATE_TOKEN`,
 `DIEL_LANGFUSE_*`). A skill cannot claim a reserved env name in `secrets`
 (`PATH`, `HOME`, `BASH_ENV`, `NODE_OPTIONS`, `GITHUB_*`, `RUNNER_*`,
 `ACTIONS_*`, `DIEL_*`, `GIT_*`, `INPUT_*`, `LD_*`, `DYLD_*`, ...): the
@@ -67,7 +70,7 @@ diel secrets status                    # NAME | NEEDED BY | LOCAL | REPO | WORKF
 The commands below still work with values outside pass:
 
 ```bash
-diel secrets push GH_GLOBAL ETHERSCAN_API_KEY --from pass   # [secrets.pass] entries to repo secrets
+diel secrets push DIEL_CROSS_REPO_TOKEN ETHERSCAN_API_KEY --from pass   # [secrets.pass] entries to repo secrets
 diel secrets push --missing --from pass --pass-prefix api/myinstance
 ```
 
@@ -98,7 +101,13 @@ diel secrets push --missing --from pass --pass-prefix api/myinstance
   terminal unless `--yes`. Name secrets, or use `--missing` (the default) or
   `--all`. `--missing` and `--all` leave channel keys out unless
   `--channels`; naming a channel key pushes it. It never pushes your own gh
-  login as `GH_GLOBAL`: store a scoped PAT first. The target is origin unless
+  login as `GH_GLOBAL` or `DIEL_CROSS_REPO_TOKEN`: store a scoped PAT first.
+  For `DIEL_CROSS_REPO_TOKEN` (what a granted skill gets as `GH_GLOBAL` on
+  Actions) pick one that cannot push to this repo, such as a fine-grained
+  token that leaves it out: the workflow's cross-repo-check job stops the
+  tick otherwise. It is read only under its own name
+  (`DIEL_CROSS_REPO_TOKEN` in the env, `daemon.env` or `[secrets.pass]`),
+  never from your `GH_GLOBAL`. The target is origin unless
   `--repo owner/name`.
 - Before it stores `DIEL_SOURCE_TOKEN` (or `GH_OPERATOR_TOKEN` when the
   repo has nothing ahead of it, so the build would fall back on it), `push` asks GitHub with that token for the engine source repo and
@@ -115,7 +124,7 @@ diel secrets push --missing --from pass --pass-prefix api/myinstance
 
   [secrets.pass]
   RESEND_API_KEY = "api/resend"
-  GH_GLOBAL = "api/github-pat-myinstance"
+  DIEL_CROSS_REPO_TOKEN = "api/github-pat-other-repos"
   DIEL_SOURCE_TOKEN = "api/diel-source-read"
   ```
 
@@ -133,10 +142,22 @@ secrets.NAME }}` line per skill secret an enabled skill gets on Actions (its
 runtime is `actions` or `any`, and its grant lets the secret through). `secrets
 push` and `pack enable`/`disable` refresh it; commit the workflow afterwards
 (`github.token` cannot push workflow changes). `secrets workflow` also fills an
-empty engine pin (it never moves one; see [Actions](actions.md)). `secrets
-workflow --check` exits 1 when the block is stale or the pin is empty or
-disagrees with diel.toml, and `doctor` warns about a missing or unmapped
-secret. A secret a skill lists but the workflow does not map is dropped
+empty engine pin (it never moves one; see [Actions](actions.md)) and writes
+the run job's token block (always read-only: the prs job opens and merges
+pull requests, see [Actions](actions.md#how-the-jobs-are-split)). It never
+maps a secret that can write this repo or that the engine uses into the run
+job (`GH_GLOBAL`, `GH_OPERATOR_TOKEN`, `DIEL_UPDATE_TOKEN`,
+`DIEL_SOURCE_TOKEN`, `DIEL_OUTBOUND_KEY`, `DIEL_OUTBOUND_BOT_TOKEN`,
+`DIEL_APPROVAL_BOT_TOKEN`), and removes such a line it finds there.
+`secrets workflow --check` exits 1 when the block is stale or missing (no
+`# diel:run-token` markers), when the run job names one of those secrets,
+when `[maintenance] allow_prs` is on and the workflow has no prs job, or the
+pin is empty or disagrees with diel.toml, and `doctor` warns about a run job
+token Diel does not manage and about a missing or unmapped secret (and fails
+on an engine secret in the run job). With `allow_prs` and Telegram on,
+`status` and `doctor` also list `DIEL_APPROVAL_BOT_TOKEN`, the optional
+second bot whose Approve taps merge the prs job's pull requests on Actions
+([setup](channels.md#approvals-bot-for-actions)). A secret a skill lists but the workflow does not map is dropped
 silently on Actions when it is optional, so keep the block current. Every
 value a skill lists is masked from what a run writes or sends from 4 bytes
 (other credentials from 8), and so is a run of half the value or more (at

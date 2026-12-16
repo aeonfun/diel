@@ -161,6 +161,11 @@ func LocalSource(workspace string, it Item) string {
 }
 
 func localNames(it Item) []string {
+	// The cross-repo token is read under its own name only: the operator's
+	// GH_GLOBAL can push to this repo, so it must never be sent as it.
+	if it.Secret == CrossRepoSecret {
+		return []string{CrossRepoSecret}
+	}
 	out := []string{it.Name}
 	if it.Secret != it.Name {
 		out = append(out, it.Secret)
@@ -272,7 +277,11 @@ func Lookup(ctx context.Context, cfg *config.File, workspace string, it Item, so
 // instance's [secrets] pass_prefix. "" when there is none.
 func PassPath(cfg *config.File, it Item, prefix string) string {
 	if cfg != nil {
-		for _, n := range []string{it.Secret, it.Name} {
+		names := []string{it.Secret, it.Name}
+		if it.Secret == CrossRepoSecret {
+			names = localNames(it)
+		}
+		for _, n := range names {
 			if p := strings.TrimSpace(cfg.Secrets.Pass[n]); p != "" {
 				return p
 			}

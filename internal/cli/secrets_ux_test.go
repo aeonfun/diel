@@ -362,3 +362,28 @@ func TestSecretsVerifyRefusesWithNothingLocal(t *testing.T) {
 		t.Fatalf("dispatched a verify run: %q", b)
 	}
 }
+
+// A workflow that lost the run job's token markers (an update conflict, a
+// hand edit) fails --check and is noted by a plain run, which cannot fix it.
+func TestSecretsWorkflowFlagsAnUnmanagedRunToken(t *testing.T) {
+	cfg := secretsWorkspace(t, "")
+	var out bytes.Buffer
+	secretsWorkflow(cfg, nil, &out)
+	wf := secrets.WorkflowPath(cfg.WorkspaceDir)
+	raw := readFile(t, wf)
+	b, e := strings.Index(raw, "    "+secrets.TokenBegin), strings.Index(raw, secrets.TokenEnd)
+	if b < 0 || e < 0 {
+		t.Fatal("no token block in the scaffolded workflow")
+	}
+	hand := raw[:b] + "    permissions:\n      contents: write\n" + raw[e+len(secrets.TokenEnd)+1:]
+	if err := os.WriteFile(wf, []byte(hand), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := secretsWorkflow(cfg, []string{"--check"}, &out); code != 1 || !strings.Contains(out.String(), "not managed by diel") || !strings.Contains(out.String(), "can write contents") {
+		t.Fatalf("--check: exit %d\n%s", code, out.String())
+	}
+	if readFile(t, wf) != hand {
+		t.Fatal("--check wrote the workflow")
+	}
+}

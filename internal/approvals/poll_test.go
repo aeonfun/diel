@@ -359,3 +359,28 @@ func TestDispatchPollerConfirmsHandledTaps(t *testing.T) {
 		t.Fatalf("getUpdates offsets %v, want a confirm at 401 (before the run tap)", offsets)
 	}
 }
+
+// The prs job's poller (HoldOutbound, no Outbound) applies approval taps and
+// leaves disclosure taps for the dispatch job.
+func TestPollApprovalsLeavesDisclosureTaps(t *testing.T) {
+	ws := t.TempDir()
+	upd := []any{
+		callbackUpdate(200, 42, channels.CBSendPrefix+"tok", "operator"),
+		callbackUpdate(201, 42, channels.CBApprovePrefix+"run_x", "operator"),
+	}
+	s := &tgServer{updates: mustJSON(t, upd)}
+	srv := httptest.NewServer(s.handler())
+	defer srv.Close()
+	var runs []string
+	p := &Poller{
+		APIBase: srv.URL, Token: "T", ChatID: "42", Workspace: ws, HoldOutbound: true,
+		Apply: func(run, _, _ string) (string, error) { runs = append(runs, run); return "merged", nil },
+	}
+	n, err := p.PollOnce(context.Background())
+	if err != nil || n != 1 || len(runs) != 1 || runs[0] != "run_x" {
+		t.Fatalf("n=%d runs=%v err=%v", n, runs, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(ws, ".diel", "telegram-offset")); strings.TrimSpace(string(b)) != "200" {
+		t.Fatalf("watermark = %q, want 200 (the disclosure tap stays)", b)
+	}
+}

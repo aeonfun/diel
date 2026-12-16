@@ -47,8 +47,9 @@ for the next catch-up tick. `diel doctor` warns when the two disagree.
 
 A release build of `diel init` already pins the source to
 `aeonfun/diel` at its own tag, so `source set` is only needed for a fork
-or a source build. Any private source repo needs `DIEL_SOURCE_TOKEN`, and
-that includes `aeonfun/diel` for now (see the note below).
+or a source build. `aeonfun/diel` is public, so the engine job clones it
+with no token; a private source repo (a fork or mirror) needs
+`DIEL_SOURCE_TOKEN` (see the note below).
 `init` on a TTY asks for the source repo. The scaffolded workflow already maps
 a Claude setup-token (`CLAUDE_CODE_OAUTH_TOKEN` → `ANTHROPIC_OAUTH_TOKEN`) and
 provider API keys; it skips when neither is set. Skill secrets (PostHog,
@@ -57,16 +58,15 @@ workflow` (see [Secrets](secrets.md)), never by hand. `github.token` is enough
 for this repo; a skill that needs org/user APIs needs its own PAT as a named
 secret, not as the Diel default.
 
-> **Engine repo visibility (for now).** `aeonfun/diel` is private for
-> now, so the engine job cannot clone it with `github.token`: without
+> **Private forks and mirrors.** `github.token` reads only the instance
+> repo, so the engine job cannot clone a private source repo with it: without
 > `DIEL_SOURCE_TOKEN` it fails with "Repository not found". Make a
 > fine-grained token (GitHub, Settings, Developer settings, Fine-grained
-> tokens) with Repository access set to only `aeonfun/diel` and
+> tokens) with Repository access set to only that source repo and
 > Contents: Read-only, nothing else, then store it with
 > `diel secrets push DIEL_SOURCE_TOKEN` (it checks the token can read the
-> repo first). `diel secrets status` already lists it as required. When the
-> repo goes public this note goes away and no token is needed; the workflow
-> keeps the same wording in one `DIEL_SOURCE_HINT` line.
+> repo first). `diel secrets status` lists it as required when the source
+> repo is private.
 
 ## Secrets the workflow reads
 
@@ -85,8 +85,8 @@ Named secrets only, never the whole store:
   not a ChatGPT (`openai-codex`) or Gemini CLI (`google-gemini-cli`) login, so
   they do nothing as a `[cascade].order` entry or for auto; ChatGPT needs
   `diel auth login openai-codex` or `DIEL_TOKEN_OPENAI_CODEX`
-- Engine source (required while `source_repo` is a private repo, which
-  `aeonfun/diel` is for now, see the note below): `DIEL_SOURCE_TOKEN` (else
+- Engine source (required only when `source_repo` is a private repo, such
+  as a private fork or mirror, see the note above): `DIEL_SOURCE_TOKEN` (else
   `GH_OPERATOR_TOKEN`; never `GH_GLOBAL`), a token that can READ that engine
   source repo, not the instance repo. Make it a fine-grained token that selects only that engine repo with
   Contents: Read and nothing else; `secrets push` checks it can read it
@@ -95,6 +95,17 @@ Named secrets only, never the whole store:
 - Channels: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SLACK_WEBHOOK_URL`
 - Approvers (optional): `TELEGRAM_APPROVER_IDS`, comma-separated Telegram user
   ids allowed to tap Approve/Reject besides the private-chat owner
+- Approvals bot (optional): `DIEL_APPROVAL_BOT_TOKEN`, a second Telegram bot
+  whose Approve taps merge the self-evolution pull requests the prs job opens.
+  Only the prs job holds it. Without it those pull requests are merged on
+  GitHub ([setup](channels.md#approvals-bot-for-actions))
+- Cross-repo token (optional): `DIEL_CROSS_REPO_TOKEN`, the GitHub token a
+  skill with a repository grant gets on Actions (as `GH_GLOBAL`) for work on
+  other repos. It must not be able to push to the instance repo: the
+  cross-repo-check job, which runs no skill, stops the tick when it can. Use a
+  machine account's token, or a fine-grained token that leaves the instance
+  repo out. The run job never maps the `GH_GLOBAL` repo secret (only the
+  dispatch job does, for approved disclosures)
 - Langfuse (optional): `DIEL_LANGFUSE_PUBLIC_KEY`, `DIEL_LANGFUSE_SECRET_KEY`,
   and the repository variable `DIEL_LANGFUSE_HOST` (see [Langfuse traces](langfuse.md))
 - Updates (optional): `DIEL_UPDATE_TOKEN`, a token with contents, pull
@@ -105,15 +116,129 @@ Named secrets only, never the whole store:
 
 The workflow runs as separate jobs because a skill can read every secret its
 own job names: on a GitHub-hosted runner it has sudo, so the runner's memory
-(which holds the job's secrets, even those of skipped steps, and the token
-that writes caches) is open to it. The **engine** job builds the pinned
-engine and checks for updates; the **update** job opens update pull requests;
-the **dispatch** job sends approved disclosures. None of them runs a skill.
-The **run** job, where skills run, names only `github.token`, the model
-logins and provider keys, the channel and Langfuse keys and the skill secrets
-`secrets workflow` maps: treat all of those as readable by any skill that
-runs on Actions. It never names the source, update or operator tokens or the
-cross-repo PAT (`GH_GLOBAL`), and it gets the engine as an artifact it refuses
+(which holds the job's secrets, even those of skipped steps, the job's
+`github.token` and the token that writes caches) is open to it. The
+**engine** job builds the pinned engine and checks for updates; the
+**update** job opens update pull requests; the **publish** job pushes what
+the run job committed; the **prs** job opens the pull requests the run job
+staged and merges them on approval; the **dispatch** job sends approved
+disclosures. None
+of them runs a skill. The **run** job, where skills run, names only
+`github.token`, the model logins and provider keys, the channel and Langfuse
+keys and the skill secrets `secrets workflow` maps: treat all of those as
+readable by any skill that runs on Actions.
+
+The run job's `github.token` only reads (contents, pull requests, issues and
+Actions), so a skill that reads it cannot push, open or merge a pull request,
+or touch issues. The engine there commits each run and pushes nothing
+(`DIEL_PUBLISH: defer`); the commits leave the job as a git bundle. The
+publish job, on a fresh runner with the engine the engine job built, runs
+`diel publish` on that bundle. It first runs `git fsck` on the bundle's
+objects and refuses a bundle over 256 MB, with a file over 64 MB, or with
+more than 1 GB of files once unpacked. Then it checks each commit on its own:
+
+- Every commit may change the engine's shared bookkeeping: `memory/events`,
+  `memory/logs`, `memory/outbox`, `memory/threads`, `memory/dedupe`,
+  `memory/cron-state.json`, `memory/grant-usage.json`, `memory/skill-health`,
+  `memory/proposals`, `memory/intentions`, `memory/next-wake.json`,
+  `memory/MEMORY.md`, `memory/topics`, `memory/candidates`, the provider
+  pause files, outbound decisions and sync conflict backups.
+- A skill's own `memory/<skill>`, `memory/skills/<skill>`, `output/<skill>`
+  and its `permissions.write` paths can only change in a commit the engine
+  made for a run of that skill (its subject names the run id). One skill's
+  commit cannot write another skill's files or a path another skill's write
+  grant opens.
+- No commit may touch `diel.toml`, `skills/`, `scripts/`, `soul/`,
+  `AGENTS.md`, `STRATEGY.md`, any `.git*` file or folder at any depth
+  (`.github/`, a nested `.gitignore`, `.gitattributes`, `.gitmodules`),
+  `.mailmap`, a circuit breaker reset (`memory/events/resets`, which only
+  `diel circuit reset` writes), a path outside the workspace, a symlink or a
+  submodule.
+
+A refused commit is dropped and the rest are pushed, so one bad skill does
+not hold back the others; the publish job then fails and alerts on Telegram
+or Slack, and the bundle stays in the `unpublished-<run id>-<attempt>`
+artifact. A bundle with a merge commit is pushed whole or not at all.
+Before the push, the publish job puts back the state a skill could use to
+lift its own limits: grant usage counts only go up from what the branch
+held, a provider pause on the branch stays until it ends, and
+`memory/cron-state.json` (failure streaks, circuit breaker pauses, last
+runs) is rebuilt from the run records.
+
+What stays writable by any skill that runs on Actions: the shared
+bookkeeping above, through a run record (a skill with a shell can forge a
+commit subject or a run record, so the per-skill check stops mistakes and
+casual tampering, not a determined skill), and `memory/MEMORY.md` and
+`memory/topics`, which every later run reads, locally too. Review a skill
+before you enable it on Actions.
+
+Pull requests are opened and merged outside the run job too. A
+self-evolution proposal (`[maintenance] allow_prs = true`) still runs its
+checks and the maintenance gate in the run job, but the run job only stages
+it: `memory/proposals/<run>/request.json` names the branch
+(`diel/evolve-<run>`), the base, the title, the body and each file with its
+sha256, beside the staged files. The **prs** job, on a fresh runner with the
+engine the engine job built and a token that can write contents and pull
+requests, runs `diel publish --prs`. It checks each new request: allow_prs on,
+a run id of the skill it names, the branch `diel/evolve-<run>`, the base the
+default branch, at most 100 files of 1 MB each (8 MB in all), only the paths
+a proposal changes (`diel.toml`, `AGENTS.md`, `STRATEGY.md`, `soul/`,
+`skills/`, `scripts/`), never `.github/` or another `.git*` file, nothing
+through a symlink, the bytes matching the request, and the same structural
+checks the run job ran (the gate is not run again: it runs repository code).
+Then it pushes the branch, opens the pull request, marks the run pending
+approval and sends the approval card. It opens at most 5 a tick. A refused
+request is recorded in `memory/opened-prs.json`, noted on the run and
+alerted, and not tried again. Approve and Reject taps on the card are read
+by the prs job too, and only when it holds the approvals bot
+(`DIEL_APPROVAL_BOT_TOKEN`, which no other job names): it sends the card from
+that bot, and each button carries a signature, made with a key derived from
+that bot's token, over the decision, the run, the pull request, the head it
+pushed and a one-time nonce. A tap counts only from the private-chat owner or
+a user in `TELEGRAM_APPROVER_IDS`, only with a valid signature, and only once.
+It merges, pinned to the head it pushed and with the merge method it recorded
+from the skill's `skill.toml`, only a pull request listed in
+`memory/opened-prs.json` for that run, which only the prs job writes (a run
+job bundle that touches it is refused), and only while GitHub still shows it
+open on `diel/evolve-<run>` of this repository, at that head, into the
+default branch. Without the approvals bot the prs job opens the pull request
+and sends a note to merge it on GitHub. The run job's own bot
+(`TELEGRAM_BOT_TOKEN`) never merges on Actions, since a skill there can read
+its token: an Approve tap on it is refused with how to merge instead, and a
+Reject tap is recorded, closing nothing. A pull request a skill opened itself
+and registered is not merged on Actions either: merge it on GitHub or with
+`diel approve` on your machine. Approvals from Slack go through
+`diel approve` as before. A request must have been committed under its own
+run's commit, and if a pull request for its branch is already open (an
+earlier attempt whose records never reached the branch) the prs job adopts
+it when it holds exactly the request's files, instead of opening another. It
+opens at most 5 valid requests a tick; refused ones do not count, and a
+folder under `memory/proposals/` not named for a run is deleted and reported.
+
+The token block sits between `# diel:run-token` markers that
+`diel secrets workflow` (and `diel update`) writes. It only reads, whatever
+`diel.toml` says; a block an older Diel wrote with a write token (for
+`allow_prs` or a `repository_write` grant) goes back to read-only. No skill
+writes this repository on Actions, whatever its grants: its writes go through
+the publish job, and its proposals through the prs job. A skill with a
+repository grant that works on other repos gets `GH_GLOBAL` mapped from
+`DIEL_CROSS_REPO_TOKEN`, which the cross-repo-check job refuses when it can
+push to this repository. The run job never names `GH_GLOBAL`,
+`GH_OPERATOR_TOKEN`, `DIEL_UPDATE_TOKEN`, `DIEL_SOURCE_TOKEN`,
+`DIEL_OUTBOUND_KEY` or the outbound and approvals bots:
+`diel secrets workflow` and `diel update` remove such a line from it, and
+`diel secrets workflow --check` and `diel doctor` fail on it. With
+`allow_prs` on and no prs job in the workflow, `diel secrets workflow --check`
+fails and `diel doctor` warns; `diel update` brings the job. A workflow
+without the markers (an update that hit a conflict, a hand edit) keeps
+whatever token it had: `diel secrets workflow --check` fails and
+`diel doctor` warns, louder when that token can write; `diel update` brings
+the managed block back. The publish job's token writes contents only; a
+separate publish-cleanup job deletes the pushed bundle with `actions: write`.
+Re-running a failed publish job finds the same bundle: its name comes from
+the run job.
+The run job never names the source, update or operator tokens or the
+operator's `GH_GLOBAL`, and it gets the engine as an artifact it refuses
 unless its sha256 matches what the engine job built. The engine job restores
 no cache a skill could have written: the built binary is cached under a key
 that carries an HMAC of the engine commit with the source token, which the
@@ -196,7 +321,8 @@ workflow builds diel from a source repo. It is not a fork of the engine.
 The workflow builds the engine its own `ENGINE_PIN` names (top of
 `.github/workflows/diel.yml`, `owner/repo@ref`, or `self` for a repo that
 carries `cmd/diel`), never what `diel.toml` says at run time: a skill run
-can push `diel.toml`, but `github.token` can never push a workflow change.
+cannot push `diel.toml` (the publish job refuses it), and `github.token` can
+never push a workflow change.
 `diel source set` (where you name the engine) and `diel update` (which
 takes the repo from the pin or `diel.lock`, never from diel.toml) move the
 pin; `diel secrets workflow` only fills an empty one. Commit and push the

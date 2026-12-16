@@ -562,6 +562,7 @@ func actionsInstanceFindings(cfg *config.File, workflowPath string) []Finding {
 			out = append(out, Finding{"warn", "workflow does not map CLAUDE_CODE_OAUTH_TOKEN to ANTHROPIC_OAUTH_TOKEN; a subscription-only GitHub instance will skip every tick"})
 		}
 		out = append(out, enginePinFindings(cfg, raw)...)
+		out = append(out, runTokenFindings(cfg, raw, secrets.InstanceRepo(cfg.WorkspaceDir), time.Now())...)
 		out = append(out, scheduleFindings(cfg, raw, time.Now())...)
 	}
 	if strings.TrimSpace(cfg.Actions.SourceRepo) != "" {
@@ -598,6 +599,27 @@ func scheduleFindings(cfg *config.File, raw []byte, now time.Time) []Finding {
 		return nil
 	}
 	return []Finding{{"warn", fmt.Sprintf("the workflow's schedule (%s) does not match the enabled skills' slots (%s), so a skill can wait for the next catch-up tick: run `diel secrets workflow` and push the workflow", strings.Join(crons, "; "), strings.Join(want, "; "))}}
+}
+
+// runTokenFindings checks the run job's token, where skills run: a workflow
+// without the managed token block keeps whatever token it had (warned, louder
+// when it can write), and an instance with [maintenance] allow_prs needs the
+// prs job that opens the pull requests the run job stages.
+func runTokenFindings(cfg *config.File, raw []byte, repo string, now time.Time) []Finding {
+	var out []Finding
+	if p := secrets.RunTokenProblem(raw); p != "" {
+		out = append(out, Finding{"warn", p})
+	}
+	if p := secrets.PRsJobProblem(raw, cfg); p != "" {
+		out = append(out, Finding{"warn", p})
+	}
+	if p := secrets.RunJobSecretsProblem(raw); p != "" {
+		out = append(out, Finding{"error", p})
+	}
+	if p := secrets.ApprovalBotProblem(raw, cfg); p != "" {
+		out = append(out, Finding{"warn", p})
+	}
+	return out
 }
 
 // enginePinFindings checks the engine the workflow builds against [actions]

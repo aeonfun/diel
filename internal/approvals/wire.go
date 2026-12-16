@@ -2,8 +2,10 @@ package approvals
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/aeonfun/diel/internal/config"
@@ -21,6 +23,7 @@ import (
 // rejecting closes it - the same gate as `diel approve`.
 func Poll(ctx context.Context, cfg *config.File) (int, error) {
 	p := &Poller{
+		APIBase:     telegramAPIBase,
 		Token:       os.Getenv("TELEGRAM_BOT_TOKEN"),
 		ChatID:      os.Getenv("TELEGRAM_CHAT_ID"),
 		ApproverIDs: ParseApproverIDs(os.Getenv("TELEGRAM_APPROVER_IDS")),
@@ -39,6 +42,22 @@ func Poll(ctx context.Context, cfg *config.File) (int, error) {
 			}
 			return "", nil
 		},
+	}
+	if runner.PublishDeferred() {
+		// The Actions run job: its token cannot merge, and a skill there can
+		// read this bot's token, so a tap on it never merges. A pull request
+		// the prs job opened is approved on the approvals bot's card
+		// (PollApprovals); a reject here is recorded, closing nothing.
+		p.Apply = func(runID, decision, operator string) (string, error) {
+			if d := strings.ToLower(strings.TrimSpace(decision)); d != "reject" {
+				return "", fmt.Errorf("not merged from this bot on Actions: approve on the approvals bot's card (%s), merge it on GitHub, or run diel approve %s on your machine", runner.ApprovalBotEnv, runID)
+			}
+			rec, err := runner.Approve(cfg, runID, decision, operator, time.Now(), nil, gitpub.Git{}, false)
+			if err != nil {
+				return "", err
+			}
+			return rec.Approval.Detail, nil
+		}
 	}
 	if cfg.OutboundApprove() {
 		// A disclosure tap is signed where the key is: a local owner's own
@@ -79,6 +98,43 @@ func PollOutbound(ctx context.Context, cfg *config.File, s *outbound.Signer) (n 
 	return n, p.Confirm, err
 }
 
+// PollApprovals is the prs job's poll of the approvals bot
+// (runner.ApprovalBotEnv), which no other job holds: it reads the
+// Approve/Reject taps on the cards that job sent and applies each with
+// runner.ApproveSigned, which checks the button's signature, then merges or
+// closes only a pull request this instance opened (runner.OpenedPRsFile) on
+// its pushed head. Without the approvals bot it does nothing.
+// repo is this instance's owner/name, defaultBranch its default branch.
+// confirm tells Telegram those taps were handled; call it once the records
+// are pushed. Only the executor that owns scheduled work polls.
+func PollApprovals(ctx context.Context, cfg *config.File, repo, defaultBranch string) (n int, confirm func(context.Context) error, err error) {
+	token := strings.TrimSpace(os.Getenv(runner.ApprovalBotEnv))
+	if !due.OwnsSchedule(cfg) || token == "" {
+		return 0, func(context.Context) error { return nil }, nil
+	}
+	p := &Poller{
+		APIBase:        telegramAPIBase,
+		Token:          token,
+		ChatID:         os.Getenv("TELEGRAM_CHAT_ID"),
+		ApproverIDs:    ParseApproverIDs(os.Getenv("TELEGRAM_APPROVER_IDS")),
+		Workspace:      cfg.WorkspaceDir,
+		OutcomeButtons: cfg.Channels.Telegram.OutcomeButtonsOn(),
+		HoldOutbound:   true,
+		Apply: func(runID, decision, operator string) (string, error) {
+			rec, err := runner.ApproveSigned(ctx, cfg, token, runID, decision, operator, time.Now(), gitpub.Git{}, gitpub.Git{}, repo, defaultBranch)
+			if err != nil {
+				return "", err
+			}
+			if rec != nil && rec.Approval != nil {
+				return rec.Approval.Detail, nil
+			}
+			return "", nil
+		},
+	}
+	n, err = p.PollOnce(ctx)
+	return n, p.Confirm, err
+}
+
 // applyOutbound records a disclosure card tap as a signed decision and
 // commits it. It never sends: the dispatcher does, on its pass.
 func applyOutbound(cfg *config.File, s *outbound.Signer, token, decision, operator string, git gitpub.Publisher) (string, error) {
@@ -96,6 +152,10 @@ func applyOutbound(cfg *config.File, s *outbound.Signer, token, decision, operat
 	}
 	return "approved " + rec.ID + "; the dispatcher sends it on this pass", nil
 }
+
+// telegramAPIBase is the Bot API base Poll and PollApprovals use ("" is
+// Telegram's); a test points it at a fake.
+var telegramAPIBase string
 
 // pollTick is the poll PollScheduled runs; a test swaps it.
 var pollTick = Poll

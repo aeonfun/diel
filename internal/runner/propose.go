@@ -399,6 +399,18 @@ func proposeMutations(ctx context.Context, cfg *config.File, runID, skillName st
 	}
 
 	body := proposalBody(skillName, runID, spec, res, gateModified)
+	if PublishDeferred() {
+		// This job's token only reads: stage the pull request for the prs
+		// job, which runs no skill, to check and open (OpenStagedPRs). The
+		// run's record gets its approval there, once the PR exists.
+		if rerr := restorePreMutation(workspace, backup, before, files); rerr != nil {
+			return "", rerr
+		}
+		if err := stagePRRequest(workspace, runID, skillName, "diel: "+skillName+" "+runID, body, "", files); err != nil {
+			return "memory/proposals/" + runID, fmt.Errorf("stage pull request: %w", err)
+		}
+		return "memory/proposals/" + runID, nil
+	}
 	url, err := prop.Propose(workspace, gitpub.Proposal{
 		Branch: proposalBranch(runID),
 		Title:  "diel: " + skillName + " " + runID,

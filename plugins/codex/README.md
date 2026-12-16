@@ -5,10 +5,8 @@ Thin wrapper around the `diel` CLI. It does not replace Diel execution.
 The only required file is `.codex-plugin/plugin.json`. Skills teach Codex to shell out to `diel`.
 
 Needs `diel` on your PATH first:
-`curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh`.
-While the repo is private (for now) that URL returns 404: with a `gh auth login`
-that can read it, run `gh api repos/aeonfun/diel/contents/install.sh -H 'Accept: application/vnd.github.raw' | sh`
-([details](../../docs/install.md#while-the-repo-is-private)).
+`curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh`
+([details](../../docs/install.md#install)).
 
 Install from GitHub:
 

@@ -56,6 +56,44 @@ For GitHub Actions, copy them to the repo as well:
 `diel secrets push --channels` (a plain `secrets push` leaves channel keys
 out).
 
+## Approvals bot (for Actions)
+
+On your own machine, Approve and Reject taps on the main bot work as they
+always did. On GitHub Actions, the job where skills run also holds
+`TELEGRAM_BOT_TOKEN`, so a skill could fake a tap on it. That bot therefore
+only notifies there: an Approve tap on it is refused with how to merge
+instead, and a Reject tap is recorded.
+
+To approve the self-evolution pull requests Diel opens on Actions
+(`[maintenance] allow_prs`) from Telegram, give it a second bot that only the
+job that opens and merges them (the prs job) holds:
+
+1. **Make a second bot.** In [@BotFather](https://t.me/BotFather), send
+   `/newbot` again and pick another name and username. Its token is
+   `DIEL_APPROVAL_BOT_TOKEN`. Do not reuse the main bot's token.
+2. **Let it reach you.** Send the new bot any message (or add it to the same
+   group as the main bot). It posts in the same `TELEGRAM_CHAT_ID`, and the
+   same people may tap: you in a private chat, plus anyone in
+   `TELEGRAM_APPROVER_IDS`.
+3. **Store it on the repo only.** It is not needed on your machine:
+
+   ```bash
+   diel secrets push DIEL_APPROVAL_BOT_TOKEN --stdin
+   ```
+
+4. **Check it.** `diel doctor` stops warning about it, and the next pull
+   request Diel opens comes with its approval card from the new bot.
+
+Each button on that card is signed for its pull request and the exact head
+Diel pushed, and works once. Diel merges only a pull request it opened
+itself, still at that head, into the default branch.
+
+Without the approvals bot, Diel still opens the pull request and sends a note
+from the main bot: review and merge or close it on GitHub (or run
+`diel approve <run id>` on your machine). `diel doctor` warns about this. A
+pull request a skill opened itself is never merged from Telegram on Actions,
+with either bot: merge it on GitHub.
+
 ## Turn the channel on and test it
 
 In `diel.toml`:
