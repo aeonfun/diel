@@ -38,17 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
 curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v0.1.1   # pin a version (do this in CI)
 ```
 
-Or with Homebrew, on macOS or Linux:
-
-```bash
-brew install aeonfun/tap/diel
-diel omp setup   # brew places the binary only; this fetches the pinned omp
-```
-
-The cask lives in [aeonfun/homebrew-tap](https://github.com/aeonfun/homebrew-tap)
-and is updated on each release. `brew upgrade diel` updates it.
-
-The `curl` installer also fetches the pinned `omp` (the agent loop, a ~270 MB download) into a
+It also fetches the pinned `omp` (the agent loop, a ~270 MB download) into a
 cache, not into `~/.local/bin`: `~/.cache/diel/omp/<version>/omp` on Linux
 (`$XDG_CACHE_HOME/diel/omp` when that is set) and
 `~/Library/Caches/diel/omp` on macOS. `diel omp status` shows where.

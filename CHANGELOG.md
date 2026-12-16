@@ -62,7 +62,6 @@ Changes since 0.1.1:
   head and works once. Without that bot the pull request is still opened and
   you merge it on GitHub; the run job's bot only notifies
   ([setup](docs/channels.md#approvals-bot-for-actions)) (#34).
-- Homebrew: `brew install aeonfun/tap/diel` (cask in aeonfun/homebrew-tap; run `diel omp setup` once after) (#30).
 - Docs: `CHANGELOG.md` and `llms.txt` added.
 
 ## 0.1.1 (2026-12-11)
