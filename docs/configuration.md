@@ -99,8 +99,9 @@ A few environment variables change the engine itself:
   `DIEL_GIT_BASE` (default `https://github.com`) are where `update` and a
   pack fetched by name reach GitHub: a mirror, or a test server.
 - `DIEL_SOLC_VERSIONS` lists the solc versions the toolchain installs for
-  a skill that needs solc (space separated, default `latest`; the first is
-  selected).
+  a skill that needs solc (space separated; the first is selected). Its
+  default and every other toolchain version are pinned in
+  `internal/toolchain/toolchain.go`.
 
 ## A fuller example
 
