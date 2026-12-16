@@ -3,6 +3,9 @@
   "owner": {
     "name": "aeonfun"
   },
+  "metadata": {
+    "description": "Claude Code plugin for Diel: run and manage Diel skills from Claude Code."
+  },
   "plugins": [
     {
       "name": "diel",

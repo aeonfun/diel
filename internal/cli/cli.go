@@ -2920,6 +2920,9 @@ func cmdPublishPRs() int {
 		n, problems, err := runner.OpenStagedPRs(ctx, cfg, deps, git, repo)
 		if n > 0 {
 			fmt.Printf("opened %d pull request(s)\n", n)
+			if strings.TrimSpace(os.Getenv(runner.ApprovalBotEnv)) == "" {
+				fmt.Printf("no %s: review and merge them on GitHub (https://github.com/%s/pulls)\n", runner.ApprovalBotEnv, repo)
+			}
 		}
 		for _, p := range problems {
 			fmt.Fprintln(os.Stderr, "publish --prs: "+p)
