@@ -64,6 +64,10 @@ Changes since 0.1.1:
   ([setup](docs/channels.md#approvals-bot-for-actions)) (#34).
 - The prs job says where to merge when no approvals bot is set (#36).
 - `diel secrets push DIEL_CROSS_REPO_TOKEN` reads only that name, never your `GH_GLOBAL` (#34).
+- Actions: Z.ai, DeepSeek and Moonshot keys reach the run, other `[omp]` and `[cascade]` provider keys join the managed secrets block, and a new `diel auth gate` skips a tick with no model key (naming the secret) or fails it for vault-only providers (Kimi Code, GitHub Copilot) instead of a silent green run; see the providers table in [Actions](docs/actions.md) (#41).
+- Telegram forum topics: `TELEGRAM_MESSAGE_THREAD_ID` is passed on Actions; per-skill `TELEGRAM_THREAD_<KEY>` names use `_` for a dash (#41).
+- Security tools that `diel tool` installs (trufflehog, osv-scanner, echidna, medusa, slither, semgrep, solc) are pinned, and downloads are checked against SHA-256 (#39).
+- `diel help all` lists `diel update migrate`; dead code removed; flags documented (#40).
 - Docs: `CHANGELOG.md` and `llms.txt` added.
 
 ## 0.1.1 (2026-12-11)
