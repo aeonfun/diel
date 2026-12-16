@@ -1,8 +1,8 @@
-# Diel
-
 <p align="center">
-  <img src="docs/assets/readme-hero.jpg" alt="Diel: an orange sun rising over a chrome sea inside a glass sphere. One binary. Markdown skills. Git-backed memory. 37 skills, 11 model providers, your own keys." width="100%" />
+  <img src="docs/assets/readme-hero.jpg" alt="Diel: one binary, Markdown skills, git-backed memory. An orange sun over a chrome sea inside a glass sphere." width="100%" />
 </p>
+
+<h1 align="center">Diel</h1>
 
 <p align="center">
   <strong>Star us&nbsp;❤️&nbsp;→</strong>&nbsp;&nbsp;
@@ -22,13 +22,18 @@
 </div>
 
 <p align="center">
-  Write a skill as a Markdown file, schedule it, and Diel runs it on your laptop or on your own GitHub Actions: it keeps a ledger of every run, checks what the run wrote, commits the result to git and sends it to Telegram or Slack.<br/><br/>
   <strong>One binary. One config file. Your machine, your repo, your keys.</strong>
+</p>
+
+<p align="center">
+  Write a skill as a Markdown file, schedule it, and Diel runs it on your laptop or on your own GitHub Actions: it keeps a ledger of every run, checks what the run wrote, commits the result to git and sends it to Telegram or Slack.
 </p>
 
 > **▶ Install:** `curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh`, then `diel init`.
 >
 > **🤖 Using a coding agent?** Paste this into Claude Code or Codex: `read https://raw.githubusercontent.com/aeonfun/diel/main/docs/install.md and set up a Diel instance for me`. To drive an instance from the chat, add the [Claude plugin](plugins/claude/README.md) or the [Codex plugin](plugins/codex/README.md).
+>
+> **☁️ Want it hosted instead?** [Diel Cloud](https://github.com/aeonfun/diel-cloud) sets up from the browser and runs on GitHub Actions with a web dashboard: [www.aeon.fun/products#diel](https://www.aeon.fun/products#diel).
 
 Diel drives [omp](https://github.com/can1357/oh-my-pi), an open-source coding-agent CLI the installer fetches for you, and adds what an unattended agent needs around it: a record of every run, limits on which files a run may change, git commits of the results and messages to your phone. New words are explained in the [glossary](docs/glossary.md).
 
@@ -49,7 +54,7 @@ Both come from the same team. Diel is the small local tool; [Diel Cloud](https:/
 ## Quick start
 
 <p align="center">
-  <img src="docs/assets/quickstart-diel.jpg" alt="Quick start in four steps: install, init, log in a model, then it runs itself on your laptop or GitHub Actions." width="100%" />
+  <img src="docs/assets/quickstart-diel.jpg" alt="Quick start in four steps: 1 Install with curl, 2 diel init, 3 diel auth login, 4 it runs itself on your laptop or Actions." width="100%" />
 </p>
 
 macOS and Linux, amd64 and arm64. The installer puts `diel` in `~/.local/bin` and caches the pinned `omp` (a ~270 MB download) under `~/.cache/diel/omp` (`~/Library/Caches/diel/omp` on macOS), no sudo, and refuses a download whose SHA-256 does not match the release's `checksums.txt`:
@@ -150,7 +155,13 @@ tools = ["read", "write"]
 Write exactly `HEARTBEAT_OK` to `output/heartbeat/status.txt`, then reply `HEARTBEAT_OK`.
 ```
 
-You schedule it in `diel.toml`, hand it a `var`, let it delegate to other skills, and a cheap model scores every run. Built-in skills come with every instance:
+You schedule it in `diel.toml`, hand it a `var`, let it delegate to other skills, and a cheap model scores every run.
+
+<p align="center">
+  <img src="docs/assets/skills-diel.jpg" alt="37 skills: built-in groups (Daily, Weekly, Memory, Self-improvement, Checks) and packs (Security, Crypto, Growth and more)." width="100%" />
+</p>
+
+Built-in skills come with every instance:
 
 | Group | Skills |
 | --- | --- |
@@ -174,6 +185,10 @@ How packs install, update and stay locked: [Packs](docs/packs.md).
 
 ## Runs on the model you already pay for
 
+<p align="center">
+  <img src="docs/assets/providers-diel.jpg" alt="Eleven providers through one agent loop, omp: Anthropic, OpenAI Codex, Cursor, Kimi, Z.ai, xAI, OpenRouter and more." width="100%" />
+</p>
+
 One agent loop ([omp](https://github.com/can1357/oh-my-pi)) reaches every provider: **Anthropic**, **OpenAI Codex**, **Cursor**, **Kimi**, **Z.ai**, **xAI**, **OpenRouter**, **Bankr**, **GitHub Copilot**, **Moonshot**, **DeepSeek**. Log in with a coding-plan subscription or set an API key. When a provider is down, rate-limited or out of quota, the run moves to the next one in `[cascade] order` (the [cascade](docs/glossary.md)), and Diel can switch subscriptions before one fills up. Default models per provider, thinking levels and fallbacks: [Models and providers](docs/models.md). Kimi Code and GitHub Copilot sign in only on your machine; the secret each provider needs on GitHub Actions: [Providers on Actions](docs/actions.md#providers-on-actions).
 
 ## Why Diel
@@ -188,7 +203,7 @@ A green dispatch is not a run, an agent exiting 0 is not a useful skill, and a T
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/run-record-diel.jpg" alt="A run is a record: scheduler, agent loop, scope check, git commit, Telegram, with every run stamped in a ledger." width="100%" />
+  <img src="docs/assets/run-record-diel.jpg" alt="A run is a record: diel.toml, scheduler, omp, scope check, git commit, Telegram or Slack, each run written to a ledger." width="100%" />
 </p>
 
 ```
@@ -204,7 +219,7 @@ The scheduler picks what is due, the run gets an isolated home and only the secr
 ## Guardrails
 
 <p align="center">
-  <img src="docs/assets/guardrails-diel.jpg" alt="Scoped by default: a robot inside a fenced sandbox, with write scope, secrets by name, sandbox and outbound off." width="100%" />
+  <img src="docs/assets/guardrails-diel.jpg" alt="Scoped by default: the Diel sun sphere under a glass dome, with write scope, secrets by name, sandbox and outbound off." width="100%" />
 </p>
 
 - **[Write scope](docs/glossary.md).** Each skill declares what it may change (`own-memory` by default). Writes outside it are reverted after the run.
@@ -228,7 +243,7 @@ Details: [What a run is](docs/runs.md) and [Outbound switch](docs/runs.md#outbou
 ## Private by design
 
 <p align="center">
-  <img src="docs/assets/privacy-diel.jpg" alt="Your machine, your repo, your keys: a laptop, a git repo and a key on a desk, and a crossed-out cloud server." width="100%" />
+  <img src="docs/assets/privacy-diel.jpg" alt="Your machine, your repo, your keys: a laptop, a git repo and a key, a crossed-out cloud server, memory as files in your repo." width="100%" />
 </p>
 
 Diel runs on your laptop or on your own GitHub Actions. Memory is files in your repo, keys live in `pass` or your repo's encrypted secrets, and there is no Diel server in the loop. Traces are sent only if you point them at your own [Langfuse](docs/langfuse.md). Your model provider's terms still apply.
@@ -314,11 +329,21 @@ Start with [the docs index](docs/README.md): install, then Actions, then channel
 
 ---
 
-## Contributing
-
-Bug fixes, new skills and doc fixes are all welcome. To try a change, scaffold a workspace outside the repo and run the fresh build there: `./dev.sh init /tmp/ws`, then `cd /tmp/ws && <repo>/dev.sh doctor`. `go test ./...` is the required check; the other suites are in [Development and tests](docs/development.md). House rules: [CONTRIBUTING.md](CONTRIBUTING.md).
+## We love contributors
 
 <p align="center">
+  <img src="docs/assets/contributors-diel.jpg" alt="We love contributors: two small chrome robots bring glass blocks to the Diel sun sphere over a chrome sea." width="100%" />
+</p>
+
+<p align="center">
+  <b>We're excited to meet you.</b><br/>
+  Bug fixes, new skills and doc fixes are all welcome. Big PRs and small ones, both welcome.
+</p>
+
+To try a change, scaffold a workspace outside the repo and run the fresh build there: `./dev.sh init /tmp/ws`, then `cd /tmp/ws && <repo>/dev.sh doctor`. `go test ./...` is the required check; the other suites are in [Development and tests](docs/development.md). House rules: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+<p align="center">
+  📝 <a href="CONTRIBUTING.md"><b>Contributing guide</b></a> &nbsp;·&nbsp;
   💬 <a href="https://x.com/aeonframework"><b>Say hi on X</b></a> &nbsp;·&nbsp;
   🐛 <a href="https://github.com/aeonfun/diel/issues"><b>Open an issue</b></a> &nbsp;·&nbsp;
   🔒 <a href="SECURITY.md"><b>Report a vulnerability</b></a>
