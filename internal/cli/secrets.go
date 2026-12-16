@@ -659,6 +659,9 @@ func workflowChanges(ch secrets.SyncChanges, names []string, mode string) string
 	if ch.Schedule {
 		parts = append(parts, "the schedule now follows diel.toml")
 	}
+	if ch.Token {
+		parts = append(parts, "the run job's token now only reads (the prs job opens and merges pull requests)")
+	}
 	switch len(parts) {
 	case 0:
 		return "nothing changed"
@@ -713,6 +716,20 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 		return 1
 	}
 	changed := ch.Any()
+	tokenProblem := secrets.RunTokenProblem(raw)
+	if p := secrets.PRsJobProblem(raw, cfg); p != "" {
+		if tokenProblem != "" {
+			tokenProblem += "; "
+		}
+		tokenProblem += p
+	}
+	if tokenProblem != "" {
+		if check {
+			fmt.Fprintf(out, "workflow is stale: %s\n", tokenProblem)
+		} else {
+			fmt.Fprintf(os.Stderr, "note: %s\n", tokenProblem)
+		}
+	}
 	// The engine pin: Actions builds what the workflow names, never what
 	// diel.toml says at run time. This command only fills an empty pin; it
 	// never moves one, since diel.toml is what a skill run can push. Moving it
@@ -739,6 +756,12 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 			if ch.Schedule {
 				stale = append(stale, "the schedule should tick for the enabled skills")
 			}
+			if ch.EngineSecrets {
+				stale = append(stale, secrets.RunJobSecretsProblem(raw))
+			}
+			if ch.Token {
+				stale = append(stale, "the run job's token should only read")
+			}
 			fmt.Fprintf(out, "workflow is stale: %s; run diel secrets workflow\n", strings.Join(stale, ", "))
 		}
 		if fill {
@@ -747,6 +770,8 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 		if differs {
 			fmt.Fprintln(out, setup.PinAdvice(pin, want))
 		}
+		return 1
+	case check && tokenProblem != "":
 		return 1
 	case !changed && !fill && !differs:
 		fmt.Fprintln(out, "workflow up to date")

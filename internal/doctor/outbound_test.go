@@ -5,9 +5,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/aeonfun/diel/internal/config"
 	"github.com/aeonfun/diel/internal/daemon"
+	"github.com/aeonfun/diel/internal/secrets"
 	"github.com/aeonfun/diel/internal/skill"
 )
 
@@ -214,5 +216,27 @@ func TestStaleWorkflowPinIsFlagged(t *testing.T) {
 	cfg.Security.Outbound, cfg.Scheduler.Owner = "approve", "actions"
 	if f := outboundFindings(cfg, nil, "darwin"); !has(f, "warn", "the workflow pins outbound \"off\", but diel.toml says \"approve\"") {
 		t.Fatalf("a stale mode was not flagged:\n%s", msgs(f))
+	}
+}
+
+// Doctor warns about a run job token diel does not manage, and about an
+// allow_prs instance whose workflow has no prs job.
+func TestRunTokenFindings(t *testing.T) {
+	now := time.Now()
+	hand := []byte("jobs:\n  run:\n    permissions:\n      contents: write\n")
+	if f := runTokenFindings(&config.File{}, hand, "me/inst", now); !has(f, "warn", "can write contents") {
+		t.Fatalf("an unmanaged write token was not flagged:\n%s", msgs(f))
+	}
+	managed := []byte("jobs:\n  run:\n    " + secrets.TokenBegin + "\n    permissions:\n      contents: read\n    env:\n      DIEL_PUBLISH: defer\n    " + secrets.TokenEnd + "\n")
+	if f := runTokenFindings(&config.File{}, managed, "me/inst", now); len(f) != 0 {
+		t.Fatalf("a managed read-only token:\n%s", msgs(f))
+	}
+	allow := &config.File{Maintenance: config.Maintenance{AllowPRs: true}}
+	if f := runTokenFindings(allow, managed, "me/inst", now); !has(f, "warn", "no prs job") {
+		t.Fatalf("allow_prs without a prs job was not flagged:\n%s", msgs(f))
+	}
+	withPRs := append(append([]byte{}, managed...), "  prs:\n    steps: []\n"...)
+	if f := runTokenFindings(allow, withPRs, "me/inst", now); len(f) != 0 {
+		t.Fatalf("allow_prs with a prs job:\n%s", msgs(f))
 	}
 }

@@ -105,9 +105,9 @@ func secretFindings(cfg *config.File, list []*skill.Skill) []Finding {
 		}
 		if it.Name == "GH_GLOBAL" && it.Kind == secrets.KindSkill {
 			delivered := wf == nil || wf.Delivers(it)
-			onRepo := names == nil || names["GH_GLOBAL"]
+			onRepo := names == nil || names[secrets.CrossRepoSecret]
 			if !delivered || !onRepo {
-				out = append(out, Finding{"warn", fmt.Sprintf("skill %s holds a repository grant and asks for a GitHub token, but on Actions it gets only github.token (this repo): GH_GLOBAL is %s. Work on other repos (advisories, PRs, reads of private repos) fails there. Store a scoped PAT in pass, map it in [secrets.pass], then `diel secrets push GH_GLOBAL --from pass`", it.By(), ghGlobalGap(delivered, onRepo))})
+				out = append(out, Finding{"warn", fmt.Sprintf("skill %s holds a repository grant and asks for a GitHub token, but on Actions it gets only github.token, which only reads this repo: %s is %s. Work on other repos (advisories, PRs, reads of private repos) fails there. Store a PAT that cannot push to this repository (a machine account's, or a fine-grained token that leaves this repository out; the %s job refuses the tick otherwise), then `diel secrets push %s`", it.By(), secrets.CrossRepoSecret, ghGlobalGap(delivered, onRepo), secrets.CrossRepoCheckJob, secrets.CrossRepoSecret)})
 			}
 			continue
 		}
@@ -121,6 +121,9 @@ func secretFindings(cfg *config.File, list []*skill.Skill) []Finding {
 			}
 			missing = append(missing, it.Secret)
 		}
+	}
+	if names != nil && cfg.Maintenance.AllowPRs && cfg.Channels.Telegram.Enabled && !names[secrets.ApprovalBotSecret] && slices.ContainsFunc(items, func(it secrets.Item) bool { return it.Actions }) {
+		out = append(out, Finding{"warn", fmt.Sprintf("repo %s has no %s, so the self-evolution pull requests the prs job opens are not merged from Telegram on Actions: merge or close them on GitHub. To approve from Telegram, create a second bot for approvals only, start a chat with it, and `diel secrets push %s`", repo, secrets.ApprovalBotSecret, secrets.ApprovalBotSecret)})
 	}
 	if len(undelivered) > 0 {
 		out = append(out, Finding{"warn", fmt.Sprintf("the workflow's Run skill step does not map %s, which enabled skills list in secrets, so Actions runs never get them; run `diel secrets workflow` and commit .github/workflows/diel.yml", strings.Join(undelivered, ", "))})

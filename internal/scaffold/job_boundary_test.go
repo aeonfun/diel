@@ -56,7 +56,7 @@ func TestWorkflowKeepsEngineTokensOutOfTheSkillJob(t *testing.T) {
 			t.Errorf("the run job has the %q step", step)
 		}
 	}
-	if !strings.Contains(run, "    needs: engine\n    if: ${{ !inputs.update }}\n") {
+	if !strings.Contains(run, "    needs: [engine, cross-repo-check]\n    if: ${{ !inputs.update }}\n") {
 		t.Fatal("the run job must wait for the engine job and skip an update dispatch")
 	}
 	engine, update := jobBody(t, wf, "engine"), jobBody(t, wf, "update")
@@ -185,8 +185,9 @@ func TestRunJobRefusesASwappedEngine(t *testing.T) {
 	}
 }
 
-// The engine job is the only job whose token may delete artifacts, and it runs
-// no skill. Its sweep deletes earlier runs' spent handoffs (engine-<run id>
+// The engine and publish-cleanup jobs are the only jobs whose token may
+// delete artifacts, and neither runs a skill or reads the bundle (the cleanup
+// job deletes only its own run's bundle once the publish job pushed it). Its sweep deletes earlier runs' spent handoffs (engine-<run id>
 // and the instance's EXTRA_HANDOFFS) once those runs finished: at once after a
 // success, after KEEP_FAILED_MINUTES otherwise, so "Re-run failed jobs" still
 // finds the engine. Unpublished and run-dir artifacts, other workflows'
@@ -195,8 +196,10 @@ func TestRunJobRefusesASwappedEngine(t *testing.T) {
 func TestEngineJobSweepsSpentHandoffs(t *testing.T) {
 	wf := shippedWorkflow(t)
 	engine := jobBody(t, wf, "engine")
-	if len(regexp.MustCompile(`(?m)^\s+actions: write\s*$`).FindAllString(wf, -1)) != 1 || !strings.Contains(engine, "    permissions:\n      contents: read\n      actions: write\n") {
-		t.Fatal("only the engine job may hold actions: write")
+	if len(regexp.MustCompile(`(?m)^\s+actions: write\s*$`).FindAllString(wf, -1)) != 2 || !strings.Contains(engine, "    permissions:\n      contents: read\n      actions: write\n") ||
+		!strings.Contains(jobBody(t, wf, "publish-cleanup"), "    permissions:\n      actions: write\n    steps:\n      - name: Delete published bundle\n") ||
+		!strings.Contains(jobBody(t, wf, "publish"), "    permissions:\n      contents: write\n      actions: read\n") {
+		t.Fatal("only the engine and publish-cleanup jobs may hold actions: write")
 	}
 	upload, sweepAt := strings.Index(engine, "name: engine-${{ github.run_id }}"), stepIndex(engine, "Delete spent handoffs")
 	if upload < 0 || sweepAt < upload {
@@ -338,5 +341,80 @@ esac
 	}
 	if out := sweep(); !strings.Contains(out, "::warning title=Handoff sweep::") {
 		t.Fatalf("a failing sweep must warn:\n%s", out)
+	}
+}
+
+// SG-3: the run job's token only reads, so a skill there pushes nothing. The
+// publish job, which runs no skill and names no skill or model secret, takes
+// the run job's commits as a bundle, runs only the engine the engine job
+// built, and `diel publish` vets the bundle before it pushes. The dispatch
+// job runs after it, on the branch as published.
+func TestPublishJobHoldsTheWriteToken(t *testing.T) {
+	wf := shippedWorkflow(t)
+	run := jobBody(t, wf, "run")
+	if !strings.Contains(run, "    # diel:run-token begin\n    permissions:\n      contents: read\n") ||
+		!strings.Contains(run, "      DIEL_PUBLISH: defer\n") || !strings.Contains(run, "      bundle: ${{ steps.bundle.outputs.unpublished }}\n") {
+		t.Fatal("the run job must read only, defer its pushes and hand its bundle on")
+	}
+	if !strings.Contains(wf, "\npermissions:\n  contents: read\n") {
+		t.Fatal("the workflow default token must only read")
+	}
+	pub := jobBody(t, wf, "publish")
+	for _, want := range []string{
+		"    needs: [engine, run]\n",
+		"needs.run.outputs.bundle == 'true'",
+		"persist-credentials: false",
+		`echo "$ENGINE_SHA256  $IN/diel" | sha256sum -c -`,
+		"name: ${{ needs.run.outputs.artifact }}",
+		`git ls-files -z -- .diel | xargs -0 -r git update-index --skip-worktree --`,
+		`"$RUNNER_TEMP/diel-bin" publish "$RUNNER_TEMP/run-commits/unpublished.bundle"`,
+	} {
+		if !strings.Contains(pub, want) {
+			t.Fatalf("publish job lacks %q", want)
+		}
+	}
+	if !strings.Contains(run, "      artifact: unpublished-${{ github.run_id }}-${{ github.run_attempt }}\n") {
+		t.Fatal("the run job must name its bundle artifact as an output")
+	}
+	// A re-run of the failed publish job has a new run_attempt: it must take
+	// the artifact name from the run job, never build it from its own attempt.
+	if strings.Contains(pub, "github.run_attempt") || strings.Contains(pub, "GITHUB_RUN_ATTEMPT") || strings.Contains(jobBody(t, wf, "publish-cleanup"), "run_attempt") {
+		t.Fatal("the publish jobs build the artifact name from their own attempt")
+	}
+	for _, banned := range []string{"actions/cache", "setup-go", "omp", "ANTHROPIC", "OPENAI", "DIEL_SOURCE_TOKEN", "DIEL_UPDATE_TOKEN", "GH_GLOBAL", "GH_OPERATOR_TOKEN", "DIEL_OUTBOUND_KEY", "diel:skill-secrets", "run-due", "go build"} {
+		if strings.Contains(pub, banned) {
+			t.Fatalf("the publish job must not hold or run %q", banned)
+		}
+	}
+	if !strings.Contains(jobBody(t, wf, "dispatch"), "    needs: [run, publish, prs]\n") {
+		t.Fatal("the dispatch job must run after the publish and prs jobs")
+	}
+	if strings.Contains(wf, "VISIBILITY NOTE") || strings.Contains(wf, "private for now") {
+		t.Fatal("the workflow still says the engine repo is private")
+	}
+}
+
+// The prs job opens and merges pull requests with a write token, on its own
+// runner: it runs no skill, holds no model, source, update or outbound key,
+// and runs only the engine the engine job built, checked by its sha256. The
+// run job's token writes nothing.
+func TestPRsJobHoldsThePullRequestToken(t *testing.T) {
+	wf := shippedWorkflow(t)
+	prs := jobBody(t, wf, "prs")
+	for _, want := range []string{"    needs: [engine, run, publish]\n", "      contents: write\n      pull-requests: write\n", "persist-credentials: false", "sha256sum -c -", "diel-bin\" publish --prs", "TELEGRAM_APPROVER_IDS"} {
+		if !strings.Contains(prs, want) {
+			t.Fatalf("the prs job is missing %q", want)
+		}
+	}
+	for _, banned := range []string{"actions/cache", "setup-go", "omp", "ANTHROPIC", "OPENAI", "DIEL_SOURCE_TOKEN", "DIEL_UPDATE_TOKEN", "GH_GLOBAL", "GH_OPERATOR_TOKEN", "DIEL_OUTBOUND_KEY", "diel:skill-secrets", "run-due", "go build", "actions: write", "workflows:"} {
+		if strings.Contains(prs, banned) {
+			t.Fatalf("the prs job must not hold or run %q", banned)
+		}
+	}
+	run := jobBody(t, wf, "run")
+	for _, w := range []string{"contents: write", "pull-requests: write"} {
+		if strings.Contains(run, w) {
+			t.Fatalf("the run job holds %s", w)
+		}
 	}
 }

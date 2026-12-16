@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -55,11 +56,11 @@ func TestApplyBundleReplaysStrandedCommits(t *testing.T) {
 	t.Parallel()
 	bundle, next := unpushedBundle(t)
 	before := strings.TrimSpace(localHead(t, next))
-	n, err := gitpub.Git{}.ApplyBundle(next, bundle, statesync.Resolve, nil)
+	res, err := gitpub.Git{}.ApplyBundle(next, bundle, statesync.Resolve, nil)
 	if err != nil {
 		t.Fatalf("ApplyBundle: %v", err)
 	}
-	if n != 1 {
+	if n := res.Applied; n != 1 {
 		t.Fatalf("applied %d commits, want 1", n)
 	}
 	if got := strings.TrimSpace(gitOut(t, next, "rev-parse", "HEAD~1")); got != before {
@@ -89,8 +90,8 @@ func TestApplyBundleReplaysStrandedCommits(t *testing.T) {
 		t.Fatalf("working tree dirty after apply:\n%s", st)
 	}
 	// Applying the same bundle again is a no-op: its commit is already here.
-	if n, err := (gitpub.Git{}).ApplyBundle(next, bundle, statesync.Resolve, nil); err != nil || n != 0 {
-		t.Fatalf("re-apply = %d, %v; want 0, nil", n, err)
+	if r, err := (gitpub.Git{}).ApplyBundle(next, bundle, statesync.Resolve, nil); err != nil || r.Applied != 0 {
+		t.Fatalf("re-apply = %d, %v; want 0, nil", r.Applied, err)
 	}
 }
 
@@ -160,12 +161,12 @@ func TestApplyBundleCheckSeesChangedPathsAndCanRefuse(t *testing.T) {
 	bundle, next := unpushedBundle(t)
 	before := localHead(t, next)
 	var seen []gitpub.BundleChange
-	refuse := func(changed []gitpub.BundleChange) error {
-		seen = changed
+	refuse := func(c gitpub.BundleCommit) error {
+		seen = append(seen, c.Changes...)
 		return errors.New("no")
 	}
-	if _, err := (gitpub.Git{}).ApplyBundle(next, bundle, statesync.Resolve, refuse); err == nil || !strings.Contains(err.Error(), "no") {
-		t.Fatalf("a refusing check must fail the apply, got %v", err)
+	if res, err := (gitpub.Git{}).ApplyBundle(next, bundle, statesync.Resolve, refuse); err != nil || res.Applied != 0 || len(res.Refused) != 1 || !strings.Contains(res.RefusedError().Error(), "no") {
+		t.Fatalf("a refused commit must be dropped and reported, got %+v, %v", res, err)
 	}
 	if len(seen) == 0 {
 		t.Fatal("the check saw no paths")
@@ -276,12 +277,16 @@ func TestApplyBundleCheckSeesWhatEachChangeIs(t *testing.T) {
 			ws := filepath.Join(next, tc.sub)
 			before := localHead(t, next)
 			var seen []gitpub.BundleChange
-			refuse := func(changed []gitpub.BundleChange) error {
-				seen = changed
+			refuse := func(c gitpub.BundleCommit) error {
+				for _, ch := range c.Changes {
+					if !slices.Contains(seen, ch) {
+						seen = append(seen, ch)
+					}
+				}
 				return errors.New("no")
 			}
-			if _, err := (gitpub.Git{}).ApplyBundle(ws, bundle, statesync.Resolve, refuse); err == nil {
-				t.Fatal("a refusing check must fail the apply")
+			if res, err := (gitpub.Git{}).ApplyBundle(ws, bundle, statesync.Resolve, refuse); err != nil || res.Applied != 0 || len(res.Refused) == 0 {
+				t.Fatalf("a refusing check must drop the commits: %+v, %v", res, err)
 			}
 			if fmt.Sprint(seen) != fmt.Sprint(tc.want) {
 				t.Fatalf("check saw %+v, want %+v", seen, tc.want)
@@ -297,12 +302,142 @@ func TestApplyBundleCheckSeesWhatEachChangeIs(t *testing.T) {
 func TestApplyBundleFromASubdirectoryWorkspace(t *testing.T) {
 	t.Parallel()
 	bundle, next := forgedBundle(t, func(dir string) { writeFile(t, filepath.Join(dir, "sub", "memory", "x.md"), "x\n") })
-	accept := func([]gitpub.BundleChange) error { return nil }
-	n, err := gitpub.Git{}.ApplyBundle(filepath.Join(next, "sub"), bundle, statesync.Resolve, accept)
-	if err != nil || n != 1 {
-		t.Fatalf("ApplyBundle = %d, %v; want 1, nil", n, err)
+	accept := func(gitpub.BundleCommit) error { return nil }
+	res, err := gitpub.Git{}.ApplyBundle(filepath.Join(next, "sub"), bundle, statesync.Resolve, accept)
+	if err != nil || res.Applied != 1 {
+		t.Fatalf("ApplyBundle = %d, %v; want 1, nil", res.Applied, err)
 	}
 	if b, err := os.ReadFile(filepath.Join(next, "sub", "memory", "x.md")); err != nil || string(b) != "x\n" {
 		t.Fatalf("memory/x.md = %q, %v", b, err)
 	}
+}
+
+// A refused commit is dropped and reported; the commits before and after it
+// still land, so one bad commit never holds back the rest of a tick.
+func TestApplyBundleDropsOnlyTheRefusedCommit(t *testing.T) {
+	t.Parallel()
+	bundle, next := forgedBundle(t, func(dir string) {
+		writeFile(t, filepath.Join(dir, "sub", "memory", "a.md"), "a\n")
+		gitRun(t, dir, "add", "-A")
+		gitRun(t, dir, "commit", "-q", "-m", "first")
+		writeFile(t, filepath.Join(dir, "README.md"), "forged\n")
+		gitRun(t, dir, "add", "-A")
+		gitRun(t, dir, "commit", "-q", "-m", "bad")
+		writeFile(t, filepath.Join(dir, "sub", "memory", "b.md"), "b\n")
+	})
+	check := func(c gitpub.BundleCommit) error {
+		for _, ch := range c.Changes {
+			if !strings.HasPrefix(ch.Path, "sub/memory/") {
+				return fmt.Errorf("changes %s", ch.Path)
+			}
+		}
+		return nil
+	}
+	res, err := gitpub.Git{}.ApplyBundle(next, bundle, statesync.Resolve, check)
+	if err != nil || res.Applied != 2 || len(res.Refused) != 1 || res.Refused[0].Subject != "bad" {
+		t.Fatalf("ApplyBundle = %+v, %v; want 2 applied, the bad commit refused", res, err)
+	}
+	for _, f := range []string{"a.md", "b.md"} {
+		if _, err := os.Stat(filepath.Join(next, "sub", "memory", f)); err != nil {
+			t.Fatalf("%s did not land: %v", f, err)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(next, "README.md")); string(b) != "base\n" {
+		t.Fatalf("the refused change landed: README.md = %q", b)
+	}
+	if !strings.Contains(res.RefusedError().Error(), "changes README.md") {
+		t.Fatalf("refusal not named: %v", res.RefusedError())
+	}
+	if st := gitOut(t, next, "status", "--porcelain", "--untracked-files=no"); strings.TrimSpace(st) != "" {
+		t.Fatalf("working tree dirty after apply:\n%s", st)
+	}
+}
+
+// A bundle with a merge commit cannot be replayed commit by commit, so one
+// refused commit refuses it whole.
+func TestApplyBundleWithAMergeIsAllOrNothing(t *testing.T) {
+	t.Parallel()
+	bundle, next := forgedBundle(t, func(dir string) {
+		gitRun(t, dir, "checkout", "-q", "-b", "side")
+		writeFile(t, filepath.Join(dir, "README.md"), "forged\n")
+		gitRun(t, dir, "commit", "-q", "-am", "bad")
+		gitRun(t, dir, "checkout", "-q", "main")
+		writeFile(t, filepath.Join(dir, "sub", "memory", "a.md"), "a\n")
+		gitRun(t, dir, "add", "-A")
+		gitRun(t, dir, "commit", "-q", "-m", "good")
+		gitRun(t, dir, "merge", "-q", "--no-edit", "side")
+	})
+	before := localHead(t, next)
+	check := func(c gitpub.BundleCommit) error {
+		if c.Subject == "bad" {
+			return errors.New("no")
+		}
+		return nil
+	}
+	if _, err := (gitpub.Git{}).ApplyBundle(next, bundle, statesync.Resolve, check); err == nil || !strings.Contains(err.Error(), "merge commit") {
+		t.Fatalf("a merge bundle with a refused commit must fail whole, got %v", err)
+	}
+	if localHead(t, next) != before {
+		t.Fatal("the branch moved")
+	}
+}
+
+// Objects git fsck flags (here a tree entry named .git) refuse the bundle
+// before any check or replay.
+func TestApplyBundleRunsFsck(t *testing.T) {
+	t.Parallel()
+	bundle, next := forgedBundle(t, func(dir string) {
+		blob := strings.TrimSpace(gitOutIn(t, dir, "x\n", "hash-object", "-w", "--stdin"))
+		sum := strings.TrimSpace(gitOut(t, dir, "rev-parse", blob))
+		raw := []byte("100644 .GIT\x00")
+		for i := 0; i < len(sum); i += 2 {
+			var b byte
+			fmt.Sscanf(sum[i:i+2], "%02x", &b)
+			raw = append(raw, b)
+		}
+		tree := strings.TrimSpace(gitOutIn(t, dir, string(raw), "hash-object", "-t", "tree", "-w", "--literally", "--stdin"))
+		commit := strings.TrimSpace(gitOut(t, dir, "commit-tree", tree, "-p", "HEAD", "-m", "dotgit"))
+		gitRun(t, dir, "reset", "-q", "--soft", commit)
+	})
+	before := localHead(t, next)
+	if _, err := (gitpub.Git{}).ApplyBundle(next, bundle, statesync.Resolve, nil); err == nil || !strings.Contains(err.Error(), "fsck") {
+		t.Fatalf("a tree naming .GIT must be refused by fsck, got %v", err)
+	}
+	if localHead(t, next) != before {
+		t.Fatal("the branch moved")
+	}
+}
+
+// The uncompressed size of the blobs a range brings is capped, per blob and
+// in all.
+func TestSizeObjects(t *testing.T) {
+	t.Parallel()
+	_, next := forgedBundle(t, func(dir string) { writeFile(t, filepath.Join(dir, "sub", "memory", "x.md"), "x\n") })
+	writeFile(t, filepath.Join(next, "big.bin"), strings.Repeat("0", 4096))
+	writeFile(t, filepath.Join(next, "small.bin"), "s")
+	gitRun(t, next, "add", "-A")
+	gitRun(t, next, "commit", "-q", "-m", "sizes")
+	rng := "HEAD~1..HEAD"
+	if err := gitpub.SizeObjects(next, rng, 1<<20, 1<<20); err != nil {
+		t.Fatalf("within limits: %v", err)
+	}
+	if err := gitpub.SizeObjects(next, rng, 1000, 1<<20); err == nil || !strings.Contains(err.Error(), "4096 bytes") {
+		t.Fatalf("a blob over the limit: %v", err)
+	}
+	if err := gitpub.SizeObjects(next, rng, 1<<20, 4000); err == nil || !strings.Contains(err.Error(), "come to over") {
+		t.Fatalf("a total over the limit: %v", err)
+	}
+}
+
+// gitOutIn is gitOut with stdin.
+func gitOutIn(t *testing.T, dir, stdin string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(stdin)
+	b, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git %v: %v", args, err)
+	}
+	return string(b)
 }

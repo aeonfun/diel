@@ -5361,10 +5361,33 @@ func describeUnbacked(rollback []scope.Change) string {
 // output, its event record, the engine's shared bookkeeping and its write
 // grants. A delegated child commits the same set for itself.
 func publishPaths(cfg *config.File, skillName, runID string) []string {
+	own := skillOwnPaths(cfg, skillName)
+	paths := append(append([]string{}, own[:3]...), sharedPublishPaths(runID)...)
+	return append(paths, own[3:]...)
+}
+
+// skillOwnPaths are the paths of publishPaths that belong to skillName alone:
+// its memory, its output, and its write grants (always in that order, the
+// first three fixed).
+func skillOwnPaths(cfg *config.File, skillName string) []string {
 	paths := []string{
 		filepath.Join("memory", "skills", skillName),
 		filepath.Join("memory", skillName),
 		filepath.Join("output", skillName),
+	}
+	// Per-skill write grants (§5) extend the publish set the same way they extend
+	// the scope allow-list above (see the cleanRelPaths append near line 276). A
+	// skill granted write to another skill's memory (a shared ledger file, a
+	// disclosure dir) has those writes kept by scope/revert; without staging them
+	// here the grant is silently dropped at commit and the new file lingers
+	// untracked, never published (and later trips refuseDirty on a proposal PR).
+	return append(paths, cleanRelPaths(cfg.Skill(skillName).Permissions.Write)...)
+}
+
+// sharedPublishPaths are the paths of publishPaths every run commits: its
+// event record and the engine's shared bookkeeping.
+func sharedPublishPaths(runID string) []string {
+	return []string{
 		filepath.Join("memory", "events", runID+".json"),
 		filepath.Join("memory", "logs"),
 		filepath.Join("memory", "cron-state.json"),
@@ -5404,12 +5427,4 @@ func publishPaths(cfg *config.File, skillName, runID string) []string {
 		// The run's notes, filed by the engine (writeRunNotes).
 		filepath.FromSlash(ImproveInboxRel(runID)),
 	}
-	// Per-skill write grants (§5) extend the publish set the same way they extend
-	// the scope allow-list above (see the cleanRelPaths append near line 276). A
-	// skill granted write to another skill's memory (a shared ledger file, a
-	// disclosure dir) has those writes kept by scope/revert; without staging them
-	// here the grant is silently dropped at commit and the new file lingers
-	// untracked, never published (and later trips refuseDirty on a proposal PR).
-	paths = append(paths, cleanRelPaths(cfg.Skill(skillName).Permissions.Write)...)
-	return paths
 }
