@@ -1,0 +1,12 @@
+{
+  "name": "diel",
+  "version": "1.0.0",
+  "description": "Thin Claude Code wrapper around the Diel CLI. Does not run omp itself.",
+  "author": {
+    "name": "aeonfun",
+    "url": "https://github.com/aeonfun/diel"
+  },
+  "repository": "https://github.com/aeonfun/diel",
+  "license": "MIT",
+  "keywords": ["diel", "omp", "skills"]
+}

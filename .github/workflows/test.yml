@@ -1,0 +1,126 @@
+name: test
+
+on:
+  # Every PR runs, docs-only ones too: go and race are required checks on
+  # main, so a skipped run would block the merge.
+  pull_request:
+  # Main runs only to refresh the Go module cache PR runs restore: on a dependency
+  # or workflow change, and weekly. PRs land green and up to date (the merge
+  # train updates a branch that is behind), so a run on every merge repeated the PR's own run, about a third
+  # of this repo's CI minutes. The cached test results those runs saved bought
+  # nothing (go test 55s uncached vs 65s cached, race 130s vs 148s, #635).
+  push:
+    branches: [main]
+    paths: [go.mod, go.sum, .github/workflows/test.yml]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+# One run per PR commit. A newer commit on the same PR cancels the older, now
+# superseded run; main is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    if: github.repository == 'aeonfun/diel'  # dev CI is product-repo only; instance repos are deployment copies
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    # About 2x the measured p95 (136s over 50 runs, Nov 2026): a hung test
+    # fails in minutes instead of holding a runner for the old 10.
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # The latest 1.26.x (same as e2e and emulated). Pinning the exact
+          # go.mod patch version would download it in every job.
+          go-version: "1.26"
+          check-latest: true
+          # Cached by hand below, one entry per job: setup-go's own cache uses one
+          # key for every job, so the first to finish (once a goreleaser-check job
+          # that built nothing) saved a tiny entry and the others were refused the save.
+          cache: false
+      # Module cache only. The build cache is Blacksmith's: its runners set
+      # GOCACHEPROG, so go build/vet/test never fill ~/.cache/go-build (caching it
+      # restored ~1 MB). The modules follow go.sum, so the key does too.
+      - id: gomod
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: gomod-${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+      - name: gofmt
+        run: |
+          drift=$(gofmt -l .)
+          if [ -n "$drift" ]; then
+            echo "gofmt needed on:"; echo "$drift"
+            exit 1
+          fi
+      # Lint .goreleaser.yaml on every PR so a release-config error surfaces here,
+      # not on the first v* tag push (release.yml only runs on tags). A step here,
+      # not its own job: the check takes ~2s, a separate job paid a runner start
+      # and a Go install for it.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: check
+      - run: go vet ./...
+      # vet (not build) the tag-gated suites: every tagged file is a _test.go,
+      # which `go build` skips regardless of -tags, so a break there - like the
+      # duplicate `contains` between two runner _test.go files in #114 - only
+      # shows up under vet or a compile-only test build. vet compiles them.
+      - run: go vet -tags live ./...
+      - run: go vet -tags e2e ./...
+      - run: go vet -tags emulated ./...
+      - run: go vet -tags eval ./...
+      # macOS coverage without a macOS runner (10x the Linux price): vet the darwin
+      # build on Linux, which catches darwin-only compile errors and bad build tags.
+      - run: GOOS=darwin go vet ./...
+      # Random test order on every run, so a test that only passes after
+      # another one set something up fails here instead of hiding. A failure
+      # prints the seed: rerun it with go test -shuffle=<seed>.
+      - run: go test -shuffle=on ./...
+      # Save from main only, once per go.sum; PRs restore main's entry.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.gomod.outputs.cache-hit != 'true'
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ steps.gomod.outputs.cache-primary-key }}
+
+  race:
+    if: github.repository == 'aeonfun/diel'
+    # 2 vCPU: on 4 it used 38% CPU (p50 95s, p95 140s over 30 days). It does
+    # not gate merge time as much as the go job does.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    # About 2x the measured p95 (153s over 50 runs on 4 vCPU, Nov 2026).
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # The latest 1.26.x (same as e2e and emulated). Pinning the exact
+          # go.mod patch version would download it in every job.
+          go-version: "1.26"
+          check-latest: true
+          # Cached by hand below, one entry per job: setup-go's own cache uses one
+          # key for every job, so the first to finish (once a goreleaser-check job
+          # that built nothing) saved a tiny entry and the others were refused the save.
+          cache: false
+      # Module cache only; the build cache is Blacksmith's (see the go job).
+      - id: gomod
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: gomod-${{ runner.os }}-race-${{ hashFiles('go.sum') }}
+      # Packages run in parallel, as in the go job's plain `go test ./...`. The old
+      # -p 1 dated from the macOS runner and ran one package at a time (~140s, the
+      # slowest check on every PR); packages that touch HOME/TMPDIR isolate them
+      # per process in TestMain. Random test order, as in the go job.
+      - run: go test -race -shuffle=on ./...
+      # Save from main only, once per go.sum; PRs restore main's entry.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.gomod.outputs.cache-hit != 'true'
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ steps.gomod.outputs.cache-primary-key }}

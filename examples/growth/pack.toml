@@ -1,0 +1,4 @@
+name = "growth"
+version = "0.1.0"
+skills = ["seo-generator", "csv-metric-tracker", "messaging-review"]
+capabilities = ["public_web_read", "repository_read", "sends_notifications"]

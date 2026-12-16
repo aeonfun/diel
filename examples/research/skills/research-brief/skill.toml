@@ -1,0 +1,10 @@
+name = "research-brief"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "thinker"
+risk = "low"
+model = "standard"
+write_scope = "own-memory"
+feedback_mode = "none"
+capabilities = ["public_web_read"]
+tools = ["web_search", "read"]

@@ -1,0 +1,12 @@
+name = "memory-flush"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "worker"
+risk = "low"
+model = "small"
+write_scope = "shared-memory"
+feedback_mode = "none"
+on_missed_run = "run_latest_only"
+capabilities = []
+tools = ["read", "write", "grep", "glob"]
+skip_if_unchanged = ["memory/logs", "memory/topics", "memory/MEMORY.md"]

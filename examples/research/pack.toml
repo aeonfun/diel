@@ -1,0 +1,4 @@
+name = "research"
+version = "0.1.0"
+skills = ["research-brief"]
+capabilities = ["public_web_read"]

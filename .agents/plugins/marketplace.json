@@ -1,0 +1,20 @@
+{
+  "name": "diel",
+  "owner": {
+    "name": "aeonfun"
+  },
+  "plugins": [
+    {
+      "name": "diel",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      },
+      "category": "Productivity",
+      "description": "Thin CLI wrapper for Diel. Does not run omp itself."
+    }
+  ]
+}

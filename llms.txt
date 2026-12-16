@@ -1,0 +1,49 @@
+# Diel
+
+> Write a skill as a Markdown file, schedule it, and Diel runs it on your laptop or on your own GitHub Actions: it keeps a ledger of every run, checks what the run wrote, commits the result to git and sends it to Telegram or Slack.
+
+Diel is a local-first skill runner: one Go binary (`diel`), one config file (`diel.toml`), and skills that are folders holding a `SKILL.md` prompt and a `skill.toml` manifest. It drives the omp agent loop (https://github.com/can1357/oh-my-pi) with any of its model providers, on a subscription login or an API key. Every run is a record in a ledger, not just an exit code; each skill declares a write scope and gets only the secrets it names; memory and results are files committed to your own repo, with no Diel server in the loop. Install with `curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh`, then `diel init`. macOS and Linux (Windows via WSL). Diel was called MiniAeon, then Aeon Next, before 2026-12-11. Its hosted sister product is Diel Cloud (https://github.com/aeonfun/diel-cloud).
+
+Repo: https://github.com/aeonfun/diel
+Site: https://www.aeon.fun
+
+## Start here
+
+- [README.md](https://raw.githubusercontent.com/aeonfun/diel/main/README.md): What Diel does, quick start, built-in skills and packs, guardrails, and how it compares with Diel Cloud.
+- [docs/install.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/install.md): Requirements per OS, the installer and its switches, `diel init`, model login, and a prompt for setting Diel up from a coding agent.
+- [docs/actions.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/actions.md): Put an instance on GitHub Actions so skills run on a schedule without your laptop; the workflow and the secrets it reads.
+- [docs/channels.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/channels.md): Get results on Telegram or Slack.
+- [docs/troubleshooting.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/troubleshooting.md): Common first-day errors and their fix.
+- [docs/glossary.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/glossary.md): Short meanings of omp, skill, pack, write scope, tick, grants and more.
+
+## Skills, runs and configuration
+
+- [docs/runs.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/runs.md): What a run is: run states, budgets, write scope, secrets allowlist, sandbox, outbound switch.
+- [docs/configuration.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/configuration.md): Every `diel.toml` section and `skill.toml` field.
+- [docs/models.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/models.md): Default models, thinking levels, OpenRouter and Bankr, provider failover (the cascade), subscription switching.
+- [docs/secrets.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/secrets.md): What an instance needs, `pass`, `diel secrets push`.
+- [docs/packs.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/packs.md): Optional skill packs (security, crypto, growth, research, integrations): install, update and lock.
+- [docs/self-improvement.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/self-improvement.md): The improve and evolve loop, skill health, finding new skills, the learning loop.
+- [docs/post-run-checks.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/post-run-checks.md): Engine checks a skill can opt into.
+- [docs/formatting.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/formatting.md): How a result renders on Telegram and Slack.
+
+## Operating
+
+- [docs/operating.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/operating.md): Status, logs, usage, the background daemon, recall, approvals, RISE ranking, history mining.
+- [docs/tui.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/tui.md): The dashboard: keys, chat commands, confirmations.
+- [docs/updating.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/updating.md): Engine pins, `diel update`, releases, migrating MiniAeon and Aeon Next instances.
+- [docs/langfuse.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/langfuse.md): Sending runs to your own Langfuse.
+
+## Plugins
+
+- [plugins/claude/README.md](https://raw.githubusercontent.com/aeonfun/diel/main/plugins/claude/README.md): Drive an instance from Claude Code: `claude plugin marketplace add aeonfun/diel`, then `claude plugin install diel@diel`.
+- [plugins/codex/README.md](https://raw.githubusercontent.com/aeonfun/diel/main/plugins/codex/README.md): Drive an instance from Codex: `codex plugin marketplace add aeonfun/diel`, then `codex plugin add diel@diel`.
+
+## Contributing and reference
+
+- [AGENTS.md](https://raw.githubusercontent.com/aeonfun/diel/main/AGENTS.md): Rules for coding agents working on this repo.
+- [CONTRIBUTING.md](https://raw.githubusercontent.com/aeonfun/diel/main/CONTRIBUTING.md): House rules for changes.
+- [docs/development.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/development.md): Test suites and CI.
+- [docs/layout.md](https://raw.githubusercontent.com/aeonfun/diel/main/docs/layout.md): What an instance holds and what this repo holds.
+- [SECURITY.md](https://raw.githubusercontent.com/aeonfun/diel/main/SECURITY.md): How to report a security problem privately.
+- [CHANGELOG.md](https://raw.githubusercontent.com/aeonfun/diel/main/CHANGELOG.md): Release history.

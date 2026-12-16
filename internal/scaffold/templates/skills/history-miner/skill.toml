@@ -1,0 +1,12 @@
+name = "history-miner"
+entrypoint = "SKILL.md"
+runtime = "local"
+role = "thinker"
+risk = "low"
+model = "standard"
+write_scope = "shared-memory"
+feedback_mode = "none"
+on_missed_run = "skip_stale"
+timeout_minutes = 30
+capabilities = ["local_history_read"]
+tools = ["read", "write"]

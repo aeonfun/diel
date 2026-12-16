@@ -1,0 +1,15 @@
+name = "preference-profile"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "thinker"
+risk = "medium"
+model = "standard"
+# Edits soul/SOUL.md, which the engine treats as a config mutation: the write is
+# diverted to a branch and an approval PR (never a direct commit), so the
+# operator reviews every preference before it lands. repository_write lets the
+# engine open that PR when [maintenance] allow_prs is on.
+write_scope = "global-instructions"
+feedback_mode = "none"
+on_missed_run = "run_latest_only"
+capabilities = ["repository_write"]
+tools = ["read", "write"]

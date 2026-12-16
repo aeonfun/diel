@@ -1,0 +1,4 @@
+name = "hello"
+version = "1.0.0"
+skills = ["hello-pack"]
+capabilities = ["public_web_read"]

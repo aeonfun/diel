@@ -1,0 +1,13 @@
+name = "monolith"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "thinker"
+risk = "low"
+model = "standard"
+write_scope = "own-memory"
+feedback_mode = "none"
+on_missed_run = "skip_stale"
+capabilities = []
+tools = ["read", "write"]
+# Only the heartbeat loop acts on the decision (diel heartbeat tick): it queues
+# a share and delegates an act. diel run monolith records the decision and stops.

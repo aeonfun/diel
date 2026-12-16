@@ -1,0 +1,32 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+    paths: ["**.go", "go.mod", "go.sum", ".github/workflows/test.yml"]
+  pull_request:
+    paths: ["**.go", "go.mod", "go.sum", ".github/workflows/test.yml"]
+
+# Only Go changes start a run. A state-only instance commits memory/ and output/
+# on every tick; with a bare push trigger each of those commits billed a 1-minute
+# job that had nothing to test.
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A state-only instance (diel source set <owner/repo>) carries no Go
+      # module; the engine is built and tested in its source repo. Skip instead
+      # of failing every push with "directory prefix . does not contain main module".
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: hashFiles('go.mod') != ''
+        with:
+          # setup-go v6+ sets GOTOOLCHAIN=local, so a fixed go-version older
+          # than the go line in go.mod fails instead of fetching a toolchain.
+          go-version-file: go.mod
+      - if: hashFiles('go.mod') != ''
+        run: go test ./...
+      - if: hashFiles('go.mod') == ''
+        run: echo "No go.mod (state-only instance); engine tests run in the source repo."

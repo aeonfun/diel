@@ -1,0 +1,10 @@
+name = "hello-pack"
+version = "1.0.0"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "thinker"
+risk = "low"
+model = "small"
+write_scope = "own-memory"
+capabilities = ["public_web_read"]
+tools = ["read", "write"]

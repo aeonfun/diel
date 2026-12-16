@@ -1,0 +1,30 @@
+# Diel deployment workspace .gitignore.
+#
+# A deployed runner COMMITS its state as the durable record - memory/ (events,
+# cron-state, logs, skill-health, outbox) and output/ are the ledger and cards a
+# stateless Actions runner reloads next tick. They are intentionally NOT ignored.
+# Ignoring them (as the engine's own dev .gitignore does) leaves every run's
+# publish stuck "pending" because the state never lands. Only build artifacts and
+# local-daemon scratch belong here.
+
+# Built binary. The engine is built to .diel/bin/ (ignored below); the
+# root ./diel LAUNCHER script is committed, so it is NOT ignored here.
+# These cover a stray `go build` and the Actions $RUNNER_TEMP name.
+/diel-bin
+/diel.exe
+
+# Local daemon state, the source checkout, and omp's isolated home - never committed.
+.diel/
+.diel-src/
+.omp/
+.scan/
+
+# Secrets / local env.
+.env
+.env.local
+.env.*.local
+
+# OS / editor / scratch.
+.DS_Store
+*.tmp
+tmp_*

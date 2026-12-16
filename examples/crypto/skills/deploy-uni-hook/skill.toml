@@ -1,0 +1,30 @@
+name = "deploy-uni-hook"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "worker"
+risk = "critical"
+model = "standard"
+write_scope = "own-memory"
+feedback_mode = "none"
+on_missed_run = "skip_stale"
+capabilities = ["external_api", "deploy", "sends_notifications"]
+tools = ["bash", "read", "write"]
+secrets = [
+  "DEPLOYER_PRIVATE_KEY?",
+  "RPC_URL?",
+  "ALCHEMY_API_KEY?",
+  "ETHERSCAN_API_KEY?",
+  "BASESCAN_API_KEY?",
+]
+toolchain = ["foundry"]
+timeout_minutes = 45
+external_scratch = true
+
+# Codex refuses this skill's work (code=cyber_policy) without OpenAI's Daybreak
+# cyber access, so every codex request of a run asks for daybreak_blue. It is a
+# request field, not a model, and the default openai-codex top and standard
+# models do not take it (403), so on codex the skill runs on gpt-6-sol.
+cyber_access_program = "daybreak_blue"
+
+[model_hints]
+openai-codex = "openai-codex/gpt-6-sol"

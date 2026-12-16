@@ -1,0 +1,50 @@
+# Tagged releases: push a v* tag and .github/workflows/release.yml runs this.
+# Asset names stay boring (diel_<version>_<os>_<arch>.tar.gz) so install.sh,
+# mise and aqua can all find them without a custom mapping.
+version: 2
+
+project_name: diel
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - id: diel
+    main: ./cmd/diel
+    binary: diel
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/aeonfun/diel/internal/version.Semver={{ .Version }} -X github.com/aeonfun/diel/internal/version.Kind=release
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+release:
+  # Named outright: goreleaser 2.20.0 read the checkout's remote
+  # (https://github.com/aeonfun/diel) as owner "github.com" and an earlier
+  # publish hit POST /repos/github.com/aeonfun/diel/releases (404).
+  github:
+    owner: aeonfun
+    name: diel
+  prerelease: auto
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^test"
+      - "^chore"

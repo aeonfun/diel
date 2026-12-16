@@ -1,0 +1,62 @@
+name = "security"
+version = "0.1.0"
+skills = ["bounty-radar", "vuln-tracker", "repo-radar", "pvr-triage", "injection-drill", "variant-hunt", "scanner-recall", "patch-rewards", "vuln-verify", "web-pentest", "native-fuzz", "h1-scope-check"]
+capabilities = ["public_web_read", "repository_read", "repository_write", "sends_notifications", "external_api"]
+
+# These skills clone and scan third-party code. On a laptop, run them under the
+# macOS sandbox (on by default with outbound off; else [sandbox] mode =
+# "macos", or [skills.<name>] sandbox = "macos" in diel.toml) so a skill's
+# shell cannot reach your gh login, ssh keys, keychains, pass or SMTP. On
+# Actions the runner itself is the sandbox.
+
+# web-pentest's optional strix engine needs a model credential of its own. Diel forwards a model-provider key a skill lists
+# in secrets only under a model_credentials grant naming that provider, so
+# grant just the providers you want it to spend in diel.toml:
+#
+#   [grants.scanner-models]
+#   capabilities = ["model_credentials"]
+#   targets = ["anthropic", "openrouter"]
+#
+# Without it strix exits clean; the rest of the scan runs as before.
+
+# State each skill keeps outside its write scope: the scan ledgers its
+# siblings dedup against, the findings ledger that stops a rejected claim from
+# being re-reported, and the disclosure drafts the tracker ages. Without these
+# the runtime reverts every one of those writes after the run, so the pack
+# never remembers work it already did.
+
+# --source-map resolution (contract-only HackerOne rows) uses `gh api`, which only
+# gets a token when the instance grants bounty-radar repository_read on its origin.
+[permissions.bounty-radar]
+write = ["memory/bounty-opportunities.json"]
+
+# memory/vuln-scanned.json is optional: sc-audit (crypto pack) or your own
+# scanner skill writes it; vuln-tracker reads it when it is there.
+[permissions.vuln-tracker]
+write = ["memory/vuln-scanned.json", "memory/pending-disclosures", "memory/pvr-log.json"]
+
+[permissions.repo-radar]
+write = ["memory/repo-radar-seen.json", "memory/sc-targets.json", "memory/sc-onchain-review.md"]
+
+[permissions.pvr-triage]
+write = ["memory/pvr-log.json", "memory/pending-disclosures"]
+
+[permissions.injection-drill]
+write = ["memory/injection-drill.json"]
+
+[permissions.variant-hunt]
+write = ["memory/variant-candidates.json"]
+
+[permissions.scanner-recall]
+write = ["memory/scanner-recall.json"]
+
+# vuln-verify settles open leads, so it updates their
+# findings-ledger rows and stages the private draft for a confirmed one.
+[permissions.vuln-verify]
+write = ["memory/findings-ledger.json", "memory/pending-disclosures"]
+
+# web-pentest actively attacks a live app and fires only against a target on
+# the operator's authorized list; it is model-driven (strix optional). It keeps
+# a scanned-row ledger so a host is not re-done inside the dedup window.
+[permissions.web-pentest]
+write = ["memory/web-pentest-scanned.json"]

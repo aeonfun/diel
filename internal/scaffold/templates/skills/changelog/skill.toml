@@ -1,0 +1,11 @@
+name = "changelog"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "thinker"
+risk = "low"
+model = "small"
+write_scope = "own-memory"
+feedback_mode = "none"
+on_missed_run = "run_latest_only"
+capabilities = ["repository_read"]
+tools = ["bash", "read", "write"]

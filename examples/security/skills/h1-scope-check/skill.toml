@@ -1,0 +1,12 @@
+name = "h1-scope-check"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "worker"
+risk = "low"
+model = "small"
+write_scope = "own-memory"
+feedback_mode = "none"
+on_missed_run = "skip_stale"
+capabilities = ["public_web_read"]
+tools = ["bash", "read", "write"]
+timeout_minutes = 15

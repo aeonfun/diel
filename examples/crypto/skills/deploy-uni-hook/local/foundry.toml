@@ -1,0 +1,18 @@
+# Sim project for local mode. The skill copies this file and LocalHookDeploy.s.sol
+# into a scratch dir, puts the operator project's hook artifact at
+# ./hook/artifact.json, and runs the script there. The operator's project is never
+# written: its own build runs with FOUNDRY_OUT / FOUNDRY_CACHE_PATH pointed into
+# the scratch dir, and nothing here imports it.
+[profile.default]
+src = "src"
+script = "script"
+out = "out"
+libs = []
+optimizer = false
+# v4 PoolManager needs transient storage. If the operator project builds for a
+# newer EVM, run with FOUNDRY_EVM_VERSION set to its evm_version.
+evm_version = "cancun"
+fs_permissions = [{ access = "read", path = "./hook" }]
+
+[lint]
+lint_on_build = false

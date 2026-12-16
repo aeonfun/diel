@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Setup help
+    url: https://github.com/aeonfun/diel/blob/main/docs/troubleshooting.md
+    about: Run diel doctor first; Troubleshooting lists the common first-day errors and their fix.
+  - name: Report a vulnerability
+    url: https://github.com/aeonfun/diel/security/advisories/new
+    about: Security problems go here, privately, not in a public issue.
+  - name: Questions and updates
+    url: https://x.com/aeonframework
+    about: Ask on X.

@@ -1,0 +1,11 @@
+name = "messaging-review"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "worker"
+risk = "low"
+model = "standard"
+write_scope = "own-memory"
+feedback_mode = "none"
+on_missed_run = "run_latest_only"
+capabilities = ["public_web_read", "sends_notifications"]
+tools = ["bash", "read", "write", "grep", "glob"]

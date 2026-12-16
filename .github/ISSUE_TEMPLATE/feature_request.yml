@@ -1,0 +1,39 @@
+name: Feature or skill request
+description: Something Diel should do, a new skill, or a docs gap.
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind?
+      options:
+        - New skill or pack
+        - Engine or CLI
+        - GitHub Actions workflow
+        - Channels (Telegram, Slack)
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What should it do?
+      description: What you want to do today and cannot, in a few lines.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter to you?
+  - type: input
+    id: version
+    attributes:
+      label: diel --version
+      placeholder: diel x.y.z
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: macOS 26.1, Ubuntu 24.04, GitHub Actions...

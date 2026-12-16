@@ -1,0 +1,21 @@
+name = "native-fuzz"
+entrypoint = "SKILL.md"
+runtime = "any"
+role = "worker"
+risk = "high"
+model = "top"
+write_scope = "own-memory"
+feedback_mode = "none"
+on_missed_run = "skip_stale"
+capabilities = ["public_web_read", "repository_read", "repository_write", "sends_notifications"]
+tools = ["bash", "read", "write", "task", "grep", "glob"]
+required_tool_work = { task = 2 }
+secrets = ["GH_TOKEN?", "GITLAB_TOKEN?"]
+timeout_minutes = 60
+external_scratch = true
+
+# Codex refuses security work without Daybreak Blue
+cyber_access_program = "daybreak_blue"
+
+[model_hints]
+openai-codex = "openai-codex/gpt-6-sol"

@@ -1,0 +1,9 @@
+name = "brew-health"
+entrypoint = "SKILL.md"
+runtime = "local"
+role = "thinker"
+risk = "low"
+model = "small"
+write_scope = "own-memory"
+feedback_mode = "none"
+tools = ["homebrew.search", "homebrew.info", "homebrew.list", "homebrew.config", "homebrew.doctor"]
