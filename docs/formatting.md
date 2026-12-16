@@ -12,6 +12,9 @@ diel format --channel telegram --rich result.md  # Telegram rich message blocks 
 diel format --channel slack --title digest -     # Slack webhook payload (JSON) from stdin
 ```
 
+`--severity warn` or `--severity error` adds the `[WARN]` or `[ERROR]` label
+a delivered message of that severity carries (`info`, the default, adds none).
+
 ## Rules for skills
 
 - Write standard markdown.
