@@ -178,7 +178,7 @@ func clearProviderEnv(t *testing.T) {
 			t.Setenv(k, "")
 		}
 	}
-	for _, id := range omp.SelectorProviderIDs() {
+	for _, id := range []string{"openai", "google", "minimax"} {
 		for _, k := range omp.SelectorEnvKeys(id) {
 			t.Setenv(k, "")
 		}

@@ -118,8 +118,14 @@ func TestShortHelpAndTypos(t *testing.T) {
 			t.Errorf("help all has no %q group", group)
 		}
 	}
-	if !strings.Contains(all, "diel run-event") {
+	if !strings.Contains(all, "diel run-event") || !strings.Contains(all, "diel update migrate") {
 		t.Fatal("help all lost a command")
+	}
+	for _, flag := range []string{"-h", "--help"} {
+		code, out := captureStdout(t, func() int { return Main([]string{"help", flag}) })
+		if code != 0 || out != short {
+			t.Errorf("help %s: exit %d, want the short help", flag, code)
+		}
 	}
 
 	for typo, want := range map[string]string{"statsu": "diel status", "enable": "diel pack enable", "providers": "diel auth providers", "lst": "diel skills", "bogus": ""} {

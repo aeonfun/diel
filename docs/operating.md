@@ -128,7 +128,8 @@ limit skipped, `interrupted` for one that was stopped.
   Actions tick, not by a run here.
 - `choose` picks the winning variant of a `choose-best` run and promotes it to
   `output/<skill>/latest.md`; `react <run-id> up|down` records your verdict on
-  any run.
+  any run, and `--pick a|b|neither` on a `choose-best` run picks the winner in
+  the same step (a pick alone counts as up, `neither` as down).
 - `selfcheck` checks the instance's success criteria against the evidence in
   the workspace and prints pass, fail, needs-live or no-data for each. It exits
   nonzero on a failure, and `run-due` reports any failing criterion each tick.
@@ -145,7 +146,8 @@ limit skipped, `interrupted` for one that was stopped.
   `output/monolith/latest.md` and stops there (no share is queued, nothing is
   delegated), and says so.
 - `diel daemon install` (macOS) runs `run-due` on `tick_seconds` from a
-  LaunchAgent with its own checkout; `uninstall` and `status` manage it. The
+  LaunchAgent with its own checkout (`--no-load` writes the agent without
+  starting it); `uninstall` and `status` manage it. The
   checkout pulls whatever origin has, so the agent runs nothing from it: it
   runs the engine's own copy of the launcher, kept next to daemon.env outside
   the workspace, and builds the engine pinned at install (the workflow's
@@ -154,8 +156,8 @@ limit skipped, `interrupted` for one that was stopped.
   launcher, the workflow pin or `[actions]` is logged and shown by `doctor`,
   and takes effect only when you run `diel daemon install` again. Each
   workspace gets its own agent (`fun.aeon.diel.<name>-<hash>`), so two
-  workspaces tick side by side. An agent from before v0.2.3 used one shared
-  `fun.aeon.aeon` label: `install` replaces it when it ticks the same
+  workspaces tick side by side. An agent from Aeon Next before v0.2.3 used one
+  shared `fun.aeon.aeon` label: `install` replaces it when it ticks the same
   workspace, and `status` names it otherwise (`daemon uninstall --legacy`
   removes it). A per-workspace agent from before the rename to Diel
   (`fun.aeon.aeon.<name>-<hash>`) is replaced by `install` and removed by
@@ -343,6 +345,7 @@ adds an `::error` annotation on Actions.
 ## Learning from decisions
 
 Every reaction (`react`) and approval is a reward signal. `diel profile`
+(`--limit N` caps the list, 20 by default; `--json` prints the raw summary)
 tallies them per skill - which the operator consistently upvotes or approves,
 which they reject - and the `preference-profile` skill proposes that, through
 the maintenance approval flow, into an Operator preferences block of

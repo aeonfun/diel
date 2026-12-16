@@ -288,6 +288,12 @@ func TestFoundryPinCoversRunners(t *testing.T) {
 // the tarball's sha256.
 func fakeFoundry(t *testing.T) string {
 	t.Helper()
+	return fakeRelease(t, "forge", "cast", "anvil", "chisel")
+}
+
+// fakeRelease is fakeFoundry for any set of stub binaries.
+func fakeRelease(t *testing.T, bins ...string) string {
+	t.Helper()
 	dir := t.TempDir()
 	tgz := filepath.Join(dir, "foundry.tar.gz")
 	f, err := os.Create(tgz)
@@ -296,7 +302,7 @@ func fakeFoundry(t *testing.T) string {
 	}
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
-	for _, b := range []string{"forge", "cast", "anvil", "chisel"} {
+	for _, b := range bins {
 		body := []byte("#!/bin/sh\necho \"" + b + " Version: 0.0.0-test\"\n")
 		if err := tw.WriteHeader(&tar.Header{Name: b, Mode: 0o755, Size: int64(len(body))}); err != nil {
 			t.Fatal(err)
@@ -327,7 +333,7 @@ func fakeFoundry(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(curl), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// Only the fake curl and the system tools: a host with Foundry installed
+	// Only the fake curl and the system tools: a host with the tool installed
 	// would otherwise pass the recipe's Check before it installs anything.
 	t.Setenv("PATH", strings.Join([]string{bin, "/usr/bin", "/bin", "/usr/sbin", "/sbin"}, string(os.PathListSeparator)))
 	return hex.EncodeToString(sum[:])
@@ -407,6 +413,113 @@ func TestRecipeGetsNoEngineCredentials(t *testing.T) {
 	for _, want := range []string{"PATH=" + bin, "TOOLCHAIN_BIN=" + bin, "DIEL_SOLC_VERSIONS=0.8.30"} {
 		if !strings.Contains(env, want) {
 			t.Errorf("recipe env lacks %q:\n%s", want, env)
+		}
+	}
+}
+
+// Every release-pinned recipe downloads one fixed version, checks a full
+// sha256 per platform it supports, and never resolves releases/latest or pipes
+// a remote script into a shell.
+func TestPinnedReleasesCoverPlatforms(t *testing.T) {
+	hex64 := regexp.MustCompile(`^[0-9a-f]{64}$`)
+	ver := regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+	pins := map[string]struct {
+		p     pin
+		plats []string
+	}{
+		"trufflehog":  {trufflehogPin, []string{"linux_amd64", "linux_arm64", "darwin_amd64", "darwin_arm64"}},
+		"osv-scanner": {osvScannerPin, []string{"linux_amd64", "linux_arm64", "darwin_amd64", "darwin_arm64"}},
+		"echidna":     {echidnaPin, []string{"linux_amd64", "linux_arm64", "darwin_amd64", "darwin_arm64"}},
+		"medusa":      {medusaPin, []string{"linux_amd64", "darwin_arm64"}},
+	}
+	for name, c := range pins {
+		if !ver.MatchString(c.p.Version) {
+			t.Errorf("%s pin version %q, want x.y.z", name, c.p.Version)
+		}
+		if len(c.p.SHA256) != len(c.plats) {
+			t.Errorf("%s pins %d platforms, want %v", name, len(c.p.SHA256), c.plats)
+		}
+		inst := registry[name].Install
+		for _, plat := range c.plats {
+			if !hex64.MatchString(c.p.SHA256[plat]) {
+				t.Errorf("%s sha256[%q] = %q, want a sha256 hex digest", name, plat, c.p.SHA256[plat])
+			}
+			if !strings.Contains(inst, c.p.SHA256[plat]) {
+				t.Errorf("%s install lacks the %s digest", name, plat)
+			}
+		}
+		if !strings.Contains(inst, "/releases/download/v"+c.p.Version+"/") {
+			t.Errorf("%s install does not download release v%s:\n%s", name, c.p.Version, inst)
+		}
+	}
+	for name, r := range registry {
+		for _, banned := range []string{"releases/latest", "api.github.com", "raw.githubusercontent.com", "| sh", "| bash"} {
+			if strings.Contains(r.Install, banned) {
+				t.Errorf("%s install uses %q", name, banned)
+			}
+		}
+	}
+}
+
+// pip installs name an exact version, and solc has a fixed default.
+func TestPythonRecipesPinVersions(t *testing.T) {
+	for name, want := range map[string]string{
+		"slither": "slither-analyzer==" + slitherVersion,
+		"solc":    "solc-select==" + solcSelectVersion,
+		"semgrep": "semgrep==" + semgrepVersion,
+		"pytest":  "pytest==" + pytestVersion,
+	} {
+		if !strings.Contains(registry[name].Install, want) {
+			t.Errorf("%s install lacks %q", name, want)
+		}
+	}
+	if !strings.Contains(registry["solc"].Install, `${DIEL_SOLC_VERSIONS:-`+solcVersion+`}`) {
+		t.Errorf("solc install does not default to %s", solcVersion)
+	}
+}
+
+// A pinned download installs only when its sha256 matches, and says why when
+// it does not.
+func TestPinnedInstallChecksTheDownload(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("pinned recipes target linux and darwin")
+	}
+	sum := fakeRelease(t, "trufflehog")
+	url := func(ver, plat string) string { return "https://example.invalid/" + ver + "/" + plat }
+	unpack := `tar -xzf "$f" -C "$tmp" trufflehog
+install -m 0755 "$tmp/trufflehog" "$TOOLCHAIN_BIN/trufflehog"`
+	r := Recipe{Name: "trufflehog", Check: registry["trufflehog"].Check, Install: pinnedInstall("trufflehog", pin{Version: "0.0.0", SHA256: allPlatforms(sum)}, url, unpack)}
+	bin := t.TempDir()
+	if res := Ensure(context.Background(), []Recipe{r}, bin, nil); res[0].Status != StatusInstalled {
+		t.Fatalf("status = %s (%s), want installed", res[0].Status, res[0].Detail)
+	}
+
+	wrong := strings.Repeat("0", 64)
+	r.Install = pinnedInstall("trufflehog", pin{Version: "0.0.0", SHA256: allPlatforms(wrong)}, url, unpack)
+	bin = t.TempDir()
+	res := Ensure(context.Background(), []Recipe{r}, bin, nil)
+	if res[0].Status != StatusFailed || !strings.Contains(res[0].Detail, "does not match the pinned "+wrong) {
+		t.Fatalf("a download with the wrong sha256 must fail and say so: %s %q", res[0].Status, res[0].Detail)
+	}
+	if _, err := os.Stat(filepath.Join(bin, "trufflehog")); err == nil {
+		t.Fatal("trufflehog was installed from a download that failed its checksum")
+	}
+}
+
+// The web-pentest ensure scripts carry their own naabu and greywall defaults
+// for hosts with no staged toolchain; they must match the recipe pins.
+func TestEnsureScriptsMatchRecipePins(t *testing.T) {
+	dir := filepath.Join("..", "..", "examples", "security", "skills", "web-pentest")
+	for script, want := range map[string]string{
+		"ensure-naabu.sh":    `ver="${NAABU_VERSION:-` + naabuVersion + `}"`,
+		"ensure-greywall.sh": `ver="${GREYWALL_VERSION:-` + greywallVersion + `}"`,
+	} {
+		raw, err := os.ReadFile(filepath.Join(dir, script))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%s default differs from the toolchain recipe; want the line %s", script, want)
 		}
 	}
 }

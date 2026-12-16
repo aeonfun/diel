@@ -12,6 +12,10 @@ import "runtime/debug"
 // builds of the same release.
 var Semver = "1.0.0"
 
+// Repo is the GitHub repo the engine is released from, the default engine
+// source for updates and catalog packs.
+const Repo = "aeonfun/diel"
+
 // Kind is "release" for a binary goreleaser built from a tag (set by ldflags),
 // and "" for a source build. Only a release binary replaces itself on
 // `diel update`: a source build is rebuilt from source instead.

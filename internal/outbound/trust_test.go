@@ -290,7 +290,7 @@ func mustDraftRaw(t *testing.T, cfg *config.File) string {
 // character or a bidi override in the title, subject or recipient blocks the
 // draft, and every such field is shown as code on the card.
 func TestControlCharactersBlockADraft(t *testing.T) {
-	for _, bad := range []string{`"Widget\nSeverity: low"`, "\"Widget ‮evil\"", `"Widget\u0007"`} {
+	for _, bad := range []string{`"Widget\nSeverity: low"`, "\"Widget \u202eevil\"", `"Widget\u0007"`} {
 		dr := parseDraft("x", "x", []byte(strings.Replace(pvrDraft, `title: "Widget: handler skips the auth check"`, "title: "+bad, 1)))
 		if dr.Sendable() || !strings.Contains(dr.Problem, "title holds") {
 			t.Fatalf("title %s: sendable %v %q", bad, dr.Sendable(), dr.Problem)
@@ -588,8 +588,8 @@ func TestCapCountsClaimHistory(t *testing.T) {
 func TestCardFlagsHiddenCharacters(t *testing.T) {
 	for body, want := range map[string]string{
 		"plain text\nwith lines\tand tabs": "",
-		"click here​ now":                  "U+200B",
-		"evil ‮cod.exe":                    "U+202E",
+		"click here\u200b now":             "U+200B",
+		"evil \u202ecod.exe":               "U+202E",
 	} {
 		dr := parseDraft("x", "x", []byte(strings.Replace(pvrDraft, "The handler skips the auth check.", body, 1)))
 		card := CardText(&Record{ID: "x", Hash: dr.Hash, State: StatePending}, dr)

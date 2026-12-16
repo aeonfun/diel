@@ -209,7 +209,7 @@ func Main(args []string) int {
 		fmt.Println("diel", version.Short())
 		return 0
 	case "help", "-h", "--help":
-		if len(args) > 1 && args[0] == "help" {
+		if len(args) > 1 && args[0] == "help" && args[1] != "-h" && args[1] != "--help" {
 			if args[1] == "all" {
 				fmt.Print(usageText())
 				return 0
@@ -560,6 +560,7 @@ Operator and CI plumbing:
   diel langfuse [status] | check | send <run-id> [--force] | sync   # trace export to Langfuse: on/off, test the keys, send one run, send recent unsent runs
   diel update check [--json] [--quiet] [--auto]    # what the channel offers; --auto is the workflow's scheduled check (off when [update] check = false)
   diel update continue|abort|rollback              # finish an update stopped on conflicts, drop it, or undo the last one
+  diel update migrate [--dry-run]                  # move an Aeon Next or MiniAeon instance to today's names
   diel outbox list|retry [run-id]
   diel version
 
@@ -1580,7 +1581,7 @@ func confirmChannelLabel(cu config.ComputerUse) string {
 // removes at start (see computeruse.ReadKeyFile).
 func cmdComputerUseProxy(rest []string) int {
 	var runID, workspace, logFile, catalogFile, server, confirmDir, configDir, keyFile, realCmd string
-	confirmTimeout := 10 * time.Minute
+	confirmTimeout := config.ComputerUse{}.ConfirmTimeout()
 	var realArgs, allowTools []string
 	interactive := false
 	strs := map[string]*string{
@@ -3831,7 +3832,7 @@ func daemonUsage(w io.Writer) {
   uninstall [--legacy]  unload and remove this workspace's LaunchAgent and
                         the engine build it kept (daemon.env stays, named);
                         --legacy also removes the shared fun.aeon.aeon
-                        agent an install before v0.2.3 wrote; --orphans
+                        agent Aeon Next before v0.2.3 wrote; --orphans
                         removes every agent whose workspace is gone
                         (one on an unmounted /Volumes disk is kept)
   status                report whether it is installed and loaded, and any
@@ -4007,7 +4008,7 @@ func cmdDaemon(args []string) int {
 		} else {
 			fmt.Println("engine:", pin, "(a pulled change to diel.toml or the workflow does not move it; run diel daemon install again to take a new one)")
 		}
-		// An install before v0.2.3 used one shared label. When it ticks this
+		// Aeon Next before v0.2.3 used one shared label. When it ticks this
 		// workspace, the new per-workspace agent replaces it; otherwise it
 		// belongs to another workspace and is left running.
 		if removed, note, err := daemon.CleanLegacy(cfg.WorkspaceDir, false); err != nil {

@@ -302,7 +302,7 @@ var registry = map[string]Recipe{
 vdir="$TOOLCHAIN_BIN/../pyenv/slither"
 python3 -m venv "$vdir"
 "$vdir/bin/pip" install --quiet --upgrade pip
-"$vdir/bin/pip" install --quiet slither-analyzer
+"$vdir/bin/pip" install --quiet slither-analyzer==` + slitherVersion + `
 for b in slither crytic-compile solc-select; do
   [ -x "$vdir/bin/$b" ] && ln -sf "$vdir/bin/$b" "$TOOLCHAIN_BIN/$b"
 done
@@ -312,7 +312,7 @@ done
 	// forge keeps its own compilers in ~/.svm, which none of them read, so a host
 	// with only foundry has no solc for them, and an offline (local: / fixture:)
 	// audit must not fetch one mid-run. Installs every version in
-	// DIEL_SOLC_VERSIONS (space separated, default "latest") and selects the
+	// DIEL_SOLC_VERSIONS (space separated, default solcVersion) and selects the
 	// first. Reuses slither's venv copy of solc-select when it is already there.
 	"solc": {
 		Name:  "solc",
@@ -323,7 +323,7 @@ if [ -z "$ss" ]; then
   vdir="$TOOLCHAIN_BIN/../pyenv/solc-select"
   python3 -m venv "$vdir"
   "$vdir/bin/pip" install --quiet --upgrade pip
-  "$vdir/bin/pip" install --quiet solc-select
+  "$vdir/bin/pip" install --quiet solc-select==` + solcSelectVersion + `
   for b in solc solc-select; do
     [ -x "$vdir/bin/$b" ] && ln -sf "$vdir/bin/$b" "$TOOLCHAIN_BIN/$b"
   done
@@ -331,7 +331,7 @@ if [ -z "$ss" ]; then
 elif [ ! -x "$TOOLCHAIN_BIN/solc" ] && [ -x "$(dirname "$ss")/solc" ]; then
   ln -sf "$(dirname "$ss")/solc" "$TOOLCHAIN_BIN/solc"
 fi
-versions="${DIEL_SOLC_VERSIONS:-latest}"
+versions="${DIEL_SOLC_VERSIONS:-` + solcVersion + `}"
 for v in $versions; do "$ss" install "$v" >/dev/null; done
 "$ss" use "${versions%% *}" >/dev/null
 solc --version >/dev/null`,
@@ -345,7 +345,7 @@ solc --version >/dev/null`,
 vdir="$TOOLCHAIN_BIN/../pyenv/semgrep"
 python3 -m venv "$vdir"
 "$vdir/bin/pip" install --quiet --upgrade pip
-"$vdir/bin/pip" install --quiet semgrep
+"$vdir/bin/pip" install --quiet semgrep==` + semgrepVersion + `
 [ -x "$vdir/bin/semgrep" ] && ln -sf "$vdir/bin/semgrep" "$TOOLCHAIN_BIN/semgrep"
 [ -x "$TOOLCHAIN_BIN/semgrep" ]`,
 	},
@@ -364,28 +364,23 @@ base="$(command -v python3)"
 vdir="$(cd "$TOOLCHAIN_BIN/.." && pwd)/pyenv/pytest"
 "$base" -m venv --system-site-packages "$vdir"
 "$vdir/bin/pip" install --quiet --upgrade pip
-"$vdir/bin/pip" install --quiet pytest
+"$vdir/bin/pip" install --quiet pytest==` + pytestVersion + `
 printf '#!/bin/sh\nexec "%s/bin/python3" "$@"\n' "$vdir" > "$TOOLCHAIN_BIN/python3"
 chmod 0755 "$TOOLCHAIN_BIN/python3"
 ln -sf "$vdir/bin/pytest" "$TOOLCHAIN_BIN/pytest"
 "$TOOLCHAIN_BIN/python3" -c 'import pytest'`,
 	},
+	// trufflehog and osv-scanner from pinned release assets, each checked
+	// against its sha256 before it is unpacked or installed (see pinnedInstall).
 	"trufflehog": {
-		Name:  "trufflehog",
-		Check: "command -v trufflehog >/dev/null 2>&1",
-		Install: `set -e
-curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh \
-  | sh -s -- -b "$TOOLCHAIN_BIN"`,
+		Name:    "trufflehog",
+		Check:   "command -v trufflehog >/dev/null 2>&1",
+		Install: trufflehogInstall,
 	},
 	"osv-scanner": {
-		Name:  "osv-scanner",
-		Check: "osv-scanner --version >/dev/null 2>&1",
-		Install: `set -e
-case "$(uname -s)" in Linux) os=linux ;; Darwin) os=darwin ;; *) echo "unsupported OS $(uname -s)"; exit 1 ;; esac
-case "$(uname -m)" in x86_64|amd64) arch=amd64 ;; arm64|aarch64) arch=arm64 ;; *) echo "unsupported arch $(uname -m)"; exit 1 ;; esac
-curl -sSfL -o "$TOOLCHAIN_BIN/osv-scanner" \
-  "https://github.com/google/osv-scanner/releases/latest/download/osv-scanner_${os}_${arch}"
-chmod +x "$TOOLCHAIN_BIN/osv-scanner"`,
+		Name:    "osv-scanner",
+		Check:   "osv-scanner --version >/dev/null 2>&1",
+		Install: osvScannerInstall,
 	},
 	// naabu port scanner (passive -passive recon, web-pentest active CONNECT).
 	// web-pentest runs its active phase behind a deny-by-default egress allowlist
@@ -396,7 +391,7 @@ chmod +x "$TOOLCHAIN_BIN/osv-scanner"`,
 		Name:  "naabu",
 		Check: "naabu -version >/dev/null 2>&1",
 		Install: `set -e
-ver="${NAABU_VERSION:-2.6.1}"
+ver="${NAABU_VERSION:-` + naabuVersion + `}"
 case "$(uname -s)" in Linux) os=linux ;; Darwin) os=macOS ;; *) echo "unsupported OS $(uname -s)"; exit 1 ;; esac
 case "$(uname -m)" in x86_64|amd64) arch=amd64 ;; arm64|aarch64) arch=arm64 ;; *) echo "unsupported arch $(uname -m)"; exit 1 ;; esac
 tmp="$(mktemp -d)"
@@ -430,7 +425,7 @@ naabu -version >/dev/null 2>&1`,
 		Name:  "greywall",
 		Check: "greywall -v >/dev/null 2>&1",
 		Install: `set -e
-ver="${GREYWALL_VERSION:-0.3.7}"
+ver="${GREYWALL_VERSION:-` + greywallVersion + `}"
 case "$(uname -s)" in Linux) os=Linux ;; Darwin) os=Darwin ;; *) echo "unsupported OS $(uname -s)"; exit 1 ;; esac
 case "$(uname -m)" in x86_64|amd64) arch=x86_64 ;; arm64|aarch64) arch=arm64 ;; *) echo "unsupported arch $(uname -m)"; exit 1 ;; esac
 tmp="$(mktemp -d)"
@@ -456,46 +451,20 @@ npm install --silent --no-audit --no-fund --prefix "$pdir" deepsec@2
 ln -sf "$pdir/node_modules/.bin/deepsec" "$TOOLCHAIN_BIN/deepsec"
 [ -x "$TOOLCHAIN_BIN/deepsec" ]`,
 	},
-	// echidna and medusa ship as release archives. The unauthenticated GitHub API
-	// (60/hr, shared across a runner) can rate-limit release discovery; a miss is
-	// a best-effort skip, exactly as canon records echidna=skipped/medusa=skipped.
-	// The asset is picked for this host's OS and arch, and Check runs the binary
-	// rather than only finding it: a linux build dropped on a macOS host is on
-	// PATH but cannot exec, and must not count as present.
+	// echidna and medusa from pinned release tarballs, checked like trufflehog.
+	// Check runs the binary rather than only finding it: a linux build dropped
+	// on a macOS host is on PATH but cannot exec, and must not count as present.
+	// medusa ships no linux/arm64 or darwin/amd64 build, so those hosts report
+	// failed and the skill skips it.
 	"echidna": {
-		Name:  "echidna",
-		Check: "echidna --version >/dev/null 2>&1",
-		Install: `set -e
-case "$(uname -s)" in Linux) os=linux ;; Darwin) os=macos ;; *) echo "unsupported OS $(uname -s)"; exit 1 ;; esac
-case "$(uname -m)" in x86_64|amd64) arch=x86_64 ;; arm64|aarch64) arch=aarch64 ;; *) echo "unsupported arch $(uname -m)"; exit 1 ;; esac
-url="$(curl -fsSL https://api.github.com/repos/crytic/echidna/releases/latest \
-  | grep -oE "https://[^\"]*${arch}-${os}[^\"]*\.tar\.gz" | grep -v sigstore | head -n1)"
-[ -n "$url" ]
-curl -fsSL "$url" | tar -xz -C "$TOOLCHAIN_BIN"
-chmod +x "$TOOLCHAIN_BIN/echidna"`,
+		Name:    "echidna",
+		Check:   "echidna --version >/dev/null 2>&1",
+		Install: echidnaInstall,
 	},
 	"medusa": {
-		Name:  "medusa",
-		Check: "medusa --version >/dev/null 2>&1",
-		Install: `set -e
-case "$(uname -s)/$(uname -m)" in
-  Linux/x86_64|Linux/amd64) asset=linux-x64 ;;
-  Darwin/arm64|Darwin/aarch64) asset=mac-arm64 ;;
-  *) echo "no medusa release for $(uname -s)/$(uname -m)"; exit 1 ;;
-esac
-url="$(curl -fsSL https://api.github.com/repos/crytic/medusa/releases/latest \
-  | grep -oE "https://[^\"]*medusa-${asset}\.(tar\.gz|zip)" | head -n1)"
-[ -n "$url" ]
-tmp="$(mktemp -d)"
-f="$tmp/medusa.archive"
-curl -fsSL "$url" -o "$f"
-case "$url" in
-  *.zip) unzip -o -j "$f" -d "$tmp" ;;
-  *)     tar -xz -C "$tmp" -f "$f" ;;
-esac
-m="$(find "$tmp" -name medusa -type f | head -n1)"
-[ -n "$m" ]
-install -m 0755 "$m" "$TOOLCHAIN_BIN/medusa"`,
+		Name:    "medusa",
+		Check:   "medusa --version >/dev/null 2>&1",
+		Install: medusaInstall,
 	},
 }
 
@@ -537,6 +506,124 @@ for b in forge cast anvil chisel; do
   [ -f "$tmp/$b" ] && install -m 0755 "$tmp/$b" "$TOOLCHAIN_BIN/$b"
 done
 "$TOOLCHAIN_BIN/forge" --version`
+}
+
+// Version pins for the recipes above, each kept only here. A release pin
+// moves with its sha256 digests, copied from the upstream release's checksums
+// file (trufflehog, osv-scanner) or the digests GitHub lists for the release
+// assets (echidna and medusa publish no checksums file); see
+// TestPinnedReleasesCoverPlatforms. The PyPI pins carry no digest. pytest
+// stays on 8.4, the last line that installs on a stock macOS python3 (3.9);
+// solc stays on 0.8 because nearly all audited code pins pragma ^0.8, and
+// DIEL_SOLC_VERSIONS overrides it. naabuVersion and greywallVersion are also
+// the defaults in the web-pentest ensure-naabu.sh and ensure-greywall.sh
+// scripts (TestEnsureScriptsMatchRecipePins); NAABU_VERSION and
+// GREYWALL_VERSION override both.
+const (
+	slitherVersion    = "0.11.6"
+	solcSelectVersion = "1.2.0"
+	solcVersion       = "0.8.39"
+	semgrepVersion    = "1.189.0"
+	pytestVersion     = "8.4.2"
+	naabuVersion      = "2.6.1"
+	greywallVersion   = "0.3.7"
+)
+
+var (
+	trufflehogPin = pin{Version: "3.100.1", SHA256: map[string]string{
+		"linux_amd64":  "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69",
+		"linux_arm64":  "017b4f2124199c164579caff85c07839be1c79f6e5908b0f1dd3bccc775c6452",
+		"darwin_amd64": "928cb350c72861077e1e05cca1570513418c54ad22a4fd61141f9fc97634c62f",
+		"darwin_arm64": "baf7600403c029adcaabbc7efd262c5e26b7c654fb88d7334eb56682aaa2f000",
+	}}
+	osvScannerPin = pin{Version: "2.7.1", SHA256: map[string]string{
+		"linux_amd64":  "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8",
+		"linux_arm64":  "983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81",
+		"darwin_amd64": "b8420d5485ba792626315f1bf9a5a2046e971d38eea75bf9090c38852dbc3b1b",
+		"darwin_arm64": "b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3",
+	}}
+	echidnaPin = pin{Version: "2.4.0", SHA256: map[string]string{
+		"linux_amd64":  "a77a90501dd6269e12807156e9d409b160ce0c87fbb36fe323a896a4fb7a2d1d",
+		"linux_arm64":  "9fd8536a7f6510b3177dd3f93d3b78c8c25883d4a1f4fda0ee6939c6ed59df65",
+		"darwin_amd64": "fbf5d993102315ec16b82c2d70713621f70f7388681bf55fc894b9917824ca19",
+		"darwin_arm64": "e4b8270fa5775aef5ac25f68a412d42a44ea4515e3b754a0083aa77fb839f458",
+	}}
+	medusaPin = pin{Version: "1.5.1", SHA256: map[string]string{
+		"linux_amd64":  "ddfe1517ae9028ef9fc331b00f5a6a9d5406f3fcd11a715d60c6b6fb3e4546d3",
+		"darwin_arm64": "a8b38bbd07a60f51e1b96304db58dba441b5053d7a61d1749458f3f7eaf5d3ce",
+	}}
+)
+
+var (
+	trufflehogInstall = pinnedInstall("trufflehog", trufflehogPin,
+		func(ver, plat string) string {
+			return "https://github.com/trufflesecurity/trufflehog/releases/download/v" + ver + "/trufflehog_" + ver + "_" + plat + ".tar.gz"
+		},
+		`tar -xzf "$f" -C "$tmp" trufflehog
+install -m 0755 "$tmp/trufflehog" "$TOOLCHAIN_BIN/trufflehog"
+"$TOOLCHAIN_BIN/trufflehog" --version`)
+	osvScannerInstall = pinnedInstall("osv-scanner", osvScannerPin,
+		func(ver, plat string) string {
+			return "https://github.com/google/osv-scanner/releases/download/v" + ver + "/osv-scanner_" + plat
+		},
+		`install -m 0755 "$f" "$TOOLCHAIN_BIN/osv-scanner"
+"$TOOLCHAIN_BIN/osv-scanner" --version`)
+	echidnaInstall = pinnedInstall("echidna", echidnaPin,
+		func(ver, plat string) string {
+			asset := map[string]string{"linux_amd64": "x86_64-linux", "linux_arm64": "aarch64-linux", "darwin_amd64": "x86_64-macos", "darwin_arm64": "aarch64-macos"}[plat]
+			return "https://github.com/crytic/echidna/releases/download/v" + ver + "/echidna-" + ver + "-" + asset + ".tar.gz"
+		},
+		`tar -xzf "$f" -C "$tmp" echidna
+install -m 0755 "$tmp/echidna" "$TOOLCHAIN_BIN/echidna"
+"$TOOLCHAIN_BIN/echidna" --version`)
+	medusaInstall = pinnedInstall("medusa", medusaPin,
+		func(ver, plat string) string {
+			asset := map[string]string{"linux_amd64": "linux-x64", "darwin_arm64": "mac-arm64"}[plat]
+			return "https://github.com/crytic/medusa/releases/download/v" + ver + "/medusa-" + asset + ".tar.gz"
+		},
+		`tar -xzf "$f" -C "$tmp" medusa
+install -m 0755 "$tmp/medusa" "$TOOLCHAIN_BIN/medusa"
+"$TOOLCHAIN_BIN/medusa" --version`)
+)
+
+// pin is a release a recipe installs: its version (no leading v) and the
+// sha256 of its asset per platform (linux_amd64, linux_arm64, darwin_amd64,
+// darwin_arm64; a platform with no upstream build is left out).
+type pin struct {
+	Version string
+	SHA256  map[string]string
+}
+
+var pinPlatforms = []struct{ plat, uname string }{
+	{"linux_amd64", "Linux/x86_64|Linux/amd64"},
+	{"linux_arm64", "Linux/aarch64|Linux/arm64"},
+	{"darwin_amd64", "Darwin/x86_64"},
+	{"darwin_arm64", "Darwin/arm64"},
+}
+
+// pinnedInstall is the install script for release p of name, the foundry
+// recipe's download in general form. It picks the platform from uname,
+// downloads assetURL(version, platform) with retries, refuses it unless its
+// sha256 matches the pin, then runs unpack with the download at $f and a
+// scratch dir at $tmp.
+func pinnedInstall(name string, p pin, assetURL func(ver, plat string) string, unpack string) string {
+	var cases strings.Builder
+	for _, pp := range pinPlatforms {
+		if sum, ok := p.SHA256[pp.plat]; ok {
+			fmt.Fprintf(&cases, "  %s) url=%s; sum=%s ;;\n", pp.uname, assetURL(p.Version, pp.plat), sum)
+		}
+	}
+	return `set -euo pipefail
+case "$(uname -s)/$(uname -m)" in
+` + cases.String() + `  *) echo "no ` + name + ` ` + p.Version + ` build for $(uname -s)/$(uname -m)"; exit 1 ;;
+esac
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+f="$tmp/` + name + `.download"
+curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 20 -o "$f" "$url" || { echo "` + name + `: download failed: $url"; exit 1; }
+if command -v sha256sum >/dev/null 2>&1; then got="$(sha256sum "$f" | cut -d' ' -f1)"; else got="$(shasum -a 256 "$f" | cut -d' ' -f1)"; fi
+[ "$got" = "$sum" ] || { echo "` + name + `: $url sha256 $got does not match the pinned $sum"; exit 1; }
+` + unpack
 }
 
 // projectDiscoveryRecipe builds the staging recipe for a ProjectDiscovery CLI

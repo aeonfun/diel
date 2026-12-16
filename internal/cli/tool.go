@@ -11,7 +11,7 @@ import (
 // shell during a run. Deployment instances carry the diel binary but no Go
 // source and no guarantee of python3, so a helper a skill needs ships inside
 // the engine; the runner puts that engine first on the omp child's PATH
-// (omp.ChildEnv), so the skill reaches it as plain `diel tool <name>`.
+// (omp.ChildEnvWithCleanup), so the skill reaches it as plain `diel tool <name>`.
 //
 // Each helper registers itself from its own file (tool_<name>.go) with
 // registerTool, so adding one never edits a shared list. Helpers run before

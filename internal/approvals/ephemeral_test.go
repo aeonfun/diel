@@ -224,7 +224,7 @@ func botServerRefuseFirstEdit(t *testing.T, upd []any) (*httptest.Server, *[]bot
 		req, _ := http.NewRequest(r.Method, inner.URL+r.URL.RequestURI(), r.Body)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
-			http.Error(w, err.Error(), 502)
+			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
 		defer resp.Body.Close()

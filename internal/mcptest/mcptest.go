@@ -58,11 +58,11 @@ func Env(mode, delay string) []string {
 	return append(os.Environ(), "DIEL_FAKE_MCP="+mode, "DIEL_FAKE_MCP_DELAY="+delay)
 }
 
-// Strict reports whether this backend rejects a request that arrives before the
+// strictMode reports whether this backend rejects a request that arrives before the
 // initialized notification, the way a spec-following server does. Set it with a
 // "mcp-strict=1" argument.
 func strictMode() bool {
-	return argValue("mcp-strict") == "1" || os.Getenv("DIEL_FAKE_MCP_STRICT") == "1"
+	return argValue("mcp-strict") == "1"
 }
 
 // StrictArgs is ArgsFor plus that rejection.

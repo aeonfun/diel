@@ -270,7 +270,7 @@ func TestTokenRepoArg(t *testing.T) {
 	if last := ansi.Strip(m2.(model).chatLog[len(m2.(model).chatLog)-1]); !strings.Contains(last, "acme/widgets") {
 		t.Fatalf("mint line should name the target, got %q", last)
 	}
-	tm, cmd = newReactModel(t).execSlash("/token claude acme/widgets")
+	tm, _ = newReactModel(t).execSlash("/token claude acme/widgets")
 	mm = tm.(model)
 	if m2, cmd = mm.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}}); cmd != nil || m2.(model).confirmActive {
 		t.Fatal("declining the confirm must not mint")
