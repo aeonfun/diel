@@ -56,7 +56,7 @@ macOS and Linux, amd64 and arm64. The installer puts `diel` in `~/.local/bin` an
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
-curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v0.1.1   # pin a version (do this in CI)
+curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v1.0.0   # pin a version (do this in CI)
 ```
 
 You need git (2.40 or later recommended) and `sqlite3`; on Debian or Ubuntu run `sudo apt install -y git sqlite3 curl` first. Per-OS details: [Install and first run](docs/install.md#what-you-need).

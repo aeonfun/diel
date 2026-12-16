@@ -2,7 +2,7 @@
 # Install the diel binary from a GitHub Release.
 #
 #   curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
-#   sh install.sh v0.1.1            # a pinned Diel release (recommended for CI)
+#   sh install.sh v1.0.0            # a pinned Diel release (recommended for CI)
 #
 # Downloads diel_<version>_<os>_<arch>.tar.gz and checksums.txt from the
 # release, verifies the SHA-256, and installs to ~/.local/bin. Never uses sudo.
