@@ -38,15 +38,14 @@ func TestTemplateMapsEveryReadmeProvider(t *testing.T) {
 		}
 	}
 	// Every provider credential the step maps is one the pinned omp reads.
-	read := map[string]bool{}
-	for _, id := range append(omp.ProviderIDs(), omp.SelectorProviderIDs()...) {
-		for _, k := range append(omp.ProviderEnvKeys(id), omp.SelectorEnvKeys(id)...) {
-			read[k] = true
-		}
-	}
 	for env := range run {
 		if (strings.HasSuffix(env, "_API_KEY") || strings.HasSuffix(env, "_OAUTH_TOKEN") || strings.HasSuffix(env, "_ACCESS_TOKEN")) &&
-			!strings.HasPrefix(env, "DIEL_") && !read[env] {
+			!strings.HasPrefix(env, "DIEL_") && !omp.HasProviderKeyIn(func(k string) string {
+			if k == env {
+				return "x"
+			}
+			return ""
+		}) {
 			t.Errorf("Run skill step maps %s, which the pinned omp does not read", env)
 		}
 	}

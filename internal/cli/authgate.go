@@ -28,32 +28,12 @@ func runnerCannotSignIn(p string) bool {
 
 func seededLogins(p string) bool { return p == "openai-codex" }
 
-// providerKeySet reports whether any env key omp reads a provider credential
-// from (omp.HasProviderKey, through getenv) is set.
-func providerKeySet(getenv func(string) string) bool {
-	for _, id := range omp.ProviderIDs() {
-		for _, k := range omp.ProviderEnvKeys(id) {
-			if getenv(k) != "" {
-				return true
-			}
-		}
-	}
-	for _, id := range omp.SelectorProviderIDs() {
-		for _, k := range omp.SelectorEnvKeys(id) {
-			if getenv(k) != "" {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // authGate is the Actions Run skill step's gate. It returns 0 when a
 // credential omp reads is in the environment (or the Codex vault was seeded),
 // 1 with the fix when [omp] provider is one a runner cannot sign in to, and
 // gateSkip when nothing is set yet.
 func authGate(cfg *config.File, getenv func(string) string, stdout, stderr io.Writer) int {
-	if providerKeySet(getenv) || getenv(codexSeededEnv) != "" {
+	if omp.HasProviderKeyIn(getenv) || getenv(codexSeededEnv) != "" {
 		return 0
 	}
 	p := auth.CanonicalProvider(cfg.OMP.Provider)

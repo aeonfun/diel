@@ -768,11 +768,14 @@ func envMap(pairs []string) map[string]string {
 // GEMINI_API_KEY or MINIMAX_API_KEY runs a model pinned as openai/...,
 // google/... or minimax/... on it. auto and auth status still read providerEnv
 // only (ProvidersWithCreds), so such a key never makes auto pick a login.
-func HasProviderKey() bool {
+func HasProviderKey() bool { return HasProviderKeyIn(os.Getenv) }
+
+// HasProviderKeyIn is HasProviderKey reading the environment through getenv.
+func HasProviderKeyIn(getenv func(string) string) bool {
 	for _, table := range []map[string][]string{providerEnv, selectorEnv} {
 		for _, keys := range table {
 			for _, k := range keys {
-				if os.Getenv(k) != "" {
+				if getenv(k) != "" {
 					return true
 				}
 			}
