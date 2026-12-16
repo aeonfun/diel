@@ -41,6 +41,27 @@ Changes since 0.1.1:
 - Links point to `aeonfun/diel-cloud`, and the docs call the hosted product
   Diel Cloud, started with `./diel-cloud init` (#27, #28).
 - Fix: on Actions, skills run with a read-only GitHub token; a separate publish job checks each commit (per skill paths, no config, skills, scripts or git files) and pushes the rest (#32).
+- Fix: on Actions, the run job never gets a write token, also with `allow_prs` or a `repository_write` grant: it stages proposal pull requests, and a new prs job checks, opens and merges them on approval (#32, #34).
+- Fix: on Actions, the run job, where skills run, never names a secret that
+  can write the instance repo or that the engine uses (`GH_GLOBAL`,
+  `GH_OPERATOR_TOKEN`, `DIEL_UPDATE_TOKEN`, `DIEL_SOURCE_TOKEN`, the outbound
+  and approvals bots); `diel secrets workflow` and `diel update` remove such
+  lines, and `--check` and `diel doctor` flag them (#34).
+- Changed: a skill with a repository grant that works on other repos on
+  Actions now gets its token from a new repo secret, `DIEL_CROSS_REPO_TOKEN`
+  (as `GH_GLOBAL` in the run), not from `GH_GLOBAL`. A cross-repo-check job
+  stops the tick when that token can push to the instance repo, so use a
+  token that cannot: a machine account's, or a fine-grained token that leaves
+  the instance repo out (#34).
+- Changed: on Actions, a pull request a skill opened itself and registered is
+  no longer merged from Telegram: merge it on GitHub, or run `diel approve` on
+  your machine (a Reject tap is still recorded) (#32, #34).
+- Changed: on Actions, Approve buttons for the self-evolution pull requests
+  the prs job opens come from a second Telegram bot, `DIEL_APPROVAL_BOT_TOKEN`,
+  which only that job holds; each button is signed for its pull request and
+  head and works once. Without that bot the pull request is still opened and
+  you merge it on GitHub; the run job's bot only notifies
+  ([setup](docs/channels.md#approvals-bot-for-actions)) (#34).
 - Homebrew: `brew install aeonfun/tap/diel` (cask in aeonfun/homebrew-tap; run `diel omp setup` once after) (#30).
 - Docs: `CHANGELOG.md` and `llms.txt` added.
 

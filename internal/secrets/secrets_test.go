@@ -223,7 +223,7 @@ func TestSyncWorkflowWritesNamedLinesOnly(t *testing.T) {
 	}
 	for _, l := range strings.Split(strings.TrimSpace(s[b+len(BlockBegin):e]), "\n") {
 		m := blockLine.FindStringSubmatch(l)
-		if m == nil || m[1] != m[2] {
+		if m == nil || m[2] != blockSecret(m[1]) {
 			t.Fatalf("block line %q is not NAME: ${{ secrets.NAME }}", l)
 		}
 	}
@@ -442,5 +442,38 @@ capabilities = ["repository_read"]
 		if _, ok := w.Steps[DispatchKey][k]; !ok {
 			t.Fatalf("%s is not mapped into the %s step", k, DispatchStep)
 		}
+	}
+}
+
+// The cross-repo token is never read from the operator's GH_GLOBAL (env,
+// daemon.env or [secrets.pass]): that token can push to this repo.
+func TestLookupCrossRepoIgnoresGHGlobal(t *testing.T) {
+	isolateConfig(t)
+	fakeBin(t, "pass", `case "$2" in
+  api/gh-global) printf 'placeholder-pass-global\n' ;;
+  api/cross) printf 'placeholder-pass-cross\n' ;;
+  *) echo "Error: $2 is not in the password store." >&2; exit 1 ;;
+esac
+`)
+	ctx := context.Background()
+	it := Item{Name: "GH_GLOBAL", Secret: CrossRepoSecret}
+	all := []string{FromEnv, FromDaemon, FromPass}
+
+	cfg := testCfg(t, "[secrets.pass]\nGH_GLOBAL = \"api/gh-global\"\n")
+	t.Setenv("GH_GLOBAL", "placeholder-env-global")
+	if err := daemon.MergeEnv(cfg.WorkspaceDir, map[string]string{"GH_GLOBAL": "placeholder-daemon-global"}); err != nil {
+		t.Fatal(err)
+	}
+	if v, from, _, err := Lookup(ctx, cfg, cfg.WorkspaceDir, it, all, ""); err != nil || v != "" {
+		t.Fatalf("GH_GLOBAL leaked as %s: %q from %q, %v", CrossRepoSecret, v, from, err)
+	}
+
+	cfg = testCfg(t, "[secrets.pass]\nGH_GLOBAL = \"api/gh-global\"\nDIEL_CROSS_REPO_TOKEN = \"api/cross\"\n")
+	if v, from, _, err := Lookup(ctx, cfg, cfg.WorkspaceDir, it, []string{FromPass}, ""); err != nil || v != "placeholder-pass-cross" || from != "pass api/cross" {
+		t.Fatalf("pass Lookup = %q, %q, %v", v, from, err)
+	}
+	t.Setenv(CrossRepoSecret, "placeholder-env-cross")
+	if v, _, _, err := Lookup(ctx, cfg, cfg.WorkspaceDir, it, all, ""); err != nil || v != "placeholder-env-cross" {
+		t.Fatalf("env Lookup = %q, %v", v, err)
 	}
 }

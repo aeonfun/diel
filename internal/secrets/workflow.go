@@ -62,44 +62,132 @@ const (
 )
 
 // The managed token block of the run job, where skills run: `diel secrets
-// workflow` writes its permissions between these markers. By default the
-// job's github.token only reads, and DIEL_PUBLISH=defer makes the engine
-// commit without pushing; the publish job, where no skill runs, vets the
-// commits and pushes them. An instance that lets Diel open pull requests
-// ([maintenance] allow_prs) or grants repository_write on this repository
-// for Actions gets a token that can write contents and pull requests there,
-// since those PRs are opened and merged from the run job
-// (RunTokenWriteReason).
+// workflow` writes its permissions between these markers. The job's
+// github.token only reads, whatever diel.toml says, and DIEL_PUBLISH=defer
+// makes the engine commit without pushing: the publish job, where no skill
+// runs, vets the commits and pushes them, and the prs job opens the pull
+// requests the run staged ([maintenance] allow_prs) and merges or closes them
+// on the operator's tap. A skill with a repository_write grant on this
+// repository cannot push from there: writes to this repository go through
+// the publish and prs jobs only.
 const (
 	TokenBegin = "# diel:run-token begin"
 	TokenEnd   = "# diel:run-token end"
 )
 
-// RunTokenWrite reports whether cfg needs a run job token that can write
-// to repo (this instance's owner/name) at now: see RunTokenWriteReason.
-func RunTokenWrite(cfg *config.File, repo string, now time.Time) bool {
-	return RunTokenWriteReason(cfg, repo, now) != ""
+// CrossRepoSecret is the repo secret a skill granted repository access gets
+// on Actions as GH_GLOBAL, for work on other repositories. It is never the
+// operator's GH_GLOBAL: the CrossRepoCheckJob, where no skill runs, fails the
+// tick before the run job starts when this token can push to (or admin) the
+// instance's own repository, which only the publish and prs jobs write.
+const CrossRepoSecret = "DIEL_CROSS_REPO_TOKEN"
+
+// CrossRepoCheckJob is the workflow job that checks CrossRepoSecret.
+const CrossRepoCheckJob = "cross-repo-check"
+
+// runJobForbidden are the repo secrets the run job, where skills run, never
+// names: tokens that write this repository or build the engine (the operator
+// PAT, the update and source tokens) and keys only the dispatch or prs job
+// holds (the outbound signing key, the outbound and approvals bots).
+var runJobForbidden = []string{
+	"GH_GLOBAL", "GH_OPERATOR_TOKEN", "DIEL_UPDATE_TOKEN", "DIEL_SOURCE_TOKEN",
+	OutboundKeyName, "DIEL_OUTBOUND_BOT_TOKEN", ApprovalBotSecret,
 }
 
-// RunTokenWriteReason names the setting that gives the run job a token that
-// can write, or "" when it only reads: [maintenance] allow_prs, or a
-// repository_write grant that is active at now (not revoked, not expired),
-// covers Actions runs (runtime "", "any" or "actions") and targets repo, the
-// instance's own repository (a grant without targets covers every repo). A
-// grant that only targets other repositories, runs only locally or has
-// expired leaves the token read-only: cross-repo work uses GH_GLOBAL, never
-// github.token. repo "" (unknown) matches only an untargeted grant.
-func RunTokenWriteReason(cfg *config.File, repo string, now time.Time) string {
-	if cfg == nil {
+// RunJobForbidden reports whether secret is one the run job never names.
+func RunJobForbidden(secret string) bool {
+	return slices.Contains(runJobForbidden, strings.TrimSpace(secret))
+}
+
+// blockSecret is the repo secret the managed block maps env name n from.
+func blockSecret(n string) string {
+	if n == "GH_GLOBAL" {
+		return CrossRepoSecret
+	}
+	return n
+}
+
+// jobLines returns the [start, end) line range of job in lines, or -1, -1.
+func jobLines(lines []string, job string) (int, int) {
+	start := -1
+	for i, l := range lines {
+		if !jobRe.MatchString(l) {
+			continue
+		}
+		if start >= 0 {
+			return start, i
+		}
+		if strings.TrimSpace(l) == job+":" {
+			start = i
+		}
+	}
+	if start < 0 {
+		return -1, -1
+	}
+	return start, len(lines)
+}
+
+// RunJobEngineSecrets lists the forbidden secrets (RunJobForbidden) the run
+// job of raw names, sorted.
+func RunJobEngineSecrets(raw []byte) []string {
+	lines := strings.Split(string(raw), "\n")
+	start, end := jobLines(lines, RunJob)
+	var out []string
+	for i := max(start, 0); i < end; i++ {
+		t := strings.TrimSpace(lines[i])
+		if strings.HasPrefix(t, "#") {
+			continue
+		}
+		for _, r := range secretRefs.FindAllStringSubmatch(t, -1) {
+			if RunJobForbidden(r[1]) {
+				out = appendNew(out, r[1])
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// RunJobSecretsProblem says which forbidden secrets the run job names, ""
+// when none.
+func RunJobSecretsProblem(raw []byte) string {
+	names := RunJobEngineSecrets(raw)
+	if len(names) == 0 {
 		return ""
 	}
-	if cfg.Maintenance.AllowPRs {
-		return "[maintenance] allow_prs"
+	return fmt.Sprintf("the run job, where skills run, names %s: a skill there can read it and write this repository past the publish and prs jobs; run `diel secrets workflow` (or `diel update`) to remove it", strings.Join(names, ", "))
+}
+
+// StripRunJobEngineSecrets returns raw without the run job's env lines that
+// read a forbidden secret (RunJobForbidden), and whether it removed any.
+func StripRunJobEngineSecrets(raw []byte) ([]byte, bool) {
+	lines := strings.Split(string(raw), "\n")
+	start, end := jobLines(lines, RunJob)
+	if start < 0 {
+		return raw, false
 	}
-	if g := cfg.GrantsFor(config.GrantWant{Cap: "repository_write", Runtime: "actions", Target: repo}, now); len(g) > 0 {
-		return "[grants." + g[0] + "] repository_write"
+	out := append([]string{}, lines[:start]...)
+	removed := false
+	for i := start; i < end; i++ {
+		l := lines[i]
+		t := strings.TrimSpace(l)
+		if envKeyRe.MatchString(l) && !strings.HasPrefix(t, "#") {
+			bad := false
+			for _, r := range secretRefs.FindAllStringSubmatch(t, -1) {
+				bad = bad || RunJobForbidden(r[1])
+			}
+			if bad {
+				removed = true
+				continue
+			}
+		}
+		out = append(out, l)
 	}
-	return ""
+	out = append(out, lines[end:]...)
+	if !removed {
+		return raw, false
+	}
+	return []byte(strings.Join(out, "\n")), true
 }
 
 // InstanceRepo is the owner/name the run job's github.token belongs to: the
@@ -112,16 +200,7 @@ func InstanceRepo(workspace string) string {
 }
 
 // RunTokenLines is the body of the managed token block, at the job's indent.
-func RunTokenLines(pad string, write bool) []string {
-	if write {
-		return []string{
-			pad + "permissions:",
-			pad + "  contents: write",
-			pad + "  actions: read",
-			pad + "  issues: read",
-			pad + "  pull-requests: write",
-		}
-	}
+func RunTokenLines(pad string) []string {
 	return []string{
 		pad + "permissions:",
 		pad + "  contents: read",
@@ -133,10 +212,10 @@ func RunTokenLines(pad string, write bool) []string {
 	}
 }
 
-// SyncRunToken returns raw with the managed token block written for write,
-// and whether anything changed. A workflow without the markers is returned
-// as is.
-func SyncRunToken(raw []byte, write bool) ([]byte, bool, error) {
+// SyncRunToken returns raw with the managed token block written (a block an
+// older diel wrote with a write token becomes read-only), and whether anything
+// changed. A workflow without the markers is returned as is.
+func SyncRunToken(raw []byte) ([]byte, bool, error) {
 	lines := strings.Split(string(raw), "\n")
 	begin, end := -1, -1
 	for i, l := range lines {
@@ -154,27 +233,63 @@ func SyncRunToken(raw []byte, write bool) ([]byte, bool, error) {
 		return raw, false, fmt.Errorf("the workflow has an unpaired %q marker", TokenBegin)
 	}
 	pad := lines[begin][:len(lines[begin])-len(strings.TrimLeft(lines[begin], " "))]
-	out := append(append(append([]string{}, lines[:begin+1]...), RunTokenLines(pad, write)...), lines[end:]...)
+	out := append(append(append([]string{}, lines[:begin+1]...), RunTokenLines(pad)...), lines[end:]...)
 	res := []byte(strings.Join(out, "\n"))
 	return res, string(res) != string(raw), nil
 }
 
 // RunTokenProblem says what is wrong with the run job's token in the
-// workflow raw for cfg, "" when nothing: a workflow without the managed token
-// markers (an update that hit a conflict, a hand edit) keeps whatever token
-// it had, which `diel secrets workflow` cannot fix. When that token can write
-// contents and nothing in cfg asks for it (RunTokenWriteReason), a skill can
-// push past the publish job's checks, and the message says so. A workflow
-// with the markers is checked by SyncRunToken.
-func RunTokenProblem(raw []byte, cfg *config.File, repo string, now time.Time) string {
+// workflow raw, "" when nothing: a workflow without the managed token markers
+// (an update that hit a conflict, a hand edit) keeps whatever token it had,
+// which `diel secrets workflow` cannot fix. When that token can write
+// contents, a skill can push past the publish job's checks, and the message
+// says so. A workflow with the markers is checked by SyncRunToken.
+func RunTokenProblem(raw []byte) string {
 	if strings.Contains(string(raw), TokenBegin) {
 		return ""
 	}
 	msg := fmt.Sprintf("the run job's token is not managed by diel (no %q markers)", TokenBegin)
-	if RunJobCanWrite(raw) && RunTokenWriteReason(cfg, repo, now) == "" {
+	if RunJobCanWrite(raw) {
 		msg += ", and it can write contents: a skill can push to the repository past the publish job's checks"
 	}
 	return msg + "; run `diel update` to get the workflow with the managed block (or copy the run job's # diel:run-token block from the template by hand)"
+}
+
+// PRsJob is the workflow job that opens the pull requests the run job stages.
+const PRsJob = "prs"
+
+// PRsJobProblem says, when [maintenance] allow_prs is on and the run job
+// defers its pushes, that the workflow has no prs job, so a staged pull
+// request is never opened; "" otherwise.
+func PRsJobProblem(raw []byte, cfg *config.File) string {
+	if cfg == nil || !cfg.Maintenance.AllowPRs || !strings.Contains(string(raw), "DIEL_PUBLISH: defer") {
+		return ""
+	}
+	for _, l := range strings.Split(string(raw), "\n") {
+		if jobRe.MatchString(l) && strings.TrimSpace(l) == PRsJob+":" {
+			return ""
+		}
+	}
+	return "[maintenance] allow_prs is on, but the workflow has no prs job, so the pull requests the run job stages are never opened; run `diel update` to get it"
+}
+
+// ApprovalBotProblem says, when [maintenance] allow_prs and Telegram are on,
+// that the workflow's prs job does not map the approvals bot
+// (ApprovalBotSecret), so the pull requests it opens are never merged from
+// Telegram; "" otherwise.
+func ApprovalBotProblem(raw []byte, cfg *config.File) string {
+	if cfg == nil || !cfg.Maintenance.AllowPRs || !cfg.Channels.Telegram.Enabled || !strings.Contains(string(raw), "DIEL_PUBLISH: defer") {
+		return ""
+	}
+	lines := strings.Split(string(raw), "\n")
+	start, end := jobLines(lines, PRsJob)
+	if start < 0 {
+		return ""
+	}
+	if strings.Contains(strings.Join(lines[start:end], "\n"), "secrets."+ApprovalBotSecret) {
+		return ""
+	}
+	return fmt.Sprintf("the prs job does not map %s, so the pull requests it opens are not merged from Telegram on Actions (merge them on GitHub); run `diel update` to get the current prs job", ApprovalBotSecret)
 }
 
 // RunJobCanWrite reports whether the run job's github.token may write
@@ -435,11 +550,12 @@ func (w *Workflow) RepoSecrets(it Item) []string {
 func BlockNames(items []Item, w *Workflow) []string {
 	var out []string
 	for _, it := range items {
-		if !it.Actions || it.Kind != KindSkill || it.Name == OutboundKeyName || omp.ReservedEnvName(it.Name) {
+		if !it.Actions || it.Kind != KindSkill || it.Name == OutboundKeyName || omp.ReservedEnvName(it.Name) ||
+			RunJobForbidden(blockSecret(it.Name)) {
 			continue
 		}
 		if w != nil {
-			if _, ok := w.Steps[RunStep][it.Name]; ok && !w.Managed[it.Name] {
+			if refs, ok := w.Steps[RunStep][it.Name]; ok && !w.Managed[it.Name] && !slices.ContainsFunc(refs, RunJobForbidden) {
 				continue
 			}
 		}
@@ -504,7 +620,7 @@ func SyncWorkflow(raw []byte, names []string) ([]byte, bool, error) {
 	sort.Strings(sorted)
 	block := []string{pad + BlockBegin}
 	for _, n := range sorted {
-		block = append(block, pad+n+": ${{ secrets."+n+" }}")
+		block = append(block, pad+n+": ${{ secrets."+blockSecret(n)+" }}")
 	}
 	block = append(block, pad+BlockEnd)
 	var out []string
@@ -636,10 +752,15 @@ func Sync(raw []byte, cfg *config.File, items []Item) (out []byte, names []strin
 // run job's token block.
 type SyncChanges struct {
 	Secrets, Mode, Schedule, Token bool
+	// EngineSecrets: the run job named a secret it never may
+	// (RunJobForbidden), now removed.
+	EngineSecrets bool
 }
 
 // Any reports whether any part changed.
-func (c SyncChanges) Any() bool { return c.Secrets || c.Mode || c.Schedule || c.Token }
+func (c SyncChanges) Any() bool {
+	return c.Secrets || c.Mode || c.Schedule || c.Token || c.EngineSecrets
+}
 
 // SyncParts is Sync, saying which parts changed.
 func SyncParts(raw []byte, cfg *config.File, items []Item) (out []byte, names []string, ch SyncChanges, err error) {
@@ -652,10 +773,11 @@ func SyncParts(raw []byte, cfg *config.File, items []Item) (out []byte, names []
 	if err != nil {
 		return raw, names, SyncChanges{}, err
 	}
-	out, ch.Token, err = SyncRunToken(out, RunTokenWrite(cfg, InstanceRepo(cfg.WorkspaceDir), time.Now()))
+	out, ch.Token, err = SyncRunToken(out)
 	if err != nil {
 		return raw, names, SyncChanges{}, err
 	}
+	out, ch.EngineSecrets = StripRunJobEngineSecrets(out)
 	if strings.Contains(string(out), ScheduleBegin) {
 		crons, err := WorkflowCrons(cfg)
 		if err != nil {

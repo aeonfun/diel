@@ -84,10 +84,17 @@ func (it Item) SecretNames() []string {
 }
 
 // githubTokenNames are the GitHub token env names a skill lists to get a
-// token. On Actions they are github.token, which reaches only this repo, so a
-// granted skill that lists one is listed as needing the GH_GLOBAL PAT for work
-// on other repos.
-var githubTokenNames = map[string]bool{"GH_TOKEN": true, "GITHUB_TOKEN": true}
+// token. On Actions GH_TOKEN and GITHUB_TOKEN are github.token, which only
+// reads this repo, so a granted skill that lists one (or GH_GLOBAL) is listed
+// as needing GH_GLOBAL for work on other repos, mapped from CrossRepoSecret,
+// never from the operator's GH_GLOBAL.
+var githubTokenNames = map[string]bool{"GH_TOKEN": true, "GITHUB_TOKEN": true, "GH_GLOBAL": true}
+
+// ApprovalBotSecret is the Telegram bot the prs job sends approval cards for
+// the pull requests it opens with and reads Approve/Reject taps from. Only
+// the prs job maps it: the run job's TELEGRAM_BOT_TOKEN can notify, never
+// produce an approval that merges.
+const ApprovalBotSecret = "DIEL_APPROVAL_BOT_TOKEN"
 
 // channelKeys are the secrets each channel delivers with.
 var channelKeys = map[string][]struct {
@@ -178,17 +185,22 @@ func RequiredFor(cfg *config.File, list []*skill.Skill, origin string, now time.
 			}
 			for _, rt := range runtimes {
 				ok := gateOpen(cfg, s, gate, name, rt, origin, now)
-				if githubTokenNames[name] {
+				if githubTokenNames[name] && (rt == Actions || name != "GH_GLOBAL") {
 					// Locally the CLI fills GH_TOKEN from `gh auth token`; on
 					// Actions it is github.token. Neither is a repo secret.
-					if rt != Actions || !ok {
+					if rt != Actions || (!ok && name != "GH_GLOBAL") {
 						continue
 					}
 					g := get("GH_GLOBAL", KindSkill)
+					g.Secret = CrossRepoSecret
 					g.Gate = GateRepository
-					g.Actions = true
 					g.Skills = appendNew(g.Skills, s.Name)
-					g.Note = "PAT for other repos; github.token reaches only this one"
+					g.Note = "PAT for other repos, refused if it can push to this one; github.token only reads this one"
+					if ok {
+						g.Actions = true
+					} else {
+						g.Withheld = appendNew(g.Withheld, rt)
+					}
 					continue
 				}
 				it := get(name, KindSkill)
@@ -229,6 +241,7 @@ func RequiredFor(cfg *config.File, list []*skill.Skill, origin string, now time.
 	if cfg.OutboundApprove() {
 		for _, k := range dispatcherKeys {
 			it := get(k[0], KindEngine)
+			it.Secret = k[0]
 			it.Kind, it.Gate, it.Optional, it.Note = KindEngine, GatePlain, k[0] != OutboundKeyName, k[1]
 			it.Withheld = nil
 			it.Local, it.Actions = anyLocal, anyActions
@@ -283,6 +296,11 @@ func RequiredFor(cfg *config.File, list []*skill.Skill, origin string, now time.
 		it := get("DIEL_UPDATE_TOKEN", KindEngine)
 		it.Actions = true
 		it.Note = "update PRs"
+		if cfg.Maintenance.AllowPRs && cfg.Channels.Telegram.Enabled {
+			it := get(ApprovalBotSecret, KindEngine)
+			it.Actions = true
+			it.Note = "prs job: a second Telegram bot whose Approve taps merge the pull requests it opens; without it they merge on GitHub"
+		}
 	}
 	if (anyLocal || anyActions) && (cfg.Telemetry.Langfuse.Enabled == nil || *cfg.Telemetry.Langfuse.Enabled) {
 		for _, k := range []string{"DIEL_LANGFUSE_PUBLIC_KEY", "DIEL_LANGFUSE_SECRET_KEY"} {

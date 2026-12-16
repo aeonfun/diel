@@ -501,6 +501,7 @@ Scheduling:
   diel circuit [status] | reset <skill> [--no-git]   # skills with a failure streak or paused by the circuit breaker; end a streak once fixed
   diel sync                                        # pull (settling any conflict), push, then mark published the runs that push carried
   diel publish <bundle>                            # Actions publish job: vet and push the commits the run job bundled
+  diel publish --prs                               # Actions prs job: open staged pull requests, apply approval taps
   diel pull                                        # pull only: bring this workspace up to origin, never push
   diel fetch <run-id>                              # download a GitHub Actions run's dir (trace, transcript) so logs, trace and tui show it
   diel fetch --unpublished                         # apply and push the commits Actions ticks could not push (unpublished-* artifacts)
@@ -2864,8 +2865,11 @@ func cmdSync() int {
 // publish) and pushes it. The run job's token cannot write, so this job, where
 // no skill runs, is where a tick's commits reach origin.
 func cmdPublish(args []string) int {
+	if len(args) == 1 && args[0] == "--prs" {
+		return cmdPublishPRs()
+	}
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
-		fmt.Fprintln(os.Stderr, "usage: diel publish <bundle>")
+		fmt.Fprintln(os.Stderr, "usage: diel publish <bundle> | diel publish --prs")
 		return 2
 	}
 	cfg, err := loadCfg()
@@ -2888,6 +2892,70 @@ func cmdPublish(args []string) int {
 			fmt.Println("published 0 commit(s)")
 		}
 		return 0
+	})
+}
+
+// cmdPublishPRs is the Actions prs job, which runs no skill: it opens the pull
+// requests the run job staged (runner.OpenStagedPRs), applies the operator's
+// Approve/Reject taps to the pull requests this instance opened
+// (approvals.PollApprovals), and pushes the records. It exits 1 when a staged
+// request was refused or could not be opened, so the job alerts.
+func cmdPublishPRs() int {
+	cfg, err := loadCfg()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if runner.PublishDeferred() {
+		fmt.Fprintf(os.Stderr, "publish --prs: %s=%s is set, so this job cannot push\n", runner.PublishEnv, runner.PublishDefer)
+		return 1
+	}
+	return underRunLock(cfg.WorkspaceDir, "publish", 1, func() int {
+		ctx, stop := interruptible()
+		defer stop()
+		repo := secrets.InstanceRepo(cfg.WorkspaceDir)
+		git := gitpub.Git{}
+		deps := runner.Defaults()
+		code := 0
+		n, problems, err := runner.OpenStagedPRs(ctx, cfg, deps, git, repo)
+		if n > 0 {
+			fmt.Printf("opened %d pull request(s)\n", n)
+		}
+		for _, p := range problems {
+			fmt.Fprintln(os.Stderr, "publish --prs: "+p)
+			code = 1
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			code = 1
+		}
+		var confirm func(context.Context) error
+		if def, derr := git.DefaultBranch(ctx, repo); derr != nil {
+			fmt.Fprintf(os.Stderr, "publish --prs: approvals: default branch of %s: %v\n", repo, derr)
+			code = 1
+		} else {
+			applied, c, perr := approvals.PollApprovals(ctx, cfg, repo, def)
+			if perr != nil {
+				fmt.Fprintf(os.Stderr, "publish --prs: approvals poll: %v\n", perr)
+				code = 1
+			}
+			if applied > 0 {
+				fmt.Printf("applied %d decision(s)\n", applied)
+			}
+			confirm = c
+		}
+		if ahead, _, aerr := gitpub.AheadBehind(cfg.WorkspaceDir); aerr == nil && ahead > 0 {
+			if err := runner.PushWorkspace(ctx, cfg, deps); err != nil {
+				fmt.Fprintf(os.Stderr, "publish --prs: push: %v\n", err)
+				return 1
+			}
+		}
+		if confirm != nil {
+			if err := confirm(ctx); err != nil {
+				fmt.Fprintf(os.Stderr, "publish --prs: confirm taps: %v\n", err)
+			}
+		}
+		return code
 	})
 }
 

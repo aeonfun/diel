@@ -95,6 +95,10 @@ type ApprovalPrompt struct {
 	DeclineToken string
 	Version      string
 	Retry        bool
+	// ApproveData and RejectData, when set, are the Approve and Reject
+	// buttons' callback data as the sender signed them (the prs job's
+	// approval cards), instead of the run id.
+	ApproveData, RejectData string
 }
 
 // Callback data prefixes for Telegram inline approval buttons. The poller parses
@@ -141,6 +145,9 @@ type HTTP struct {
 	// rich_messages, on unless set to false). The zero value here is off; the
 	// runner sets it from config. Any refusal falls back to the HTML path.
 	TelegramRichMessages bool
+	// TelegramToken, when set, is the bot that sends instead of
+	// TELEGRAM_BOT_TOKEN (the prs job's approvals bot).
+	TelegramToken string
 }
 
 func New() HTTP {
@@ -164,6 +171,9 @@ func (h HTTP) Send(ctx context.Context, m Message) Result {
 	failed := 0
 	if m.Telegram {
 		token := os.Getenv("TELEGRAM_BOT_TOKEN")
+		if h.TelegramToken != "" {
+			token = h.TelegramToken
+		}
 		chat := os.Getenv("TELEGRAM_CHAT_ID")
 		if token == "" || chat == "" {
 			// An enabled channel with no credentials is a failed delivery, not a
@@ -515,6 +525,14 @@ func approvalReplyMarkup(a *ApprovalPrompt) map[string]any {
 	}
 	if a == nil || strings.TrimSpace(a.RunID) == "" {
 		return nil
+	}
+	if a.ApproveData != "" && a.RejectData != "" {
+		return map[string]any{
+			"inline_keyboard": [][]map[string]string{{
+				{"text": "✅ Approve", "callback_data": a.ApproveData},
+				{"text": "❌ Reject", "callback_data": a.RejectData},
+			}},
+		}
 	}
 	return map[string]any{
 		"inline_keyboard": [][]map[string]string{{

@@ -603,19 +603,23 @@ func scheduleFindings(cfg *config.File, raw []byte, now time.Time) []Finding {
 
 // runTokenFindings checks the run job's token, where skills run: a workflow
 // without the managed token block keeps whatever token it had (warned, louder
-// when it can write), and a managed one that can write names the setting that
-// asks for it, so the operator sees why skills hold a write token.
+// when it can write), and an instance with [maintenance] allow_prs needs the
+// prs job that opens the pull requests the run job stages.
 func runTokenFindings(cfg *config.File, raw []byte, repo string, now time.Time) []Finding {
-	if p := secrets.RunTokenProblem(raw, cfg, repo, now); p != "" {
-		return []Finding{{"warn", p}}
+	var out []Finding
+	if p := secrets.RunTokenProblem(raw); p != "" {
+		out = append(out, Finding{"warn", p})
 	}
-	if !strings.Contains(string(raw), secrets.TokenBegin) {
-		return nil
+	if p := secrets.PRsJobProblem(raw, cfg); p != "" {
+		out = append(out, Finding{"warn", p})
 	}
-	if why := secrets.RunTokenWriteReason(cfg, repo, now); why != "" {
-		return []Finding{{"ok", "the run job's token can write to this repository because of " + why + "; the default is a read-only token with a publish job"}}
+	if p := secrets.RunJobSecretsProblem(raw); p != "" {
+		out = append(out, Finding{"error", p})
 	}
-	return nil
+	if p := secrets.ApprovalBotProblem(raw, cfg); p != "" {
+		out = append(out, Finding{"warn", p})
+	}
+	return out
 }
 
 // enginePinFindings checks the engine the workflow builds against [actions]

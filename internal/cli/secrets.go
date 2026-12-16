@@ -660,7 +660,7 @@ func workflowChanges(ch secrets.SyncChanges, names []string, mode string) string
 		parts = append(parts, "the schedule now follows diel.toml")
 	}
 	if ch.Token {
-		parts = append(parts, "the run job's token now follows [maintenance] allow_prs and the repository_write grants")
+		parts = append(parts, "the run job's token now only reads (the prs job opens and merges pull requests)")
 	}
 	switch len(parts) {
 	case 0:
@@ -716,10 +716,12 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 		return 1
 	}
 	changed := ch.Any()
-	repo := secrets.InstanceRepo(cfg.WorkspaceDir)
-	tokenProblem := secrets.RunTokenProblem(raw, cfg, repo, time.Now())
-	if why := secrets.RunTokenWriteReason(cfg, repo, time.Now()); why != "" && tokenProblem == "" {
-		fmt.Fprintf(out, "note: the run job, where skills run, gets a token that can write to this repository because of %s\n", why)
+	tokenProblem := secrets.RunTokenProblem(raw)
+	if p := secrets.PRsJobProblem(raw, cfg); p != "" {
+		if tokenProblem != "" {
+			tokenProblem += "; "
+		}
+		tokenProblem += p
 	}
 	if tokenProblem != "" {
 		if check {
@@ -754,8 +756,11 @@ func secretsWorkflow(cfg *config.File, args []string, out io.Writer) int {
 			if ch.Schedule {
 				stale = append(stale, "the schedule should tick for the enabled skills")
 			}
+			if ch.EngineSecrets {
+				stale = append(stale, secrets.RunJobSecretsProblem(raw))
+			}
 			if ch.Token {
-				stale = append(stale, "the run job's token should follow [maintenance] allow_prs and the repository_write grants")
+				stale = append(stale, "the run job's token should only read")
 			}
 			fmt.Fprintf(out, "workflow is stale: %s; run diel secrets workflow\n", strings.Join(stale, ", "))
 		}

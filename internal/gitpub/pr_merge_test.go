@@ -147,3 +147,24 @@ func TestDeleteBranchOnlyAtTheReviewedHead(t *testing.T) {
 		t.Fatal("no reviewed head must refuse")
 	}
 }
+
+func TestInspectPRReadsHeadAndBase(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/repos/o/r/pulls/7" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"state":"open","merged":false,"head":{"ref":"diel/evolve-x","sha":"ABC","repo":{"full_name":"o/r"}},"base":{"ref":"main","sha":"d","repo":{"full_name":"o/r"}}}`))
+	}))
+	defer srv.Close()
+	t.Setenv("GITHUB_API_URL", srv.URL)
+	t.Setenv("GH_TOKEN", "t")
+	got, err := Git{}.InspectPR("", "https://github.com/o/r/pull/7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := PRInfo{State: "open", HeadRef: "diel/evolve-x", HeadRepo: "o/r", HeadSHA: "abc", BaseRef: "main", BaseRepo: "o/r"}
+	if got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}

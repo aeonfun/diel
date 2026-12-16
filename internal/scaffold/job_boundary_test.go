@@ -56,7 +56,7 @@ func TestWorkflowKeepsEngineTokensOutOfTheSkillJob(t *testing.T) {
 			t.Errorf("the run job has the %q step", step)
 		}
 	}
-	if !strings.Contains(run, "    needs: engine\n    if: ${{ !inputs.update }}\n") {
+	if !strings.Contains(run, "    needs: [engine, cross-repo-check]\n    if: ${{ !inputs.update }}\n") {
 		t.Fatal("the run job must wait for the engine job and skip an update dispatch")
 	}
 	engine, update := jobBody(t, wf, "engine"), jobBody(t, wf, "update")
@@ -386,10 +386,35 @@ func TestPublishJobHoldsTheWriteToken(t *testing.T) {
 			t.Fatalf("the publish job must not hold or run %q", banned)
 		}
 	}
-	if !strings.Contains(jobBody(t, wf, "dispatch"), "    needs: [run, publish]\n") {
-		t.Fatal("the dispatch job must run after the publish job")
+	if !strings.Contains(jobBody(t, wf, "dispatch"), "    needs: [run, publish, prs]\n") {
+		t.Fatal("the dispatch job must run after the publish and prs jobs")
 	}
 	if strings.Contains(wf, "VISIBILITY NOTE") || strings.Contains(wf, "private for now") {
 		t.Fatal("the workflow still says the engine repo is private")
+	}
+}
+
+// The prs job opens and merges pull requests with a write token, on its own
+// runner: it runs no skill, holds no model, source, update or outbound key,
+// and runs only the engine the engine job built, checked by its sha256. The
+// run job's token writes nothing.
+func TestPRsJobHoldsThePullRequestToken(t *testing.T) {
+	wf := shippedWorkflow(t)
+	prs := jobBody(t, wf, "prs")
+	for _, want := range []string{"    needs: [engine, run, publish]\n", "      contents: write\n      pull-requests: write\n", "persist-credentials: false", "sha256sum -c -", "diel-bin\" publish --prs", "TELEGRAM_APPROVER_IDS"} {
+		if !strings.Contains(prs, want) {
+			t.Fatalf("the prs job is missing %q", want)
+		}
+	}
+	for _, banned := range []string{"actions/cache", "setup-go", "omp", "ANTHROPIC", "OPENAI", "DIEL_SOURCE_TOKEN", "DIEL_UPDATE_TOKEN", "GH_GLOBAL", "GH_OPERATOR_TOKEN", "DIEL_OUTBOUND_KEY", "diel:skill-secrets", "run-due", "go build", "actions: write", "workflows:"} {
+		if strings.Contains(prs, banned) {
+			t.Fatalf("the prs job must not hold or run %q", banned)
+		}
+	}
+	run := jobBody(t, wf, "run")
+	for _, w := range []string{"contents: write", "pull-requests: write"} {
+		if strings.Contains(run, w) {
+			t.Fatalf("the run job holds %s", w)
+		}
 	}
 }
