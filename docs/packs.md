@@ -32,7 +32,7 @@ from a delegate or from an event. None of them contacts anyone.
 diel pack catalog                       # what is available
 diel pack install security              # by name (see below)
 diel pack install ~/src/diel/examples/crypto   # by path from anywhere
-diel pack install https://github.com/<owner>/<pack> --ref v1.0.0   # a repo whose root is a pack
+diel pack install https://github.com/<owner>/<pack> --ref <tag>   # a repo whose root is a pack
 diel pack install https://github.com/<owner>/<repo>.git#packs/mine   # a pack in a subdirectory of a repo
 diel pack enable vuln-verify
 diel pack verify security               # round-trip the install in a temp workspace
