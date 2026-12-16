@@ -181,7 +181,7 @@ func versionLine() string {
 	if built == "" {
 		built = "unstamped"
 	}
-	// version.Short() already carries the revision ("0.1.1 (a1b2c3d)"), so no
+	// version.Short() already carries the revision ("1.0.0 (a1b2c3d)"), so no
 	// separate "rev" field repeats it.
 	return inkStyle.Render(fmt.Sprintf("  diel %s  built %s  omp pin %s",
 		version.Short(), built, omp.PinnedVersion))

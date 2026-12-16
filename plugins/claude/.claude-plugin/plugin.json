@@ -1,6 +1,6 @@
 {
   "name": "diel",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Thin Claude Code wrapper around the Diel CLI. Does not run omp itself.",
   "author": {
     "name": "aeonfun",

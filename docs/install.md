@@ -35,7 +35,7 @@ SHA-256 does not match the release's `checksums.txt`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh
-curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v0.1.1   # pin a version (do this in CI)
+curl -fsSL https://raw.githubusercontent.com/aeonfun/diel/main/install.sh | sh -s -- v1.0.0   # pin a version (do this in CI)
 ```
 
 It also fetches the pinned `omp` (the agent loop, a ~270 MB download) into a
