@@ -22,7 +22,7 @@ import (
 const updateUsage = `usage: diel update [--to <version>] [--pr | --here] [--dry-run] [--yes] [--no-packs]
        diel update check [--json] [--quiet] [--auto]
        diel update continue | abort | rollback
-       diel update migrate [--dry-run]   (a workspace from MiniAeon: move it to today's names first)`
+       diel update migrate [--dry-run]   (an Aeon Next or MiniAeon instance: move it to today's names first)`
 
 // cmdUpdate is `diel update`: look at what the workspace's channel offers
 // and bring the engine, the engine-owned files, diel.toml and the packs up to

@@ -1051,7 +1051,7 @@ func machineLeftovers(ws string, actionsOnly bool) []string {
 		}
 	}
 	// The old LaunchAgents: MiniAeon's, and Aeon Next's per-workspace ones
-	// and the one fixed label from before v0.2.3. Each still runs the old
+	// and the one fixed label from before its v0.2.3. Each still runs the old
 	// launcher, so it is listed when it ticks this workspace.
 	abs, _ := filepath.Abs(ws)
 	var agents []string

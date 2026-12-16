@@ -154,8 +154,8 @@ limit skipped, `interrupted` for one that was stopped.
   launcher, the workflow pin or `[actions]` is logged and shown by `doctor`,
   and takes effect only when you run `diel daemon install` again. Each
   workspace gets its own agent (`fun.aeon.diel.<name>-<hash>`), so two
-  workspaces tick side by side. An agent from before v0.2.3 used one shared
-  `fun.aeon.aeon` label: `install` replaces it when it ticks the same
+  workspaces tick side by side. An agent from Aeon Next before v0.2.3 used one
+  shared `fun.aeon.aeon` label: `install` replaces it when it ticks the same
   workspace, and `status` names it otherwise (`daemon uninstall --legacy`
   removes it). A per-workspace agent from before the rename to Diel
   (`fun.aeon.aeon.<name>-<hash>`) is replaced by `install` and removed by

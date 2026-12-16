@@ -28,7 +28,7 @@ migrate` leaves them alone.
 1. Stop the old scheduler. On Actions, disable the Aeon Next workflow in the
    repo's Actions tab. On a Mac running it locally, migrate names this
    workspace's old LaunchAgent (`fun.aeon.aeon.*`, or `fun.aeon.aeon` from
-   before v0.2.3) and the command that removes it.
+   Aeon Next before v0.2.3) and the command that removes it.
 2. Install the `diel` binary (see [Install](install.md)), commit or stash any
    local edits, and in the workspace run `diel update migrate --dry-run`, then
    `diel update migrate`. In one commit (`diel: migrate from Aeon Next`) it:
