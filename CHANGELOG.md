@@ -7,7 +7,7 @@ History: Diel started as MiniAeon, was renamed Aeon Next, and became Diel on
 2026-12-11 (versions restarted at 0.1.0 then). Its hosted sister product is
 [Diel Cloud](https://github.com/aeonfun/diel-cloud).
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-15)
 
 The first stable release, and the first with a public repo.
 
@@ -62,6 +62,8 @@ Changes since 0.1.1:
   head and works once. Without that bot the pull request is still opened and
   you merge it on GitHub; the run job's bot only notifies
   ([setup](docs/channels.md#approvals-bot-for-actions)) (#34).
+- The prs job says where to merge when no approvals bot is set (#36).
+- `diel secrets push DIEL_CROSS_REPO_TOKEN` reads only that name, never your `GH_GLOBAL` (#34).
 - Docs: `CHANGELOG.md` and `llms.txt` added.
 
 ## 0.1.1 (2026-12-11)
