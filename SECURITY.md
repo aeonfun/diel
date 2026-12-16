@@ -13,7 +13,7 @@ vulnerability reporting:
 (repo, **Security** tab, **Report a vulnerability**). Only the maintainers see
 it, so a fix can ship before the details are public.
 
-If you cannot use the form, email **aaron@aeon.fun**.
+If you cannot use the form, email **security@aeon.fun**.
 
 Please include what you can:
 
