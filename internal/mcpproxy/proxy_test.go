@@ -112,13 +112,13 @@ func TestRunProxyAnswersDiscoveryFromCatalog(t *testing.T) {
 	c := startProxy(t, catalog, "ok", "2s")
 
 	c.send(initReq)
-	line, at := c.next(5 * time.Second)
+	line, _ := c.next(5 * time.Second)
 	if !replyTo(line, 1) || !strings.Contains(line, "serverInfo") {
 		t.Fatalf("initialize not answered from the catalog: %s", line)
 	}
 	c.send(initNote)
 	c.send(`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
-	line, at = c.next(5 * time.Second)
+	line, at := c.next(5 * time.Second)
 	if !replyTo(line, 2) || !strings.Contains(line, "browser_navigate") {
 		t.Fatalf("tools/list not answered from the catalog: %s", line)
 	}

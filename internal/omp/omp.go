@@ -374,13 +374,15 @@ func finalAnswerError(secrets []string, res Result, perr error, stderr string, m
 	return runError(secrets, res, stderr, nil, cause)
 }
 
-// ChildEnv returns the environment an omp run executes with, which is also what
-// every MCP server omp spawns inherits: the filtered parent env plus the run's
-// credentials, the staged toolchain PATH, the running engine as `diel` on
-// PATH (selfBinDir), the isolated $HOME, and on a local run with outbound off
-// an empty config home for gh and git (emptyConfigEnv). That dir is removed
-// before ChildEnv returns, so it is only for reading the env; a caller that
-// starts a process with it uses ChildEnvWithCleanup.
+// ChildEnvWithCleanup returns the environment an omp run executes with, which
+// is also what every MCP server omp spawns inherits: the filtered parent env
+// plus the run's credentials, the staged toolchain PATH, the running engine as
+// `diel` on PATH (selfBinDir), the isolated $HOME, and on a local run with
+// outbound off an empty config home for gh and git (emptyConfigEnv). The
+// per-run dirs are kept until the caller runs the returned cleanup, once every
+// process started with the env has exited. The cleanup also scrubs the
+// isolated home's omp daemon state (which holds the run's env, provider key
+// included) once that daemon has exited.
 //
 // Isolate MCP-server discovery from the operator's machine. omp discovers MCP
 // servers from a fixed set of home-level configs (~/.claude.json,
@@ -391,25 +393,12 @@ func finalAnswerError(secrets []string, res Result, perr error, stderr string, m
 // disable this, and neither the composer shape nor CLAUDE_CONFIG_DIR gates the
 // top-level ~/.claude.json read. Redirecting $HOME to a dir that contains only
 // a view of the real ~/.omp scoped to the run's profile (isolatedHome) keeps
-// auth/profile working while hiding every operator MCP source. The workspace .omp/mcp.json the runner writes is read
-// from the run cwd, not $HOME, so a skill that declares its own servers still
-// gets them. Best-effort when ~/.omp is missing (no view to build); a home
-// dir that is not private to this user is refused (ChildEnvWithCleanup).
-func ChildEnv(req Request) []string {
-	env, cleanup, err := ChildEnvWithCleanup(req)
-	if err != nil {
-		return nil
-	}
-	cleanup()
-	return env
-}
-
-// ChildEnvWithCleanup is ChildEnv with the per-run dirs kept until the caller
-// runs the returned cleanup, once every process started with the env has exited.
-// The cleanup also scrubs the isolated home's omp daemon state (which holds
-// the run's env, provider key included) once that daemon has exited. It fails,
-// rather than fall back to the operator's real $HOME, when the isolated home's
-// parent dir is not private to this user (isolatedHome).
+// auth/profile working while hiding every operator MCP source. The workspace
+// .omp/mcp.json the runner writes is read from the run cwd, not $HOME, so a
+// skill that declares its own servers still gets them. Best-effort when ~/.omp
+// is missing (no view to build). It fails, rather than fall back to the
+// operator's real $HOME, when the isolated home's parent dir is not private to
+// this user (isolatedHome).
 func ChildEnvWithCleanup(req Request) ([]string, func(), error) {
 	env := BuildEnv(os.Environ(), req.EnvSpec)
 	cleanup := func() {}

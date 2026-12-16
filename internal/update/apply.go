@@ -452,9 +452,7 @@ func Apply(ctx context.Context, o ApplyOptions) (Report, error) {
 				continue
 			}
 			rep.Packs = append(rep.Packs, res)
-			for _, c := range res.Conflicts {
-				rep.Conflicts = append(rep.Conflicts, c)
-			}
+			rep.Conflicts = append(rep.Conflicts, res.Conflicts...)
 		}
 	}
 	// The workflow's managed parts follow the new template and config, as

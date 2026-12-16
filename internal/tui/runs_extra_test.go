@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -100,7 +101,7 @@ func TestPaletteOutwardActionsConfirm(t *testing.T) {
 func TestPaletteDispatchNoLongerFiresOutward(t *testing.T) {
 	m := newReactModel(t)
 	for _, k := range []string{"watchdog", "sync", "reconcile", "enable", "disable"} {
-		if cmd := m.dispatchPalette(nil, paletteItem{kind: k, arg: "digest"}); cmd != nil {
+		if cmd := m.dispatchPalette(context.Background(), paletteItem{kind: k, arg: "digest"}); cmd != nil {
 			t.Fatalf("dispatchPalette(%s) must not fire without a confirm", k)
 		}
 	}

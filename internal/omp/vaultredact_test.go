@@ -12,6 +12,11 @@ import (
 	"time"
 )
 
+func vaultSecretValues() []string {
+	values, _ := readVaults(vaultBestEffort)
+	return values
+}
+
 func TestExecRedactsCredentialReadFromProfileVault(t *testing.T) {
 	const secret = "vault-secret-token-123456789"
 	dir := t.TempDir()

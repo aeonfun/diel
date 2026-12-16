@@ -141,7 +141,7 @@ func TestQuitCommandDuringChatTurn(t *testing.T) {
 	if isQuit(cmd) || !m.quitting {
 		t.Fatalf("/quit mid-turn should cancel and defer the quit (quit=%v quitting=%v)", isQuit(cmd), m.quitting)
 	}
-	tm, cmd = m.Update(waitForDone(t, m.chatEvents))
+	_, cmd = m.Update(waitForDone(t, m.chatEvents))
 	if !isQuit(cmd) {
 		t.Fatal("/quit should exit once the turn has settled")
 	}

@@ -394,7 +394,9 @@ type configSnoopOMP struct {
 
 func (f *configSnoopOMP) Run(ctx context.Context, req omp.Request) (omp.Result, error) {
 	if f.dir == "" {
-		for _, kv := range omp.ChildEnv(req) {
+		env, cleanup, _ := omp.ChildEnvWithCleanup(req)
+		defer cleanup()
+		for _, kv := range env {
 			if v, ok := strings.CutPrefix(kv, "BROWSER_USE_CONFIG_DIR="); ok {
 				f.dir = v
 			}
