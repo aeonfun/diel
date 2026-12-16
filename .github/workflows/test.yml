@@ -1,21 +1,12 @@
 name: test
 
 on:
+  # Every PR runs, docs-only ones too: go and race are required checks on
+  # main, so a skipped run would block the merge.
   pull_request:
-    # A docs-only PR starts no run. This private repo on the free plan has no
-    # branch protection, so no required check waits on a skipped run.
-    # docs/models.md stays in: internal/config tests read it.
-    paths:
-      - "**"
-      - "!*.md"
-      - "!docs/**"
-      - "docs/models.md"
-      - "!LICENSE"
-      - "!plugins/**/*.json"
   # Main runs only to refresh the Go module cache PR runs restore: on a dependency
   # or workflow change, and weekly. PRs land green and up to date (the merge
-  # train updates a branch that is behind; there is no branch protection to
-  # enforce it), so a run on every merge repeated the PR's own run, about a third
+  # train updates a branch that is behind), so a run on every merge repeated the PR's own run, about a third
   # of this repo's CI minutes. The cached test results those runs saved bought
   # nothing (go test 55s uncached vs 65s cached, race 130s vs 148s, #635).
   push:
