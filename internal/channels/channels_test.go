@@ -98,6 +98,15 @@ func TestTelegramTopicFromEnv(t *testing.T) {
 	if got := telegramTopicID("digest"); got != 42 {
 		t.Fatalf("per-key topic = %d, want 42", got)
 	}
+	// A dash in a skill name is _ in the env name, which a shell and a repo
+	// secret can hold.
+	if got := TelegramThreadEnv("daily-brief"); got != "TELEGRAM_THREAD_DAILY_BRIEF" {
+		t.Fatalf("TelegramThreadEnv = %q", got)
+	}
+	t.Setenv("TELEGRAM_THREAD_DAILY_BRIEF", "43")
+	if got := telegramTopicID("daily-brief"); got != 43 {
+		t.Fatalf("dashed key topic = %d, want 43", got)
+	}
 }
 
 func TestBotRequestErrorDropsURLAndToken(t *testing.T) {

@@ -101,7 +101,7 @@ var channelKeys = map[string][]struct {
 	name     string
 	optional bool
 }{
-	"telegram": {{"TELEGRAM_BOT_TOKEN", false}, {"TELEGRAM_CHAT_ID", false}, {"TELEGRAM_APPROVER_IDS", true}},
+	"telegram": {{"TELEGRAM_BOT_TOKEN", false}, {"TELEGRAM_CHAT_ID", false}, {"TELEGRAM_APPROVER_IDS", true}, {"TELEGRAM_MESSAGE_THREAD_ID", true}},
 	"slack":    {{"SLACK_WEBHOOK_URL", false}},
 }
 

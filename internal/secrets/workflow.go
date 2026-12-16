@@ -544,13 +544,16 @@ func (w *Workflow) RepoSecrets(it Item) []string {
 }
 
 // BlockNames are the env names the managed block should map: every skill
-// secret a run on Actions gets that the Run skill step does not already map
-// outside the block. A reserved env name (omp.ReservedEnvName) is never
-// mapped, whatever the items say.
+// secret a run on Actions gets, and every provider API key login (the [omp]
+// provider's and each [cascade] entry's, read from the secret of the same
+// name), that the Run skill step does not already map outside the block. A
+// reserved env name (omp.ReservedEnvName) is never mapped, whatever the items
+// say.
 func BlockNames(items []Item, w *Workflow) []string {
 	var out []string
 	for _, it := range items {
-		if !it.Actions || it.Kind != KindSkill || it.Name == OutboundKeyName || omp.ReservedEnvName(it.Name) ||
+		login := it.Kind == KindLogin && it.Secret == it.Name
+		if !it.Actions || (it.Kind != KindSkill && !login) || it.Name == OutboundKeyName || omp.ReservedEnvName(it.Name) ||
 			RunJobForbidden(blockSecret(it.Name)) {
 			continue
 		}

@@ -70,19 +70,31 @@ func saveMessageID(workspace, channel, key string, id int64) error {
 
 // telegramTopicID resolves a Telegram forum topic (message_thread_id) for a
 // thread key from the environment: a per-key TELEGRAM_THREAD_<KEY> wins, else the
-// single default TELEGRAM_MESSAGE_THREAD_ID. Zero means no forum topic.
+// single default TELEGRAM_MESSAGE_THREAD_ID. Zero means no forum topic. <KEY> is
+// the thread key (a skill name, or update, sync, unpublished) upper-cased, with
+// every character but a letter or digit as _, so it is a valid env and secret
+// name (TELEGRAM_THREAD_DAILY_BRIEF for daily-brief).
 func telegramTopicID(key string) int64 {
 	if k := strings.TrimSpace(key); k != "" {
-		if v := os.Getenv("TELEGRAM_THREAD_" + strings.ToUpper(sanitizeKey(k))); v != "" {
+		if v := os.Getenv(TelegramThreadEnv(k)); v != "" {
 			if n, err := strconv.ParseInt(v, 10, 64); err == nil {
 				return n
 			}
 		}
 	}
-	if v := os.Getenv("TELEGRAM_MESSAGE_THREAD_ID"); v != "" {
+	if v := os.Getenv(TelegramTopicEnv); v != "" {
 		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
 			return n
 		}
 	}
 	return 0
+}
+
+// TelegramTopicEnv is the default Telegram forum topic every message goes to.
+const TelegramTopicEnv = "TELEGRAM_MESSAGE_THREAD_ID"
+
+// TelegramThreadEnv is the env name of the forum topic for thread key, which
+// wins over TelegramTopicEnv for that key's messages.
+func TelegramThreadEnv(key string) string {
+	return "TELEGRAM_THREAD_" + strings.ToUpper(strings.ReplaceAll(sanitizeKey(key), "-", "_"))
 }

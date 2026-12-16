@@ -26,6 +26,24 @@ the steps below.
    seen a message yet: send one and reload.
 3. **Store both and turn the channel on** (next sections).
 
+### Forum topics
+
+In a Telegram group with topics turned on, results can go to one topic
+instead of the General one. Send a message in the topic, then open the
+`getUpdates` page above: its `"message_thread_id"` is the topic id.
+
+- `TELEGRAM_MESSAGE_THREAD_ID`: the topic every message goes to.
+- `TELEGRAM_THREAD_<KEY>`: the topic for one thread key, which wins over the
+  default. `<KEY>` is a skill name (or `update`, `sync`, `unpublished` for the
+  engine's own messages) in capitals, with each character that is not a letter
+  or digit as `_`: `TELEGRAM_THREAD_DAILY_BRIEF` for `daily-brief`.
+
+Both are optional; without them messages go to the chat itself. Store them
+like the other keys (`diel secrets set TELEGRAM_MESSAGE_THREAD_ID`). On
+GitHub Actions the workflow maps `TELEGRAM_MESSAGE_THREAD_ID` in every job
+that sends to Telegram (`diel secrets push --channels` copies it);
+`TELEGRAM_THREAD_<KEY>` is read only on your machine.
+
 ## Slack
 
 1. Create a Slack app at [api.slack.com/apps](https://api.slack.com/apps)

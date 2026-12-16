@@ -174,7 +174,7 @@ How packs install, update and stay locked: [Packs](docs/packs.md).
 
 ## Runs on the model you already pay for
 
-One agent loop ([omp](https://github.com/can1357/oh-my-pi)) reaches every provider: **Anthropic**, **OpenAI Codex**, **Cursor**, **Kimi**, **Z.ai**, **xAI**, **OpenRouter**, **Bankr**, **GitHub Copilot**, **Moonshot**, **DeepSeek**. Log in with a coding-plan subscription or set an API key. When a provider is down, rate-limited or out of quota, the run moves to the next one in `[cascade] order` (the [cascade](docs/glossary.md)), and Diel can switch subscriptions before one fills up. Default models per provider, thinking levels and fallbacks: [Models and providers](docs/models.md).
+One agent loop ([omp](https://github.com/can1357/oh-my-pi)) reaches every provider: **Anthropic**, **OpenAI Codex**, **Cursor**, **Kimi**, **Z.ai**, **xAI**, **OpenRouter**, **Bankr**, **GitHub Copilot**, **Moonshot**, **DeepSeek**. Log in with a coding-plan subscription or set an API key. When a provider is down, rate-limited or out of quota, the run moves to the next one in `[cascade] order` (the [cascade](docs/glossary.md)), and Diel can switch subscriptions before one fills up. Default models per provider, thinking levels and fallbacks: [Models and providers](docs/models.md). Kimi Code and GitHub Copilot sign in only on your machine; the secret each provider needs on GitHub Actions: [Providers on Actions](docs/actions.md#providers-on-actions).
 
 ## Why Diel
 

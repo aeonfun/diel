@@ -5274,8 +5274,8 @@ func providerLimited(class string) bool {
 // cascadeOrder is the providers a failed attempt may fall back to. An empty
 // [cascade] order means auto: every provider whose credential env (API key or
 // durable OAuth token) is present, in the curated catalog order. This wires a
-// new provider into the cascade by simply setting its secret (e.g. ZAI_API_KEY
-// on a runner) - no manual diel.toml edit. Vault-only logins are not
+// new provider into the cascade by setting its secret (e.g. DEEPSEEK_API_KEY,
+// which the workflow maps on a runner), with no diel.toml edit. Vault-only logins are not
 // env-detectable and stay out.
 func cascadeOrder(cfg *config.File, current string) []string {
 	order := cfg.Cascade.Order
