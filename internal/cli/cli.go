@@ -523,6 +523,7 @@ Providers and auth:
   diel auth token [provider] [--repo owner/name] [--profile name]   # mint (claude setup-token) or pipe a durable token; push as CI secret
   diel auth export [provider] [--profile name]     # print the profile OAuth credential as base64 (for a CI secret)
   diel auth seed [provider] [--profile name]       # restore DIEL_OAUTH_<PROVIDER> into the vault (CI)
+  diel auth gate                                   # CI: exit 0 with a provider credential, 3 with none, 1 for a provider a runner cannot sign in to
   diel auth push-secret [provider] [--repo owner/name] [--profile name]   # export the credential and store it as a CI secret via gh
   diel provider [status] | unpause <provider> [--no-git]   # paused providers and what to do; lift a pause once fixed
   diel usage [--since 7d|24h|30d|2w] [--by skill|provider|model|day] [--json]   # tokens, cost and subscription used, from the ledger
@@ -4499,6 +4500,10 @@ func cmdAuth(args []string) int {
 		fmt.Fprintf(os.Stderr, "#   diel auth export %s | gh secret set %s --repo <owner>/<repo>\n", provider, key)
 		fmt.Println(base64.StdEncoding.EncodeToString(cred))
 		return 0
+	case "gate":
+		// The Actions Run skill step's gate (authGate): 0 runs, 3 skips the
+		// tick, 1 fails it.
+		return cmdAuthGate(cfg)
 	case "seed":
 		// Restore a credential captured by `auth export` into the vault, reading
 		// the base64 blob from DIEL_OAUTH_<PROVIDER>. Used by CI before a run.

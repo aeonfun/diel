@@ -183,8 +183,10 @@ func TestScaffoldShipsConfigurableSourceRepo(t *testing.T) {
 			t.Fatalf("workflow auth mapping missing %q:\n%s", want, s)
 		}
 	}
-	if !strings.Contains(s, "${ANTHROPIC_OAUTH_TOKEN-}") {
-		t.Fatalf("skip check must include the setup-token, not only API keys:\n%s", s)
+	// The engine's gate (diel auth gate) counts every credential omp reads,
+	// the setup-token included, not a hand-kept list of API keys.
+	if !strings.Contains(s, `"$BIN" auth gate`) {
+		t.Fatalf("run step must gate on diel auth gate:\n%s", s)
 	}
 	if strings.Contains(s, "local subscriptions are not on this runner") {
 		t.Fatalf("skip message still claims subscriptions cannot run on Actions:\n%s", s)
@@ -302,12 +304,10 @@ func TestScaffoldWorkflowWiresSubscriptionLogins(t *testing.T) {
 			t.Fatalf("workflow must wire subscription login %q:\n%s", want, s)
 		}
 	}
-	// The API-key-only run gate must also count the subscription OAuth tokens, or
-	// an OAuth-only workspace is skipped every run.
-	for _, want := range []string{"${ANTHROPIC_OAUTH_TOKEN-}", "${XAI_OAUTH_TOKEN-}", "${CURSOR_ACCESS_TOKEN-}"} {
-		if !strings.Contains(s, want) {
-			t.Fatalf("run gate must accept subscription OAuth token %q:\n%s", want, s)
-		}
+	// The pinned omp reads no Z.ai durable token: a ZAI_OAUTH_TOKEN mapping
+	// would look like a login and sign nothing in.
+	if strings.Contains(s, "ZAI_OAUTH_TOKEN") {
+		t.Fatalf("workflow maps ZAI_OAUTH_TOKEN, which the pinned omp does not read:\n%s", s)
 	}
 }
 
@@ -369,6 +369,50 @@ func TestScaffoldWorkflowForwardsDispatchVar(t *testing.T) {
 		}
 		if strings.TrimSpace(string(got)) != tc.want {
 			t.Errorf("%s skill=%q var=%q: argv %q, want %q", tc.event, tc.skill, tc.v, strings.TrimSpace(string(got)), tc.want)
+		}
+	}
+}
+
+// TestScaffoldWorkflowRunGate runs the generated "Run skill" step against a
+// stub whose `auth gate` exits with each code: 0 runs the skill, 3 skips the
+// tick green (no provider secret yet), anything else fails the step, so a
+// provider a runner cannot sign in to never goes green doing nothing.
+func TestScaffoldWorkflowRunGate(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash not available")
+	}
+	dir := t.TempDir()
+	if err := MustInit(dir, false); err != nil {
+		t.Fatal(err)
+	}
+	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "diel.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "run-skill.sh")
+	if err := os.WriteFile(script, []byte(runStepScript(t, string(wf), "Run skill")), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tmp := t.TempDir()
+	argv := filepath.Join(tmp, "argv")
+	stub := "#!/usr/bin/env bash\nif [ \"$1 $2\" = \"auth gate\" ]; then exit \"$GATE_CODE\"; fi\nprintf '%s\\n' \"$*\" > \"$STUB_ARGV\"\n"
+	if err := os.WriteFile(filepath.Join(tmp, "diel-bin"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		code   string
+		fails  bool
+		ranRun bool
+	}{{"0", false, true}, {"3", false, false}, {"1", true, false}} {
+		_ = os.Remove(argv)
+		cmd := exec.Command("bash", script)
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "RUNNER_TEMP=" + tmp, "STUB_ARGV=" + argv, "GATE_CODE=" + tc.code, "GITHUB_EVENT_NAME=schedule"}
+		out, err := cmd.CombinedOutput()
+		if (err != nil) != tc.fails {
+			t.Fatalf("gate %s: err %v, want failure %v\n%s", tc.code, err, tc.fails, out)
+		}
+		if _, err := os.Stat(argv); (err == nil) != tc.ranRun {
+			t.Fatalf("gate %s: skill ran = %v, want %v", tc.code, err == nil, tc.ranRun)
 		}
 	}
 }

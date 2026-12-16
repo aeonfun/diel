@@ -52,7 +52,9 @@ with no token; a private source repo (a fork or mirror) needs
 `DIEL_SOURCE_TOKEN` (see the note below).
 `init` on a TTY asks for the source repo. The scaffolded workflow already maps
 a Claude setup-token (`CLAUDE_CODE_OAUTH_TOKEN` → `ANTHROPIC_OAUTH_TOKEN`) and
-provider API keys; it skips when neither is set. Skill secrets (PostHog,
+provider API keys (see [Providers on Actions](#providers-on-actions)); it
+skips the tick when none is set, and fails it when `[omp] provider` is one a
+runner cannot sign in to. Skill secrets (PostHog,
 Neon, email keys and so on) are mapped by name too, by `diel secrets
 workflow` (see [Secrets](secrets.md)), never by hand. `github.token` is enough
 for this repo; a skill that needs org/user APIs needs its own PAT as a named
@@ -68,6 +70,34 @@ secret, not as the Diel default.
 > repo first). `diel secrets status` lists it as required when the source
 > repo is private.
 
+## Providers on Actions
+
+The Run skill step maps these secrets to the env names omp reads. Before the
+skill runs, `diel auth gate` checks one of them reached the runner: with none
+the tick skips green and the log says which secret to add; when `[omp]
+provider` signs in only through the omp vault, which a runner does not keep,
+the step fails with the fix instead of going green with nothing run.
+
+| Provider | Secret on Actions |
+| --- | --- |
+| Anthropic (Claude) | `CLAUDE_CODE_OAUTH_TOKEN` (setup-token) or `ANTHROPIC_API_KEY` |
+| OpenAI Codex (ChatGPT) | `DIEL_TOKEN_OPENAI_CODEX`, or a seeded login in `DIEL_OAUTH_OPENAI_CODEX` |
+| Cursor | `DIEL_TOKEN_CURSOR` |
+| xAI (Grok) | `DIEL_TOKEN_XAI_OAUTH` or `XAI_API_KEY` |
+| Z.ai | `ZAI_API_KEY` |
+| OpenRouter | `OPENROUTER_API_KEY` |
+| Bankr | `BANKR_API_KEY` |
+| Moonshot (Kimi API) | `MOONSHOT_API_KEY` |
+| DeepSeek | `DEEPSEEK_API_KEY` |
+| Qwen Portal | `DIEL_TOKEN_QWEN_PORTAL` |
+| Kimi Code | none: vault sign-in only, run it locally |
+| GitHub Copilot | none: vault sign-in only, run it locally |
+| Any other API-key provider | its key (`diel auth providers`), mapped by `diel secrets workflow` once it is `[omp] provider` or in `[cascade] order` |
+
+Store a key with `diel secrets set NAME` (value on stdin; it sets the repo
+secret too) or `gh secret set NAME --repo owner/name`. For Kimi models on
+Actions, use a Moonshot API key (`MOONSHOT_API_KEY`).
+
 ## Secrets the workflow reads
 
 Named secrets only, never the whole store:
@@ -76,9 +106,11 @@ Named secrets only, never the whole store:
 - More subscriptions (durable tokens from `diel auth token <provider> --repo o/n`):
   `DIEL_TOKEN_OPENAI_CODEX`, `DIEL_TOKEN_XAI_OAUTH`, `DIEL_TOKEN_CURSOR`,
   `DIEL_TOKEN_QWEN_PORTAL` (the pinned omp reads no Z.ai durable token, so
-  `DIEL_TOKEN_ZAI` does not sign Z.ai in; use `ZAI_API_KEY`)
+  Z.ai signs in with `ZAI_API_KEY`)
 - Provider API keys (cascade fallback): `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`,
-  `XAI_API_KEY`
+  `XAI_API_KEY`, `BANKR_API_KEY`, `ZAI_API_KEY`, `DEEPSEEK_API_KEY`,
+  `MOONSHOT_API_KEY`. Any other `[omp] provider` or `[cascade] order` key
+  (for example `MISTRAL_API_KEY`) is mapped by `diel secrets workflow`
 - Keys only for a pinned model of their vendor: `OPENAI_API_KEY` and
   `GEMINI_API_KEY` are the platform keys omp's `openai` and `google` providers
   read, used only by a model pinned as `openai/...` or `google/...`. They are
@@ -92,7 +124,9 @@ Named secrets only, never the whole store:
   Contents: Read and nothing else; `secrets push` checks it can read it
   before storing it. Only the engine, update and dispatch jobs hold it, never
   the run job
-- Channels: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SLACK_WEBHOOK_URL`
+- Channels: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SLACK_WEBHOOK_URL`,
+  and optionally `TELEGRAM_MESSAGE_THREAD_ID` (a forum topic, see
+  [Channels](channels.md#forum-topics))
 - Approvers (optional): `TELEGRAM_APPROVER_IDS`, comma-separated Telegram user
   ids allowed to tap Approve/Reject besides the private-chat owner
 - Approvals bot (optional): `DIEL_APPROVAL_BOT_TOKEN`, a second Telegram bot

@@ -139,7 +139,10 @@ How Actions gets them: the workflow maps named secrets only, never the whole
 store. The Run skill step has a block between `# diel:skill-secrets begin`
 and `end` that `diel secrets workflow` fills with one `NAME: ${{
 secrets.NAME }}` line per skill secret an enabled skill gets on Actions (its
-runtime is `actions` or `any`, and its grant lets the secret through). `secrets
+runtime is `actions` or `any`, and its grant lets the secret through), plus
+one per `[omp] provider` or `[cascade] order` API key the template does not
+already map (for example `MISTRAL_API_KEY`; see
+[Providers on Actions](actions.md#providers-on-actions)). `secrets
 push` and `pack enable`/`disable` refresh it; commit the workflow afterwards
 (`github.token` cannot push workflow changes). `secrets workflow` also fills an
 empty engine pin (it never moves one; see [Actions](actions.md)) and writes

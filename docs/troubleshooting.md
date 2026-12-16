@@ -135,10 +135,11 @@ the repo and install from your copy:
 A green check means the job finished, not that a skill did its work. Two
 common cases:
 
-- The "Run skill" step log says
-  `no provider credential in secrets (API key, subscription OAuth token or seeded Codex login); skipping run`.
-  Store one: `diel auth token anthropic --repo owner/name` (needs the
-  Claude Code CLI signed in), or `gh secret set OPENROUTER_API_KEY --repo owner/name`.
+- The "Run skill" step log says `no provider credential in secrets (...);
+  skipping run`, with the secret to add in the parentheses. Store one:
+  `diel auth token anthropic --repo owner/name` (needs the Claude Code CLI
+  signed in), or `gh secret set OPENROUTER_API_KEY --repo owner/name`. Which
+  secret each provider reads: [Providers on Actions](actions.md#providers-on-actions).
 - The skill was skipped (circuit breaker, tick budget, a paused provider) or
   was not due yet. Read the run record: `diel pull`, then
   `diel status` (and `diel status <run-id>` for one run). For the full

@@ -783,20 +783,26 @@ jobs:
           BANKR_API_KEY: ${{ secrets.BANKR_API_KEY }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
           # More subscription logins (durable OAuth bearers omp reads directly, no
           # paid API key). Push one with `diel auth token <provider> --repo o/n`:
           #   Grok  -> DIEL_TOKEN_XAI_OAUTH      Cursor -> DIEL_TOKEN_CURSOR
-          #   Codex -> DIEL_TOKEN_OPENAI_CODEX   Z.ai   -> DIEL_TOKEN_ZAI
-          #   Qwen  -> DIEL_TOKEN_QWEN_PORTAL
+          #   Codex -> DIEL_TOKEN_OPENAI_CODEX   Qwen   -> DIEL_TOKEN_QWEN_PORTAL
           # A refresh-free token does not rot on a stateless runner the way a seeded
-          # /login vault grant does. The gate below runs the skill on any one of them.
+          # /login vault grant does. Kimi Code and GitHub Copilot sign in only
+          # through the omp vault, so they cannot run here. `diel auth gate`
+          # below runs the skill on any credential omp reads, and fails the
+          # run when [omp] provider is one a runner cannot sign in to.
           XAI_OAUTH_TOKEN: ${{ secrets.DIEL_TOKEN_XAI_OAUTH }}
           CURSOR_ACCESS_TOKEN: ${{ secrets.DIEL_TOKEN_CURSOR }}
           OPENAI_CODEX_OAUTH_TOKEN: ${{ secrets.DIEL_TOKEN_OPENAI_CODEX }}
-          ZAI_OAUTH_TOKEN: ${{ secrets.DIEL_TOKEN_ZAI }}
           QWEN_OAUTH_TOKEN: ${{ secrets.DIEL_TOKEN_QWEN_PORTAL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Optional: the forum topic of TELEGRAM_CHAT_ID results go to.
+          TELEGRAM_MESSAGE_THREAD_ID: ${{ secrets.TELEGRAM_MESSAGE_THREAD_ID }}
           # Optional: comma-separated Telegram user ids, besides the private-chat
           # owner, allowed to tap Approve/Reject on an approval card.
           TELEGRAM_APPROVER_IDS: ${{ secrets.TELEGRAM_APPROVER_IDS }}
@@ -815,7 +821,8 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           # Skill secrets: `diel secrets workflow` (also run by `secrets
           # push` and `pack enable`) writes one named line per secret an
-          # enabled skill lists in skill.toml secrets = [] and gets on Actions.
+          # enabled skill lists in skill.toml secrets = [] and gets on Actions,
+          # and one per [omp] or [cascade] provider API key not mapped above.
           # Named secrets only, never the whole store. Channel tokens stay out
           # of omp.
           # diel:skill-secrets begin
@@ -823,9 +830,15 @@ jobs:
         run: |
           set -euo pipefail
           BIN="$RUNNER_TEMP/diel-bin"
-          if [ -z "${ANTHROPIC_OAUTH_TOKEN-}${ANTHROPIC_API_KEY-}${OPENAI_API_KEY-}${OPENROUTER_API_KEY-}${BANKR_API_KEY-}${XAI_API_KEY-}${GEMINI_API_KEY-}${XAI_OAUTH_TOKEN-}${CURSOR_ACCESS_TOKEN-}${OPENAI_CODEX_OAUTH_TOKEN-}${ZAI_OAUTH_TOKEN-}${QWEN_OAUTH_TOKEN-}${DIEL_CODEX_SEEDED-}" ]; then
-            echo "no provider credential in secrets (API key, subscription OAuth token or seeded Codex login); skipping run"
+          # Exit 3: no provider credential reached this runner, so the tick
+          # skips. Any other failure (a provider a runner cannot sign in to)
+          # fails the run.
+          GATE=0
+          "$BIN" auth gate || GATE=$?
+          if [ "$GATE" -eq 3 ]; then
             exit 0
+          elif [ "$GATE" -ne 0 ]; then
+            exit "$GATE"
           fi
           EVENT="${GITHUB_EVENT_NAME:-}"
           # exec, so a cancelled job's SIGINT reaches diel: the runner signals
@@ -1195,6 +1208,7 @@ jobs:
           DIEL_APPROVAL_BOT_TOKEN: ${{ secrets.DIEL_APPROVAL_BOT_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_MESSAGE_THREAD_ID: ${{ secrets.TELEGRAM_MESSAGE_THREAD_ID }}
           TELEGRAM_APPROVER_IDS: ${{ secrets.TELEGRAM_APPROVER_IDS }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
@@ -1386,6 +1400,7 @@ jobs:
           # job's bot then never sees a disclosure tap.
           TELEGRAM_BOT_TOKEN: ${{ secrets.DIEL_OUTBOUND_BOT_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_MESSAGE_THREAD_ID: ${{ secrets.TELEGRAM_MESSAGE_THREAD_ID }}
           TELEGRAM_APPROVER_IDS: ${{ secrets.TELEGRAM_APPROVER_IDS }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           # The pull, the claim push and the outcome push authenticate with it.
