@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/readme-hero.jpg" alt="Diel: one binary, Markdown skills, git-backed memory. An orange sun over a chrome sea inside a glass sphere." width="100%" />
+  <img src="docs/assets/readme-hero.jpg" alt="Diel: your agent, your machine, your cloud. Always in sync, always yours. An orange sun inside a glass sphere under a dotted arc of suns over a chrome sea." width="100%" />
 </p>
 
 <h1 align="center">Diel</h1>
@@ -22,7 +22,7 @@
 </div>
 
 <p align="center">
-  <strong>One binary. One config file. Your machine, your repo, your keys.</strong>
+  <strong>Your agent, your machine, your cloud. Always in sync, always yours.</strong>
 </p>
 
 <p align="center">
