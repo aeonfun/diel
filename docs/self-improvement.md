@@ -41,6 +41,9 @@ empty schedule runs only with `diel run <name>`.
 5. **Closing.** An item closes once its skill has succeeded twice since it was
    last seen, with no new matching note and no mention of the problem in the
    skill's last outputs.
+6. **Pausing.** While an item's skill has `enabled = false` in `diel.toml`, the
+   item is `paused`: no reminder and no handoff. It opens again when you turn
+   the skill back on.
 
 On its own weekly run (no handoff), `evolve` picks the worst flag in the
 skill-health ranking (`low_score` or `failing`), then the top open Improve
