@@ -10,7 +10,7 @@ import "runtime/debug"
 // (-ldflags "-X github.com/aeonfun/diel/internal/version.Semver=..."); a
 // source build keeps this default. The VCS stamp below is what distinguishes two
 // builds of the same release.
-var Semver = "1.0.0"
+var Semver = "1.0.1"
 
 // Repo is the GitHub repo the engine is released from, the default engine
 // source for updates and catalog packs.
@@ -29,7 +29,7 @@ var Tagged = ""
 // the last release number it was branched from.
 func Dev() bool { return Kind != "release" && Tagged != "true" }
 
-// Tag is the release tag this build carries ("v1.0.0").
+// Tag is the release tag this build carries ("v1.0.1").
 func Tag() string { return "v" + Semver }
 
 // IsRelease reports whether this binary came from a tagged release build.
@@ -83,7 +83,7 @@ func Revision() string {
 	return rev
 }
 
-// Short is "1.0.0 (a1b2c3d)" for a release, the release plus the short revision,
+// Short is "1.0.1 (a1b2c3d)" for a release, the release plus the short revision,
 // and "X.Y.Z-dev+a1b2c3d" for an untagged source build ("X.Y.Z-dev" with no VCS
 // stamp), for the header and the
 // version command.
