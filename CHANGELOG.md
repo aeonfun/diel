@@ -4,6 +4,16 @@ What changed in each Diel release. Newest first. Binaries and full notes for
 each tag: [Releases](https://github.com/aeonfun/diel/releases). Its hosted
 sister product is [Diel Cloud](https://github.com/aeonfun/diel-cloud).
 
+## 1.0.1 (2026-12-27)
+
+- Fix: the `improve` skill pauses backlog items whose skill has
+  `enabled = false` in `diel.toml`, so it no longer reminds you about them or
+  hands them to `evolve`. They open again when the skill is back on (#47).
+  Run `diel update` in your instance to get it.
+- Security and conduct reports go to security@aeon.fun (#43).
+- New README art and layout (#44, #45).
+- Dependency: `github.com/charmbracelet/x/ansi` 0.12.1 (#46).
+
 ## 1.0.0 (2026-12-15)
 
 The first stable release, and the first with a public repo.
